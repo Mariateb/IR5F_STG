@@ -1,0 +1,560 @@
+extends Node2D
+class_name FieldRenderer
+
+# ---------------------------------------------------------------------------
+# Draws one playing field: background, lasers, enemies, bullets, the player,
+# screen effects (SCR) and the boss health bar. It only reads the game state,
+# it never changes it.
+#
+#   var field := FieldRenderer.new(enemy_manager, bullet_manager, player)
+#   add_child(FieldView.new(field))   # or add_child(field)
+#   ...after stepping the game, every physics frame:
+#   field.refresh()
+#
+# Bullets: BulletRenderer. Lasers: LaserRenderer. Their shaders:
+# SpriteShaders. How they are drawn (antialiasing, merged cores):
+# RenderSettings.shared.
+#
+# Enemies: ELK SPRITE picks their look, an image or a colored circle (see
+# ENEMY ART below).
+#
+# Layers, bottom to top (see `layers` in _init):
+#   background: the stage background (SceneryRenderer: corridor or still
+#               image, its objects, the spell card background)
+#   time veil: darkens the background while time is stopped (STP)
+#   terrain: the map and the walls (TerrainRenderer)
+#   areas: zones and warnings (AreaRenderer)
+#   effects back: the spell card cut-in (EffectsRenderer)
+#   laser bodies
+#   laser cores    white parts only: crossing lasers merge
+#   player shots   (shot_layer, sprites from the player's sheet)
+#   enemies, items
+#   drawings of the scripts (DrawingRenderer; on_top=true: over the bullets)
+#   player: her sprite, its options (blinks while invincible); a bomb's look is its shots
+#   effects front: rings, sparks, flashes (EffectsRenderer, additive)
+#   bullet bodies: 32x32 sheet, then 16x16 sheet
+#   bullet cores   white parts only: overlapping bullets merge
+#               (the focus hitbox is the last bullet: an ORB scaled to the
+#               player's hitbox, merging with them)
+#   hitboxes (debug, show_hitboxes): every bullet's, enemy's and the
+#               player's hitbox as a red circle at its true size, and every
+#               harmful laser's hit area (a red capsule along it)
+# Lasers and bullets merge among themselves, not with each other: a bullet
+# crossing a big beam's white center would vanish into it, so bullets always
+# stay on top of lasers, rims included.
+#   the effects put on the layers by a script, or on all of them (LayerEffects)
+#   darkness (SCR DARK)
+#   boss health bar: a red laser (LaserRenderer.draw_straight), not moved by
+#               the screen effects
+# ---------------------------------------------------------------------------
+
+# --- ENEMY ART ----------------------------------------------------------------
+# An enemy's look is its ELK sprite number. Your own looks: one line each in
+# assets/assets.json (AssetList), an image or a color. The built-in ones are
+# colored circles (ENEMY_LOOKS, white if missing).
+
+# Placeholder colors by sprite number
+const ENEMY_LOOKS := {
+	0: Color("5aa0ff"),   # e.g. a small blue fairy
+	1: Color("ff5a5a"),   # a small red fairy
+	2: Color("ffd84a"),   # a big fairy
+}
+
+const ENEMY_BOB := 2.0            # px a look that "bobs" goes up and down
+const ENEMY_BOB_FRAMES := 120.0   # frames for one bob up and down
+
+# --- ITEM ART -------------------------------------------------------------------
+const ITEMS_SHEET := preload("res://assets/items/items.png")   # regions: Items
+
+# --- PLAYER ART -----------------------------------------------------------------
+# The sheets, frames and regions come from the character's file ("art":
+# Character); these are only the looks shared by every character
+const SHOT_ALPHA := 0.7          # shots are see-through, so bullets stay readable
+const BOMB_SHOT_ALPHA := 0.9     # the bomb's shots (its look), less see-through
+const OPTION_SPIN := 0.1         # radians per frame
+
+# --- STOPPED TIME ---------------------------------------------------------------
+const TIME_STOP_VEIL := Color(0.0, 0.0, 0.05, 0.65)   # over the background only: bullets stay bright
+const TIME_STOP_FADE_IN := 6.0    # frames to darken
+const TIME_STOP_FADE_OUT := 15.0  # frames to come back
+
+# --- DEBUG ----------------------------------------------------------------------
+# Debug overlay (show_hitboxes): this sprite drawn 2r x 2r on each hitbox.
+# The circle fills the image.
+const HITBOX_SPRITE := preload("res://assets/debug/hitbox.png")
+# Lasers: the same look drawn as shapes (a capsule along the laser)
+const HITBOX_FILL := Color(1.0, 0.24, 0.24, 0.3)
+const HITBOX_RIM := Color(1.0, 0.16, 0.16, 1.0)
+
+var enemies: EnemyManager
+var bullets: BulletManager
+var player: PlayerState
+var shot_sheet: Texture2D   # the character's art (Character: "art")
+var sprite_sheets: Array[Texture2D] = []   # each shot sprite's own image (most: shot_sheet)
+var body_sheet: Texture2D
+var shots: PlayerShots   # optional (set by for_game): the player's shots
+var items: Items         # optional (set by for_game)
+var game: GameState      # optional (set by for_game): the frame count, for the collection line
+
+# The item collection line (Items.COLLECT_LINE): shown at the start of a game,
+# then faded out, like the originals' "item get border line"
+const COLLECT_LINE_SHOW := 180      # frames fully shown
+const COLLECT_LINE_FADE := 60       # frames fading out
+const COLLECT_LINE_COLOR := Color(0.75, 0.9, 1.0, 0.7)
+const FOCUS_COLOR := ECLParser.BulletColors.RED   # the focus hitbox's ORB color
+
+var field_xform := Transform2D.IDENTITY   # screen rotation / flip / shake (SCR)
+var background: CanvasItem   # SceneryRenderer (the stage background), or a plain color without one
+var scenery: SceneryRenderer
+var time_veil: Polygon2D     # the darkness of stopped time
+var bullet_renderer: BulletRenderer
+var laser_bodies: LaserRenderer
+var laser_cores: LaserRenderer
+var screen: ScreenEffects
+var player_layer: Node2D   # the player, its options, under the bullets
+var effects: EffectsRenderer   # feedback effects (drawing only): cut-in behind, bursts in front
+var shot_layer: Node2D     # the player's shots, under the enemies
+var top_layer: Node2D      # the boss bar, above the darkness
+var circle_layer: Node2D   # enemies without art, the collection line
+var drawings_under: DrawingRenderer   # what the scripts draw (on_draw), under the bullets
+var drawings_over: DrawingRenderer    # and over them
+var layer_effects: LayerEffects       # Screen.blur...
+var enemy_layer: Node2D    # enemies with real art (assets.json), over the circles
+var item_layer: Node2D     # items, over the enemies, under the bullets (pixel-art AA)
+var hitbox_layer: Node2D   # debug: every hitbox, above the player
+var show_hitboxes := false:   # debug overlay (spell test: F11)
+	set(value):
+		show_hitboxes = value
+		if hitbox_layer != null:
+			hitbox_layer.visible = value
+var field_layers: Array[CanvasItem] = []   # every layer moved by the screen effects
+
+# The frames the player has lived through: its animations stand still while time
+# is stopped for it
+var player_frame := 0
+var last_frame := 0   # game.frame at the last refresh
+
+# Optional debug drawing: a rectangle (in pixels) drawn under the player, e.g. a shot area
+var debug_rect := Rect2()
+var area_layer: AreaRenderer   # zones and warnings
+var terrain_layer: TerrainRenderer   # the map and the walls
+
+# Makes the field's layers
+func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerState, p_scenery: SceneryState = null) -> void:
+	enemies = p_enemies
+	bullets = p_bullets
+	player = p_player
+	shot_sheet = sheet(player.character.shot_sheet)
+	for path in player.character.sprite_sheets:
+		sprite_sheets.append(shot_sheet if path == "" else sheet(path))
+	body_sheet = sheet(player.character.body_sheet)
+
+	# The background is a bit bigger than the field, so shaking never shows its edges
+	if p_scenery != null:
+		scenery = SceneryRenderer.new(p_scenery)
+		background = scenery
+	else:
+		background = field_cover(Color("370124"))
+	time_veil = field_cover(TIME_STOP_VEIL)
+	time_veil.modulate.a = 0.0
+	bullet_renderer = BulletRenderer.new(bullets)
+	area_layer = AreaRenderer.new(enemies.areas, player)
+	terrain_layer = TerrainRenderer.new(enemies)
+	laser_bodies = LaserRenderer.new(enemies.lasers, false)
+	laser_cores = LaserRenderer.new(enemies.lasers, true, laser_bodies)   # reuses the bodies' quads
+	player_layer = Node2D.new()
+	player_layer.draw.connect(draw_player)
+	effects = EffectsRenderer.new(enemies, player)
+	shot_layer = Node2D.new()
+	shot_layer.draw.connect(draw_shots)
+	circle_layer = Node2D.new()
+	circle_layer.draw.connect(draw_circles)
+	drawings_under = DrawingRenderer.new(enemies, false)
+	drawings_over = DrawingRenderer.new(enemies, true)
+	enemy_layer = Node2D.new()
+	enemy_layer.draw.connect(draw_enemy_sprites)
+	enemy_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	item_layer = Node2D.new()
+	item_layer.draw.connect(draw_items)
+	hitbox_layer = Node2D.new()
+	hitbox_layer.draw.connect(draw_hitboxes)
+	hitbox_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	hitbox_layer.visible = false
+	screen = ScreenEffects.new()
+	top_layer = Node2D.new()
+	top_layer.draw.connect(draw_boss_bar)
+	# The boss bar is drawn as a laser: same filtering and shader as laser bodies
+	top_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	RenderSettings.shared.changed.connect(apply_settings)
+	apply_settings()
+
+	# The layers, bottom to top
+	layer_effects = LayerEffects.new(self, [[background], [laser_bodies, laser_cores], [shot_layer], [circle_layer, enemy_layer, item_layer],
+			[player_layer], bullet_renderer.body_nodes + bullet_renderer.core_nodes])   # ECLParser.Layers
+	var layers: Array[CanvasItem] = [
+		background,
+		time_veil,
+		terrain_layer,
+		area_layer,
+		effects.back,
+		laser_bodies,
+		laser_cores,
+		shot_layer,
+		circle_layer,
+		enemy_layer,
+		item_layer,
+		drawings_under,
+		player_layer,
+		effects.front,
+		bullet_renderer.body_nodes[0],
+		bullet_renderer.body_nodes[1],
+		bullet_renderer.core_nodes[0],
+		bullet_renderer.core_nodes[1],
+		drawings_over,
+		layer_effects.copy,
+		layer_effects.cover,
+		hitbox_layer,
+		screen,
+		top_layer,
+	]
+	for layer in layers:
+		add_child(layer)
+	field_layers = [background, time_veil, terrain_layer, area_layer, laser_bodies, laser_cores, shot_layer, circle_layer, enemy_layer, item_layer, drawings_under, drawings_over, player_layer, hitbox_layer, effects.back, effects.front]
+	field_layers.append_array(bullet_renderer.body_nodes)
+	field_layers.append_array(bullet_renderer.core_nodes)
+
+# A plain color over the whole field, and a bit more (see the background)
+static func field_cover(color: Color) -> Polygon2D:
+	var field_size := Vector2(GameBoard.FIELD_WIDTH, GameBoard.FIELD_HEIGHT) / float(GameBoard.UNIT)
+	var cover := Polygon2D.new()
+	cover.color = color
+	cover.polygon = PackedVector2Array([Vector2(-16, -16), Vector2(field_size.x + 16, -16), field_size + Vector2(16, 16), Vector2(-16, field_size.y + 16)])
+	return cover
+
+# A character's sheet, or a placeholder (with an error) if it can't be loaded
+static func sheet(path: String) -> Texture2D:
+	var texture: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	if texture == null:
+		push_error("FieldRenderer: cannot load the character's sheet %s" % path)
+		var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		image.fill(Color.MAGENTA)
+		texture = ImageTexture.create_from_image(image)
+	return texture
+
+# A renderer for a whole game
+static func for_game(game: GameState, with_scenery: bool = true) -> FieldRenderer:
+	var field := FieldRenderer.new(game.enemies, game.bullets, game.player, game.scenery if with_scenery else null)
+	field.shots = game.shots
+	field.effects.shots = game.shots
+	field.effects.rules = game.rules
+	field.items = game.items
+	field.game = game
+	return field
+
+# Applies the render settings
+func apply_settings() -> void:
+	top_layer.material = LaserRenderer.body_material()
+	var aa := RenderSettings.shared.antialias
+	for layer in [shot_layer, item_layer, player_layer]:
+		layer.material = SpriteShaders.material(SpriteShaders.SPRITE) if aa else null
+		layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if aa else CanvasItem.TEXTURE_FILTER_NEAREST
+
+# Draws one frame
+func refresh() -> void:
+	field_xform = ScreenEffects.field_transform(enemies)
+	for layer in field_layers:
+		layer.transform = field_xform
+	screen.update_darkness(enemies, field_xform * to_pixels(player.x_pos, player.y_pos))
+	var stopped := enemies.is_time_stopped()
+	time_veil.modulate.a = move_toward(time_veil.modulate.a, float(stopped), 1.0 / (TIME_STOP_FADE_IN if stopped else TIME_STOP_FADE_OUT))
+	if game != null:
+		if not enemies.is_player_stopped():
+			player_frame += maxi(game.frame - last_frame, 0)
+		last_frame = game.frame
+	if scenery != null:
+		scenery.refresh()
+	update_focus_marker()
+	bullet_renderer.draw()
+	circle_layer.queue_redraw()
+	drawings_under.queue_redraw()
+	drawings_over.queue_redraw()
+	layer_effects.update(enemies, game.frame if game != null else Engine.get_physics_frames())
+	area_layer.queue_redraw()
+	terrain_layer.queue_redraw()
+	laser_bodies.build()
+	laser_bodies.queue_redraw()
+	laser_cores.queue_redraw()
+	player_layer.queue_redraw()
+	effects.update()
+	enemy_layer.queue_redraw()
+	item_layer.queue_redraw()
+	if show_hitboxes:
+		hitbox_layer.queue_redraw()
+	shot_layer.queue_redraw()
+	top_layer.queue_redraw()
+
+# Units to pixels
+func to_pixels(x: int, y: int) -> Vector2:
+	return Vector2(x, y) / float(GameBoard.UNIT)
+
+# ---------------------------------------------------------------------------
+
+# Draws enemies without art
+func draw_circles() -> void:
+	if debug_rect.size != Vector2.ZERO:
+		circle_layer.draw_rect(debug_rect, Color(1, 1, 1, 0.08))
+	for i in GameBoard.MAX_ENEMIES:
+		if enemies.is_used[i] and enemies.sprite[i] >= 0 and enemy_image(enemies.sprite[i]) == null:
+			draw_enemy(i)
+	if game != null and game.frame < COLLECT_LINE_SHOW + COLLECT_LINE_FADE:
+		draw_collect_line()
+
+# Draws the item collection line
+func draw_collect_line() -> void:
+	var color := COLLECT_LINE_COLOR
+	if game.frame > COLLECT_LINE_SHOW:
+		color.a *= 1.0 - float(game.frame - COLLECT_LINE_SHOW) / COLLECT_LINE_FADE
+	var y := player.rule[ECLParser.Rules.COLLECT_LINE] / float(GameBoard.UNIT)
+	var width := GameBoard.FIELD_WIDTH / float(GameBoard.UNIT)
+	var x := 0.0
+	while x < width:
+		circle_layer.draw_line(Vector2(x, y), Vector2(minf(x + 8.0, width), y), color, 1.0, true)
+		x += 14.0
+	var font := UiFont.font()
+	circle_layer.draw_string_outline(font, Vector2(0, y - 6), "ITEM GET BORDER LINE", HORIZONTAL_ALIGNMENT_CENTER, width, UiFont.SMALL, 4, Color(0, 0, 0, color.a))
+	circle_layer.draw_string(font, Vector2(0, y - 6), "ITEM GET BORDER LINE", HORIZONTAL_ALIGNMENT_CENTER, width, UiFont.SMALL, color)
+
+# Draws the player's shots
+func draw_shots() -> void:
+	if shots == null:
+		return
+	var tint := Color(1, 1, 1, SHOT_ALPHA)
+	var bomb_tint := Color(1, 1, 1, BOMB_SHOT_ALPHA)
+	var i := -1
+	while true:
+		i = shots.is_used.find(1, i + 1)
+		if i == -1:
+			break
+		var pos := to_pixels(shots.x_pos[i], shots.y_pos[i])
+		var shot_sprites := player.character.sprites
+		if shots.sprite[i] >= shot_sprites.size():
+			continue
+		var region: Rect2 = shot_sprites[shots.sprite[i]]
+		var spin := player.character.sprite_spin[shots.sprite[i]]
+		var turn := deg_to_rad(spin * shots.age[i]) if spin != 0.0 else shots.angle[i] * TAU / GameBoard.ANGLE_UNIT + PI / 2
+		shot_layer.draw_set_transform(pos, turn)
+		var drawn := region.size * (shots.size[i] / 256.0)   # SSZ
+		shot_layer.draw_texture_rect_region(sprite_sheets[shots.sprite[i]], Rect2(-drawn / 2, drawn), region, bomb_tint if shots.from_bomb[i] else tint)
+	shot_layer.draw_set_transform(Vector2.ZERO)
+
+# Draws the items
+func draw_items() -> void:
+	if items == null:
+		return
+	var i := -1
+	while true:
+		i = items.is_used.find(1, i + 1)
+		if i == -1:
+			break
+		var region: Rect2 = Items.SHEET_REGIONS[items.kind[i]]
+		var pos := to_pixels(items.x_pos[i], items.y_pos[i]) - region.size / 2
+		if pos.y < -region.size.y:
+			# Above the field: a small marker at the top edge shows where it is
+			item_layer.draw_rect(Rect2(pos.x + 4, 0, 8, 3), Color(1, 1, 1, 0.6))
+			continue
+		item_layer.draw_texture_rect_region(ITEMS_SHEET, Rect2(pos, region.size), region)
+
+# The image of an enemy's look, null if it's a circle
+static var enemy_images := {}
+static func enemy_image(look: int) -> Texture2D:
+	var path: String = AssetList.entry_of("looks", look).get("image", "")
+	if path == "":
+		return null
+	if not enemy_images.has(path):
+		enemy_images[path] = load(path)
+	return enemy_images[path]
+
+# The color of an enemy's look drawn as a circle
+static func enemy_color(look: int) -> Color:
+	var color: String = AssetList.entry_of("looks", look).get("color", "")
+	return Color(color) if color != "" else ENEMY_LOOKS.get(look, Color.WHITE)
+
+# Draws an enemy as a circle
+func draw_enemy(i: int) -> void:
+	var e := enemies
+	var pos := to_pixels(e.x_pos[i], e.y_pos[i])
+	var r := maxf(e.radius[i] / float(GameBoard.UNIT), 6.0)
+	var color := enemy_color(e.sprite[i])
+	if e.dying[i]:
+		color.a = 0.35   # shot down, running its death code
+	circle_layer.draw_circle(pos, r, color, true, -1.0, true)
+	circle_layer.draw_arc(pos, r, 0.0, TAU, 48, Color(1, 1, 1, color.a), 1.5, true)
+
+# Draws enemies with art
+func draw_enemy_sprites() -> void:
+	var e := enemies
+	var frame := game.frame if game != null else 0
+	for i in GameBoard.MAX_ENEMIES:
+		var tex := enemy_image(e.sprite[i]) if e.is_used[i] else null
+		if tex == null:
+			continue
+		var look := AssetList.entry_of("looks", e.sprite[i])
+		var size: Vector2 = tex.get_size() * look.scale
+		var bob := 0.0 if not look.bobs else sin((frame + i * 17) * TAU / ENEMY_BOB_FRAMES) * ENEMY_BOB
+		var pos := to_pixels(e.x_pos[i], e.y_pos[i]) - size / 2 + Vector2(0, bob)
+		enemy_layer.draw_texture_rect(tex, Rect2(pos, size), false, Color(1, 1, 1, 0.35 if e.dying[i] else 1.0))
+
+# On player_layer (under the bullets: they always show over her; the layer
+# itself carries field_xform)
+@warning_ignore("integer_division")
+# Draws the player and options
+func draw_player() -> void:
+	var p := player
+	if not p.is_playing() or p.state == PlayerState.State.DEAD:
+		return
+	var player_pos := to_pixels(p.x_pos, p.y_pos)
+	var alpha := 1.0
+	if p.invincible > 0 and p.bomb_timer == 0 and (p.invincible / 4) % 2 == 0:
+		alpha = 0.35   # blinking: invincible after respawning
+	if p.state == PlayerState.State.HIT:
+		alpha = 0.6
+	var c := p.character
+	var anim := (player_frame / c.body_frame_time) % c.body_frames
+	var body := Rect2(Vector2(anim * c.body_frame.x, 0), c.body_frame)
+	player_layer.draw_texture_rect_region(body_sheet, Rect2(player_pos - c.body_frame / 2, c.body_frame), body, Color(1, 1, 1, alpha))
+	# The options, spinning
+	var spin := player_frame * OPTION_SPIN
+	for k in p.option_count():
+		var at := p.option_position(k)
+		player_layer.draw_set_transform(to_pixels(at.x, at.y), spin)
+		player_layer.draw_texture_rect_region(shot_sheet, Rect2(-c.option_region.size / 2, c.option_region.size), c.option_region, Color(1, 1, 1, alpha))
+	player_layer.draw_set_transform(Vector2.ZERO)
+
+# The focus hitbox: an ORB bullet sprite scaled so its hitbox is the
+# player's, drawn by the bullet renderer as its last bullet (merged cores)
+func update_focus_marker() -> void:
+	var p := player
+	var on := p != null and p.is_playing() and p.state != PlayerState.State.DEAD and p.is_focus
+	if not on:
+		bullet_renderer.set_marker(false)
+		return
+	var orb := ECLParser.BulletTypes.ORB
+	var size := p.hitbox_radius / float(BulletCatalog.HITBOX[orb])   # (both in units)
+	bullet_renderer.set_marker(true, to_pixels(p.x_pos, p.y_pos), orb, FOCUS_COLOR, size)
+
+# Debug overlay: what can actually hit. Bullets still spawning (BSP) can't
+# hit, so they get no circle; the hitbox scales with the bullet (BSZ).
+@warning_ignore("integer_division")
+# (DEBUG) Draws every hitbox
+func draw_hitboxes() -> void:
+	var b := bullets
+	var used := b.is_used
+	var i := -1
+	while true:
+		i = used.find(1, i + 1)
+		if i == -1:
+			break
+		if b.age[i] < b.spawn_frames[i]:
+			continue
+		draw_hitbox(b.x_pos[i], b.y_pos[i], b.radius[i] * b.scale[i] / BulletState.NORMAL_SCALE)
+	var l := enemies.lasers
+	for k in LaserState.MAX_LASERS:
+		if l.is_used[k] and l.is_harmful(k):
+			draw_laser_hitbox(k)
+	var e := enemies
+	for k in GameBoard.MAX_ENEMIES:
+		if e.is_hittable(k):
+			draw_hitbox(e.x_pos[k], e.y_pos[k], e.radius[k])
+	var p := player
+	if p.is_playing() and p.state != PlayerState.State.DEAD:
+		draw_hitbox(p.x_pos, p.y_pos, p.hitbox_radius)
+
+# Laser k's hit area: everything within half its current width of its line
+# (LaserManager.hits: the player is hit when its own hitbox reaches into it)
+@warning_ignore("integer_division")
+# (DEBUG) Draws a laser's hitbox
+func draw_laser_hitbox(k: int) -> void:
+	var l := enemies.lasers
+	var hw := l.current_width(k) / 2 / float(GameBoard.UNIT)
+	if hw <= 0.0:
+		return
+	var pts := PackedVector2Array()
+	if l.kind[k] == LaserState.Kind.CURVE:
+		for p in l.point_count[k]:
+			var at := l.point(k, p)
+			pts.append(to_pixels(at.x, at.y))
+	else:
+		var tail := l.end_point(k)
+		pts.append(to_pixels(l.x_pos[k], l.y_pos[k]))
+		pts.append(to_pixels(tail.x, tail.y))
+	if pts.size() < 2:
+		return
+	# Fill: a band plus round joints and caps
+	for p in pts.size() - 1:
+		hitbox_layer.draw_line(pts[p], pts[p + 1], HITBOX_FILL, hw * 2.0, true)
+	for p in pts.size():
+		hitbox_layer.draw_circle(pts[p], hw, HITBOX_FILL, true, -1.0, true)
+	# Rim: both edges (offset along each point's normal) and the two end caps
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for p in pts.size():
+		var dir := (pts[mini(p + 1, pts.size() - 1)] - pts[maxi(p - 1, 0)]).normalized()
+		var n := Vector2(-dir.y, dir.x) * hw
+		left.append(pts[p] + n)
+		right.append(pts[p] - n)
+	hitbox_layer.draw_polyline(left, HITBOX_RIM, 1.0, true)
+	hitbox_layer.draw_polyline(right, HITBOX_RIM, 1.0, true)
+	var first := (pts[1] - pts[0]).angle()
+	var last := (pts[pts.size() - 1] - pts[pts.size() - 2]).angle()
+	hitbox_layer.draw_arc(pts[0], hw, first + PI / 2, first + PI * 1.5, 16, HITBOX_RIM, 1.0, true)
+	hitbox_layer.draw_arc(pts[pts.size() - 1], hw, last - PI / 2, last + PI / 2, 16, HITBOX_RIM, 1.0, true)
+
+# (DEBUG) Draws one hitbox
+func draw_hitbox(x: int, y: int, r: int) -> void:
+	var rp := r / float(GameBoard.UNIT)
+	hitbox_layer.draw_texture_rect(HITBOX_SPRITE, Rect2(to_pixels(x, y) - Vector2(rp, rp), Vector2(rp, rp) * 2.0), false)
+
+# On top_layer: not affected by the screen effects
+# The bar is a red laser along the top of the field, shrinking from the right
+# as the boss loses HP.
+const BOSS_BAR_Y := 8.0
+const BOSS_BAR_WIDTH := 6.0         # px, the laser's thickness
+const BOSS_BAR_MARGIN := 8.0        # px from the field's sides (caps included)
+# Bar section colors by the attack's order in the bar: non-spell, 1st card, 2nd card
+const BAR_COLORS := [ECLParser.BulletColors.PINK, ECLParser.BulletColors.RED, ECLParser.BulletColors.PURPLE]
+
+# Draws the boss bar
+func draw_boss_bar() -> void:
+	var e := enemies
+	if e.is_survival():
+		return   # nothing to shoot down: the timer is what counts
+	for i in GameBoard.MAX_ENEMIES:
+		if e.is_used[i] and e.is_boss[i] and e.mortal[i] and e.hp_max[i] > 0:
+			var part := clampf(e.hp[i] / float(e.hp_max[i]), 0.0, 1.0)
+			# The caps stick out half the width past each end
+			var left := BOSS_BAR_MARGIN + BOSS_BAR_WIDTH / 2.0
+			var right := GameBoard.FIELD_WIDTH / float(GameBoard.UNIT) - left
+			var a := Vector2(left, BOSS_BAR_Y)
+			var end := left + (right - left) * part
+			# Sections, one per attack on this bar (each ETH starts the next):
+			# by their order in the bar, the non-spell pink, the first card red,
+			# a second card purple (BAR_COLORS). The current attack is the part
+			# right of the first threshold; the ones to come are left of it.
+			var current := e.bar_cards[i] if e.spell_active else 0
+			var base := i * EnemyState.MAX_THRESHOLDS
+			var starts := []   # the HP where each attack to come starts (an on_hp isn't a new part)
+			for k in EnemyState.MAX_THRESHOLDS:
+				if e.threshold_label[base + k] >= 0 and e.threshold_quiet[base + k] == 0:
+					starts.append(e.threshold_hp[base + k])
+			var count := starts.size()
+			var from := end
+			for k in count + 1:
+				# k = 0: the current attack; k > 0: the k-th one to come
+				var to := left
+				if k < count:
+					to = minf(left + (right - left) * clampf(starts[k] / float(e.hp_max[i]), 0.0, 1.0), from)
+				if from - to >= 0.5:
+					var color: int = BAR_COLORS[mini(current + k, BAR_COLORS.size() - 1)]
+					LaserRenderer.draw_straight(top_layer, color, Vector2(to, BOSS_BAR_Y), Vector2(from, BOSS_BAR_Y), BOSS_BAR_WIDTH, Color.WHITE)
+				from = to
+			return

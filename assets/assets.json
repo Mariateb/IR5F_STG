@@ -1,0 +1,14 @@
+{
+	"_help": "Your own sounds, music, enemy looks, portraits and background art: see 'Your own art, sounds and music' in ecl/stg_reference.html",
+	"sounds": {},
+	"music": {},
+	"looks": {},
+	"portraits": {
+		"PLACEHOLDER_RED": { "color": "#c8505a" },
+		"PLACEHOLDER_BLUE": { "color": "#5a78c8" }
+	},
+	"surfaces": {},
+	"images": {},
+	"props": {},
+	"backdrops": {}
+}
