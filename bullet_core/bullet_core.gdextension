@@ -1,0 +1,7 @@
+[configuration]
+entry_symbol = "bullet_core_init"
+compatibility_minimum = "4.5"
+reloadable = false
+
+[libraries]
+windows.x86_64 = "res://bullet_core/bin/bullet_core.windows.x86_64.dll"
