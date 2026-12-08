@@ -1,0 +1,12 @@
+#!/usr/bin/env python
+# Rebuilding BulletCore yourself (only needed if you change the C++):
+#   1. git clone -b 4.5 https://github.com/godotengine/godot-cpp  (in the project folder, next to bullet_core/)
+#   2. pip install scons, and have a C++ compiler (Visual Studio Build Tools on Windows)
+#   3. in this folder: scons target=template_release
+# The .dll lands in bin/. Close Godot first: it locks a loaded .dll.
+env = SConscript("../godot-cpp/SConstruct")
+env.Append(CPPPATH=["src/"])
+sources = Glob("src/*.cpp")
+library = env.SharedLibrary("bin/bullet_core.{}.{}{}".format(env["platform"], env["arch"], env["SHLIBSUFFIX"]) if env["platform"] == "windows"
+		else "bin/libbullet_core.{}.{}{}".format(env["platform"], env["arch"], env["SHLIBSUFFIX"]), source=sources)
+Default(library)
