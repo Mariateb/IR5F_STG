@@ -1,0 +1,382 @@
+extends Node2D
+class_name GameScreen
+
+# ---------------------------------------------------------------------------
+# The whole game screen for one player: the frame art, the field (FieldView)
+# at its place, and the information panel (hi score, score, lives, bombs,
+# power, graze). Over the field: the phase timer, the spell card's name and
+# its bonus, the capture bonus and GAME OVER. In the bottom-right corner of
+# the screen (the margin under the panel): the FPS, always. Under the field,
+# at the boss's X: the boss marker.
+# Only reads the game state.
+#
+#   var screen := GameScreen.new(game, FieldRenderer.for_game(game))
+#   add_child(screen)
+#   ...after stepping the game, every physics frame:
+#   screen.refresh()
+#
+# screen.field_overlay: a node placed on the field's top-left corner, for
+# text drawn over the field (the scenes' debug labels).
+# Layout and screen size: ScreenLayout. Frame art: assets/ui/.
+# ---------------------------------------------------------------------------
+
+# Panel rows (top of each row, px from the panel's top): three pairs,
+# centered in the 200 px above the info box
+const ROWS := [20, 44, 80, 104, 140, 164]
+const ROW_NAMES := ["HiScore", "Score", "Lives", "Bombs", "Power", "Graze"]
+const ROW_HEIGHT := 16.0   # px from a row's top to under its text
+const BASELINE := 13.0     # px from a row's top to its text's baseline
+const ICON_DY := 0.0       # px from a row's top to its icons' top
+const SCORE_DIGITS := 9    # scores show every digit: 000,000,000
+# The panel's text is drawn at the font's own 11 px, scaled by 4/3: 22 px in
+# the default 1.5x window, twice the font's pixel grid (bigger and crisp)
+const PANEL_TEXT_SCALE := 4.0 / 3.0
+# The test scenes' debug text in the info box: 11 px scaled by 2/3, the
+# font's own 11 px in the default 1.5x window (small, crisp, fits more)
+const DEBUG_TEXT_SCALE := 2.0 / 3.0
+# A dark backing under the rows, so the text reads over any screen art
+const PANEL_SHADE := Color(0, 0, 0, 0.5)
+const SHADE_PAD := 8.0     # px of backing around the rows
+const TEXT := Color("f4e8ff")
+const DIM := Color(1, 1, 1, 0.25)
+const FONT_SIZE := UiFont.SMALL
+const PANEL_INSET := 6.0   # px between the panel's sides and its text / icons
+
+# The HUD sheet (assets/ui/hud.png): 16x16 icons, and the boss marker
+const HUD_SHEET := preload("res://assets/ui/hud.png")
+const LIFE_EMPTY := Rect2(0, 0, 16, 16)
+const LIFE_HALF := Rect2(16, 0, 16, 16)    # the slot after the full hearts, with a life piece
+const LIFE_FULL := Rect2(32, 0, 16, 16)
+const BOMB_EMPTY := Rect2(0, 16, 16, 16)
+const BOMB_FULL := Rect2(16, 16, 16, 16)
+const BOSS_CARD := Rect2(32, 16, 16, 16)   # the boss's bars left, after its name
+const ICON_STEP := 15.0                    # px between two icons
+const BOSS_MARKER := Rect2(64, 0, 16, 16)  # under the field, at the boss's X
+const BOSS_MARKER_TINT := Color(1, 1, 1, 0.55)   # see-through
+const BOSS_MARKER_FEATHER := 0.4   # share of its width over which each side fades out
+# Like a laser body (the same smoothed shading), but instead of a crisp
+# outline its sides fade softly into the background
+const BOSS_MARKER_SHADER := """
+shader_type canvas_item;
+""" + SpriteShaders.LASER_WRAP + """
+uniform vec2 u_range;     // the marker's left and right U on the sheet
+uniform float feather;
+varying vec4 tint;
+void vertex() {
+	tint = COLOR;
+}
+void fragment() {""" + SpriteShaders.LASER_SMOOTH_SAMPLE + """
+	float t = clamp((UV.x - u_range.x) / (u_range.y - u_range.x), 0.0, 1.0);
+	float sides = smoothstep(0.0, feather, t) * smoothstep(0.0, feather, 1.0 - t);
+	COLOR = vec4(rgb, a * sides) * tint;
+}
+"""
+
+# Over the field, top right under the boss bar: the phase timer (spell cards
+# and non-spells), then the card's name, which slides up from the bottom when
+# it's declared, and its bonus under it
+const TIMER_Y := 38.0
+const TIMER_SIZE := UiFont.LARGE
+const TIMER_SMALL := UiFont.SMALL
+# Timeout cards: bigger, at the top center, instead of the boss bar
+const CENTER_TIMER_Y := 40.0
+const CENTER_TIMER_SIZE := UiFont.HUGE
+const CENTER_TIMER_SMALL := UiFont.LARGE
+const LAST_WORD_COLOR := Color("ff9ad0")
+const DISSOLVE_COLOR := Color("c8a8ff")
+const TIMER_HURRY := 10 * 60        # frames left when the timer turns red
+const TIMER_COLOR := Color("f4e8ff")
+const TIMER_HURRY_COLOR := Color("ff6060")
+const NAME_Y := 62.0                # where the name settles (baseline)
+const NAME_FROM_Y := 400.0          # where it appears
+const NAME_SLIDE := 50              # frames to slide up
+const NAME_SIZE := UiFont.SMALL
+const NAME_COLOR := Color("fff2c0")
+const BONUS_SIZE := UiFont.SMALL
+const GOAL_DONE_COLOR := Color("a8ffb0")
+const RIBBON := Color(0, 0, 0, 0.45)
+const RIGHT_MARGIN := 10.0
+
+# Over the field, top left under the boss bar: the boss's name (ENA) and a
+# star per HP bar left after this one (ECR)
+const BOSS_NAME_POS := Vector2(10, 30)    # baseline
+const BOSS_NAME_SIZE := UiFont.SMALL
+const BOSS_NAME_COLOR := Color("f4e8ff")
+const BAR_ICON_STEP := 16.0               # the bars left: BOSS_CARD icons
+
+# The FPS: bottom-right corner of the screen, in the margin under the panel
+const FPS_SIZE := UiFont.SMALL
+const FPS_MARGIN := 4.0
+
+var game: GameState
+var field: FieldRenderer
+var view: FieldView
+var frame_art: Sprite2D
+var panel: Node2D
+var dialogue: DialogueRenderer   # speech bubbles and portraits, under the overlay
+var field_overlay: Node2D
+var fps_label: Node2D
+var icons: Node2D   # the panel's lives and bombs (sprites: pixel-art AA; the text stays on `panel`)
+var boss_icons: Node2D   # over the field: the boss's bars left (pixel-art AA)
+var boss_marker: Node2D
+var boss_marker_x := -1.0   # px on the field, -1 = no boss (what was last drawn)
+var name_age := NAME_SLIDE   # frames since the card was declared (its name slides up)
+var name_serial := 0
+var fps_shown := -1.0
+var hi_score := 0   # best score seen (not game state: the scene can set it)
+var shown := []     # what the panel and overlay last drew: redrawn only when it changes
+
+# Makes the game screen
+func _init(p_game: GameState, p_field: FieldRenderer) -> void:
+	game = p_game
+	field = p_field
+	frame_art = Sprite2D.new()
+	frame_art.centered = false
+	frame_art.texture = load(ScreenLayout.FRAME)
+	frame_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # painted art: smooth when scaled
+	add_child(frame_art)
+	view = FieldView.new(field)
+	view.position = ScreenLayout.field_rect().position
+	add_child(view)
+	dialogue = DialogueRenderer.new(game)
+	dialogue.position = view.position
+	add_child(dialogue)
+	field_overlay = Node2D.new()
+	field_overlay.position = view.position
+	field_overlay.draw.connect(draw_field_overlay)
+	add_child(field_overlay)
+	boss_icons = Node2D.new()
+	boss_icons.position = view.position
+	boss_icons.draw.connect(draw_boss_bars)
+	smooth_sprites(boss_icons)
+	add_child(boss_icons)
+	panel = Node2D.new()
+	panel.position = ScreenLayout.panel_rect().position
+	panel.scale = Vector2.ONE * PANEL_TEXT_SCALE
+	panel.draw.connect(draw_panel)
+	add_child(panel)
+	# The game is drawn at the window's resolution (1.5x by default): sprites
+	# get the pixel-art antialiasing shader, sharp but without uneven pixels
+	icons = Node2D.new()
+	icons.position = panel.position
+	icons.draw.connect(draw_icon_rows)
+	smooth_sprites(icons)
+	add_child(icons)
+	boss_marker = Node2D.new()
+	boss_marker.position = Vector2(view.position.x, view.position.y + ScreenLayout.FIELD_SIZE.y)
+	boss_marker.draw.connect(draw_boss_marker)
+	# Laser-like shading, sides fading into the background (BOSS_MARKER_SHADER)
+	var marker_material := ShaderMaterial.new()
+	marker_material.shader = SpriteShaders.material(BOSS_MARKER_SHADER).shader
+	var sheet_w := float(HUD_SHEET.get_width())
+	marker_material.set_shader_parameter("u_range", Vector2(BOSS_MARKER.position.x / sheet_w, BOSS_MARKER.end.x / sheet_w))
+	marker_material.set_shader_parameter("feather", BOSS_MARKER_FEATHER)
+	boss_marker.material = marker_material
+	boss_marker.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	add_child(boss_marker)
+	fps_label = Node2D.new()
+	fps_label.draw.connect(draw_fps)
+	add_child(fps_label)
+
+# Draws one frame (only what changed)
+func refresh() -> void:
+	field.refresh()
+	dialogue.refresh()
+	var p := game.player
+	hi_score = maxi(hi_score, p.score)
+	# Text drawing isn't free: redraw only when a number on screen changed
+	var e := game.enemies
+	name_age = mini(name_age + 1, NAME_SLIDE)
+	if e.spell_serial != name_serial:
+		name_serial = e.spell_serial
+		name_age = 0
+	var now := [name_age, hi_score, p.score, p.lives, p.life_pieces, p.bombs, p.power, p.graze, p.bonus_timer > 0, p.last_bonus, p.is_playing(),
+			e.spell_active, e.spell_name, e.spell_type, e.spell_timer, p.spell_failed or e.is_bonus_lost, e.spell_goal, e.goal_reached, p.dissolve_timer > 0, e.boss_name, e.boss_bars, boss_x() >= 0]
+	if now != shown:
+		shown = now
+		panel.queue_redraw()
+		icons.queue_redraw()
+		field_overlay.queue_redraw()
+		boss_icons.queue_redraw()
+	var marker_x := boss_x()
+	if marker_x != boss_marker_x:
+		boss_marker_x = marker_x
+		boss_marker.queue_redraw()
+	var fps := Engine.get_frames_per_second()   # updated once a second
+	if fps != fps_shown:
+		fps_shown = fps
+		fps_label.queue_redraw()
+
+# Boss X in pixels
+func boss_x() -> float:
+	var e := game.enemies
+	for i in GameBoard.MAX_ENEMIES:
+		if e.is_used[i] and e.is_boss[i]:
+			return clampf(e.x_pos[i] / float(GameBoard.UNIT), 0.0, ScreenLayout.FIELD_SIZE.x)
+	return -1.0
+
+# Draws the boss marker
+func draw_boss_marker() -> void:
+	if boss_marker_x < 0:
+		return
+	var x := boss_marker_x - BOSS_MARKER.size.x / 2.0   # sub-pixel: the shader smooths it
+	boss_marker.draw_texture_rect_region(HUD_SHEET, Rect2(Vector2(x, 0), BOSS_MARKER.size), BOSS_MARKER, BOSS_MARKER_TINT)
+
+# Draws the FPS
+func draw_fps() -> void:
+	var font := UiFont.font()
+	var text := "%.2ffps" % fps_shown
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FPS_SIZE).x
+	var pos := Vector2(ScreenLayout.SCREEN_SIZE.x - FPS_MARGIN - w, ScreenLayout.SCREEN_SIZE.y - FPS_MARGIN)
+	fps_label.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FPS_SIZE, 4, Color.BLACK)
+	fps_label.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FPS_SIZE, TEXT)
+
+# ---------------------------------------------------------------------------
+
+# Number with commas
+static func with_commas(n: int) -> String:
+	var digits := str(absi(n))
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.right(3) + out
+		digits = digits.left(digits.length() - 3)
+	return ("-" if n < 0 else "") + digits + out
+
+# Score with every digit, in groups of three: 000,012,340
+static func score_text(n: int) -> String:
+	var digits := str(absi(n)).lpad(SCORE_DIGITS, "0")
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.right(3) + out
+		digits = digits.left(digits.length() - 3)
+	return ("-" if n < 0 else "") + digits + out
+
+# Draws the score panel (in its own scaled coordinates: panel px / PANEL_TEXT_SCALE)
+func draw_panel() -> void:
+	var p := game.player
+	var font := UiFont.font()
+	var s := PANEL_TEXT_SCALE
+	var width := ScreenLayout.panel_rect().size.x
+	var top: float = ROWS[0] - SHADE_PAD
+	var bottom: float = ROWS[ROWS.size() - 1] + ROW_HEIGHT + SHADE_PAD
+	panel.draw_rect(Rect2(0, top / s, width / s, (bottom - top) / s), PANEL_SHADE)
+	var left := PANEL_INSET / s
+	var right := (width - PANEL_INSET) / s
+	for r in ROWS.size():
+		var y: float = (ROWS[r] + BASELINE) / s
+		panel.draw_string_outline(font, Vector2(left, y), ROW_NAMES[r], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color.BLACK)
+		panel.draw_string(font, Vector2(left, y), ROW_NAMES[r], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, TEXT)
+		var value := ""
+		match r:
+			0: value = score_text(hi_score)
+			1: value = score_text(p.score)
+			4: value = "%.2f/%.2f" % [p.power / 100.0, PlayerState.MAX_POWER / 100.0]
+			5: value = str(p.graze)
+		if value != "":
+			var x := right - font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+			panel.draw_string_outline(font, Vector2(x, y), value, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color.BLACK)
+			panel.draw_string(font, Vector2(x, y), value, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, TEXT)
+
+# Smooth sprite material
+static func smooth_sprites(node: CanvasItem) -> void:
+	node.material = SpriteShaders.material(SpriteShaders.SPRITE)
+	node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+# Draws the lives and bombs
+func draw_icon_rows() -> void:
+	var p := game.player
+	var right := ScreenLayout.panel_rect().size.x - PANEL_INSET
+	draw_icons(right, ROWS[2] + ICON_DY, p.lives, PlayerState.MAX_LIVES, LIFE_FULL, LIFE_EMPTY, LIFE_HALF if p.life_pieces > 0 else LIFE_EMPTY)
+	draw_icons(right, ROWS[3] + ICON_DY, p.bombs, PlayerState.MAX_BOMBS, BOMB_FULL, BOMB_EMPTY, BOMB_EMPTY)
+
+# Draws a row of icons
+func draw_icons(right: float, row_y: float, count: int, slots: int, full: Rect2, empty: Rect2, next: Rect2) -> void:
+	for k in slots:
+		var pos := Vector2(right - 16 - (slots - 1 - k) * ICON_STEP, row_y)
+		var frame := full if k < count else (next if k == count else empty)
+		icons.draw_texture_rect_region(HUD_SHEET, Rect2(pos, frame.size), frame)
+
+# Draws the text over the field
+func draw_field_overlay() -> void:
+	var p := game.player
+	var font := UiFont.font()
+	var width := float(ScreenLayout.FIELD_SIZE.x)
+	var e := game.enemies
+	if e.spell_timer > 0:
+		draw_timer(font, e.spell_timer, width)
+	if e.spell_active:
+		draw_spell_name(font, width)
+	if e.boss_name != "" and boss_x() >= 0:
+		draw_boss_name(font)
+	if p.bonus_timer > 0:
+		centered_text(font, "Spell Card Bonus!", 200, UiFont.LARGE, Color("ffe08a"), width)
+		centered_text(font, with_commas(p.last_bonus), 226, UiFont.LARGE, Color("ffe08a"), width)
+	elif p.dissolve_timer > 0:
+		centered_text(font, "Dissolve Spell", 200, UiFont.LARGE, DISSOLVE_COLOR, width)
+	if not p.is_playing():
+		centered_text(font, "GAME OVER", 224, UiFont.HUGE, Color("ff6f6f"), width)
+
+# Draws the timer
+func draw_timer(font: Font, frames: int, width: float) -> void:
+	var color := TIMER_HURRY_COLOR if frames <= TIMER_HURRY else TIMER_COLOR
+	var big := "%02d" % (frames / 60)
+	var small := ".%02d" % (frames % 60 * 100 / 60)
+	var center := game.enemies.is_survival()
+	var size := CENTER_TIMER_SIZE if center else TIMER_SIZE
+	var small_size := CENTER_TIMER_SMALL if center else TIMER_SMALL
+	var y := CENTER_TIMER_Y if center else TIMER_Y
+	var small_w := font.get_string_size(small, HORIZONTAL_ALIGNMENT_LEFT, -1, small_size).x
+	var big_w := font.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var x := (width + big_w - small_w) / 2.0 if center else width - RIGHT_MARGIN - small_w
+	outlined(font, Vector2(x - big_w, y), big, size, color)
+	outlined(font, Vector2(x, y), small, small_size, color)
+
+# Draws the spell card name and bonus
+func draw_spell_name(font: Font, width: float) -> void:
+	var e := game.enemies
+	var p := game.player
+	var t := clampf(name_age / float(NAME_SLIDE), 0.0, 1.0)
+	t = 1.0 - pow(1.0 - t, 3.0)   # eases out
+	var y := lerpf(NAME_FROM_Y, NAME_Y, t)
+	var name_w := font.get_string_size(e.spell_name, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
+	var x := width - RIGHT_MARGIN - name_w
+	field_overlay.draw_rect(Rect2(x - 8, y - NAME_SIZE - 2, name_w + 8 + RIGHT_MARGIN - 4, NAME_SIZE + 6), RIBBON)
+	outlined(font, Vector2(x, y), e.spell_name, NAME_SIZE, LAST_WORD_COLOR if e.is_last_word() else NAME_COLOR)
+	if t < 1.0:
+		return
+	var bonus := "Failed"
+	if not (p.spell_seen and p.spell_failed) and not e.is_bonus_lost:
+		bonus = with_commas(PlayerRules.capture_bonus(e.spell_timer, e.spell_frames, e.spell_type))
+	var text := "Bonus  " + bonus
+	var text_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, BONUS_SIZE).x
+	outlined(font, Vector2(width - RIGHT_MARGIN - text_w, y + BONUS_SIZE + 4), text, BONUS_SIZE, TIMER_COLOR)
+	if e.spell_goal != "":   # under the bonus
+		var goal := e.spell_goal + ("  OK" if e.goal_reached else "")
+		var goal_w := font.get_string_size(goal, HORIZONTAL_ALIGNMENT_LEFT, -1, BONUS_SIZE).x
+		outlined(font, Vector2(width - RIGHT_MARGIN - goal_w, y + BONUS_SIZE * 2 + 8), goal, BONUS_SIZE, GOAL_DONE_COLOR if e.goal_reached else TIMER_COLOR)
+
+# Draws the boss name
+func draw_boss_name(font: Font) -> void:
+	outlined(font, BOSS_NAME_POS, game.enemies.boss_name, BOSS_NAME_SIZE, BOSS_NAME_COLOR)
+
+# Draws the boss's bars left
+func draw_boss_bars() -> void:
+	var e := game.enemies
+	if e.boss_name == "" or boss_x() < 0:
+		return
+	var font := UiFont.font()
+	var x := BOSS_NAME_POS.x + font.get_string_size(e.boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, BOSS_NAME_SIZE).x + 6
+	var y := BOSS_NAME_POS.y - 12   # centered on the name's letters
+	for k in e.boss_bars:
+		boss_icons.draw_texture_rect_region(HUD_SHEET, Rect2(Vector2(x + k * BAR_ICON_STEP, y), BOSS_CARD.size), BOSS_CARD)
+
+# Text with an outline
+func outlined(font: Font, pos: Vector2, text: String, size: int, color: Color) -> void:
+	field_overlay.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color.BLACK)
+	field_overlay.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+# Centered text with an outline
+func centered_text(font: Font, text: String, y: float, size: int, color: Color, width: float) -> void:
+	var pos := Vector2(0, y)
+	field_overlay.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, width, size, 5, Color.BLACK)
+	field_overlay.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, width, size, color)
