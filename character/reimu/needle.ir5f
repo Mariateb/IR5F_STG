@@ -1,0 +1,6 @@
+// Reimu's straight shot, shared by her shot types
+
+class Needle : PlayerShot {
+	sprite = Sprite.NEEDLE;
+	damage = 2;
+}

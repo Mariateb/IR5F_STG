@@ -1,0 +1,66 @@
+// Reimu: Homing Amulet
+// Two needles, and from each option an amulet that homes (unfocused) or a
+// needle (focused), every 4 frames. Her bomb: Fantasy Seal.
+
+use "needle.ir5f";
+
+class Amulet : PlayerShot {
+	sprite = Sprite.AMULET;
+	damage = 1;
+	homing_delay = 6f;
+}
+
+// Drifts out very slowly, then chases the nearest enemy, faster and faster,
+// and explodes when it reaches its center: that's what does the damage.
+// It wipes out the bullets around it on the way.
+class YinYangOrb : PlayerShot {
+	sprite = Sprite.YIN_YANG;
+	size = 2x;                    // 64 px (1x once the sprite is 64x64)
+	damage = 24;
+	homing_delay = 24f;           // drifts first
+	homing_ease = 8;
+	homing_turn = 2.11deg;
+	homing_growth = 0.71deg;
+	homing_ramp_time = 8f;
+	acceleration = 0.07px;
+	clear_radius = 36px;
+	explosion_radius = 72px;
+}
+
+class FantasySeal : Bomb {
+	duration = 3s;
+	invincibility = 4s;
+
+	void main() {
+		play_sound(Sound.SPELL_CARD);
+		Angle direction = Direction.UP;
+		repeat 8 {
+			YinYangOrb.fire(direction, speed=0.5px, at=Player + offset(direction, 40px));
+			direction += 45deg;
+			wait(3f);
+		}
+	}
+
+	// The orbs that are left explode, and the screen is cleared
+	void on_end() {
+		clear_bullets();
+	}
+}
+
+class HomingAmulet : ShotType {
+	name = "Homing Amulet";
+	bomb = FantasySeal;
+
+	void main() {
+		Needle.fire(Direction.UP, speed=20px, at=Player + (-6px, -16px));
+		Needle.fire(Direction.UP, speed=20px, at=Player + (6px, -16px));
+		for (Option option in Player.options) {
+			if (Player.is_focused) {
+				Needle.fire(Direction.UP, speed=20px, at=option);
+			} else {
+				Amulet.fire(Direction.UP, speed=10px, at=option);
+			}
+		}
+		wait(4f);
+	}
+}

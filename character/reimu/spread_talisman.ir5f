@@ -1,0 +1,74 @@
+// Reimu: Spread Talisman
+// Two needles, and 2 talismans from each option, every 4 frames. All the
+// talismans fan out evenly over a cone: 60 degrees wide, 12 focused. No
+// homing. Her bomb: Barrier Circle.
+
+use "needle.ir5f";
+
+class Talisman : PlayerShot {
+	sprite = Sprite.AMULET;
+	damage = 1;
+	hitbox = 5px;
+}
+
+class BarrierTalisman : PlayerShot {
+	sprite = Sprite.AMULET;
+	size = 2x;
+	damage = 4;
+	pierce_interval = 4f;         // goes through enemies, a hit every 4 frames
+	clear_radius = 26px;
+}
+
+// Four rings of big talismans spread out from her, each wiping out the
+// bullets it passes and cutting through enemies; the barrier also burns
+// every enemy inside its first ring. At the end the screen is cleared.
+class BarrierCircle : Bomb {
+	duration = 150f;
+	invincibility = 210f;
+
+	void main() {
+		play_sound(Sound.SPELL_CARD);
+		Angle first = Direction.UP + 90deg;
+		repeat 4 {
+			Angle direction = first;
+			repeat 36 {
+				BarrierTalisman.fire(direction, speed=5px);
+				direction += 10deg;
+			}
+			first += 5deg;
+			This.burn(25);
+		}
+		This.burn(40);
+		play_sound(Sound.CHARGE);
+		clear_bullets();
+	}
+
+	// Hurts whoever is inside the first ring, which grows by 5px a frame
+	void burn(int times) {
+		repeat times {
+			damage_enemies(3, boss_damage=2, radius=1px + 5px * This.age);
+			wait(1f);
+		}
+	}
+}
+
+class SpreadTalisman : ShotType {
+	name = "Spread Talisman";
+	bomb = BarrierCircle;
+
+	void main() {
+		Needle.fire(Direction.UP, speed=20px, at=Player + (-6px, -16px));
+		Needle.fire(Direction.UP, speed=20px, at=Player + (6px, -16px));
+
+		Angle cone = Player.is_focused ? 12deg : 60deg;
+		int gaps = max(Player.option_count * 2 - 1, 1);
+		int count = 0;
+		for (Option option in Player.options) {
+			repeat 2 {
+				Talisman.fire(Direction.UP - cone / 2 + cone * count / gaps, speed=14px, at=option);
+				count++;
+			}
+		}
+		wait(4f);
+	}
+}
