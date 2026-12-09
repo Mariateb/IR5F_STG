@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECL Language Reference</title>
+<style>
+:root { --bg:#ffffff; --fg:#1a1a1a; --muted:#5f5f5f; --line:#d8d8d8; --code:#f5f5f2; --sig:#eef3f8; --sigline:#3a6ea5; --link:#1a4f8b; --accent:#7a2346; }
+@media (prefers-color-scheme: dark) { :root { --bg:#17171a; --fg:#e4e2dd; --muted:#a09ea6; --line:#36353b; --code:#222227; --sig:#1e2633; --sigline:#6e9fd6; --link:#8fb8ea; --accent:#e08aab; } }
+html { background:var(--bg); }
+body { color:var(--fg); font:17px/1.6 Georgia, "Times New Roman", serif; max-width:52em; margin:0 auto; padding:2.5em 1.5em 6em; }
+a { color:var(--link); }
+header { border-bottom:3px double var(--line); margin-bottom:2em; }
+header h1 { font-size:2.1em; font-weight:normal; margin:0 0 .15em; letter-spacing:.01em; }
+header p { color:var(--muted); margin:.2em 0 1.2em; font-style:italic; }
+h2 { font-weight:normal; font-size:1.65em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:2.4em; }
+h3 { font-size:1.25em; font-weight:normal; margin-top:2em; color:var(--accent); }
+h4 { font-size:1em; margin:1.6em 0 .4em; }
+.num { color:var(--muted); margin-right:.35em; }
+code, pre, var { font-family: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace; font-size:.85em; }
+code { background:var(--code); padding:.05em .3em; border-radius:2px; }
+var { font-style:italic; }
+pre { background:var(--code); border:1px solid var(--line); padding:.8em 1em; overflow:auto; line-height:1.45; }
+pre code { background:none; padding:0; font-size:.82em; }
+table { border-collapse:collapse; width:100%; margin:.8em 0 1.2em; font-size:.95em; }
+th, td { border:1px solid var(--line); padding:.35em .6em; vertical-align:top; text-align:left; }
+th { background:var(--code); font-weight:bold; }
+.lead { color:var(--muted); }
+.toc { list-style:none; padding-left:0; }
+.toc ol { list-style:none; padding-left:1.2em; margin:.2em 0 .5em; font-size:.93em; }
+.toc li { margin:.1em 0; }
+.op { margin:1.6em 0 1.4em; }
+.op .sig { margin:0; background:var(--sig); border-left:3px solid var(--sigline); padding:.35em .7em; }
+.op .sig code { background:none; padding:0; font-size:.92em; }
+.op .sig .name { font-weight:bold; }
+.op .sig .opt { color:var(--muted); }
+.op .anchor { float:right; text-decoration:none; color:var(--muted); visibility:hidden; }
+.op:hover .anchor { visibility:visible; }
+.op .body { margin-left:1.6em; }
+.op .body p { margin:.5em 0; }
+.meaning b { color:var(--accent); }
+.index td b { color:var(--accent); }
+.defaults { color:var(--muted); font-size:.92em; }
+.tag { font-size:.85em; font-variant:small-caps; letter-spacing:.04em; color:var(--accent); }
+dl.values { margin:.5em 0; }
+dl.values dt { float:left; clear:left; width:8.5em; }
+dl.values dd { margin-left:9em; margin-bottom:.25em; }
+footer { margin-top:4em; border-top:1px solid var(--line); padding-top:1em; color:var(--muted); font-size:.9em; }
+@media (max-width:640px) { body { font-size:16px; } .op .body { margin-left:.6em; } }
+</style>
+</head>
+<body>
+<header>
+<h1>ECL Language Reference</h1>
+<p>The scripting language for enemies, spell cards, stages, shot types and bombs.</p>
+</header>
+<p>These are the engine's own instructions. Nobody has to write them: cards, stages, shots and bombs are written in the <a href="stg_reference.html">.ir5f language</a>, which is translated to them. Read this to add something to the engine, or to understand what <code>tools/stg_to_ecl.gd</code> prints. Scripts written directly in it (<code>.txt</code>) still work for cards and stages.</p>
+<nav>
+<h2 style="margin-top:0">Contents</h2>
+<ol class="toc">
+<li><a href="#overview">1. Introduction</a></li>
+<li><a href="#basics">2. Language basics</a><ol><li><a href="#script-basics">2.1 Script structure</a></li><li><a href="#units">2.2 Units</a></li><li><a href="#variables">2.3 Variables</a></li><li><a href="#expressions-and-assignments">2.4 Expressions and assignments</a></li><li><a href="#points">2.5 Points</a></li><li><a href="#names">2.6 Names</a></li></ol></li>
+<li><a href="#part-1">3. Part 1 &mdash; Common: any script (enemies, bosses and the stage alike)</a><ol><li><a href="#j-jumps-subroutines-and-loops">3.1 Jumps, subroutines and loops</a></li><li><a href="#t-threads">3.2 Threads</a></li><li><a href="#v-variables">3.3 Variables</a></li><li><a href="#screen-and-sound">3.4 Screen and sound</a></li><li><a href="#waiting">3.5 Waiting</a></li><li><a href="#p-the-player-one-effect-of-each-kind-at-a-time-frames-as-lon">3.6 The player</a></li><li><a href="#t-levels-bigger-than-the-screen-and-walls-terrain">3.7 Levels bigger than the screen, and walls</a></li><li><a href="#dr-drawing-only-in-the-code-of-edw-nothing-stays-it-draws-ag">3.8 Drawing</a></li><li><a href="#d-dialogue-who-the-player-the-boss-the-parent-this-enemy-or-">3.9 Dialogue</a></li></ol></li>
+<li><a href="#part-2">4. Part 2 &mdash; Enemy commands: What an enemy does</a><ol><li><a href="#m-movement-each-one-replaces-the-previous-movement">4.1 Movement</a></li><li><a href="#b-bullet-setup-applies-to-the-next-shots-and-lasers-of-this-thread">4.2 Bullet setup</a></li><li><a href="#s-shots">4.3 Shots</a></li><li><a href="#l-lasers-color-group-size-opacity-steps-event-from-the-bullet-setup">4.4 Lasers</a></li><li><a href="#x-bullets-and-lasers-already-fired-group-1-all">4.5 Bullets and lasers already fired</a></li><li><a href="#e-this-enemy-and-its-slaves">4.6 This enemy and its slaves</a></li><li><a href="#spell-cards">4.7 Spell cards</a></li></ol></li>
+<li><a href="#part-3">5. Part 3 &mdash; Stage commands: The stage script</a><ol><li><a href="#e-spawning-enemies">5.1 Spawning enemies</a></li><li><a href="#g-background-camera-and-travel">5.2 Background: Camera and travel</a></li><li><a href="#g-background-corridor">5.3 Background: Corridor</a></li><li><a href="#g-background-objects-2d-sprites-in-the-corridor-under-enemies-and-bullets">5.4 Background: Objects</a></li><li><a href="#g-background-still-image-and-spell-card-background">5.5 Background: Still image and spell card background</a></li><li><a href="#g-background-effects-on-the-whole-background-under-enemies-and-bullets">5.6 Background: Effects</a></li></ol></li>
+<li><a href="#player">6. Player scripts (shot types and bombs)</a><ol><li><a href="#player-running">6.1 How they run</a></li><li><a href="#player-values">6.2 Values and variables</a></li><li><a href="#player-instructions">6.3 Instructions</a></li><li><a href="#player-errors">6.4 Errors</a></li></ol></li>
+<li><a href="#recipes">7. Recipes</a><ol><li><a href="#a-spell-card">7.1 A spell card</a></li><li><a href="#a-boss-with-several-cards">7.2 A boss with several cards (phases)</a></li><li><a href="#a-stage">7.3 A stage</a></li><li><a href="#a-time-stop">7.4 A time stop</a></li><li><a href="#bullets-on-a-curve">7.5 Bullets on a curve</a></li></ol></li>
+<li><a href="#limits">8. Limits</a></li>
+<li><a href="#removed-instructions">9. Removed instructions</a></li>
+<li><a href="#index">10. Index of instructions</a></li>
+</ol>
+</nav>
+<main>
+<h2 id="overview"><span class="num">1.</span> Introduction</h2>
+<p>ECL is the scripting language of the game: every enemy, boss, spell card and stage is a <code>.txt</code> script, compiled when it's loaded. Spell cards live in <code>res://ecl/cards/</code>, stages in <code>res://ecl/stages/</code>.</p>
+<ul>
+<li>A <b>spell card</b> script runs on a boss (in <code>spell_test.tscn</code>, or spawned by a stage with <code>EBS</code>).</li>
+<li>A <b>stage script</b> is started with <code>EnemyManager.start_stage(path)</code>: an invisible enemy that runs the timeline (waves of enemies, the background). <code>test.gd</code> runs <code>STAGE_PATH</code>.</li>
+<li>The simulation is <b>deterministic and integer-only</b>: same seed + same inputs = the same game, which is what replays and rollback rely on. Randomness (<code>rand()</code>, <code>$RANG</code>) comes from the game's seeded generator.</li>
+</ul>
+<p>This reference is in parts, by where a command belongs: <a href="#part-1">Part 1</a> works in any script, <a href="#part-2">Part 2</a> is what an enemy does, <a href="#part-3">Part 3</a> is for the stage script. <a href="#player">Player scripts</a> (shot types and bombs) use a smaller language of their own. Every command technically works in any script.</p><h4>Instruction names</h4>
+<p>Every instruction has a three-letter name. Its capitals spell out what it stands for: <code>SPR</code> is <b>SP</b>awn <b>R</b>ing, <code>BSQ</code> is <b>B</b>ullet <b>S</b>e<b>Q</b>uence of steps. The first letter is usually the family: <b>M</b>ovement, <b>B</b>ullet setup, <b>SP</b>awning shots, <b>L</b>asers, e<b>X</b>isting bullets, <b>E</b>nemy, back<b>G</b>round.</p>
+<h4>Notation</h4>
+<p>Signatures are written <code><span class="name">NAME</span> <var>ARG</var> <span class="opt">[<var>OPTIONAL</var>]</span></code>. Arguments in brackets may be left out, from the end; they are 0 unless the entry says otherwise. <var>LABEL</var> is a label of the same file; <var>SCRIPT</var> a <code>USE</code> name, <code>NAME.label</code>, or a label.</p>
+<h2 id="basics"><span class="num">2.</span> Language basics</h2>
+<h3 id="script-basics"><span class="num">2.1</span> Script structure</h3>
+<pre><code># A comment: from # to the end of the line
+USE fairy "fairies.txt"     # another script, for ESP / EBS (path relative to this file)
+
+CRD 3600 Sign "Name of the Card"   # code at the top runs first
+MOV px(192) px(120) 60 IN_OUT_SINE
+TGO spiral                  # start another thread at label "spiral"
+REP
+    SPR 16 $RANG px(2)
+    PAU 30
+END
+
+spiral:                     # a label: a word ending with ':' on its own line
+    REP 40
+        SPR 4 ($T * 7) px(3)
+        PAU 4
+    END
+    TEN                     # end this thread (or it falls through to the code below)</code></pre>
+<ul>
+<li>One instruction per line: a 3-letter name, then its arguments separated by spaces. Indentation is free.</li>
+<li>Execution starts at the top. Labels don't stop it: <b>code falls through</b> into the next label unless the routine ends with <code>TEN</code>, <code>RET</code>, <code>JMP</code> or an endless loop.</li>
+<li>Each enemy runs up to <b>8 threads</b> at once. <code>PAU</code> makes only its thread wait.</li>
+<li>An argument with spaces must be in parentheses: <code>SPA $X $Y (px(1) + px(1) / 2) $AIM</code>.</li>
+<li>Errors (unknown instruction, wrong argument count, missing label...) are reported with the file and line when the script is compiled.</li>
+<li>A card can declare its expected bullet count for the test suite: <code># test: max_bullets 500</code>.</li>
+</ul>
+<h3 id="units"><span class="num">2.2</span> Units</h3>
+<table class="plain">
+<tr><td>Positions, distances, speeds</td><td>256 units = 1 px. Write <code>px(64)</code>. Speeds are units per frame: <code>px(2)</code> = 2 px a frame = 120 px a second.</td></tr>
+<tr><td>Angles</td><td>0-4095 for a full turn. Write <code>deg(90)</code>. 0 = right, <code>deg(90)</code> = down (y grows downward).</td></tr>
+<tr><td>Time</td><td>Frames, 60 a second.</td></tr>
+<tr><td>Field</td><td>384 x 448 px; (0, 0) is the top-left corner.</td></tr>
+<tr><td>Size, opacity, brightness</td><td>Size 256 = normal; opacity 0-255; background brightness 256 = normal.</td></tr>
+</table>
+<h3 id="variables"><span class="num">2.3</span> Variables</h3>
+<ul>
+<li><code>$0</code>-<code>$31</code>: <b>shared</b> by all the threads of an enemy. Slaves and spawned enemies get their parameters P0-P3 in <code>$0</code>-<code>$3</code>.</li>
+<li><code>$32</code>-<code>$63</code>: <b>local</b> to each thread. <code>CAL</code> and <code>TGO</code> pass P0-P3 in <code>$32</code>-<code>$35</code>.</li>
+<li>All start at 0. Integers only (division rounds toward zero).</li>
+</ul>
+<h4 id="built-in-variables">Built-in variables (read-only)</h4>
+<table class="plain"><tr><td><code>$LIVES $BOMBS $POWER $GRAZE</code></td><td>The player's lives and bombs left, power (in hundredths) and graze.</td></tr><tr><td><code>$FOCUS $BOMBING</code></td><td>1 while the player holds the focus button, 1 during a bomb.</td></tr><tr><td><code>$LASER</code></td><td>The number of the last laser fired, 0 if none.</td></tr><tr><td><code>$TASK</code></td><td>The number of the last thread started by TGO: keep it in a variable for TKI and <code>task_running()</code>.</td></tr><tr><td><code>$MAXHP</code></td><td>The HP this enemy had when it came (or at its last EHP).</td></tr><tr><td><code>$NEW</code></td><td>The number of the last enemy spawned (0 if there was no room): keep it in a variable for EOR, ETG and <code>enemy_x()</code>...</td></tr><tr><td><code>$RES $RES2</code></td><td>What the last CAL returned.</td></tr><tr><td><code>$X $Y</code></td><td>This enemy&#x27;s position (in an event thread: the bullet&#x27;s or laser&#x27;s).</td></tr><tr><td><code>$PX $PY</code></td><td>The player&#x27;s position.</td></tr><tr><td><code>$AIM</code></td><td>Angle from this enemy (or the event&#x27;s bullet) to the player.</td></tr><tr><td><code>$DIST</code></td><td>Distance from there to the player.</td></tr><tr><td><code>$T</code></td><td>This enemy&#x27;s age, in frames.</td></tr><tr><td><code>$HP</code></td><td>This enemy&#x27;s HP.</td></tr><tr><td><code>$SLAVE</code></td><td>1 if this enemy is a slave (spawned with ENM), else 0.</td></tr><tr><td><code>$PARX $PARY</code></td><td>The parent&#x27;s position (a slave&#x27;s master); its own position if it has none.</td></tr><tr><td><code>$PHP</code></td><td>The parent&#x27;s HP (its own if it has none): a familiar can react to the damage its boss takes.</td></tr><tr><td><code>$FW $FH</code></td><td>Field width and height (384 x 448 px, in units).</td></tr><tr><td><code>$CX $CY</code></td><td>Center of the field.</td></tr><tr><td><code>$LVL</code></td><td>Difficulty (0-3).</td></tr><tr><td><code>$RANG</code></td><td>A random angle (0-4095), new every time it&#x27;s read. Deterministic: same seed, same numbers.</td></tr><tr><td><code>$TIME</code></td><td>Frames left on the current spell card&#x27;s timer.</td></tr><tr><td><code>$ENEMIES</code></td><td>How many other enemies are alive (the stage script not counted).</td></tr><tr><td><code>$BOSS</code></td><td>1 while a boss is alive (EBS), else 0.</td></tr><tr><td><code>$BOSSX $BOSSY $BOSSHP</code></td><td>The boss&#x27;s position and HP, from any script (an error if there&#x27;s none: check <code>$BOSS</code> first).</td></tr><tr><td><code>$SELFX $SELFY</code></td><td>This enemy&#x27;s own position, even in an event thread.</td></tr><tr><td><code>$MOVING</code></td><td>1 until a MOV, MRN or MBZ arrives, else 0.</td></tr></table>
+<h3 id="expressions-and-assignments"><span class="num">2.4</span> Expressions and assignments</h3>
+<pre><code>$32 = $AIM - deg(30)        # assignment
+$33 += px(1)                # also -= *= /= %=
+SPF (5 + $LVL) $AIM deg(40) px(3)   # any argument can be an expression
+JMP skip ($32 % 3 == 0 || $HP &lt; 100)</code></pre>
+<table class="plain">
+<tr><td>Operators</td><td><code>+ - * / %</code> &nbsp; <code>== != &lt; &lt;= &gt; &gt;=</code> (1 or 0) &nbsp; <code>&amp;&amp; || !</code> &nbsp; <code>( )</code></td></tr>
+<tr><td><code>px(n)</code> <code>deg(n)</code></td><td>pixels to units, degrees to angle units</td></tr>
+<tr><td><code>rand(a, b)</code></td><td>a random integer from a to b</td></tr>
+<tr><td><code>sqrt(v)</code></td><td>the square root, rounded down</td></tr>
+<tr><td><code>lerp(a, b, amount)</code></td><td>between a (amount 0) and b (256)</td></tr>
+<tr><td><code>ease(amount, EASE)</code></td><td>an amount from 0 to 256, bent by an easing</td></tr>
+<tr><td><code>list_get(list, n)</code> <code>list_size(list)</code> <code>list_alive(list, holds)</code></td><td>a value of a list (<code>ARA</code>), its size, its size after <code>ARP</code></td></tr>
+<tr><td><code>sin(angle, len)</code> <code>cos(angle, len)</code></td><td>len x sin / cos of the angle: <code>$X + cos($32, px(50))</code> is 50 px from the enemy at angle $32</td></tr>
+<tr><td><code>angle(dx, dy)</code> <code>dist(dx, dy)</code></td><td>angle and length of a vector</td></tr>
+<tr><td><code>item(n, v0, v1, ...)</code></td><td>Value number n of a list of constants. Past the end it starts over.</td></tr>
+<tr><td><code>laser_x(l)</code> <code>laser_y(l)</code> <code>laser_angle(l)</code> <code>laser_tip_x(l)</code> <code>laser_tip_y(l)</code> <code>laser_alive(l)</code> <code>laser_on(l)</code></td><td>About a laser, by its number (<code>$LASER</code>). The tip is the far end of a beam, or the head of the others. <code>laser_on</code>: it can hurt.</td></tr>
+<tr><td><code>task_running(task)</code></td><td>1 while the thread is running, 0 once it's over.</td></tr>
+<tr><td><code>enemy_x(e)</code> <code>enemy_y(e)</code> <code>enemy_hp(e)</code> <code>enemy_alive(e)</code> <code>enemy_moving(e)</code> <code>enemy_age(e)</code> <code>enemy_var(e, n)</code></td><td>About another enemy, by its number (<code>$NEW</code>); <code>enemy_var</code> is its <code>$n</code>. Gone: its position is this enemy's, the rest is 0.</td></tr>
+<tr><td><code>abs(v)</code> <code>min(a, b)</code> <code>max(a, b)</code> <code>clamp(v, low, high)</code></td><td></td></tr>
+<tr><td><code>pick(condition, a, b)</code></td><td><code>a</code> if the condition isn&#x27;t 0, else <code>b</code>.</td></tr>
+</table>
+<h3 id="points"><span class="num">2.5</span> Points</h3>
+<p>Many instructions take a position as two arguments in a row, <var>X</var> <var>Y</var> (also <var>X1</var> <var>Y1</var>, <var>CX</var> <var>CY</var>...). A <dfn>point</dfn> writes both at once. It is only a typing shortcut: the compiler turns it back into two arguments, so it costs nothing when the script runs.</p>
+<table class="plain">
+<tr><td><code>(X, Y)</code></td><td>a pair: <code>MOV ($CX, px(100)) 60</code> is <code>MOV $CX px(100) 60</code>.</td></tr>
+<tr><td><code>@ME</code></td><td>this enemy (in an event thread: the bullet): <code>$X $Y</code>.</td></tr>
+<tr><td><code>@PLAYER</code></td><td>the player: <code>$PX $PY</code>.</td></tr>
+<tr><td><code>@CENTER</code></td><td>the field's center: <code>$CX $CY</code>.</td></tr>
+<tr><td><code>@PARENT</code></td><td>a slave's master: <code>$PARX $PARY</code>.</td></tr>
+<tr><td><code>polar(ANGLE, LENGTH)</code></td><td>LENGTH away at ANGLE: <code>(cos(ANGLE, LENGTH), sin(ANGLE, LENGTH))</code>.</td></tr>
+</table>
+<p>Points add up, and a plain number applies to both coordinates:</p>
+<pre><code>MOV (@CENTER + polar($32, px(80))) 60 IN_OUT_SINE    # 80 px from the center, at angle $32
+SPA (@ME + (0, px(16))) px(2) $AIM                    # one bullet from just under the enemy
+MBZ (@ME + (0, px(-60))) (@PLAYER + (0, px(-120))) (@CENTER) 90 IN_OUT_SINE
+BEZ (0, px(-40)) (px(-140), px(120)) (px(140), px(120)) (0, px(-40))</code></pre>
+<p>A point must land on the <var>X</var> of an <var>X</var> <var>Y</var> pair in the instruction's signature; anywhere else the compiler reports it. Points are for instruction arguments only, not assignments (<code>$32 = @ME</code> is an error: write <code>$32 = $X</code>).</p>
+<h3 id="names"><span class="num">2.6</span> Names</h3>
+<p>Names stand for numbers and can be used anywhere a value goes. Every name is unique across all tables.</p><table class="plain"><tr><td>Bullet types (BST, LOOK)</td><td><code>CRYSTAL GEMSTONE LASER ARROWHEAD RING ORB RICE INVRICE SMALL_ORB OFUDA KUNAI BULLET STAR DART COIN (16x16), BIG_ORB BUTTERFLY KNIFE YIN_YANG ARROW HEART BIG_RICE QUAVER REST BIG_STAR (32x32)</code></td></tr><tr><td>Colors</td><td><code>PINK TEAL RED BLUE YELLOW GREEN WHITE CYAN ORANGE PURPLE</code></td></tr><tr><td>Rotation (BST)</td><td><code>NONE FIXED AIMED SPIN SPIN_R</code></td></tr><tr><td>Easing (MOV, MRN, G commands)</td><td><code>LINEAR IN OUT IN_OUT IN_CUBIC OUT_CUBIC IN_OUT_CUBIC IN_SINE OUT_SINE IN_OUT_SINE IN_BACK OUT_BACK SMOOTH</code></td></tr><tr><td>Walls (BWL)</td><td><code>LEFT RIGHT SIDES TOP BOTTOM TOP_BOTTOM ALL; modes BOUNCE WRAP</code></td></tr><tr><td>Steps (BSQ, XSQ)</td><td><code>HOLD ACCEL CURVE SPEED TURN ANGLE AIM LOOK EMIT POP HOME SIZE FADE</code></td></tr><tr><td>Curve directions (SPC)</td><td><code>ACROSS ALONG OUTWARD EXPAND PARALLEL AT_PLAYER</code></td></tr><tr><td>Reactions (BRC)</td><td><code>targets LASERS BULLETS; reactions REFLECT BURST</code></td></tr><tr><td>Spawn effects (BSP), despawn (XCL)</td><td><code>FAST NORMAL SLOW (8, 16, 32 frames)</code></td></tr><tr><td>Screen effects (SCR)</td><td><code>DARK ROTATE FLIP_X FLIP_Y SHAKE</code></td></tr><tr><td>Sounds (SFX)</td><td><code>ATTACK_DARK ATTACK_MID ATTACK_BRIGHT LASER_LONG LASER_SHORT CHARGE TWINKLE TWINKLE_SWEEP TWINKLE_SHORT SPELL_CARD DEFEATED DEAD ONE_UP BONUS BONUS_2 CAUTION HORN ENERGY GRAZE ITEM PLAYER_SHOT DAMAGE POWER_UP TIME_STOP</code> (GRAZE to POWER_UP: played by the player&#x27;s rules; TIME_STOP: by <code>STP</code>)</td></tr><tr><td>Corridor sides (GTX)</td><td><code>FLOOR CEILING LEFT_WALL RIGHT_WALL WALLS ALL_SIDES</code></td></tr><tr><td>Surfaces (GTX)</td><td><code>STONE_FLOOR WOOD_FLOOR BRICK_WALL SHOJI_WALL BEAM_CEILING STARS WATER</code></td></tr><tr><td>Still images (GIM)</td><td><code>CITY_NIGHT DAWN_PEAKS, and CORRIDOR (back to the corridor)</code></td></tr><tr><td>Objects (GOB, GOR)</td><td><code>PILLAR LANTERN ICE_SHARD CLOUD</code></td></tr><tr><td>Spell backgrounds (GSC)</td><td><code>SIGIL STARFIELD, and OFF</code></td></tr><tr><td>Background effects (GFX)</td><td><code>BLUR GLOW GLOW_LEVEL GLOW_SIZE SATURATION CONTRAST VIGNETTE VIGNETTE_SIZE WOBBLE WOBBLE_SPEED HAZE HAZE_SPEED</code></td></tr></table>
+<h2 id="part-1"><span class="num">3.</span> Part 1 &mdash; Common: any script (enemies, bosses and the stage alike)</h2>
+<p class="lead">Jumps, loops, threads, variables, waiting, screen effects and sounds.</p>
+<h3 id="j-jumps-subroutines-and-loops"><span class="num">3.1</span> Jumps, subroutines and loops</h3>
+<div class="op" id="op-JMP">
+<p class="sig"><code><span class="name">JMP</span> <var>LABEL</var> <span class="opt">[<var>CONDITION</var>]</span></code><a class="anchor" href="#op-JMP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>J</b>u<b>MP</b> &mdash; Jump (only if CONDITION isn&#x27;t 0).</p>
+<p>Without a condition, always jumps. <code>JMP loop ($32 &lt; 5)</code> jumps while $32 is under 5.</p>
+<p class="defaults">Omitted: <var>CONDITION</var> = <code>1</code>. Other omitted arguments are 0.</p></div>
+</div>
+<div class="op" id="op-CAL">
+<p class="sig"><code><span class="name">CAL</span> <var>LABEL</var> <span class="opt">[<var>P0</var> <var>P1</var> <var>P2</var> <var>P3</var>]</span></code><a class="anchor" href="#op-CAL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>CAL</b>l &mdash; Subroutine (params into $32-$35, locals restored after).</p>
+<p>The subroutine gets P0-P3 in <code>$32</code>-<code>$35</code>. All locals ($32-$63) are saved and restored when it returns. Up to 8 calls deep.</p>
+</div>
+</div>
+<div class="op" id="op-CAK">
+<p class="sig"><code><span class="name">CAK</span> <var>COUNT</var> <var>LABEL</var> <span class="opt">[<var>P0</var>]</span> <span class="opt">[<var>P1</var>]</span> <span class="opt">[<var>P2</var>]</span> <span class="opt">[<var>P3</var>]</span></code><a class="anchor" href="#op-CAK">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>CA</b>ll and <b>K</b>eep &mdash; Subroutine that shares some locals with its caller.</p>
+<p>Like CAL, but the first COUNT locals (<code>$32</code>...) are the caller's own: what the subroutine does to them stays. P0-P3 go in the ones after them. A pattern's fields are passed to its methods this way.</p>
+</div></div>
+
+<div class="op" id="op-RET">
+<p class="sig"><code><span class="name">RET</span> <span class="opt">[<var>VALUE</var>]</span> <span class="opt">[<var>VALUE2</var>]</span></code><a class="anchor" href="#op-RET">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>RET</b>urn &mdash; Return after the last CAL.</p>
+<p>With a VALUE, the caller reads it in <code>$RES</code> (and VALUE2 in <code>$RES2</code>) right after its <code>CAL</code>: <code>RET ($32 * 2)</code>.</p>
+</div>
+</div>
+<div class="op" id="op-REP">
+<p class="sig"><code><span class="name">REP</span> <span class="opt">[<var>COUNT</var>]</span></code><a class="anchor" href="#op-REP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>REP</b>eat &mdash; Repeat until END, COUNT times (no COUNT = forever).</p>
+<p>Blocks can be nested. <code>REP</code> alone loops forever (leave with <code>JMP</code>, <code>TEN</code> or a death code).</p>
+</div>
+</div>
+<div class="op" id="op-END">
+<p class="sig"><code><span class="name">END</span></code><a class="anchor" href="#op-END">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>END</b> of block &mdash; End of the loop block.</p>
+</div>
+</div>
+<h3 id="t-threads"><span class="num">3.2</span> Threads</h3>
+<div class="op" id="op-TGO">
+<p class="sig"><code><span class="name">TGO</span> <var>LABEL</var> <span class="opt">[<var>P0</var> <var>P1</var> <var>P2</var> <var>P3</var>]</span></code><a class="anchor" href="#op-TGO">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>hread <b>GO</b> &mdash; Start a thread (params into its $32-$35).</p>
+<p>Up to 8 threads per enemy. The new thread starts with P0-P3 in its own <code>$32</code>-<code>$35</code>, and shares <code>$0</code>-<code>$31</code> with the others. It inherits the bullet setup of the thread that started it.</p>
+</div>
+</div>
+<div class="op" id="op-TEN">
+<p class="sig"><code><span class="name">TEN</span></code><a class="anchor" href="#op-TEN">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>hread <b>EN</b>d &mdash; End this thread.</p>
+<p>Always end a routine started with TGO (or a slave / spawned enemy routine) with TEN, or execution falls through into the code below it.</p>
+</div>
+</div>
+<div class="op" id="op-TKA">
+<p class="sig"><code><span class="name">TKA</span></code><a class="anchor" href="#op-TKA">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>hreads: <b>K</b>ill <b>A</b>ll &mdash; Kill the enemy&#x27;s other threads.</p>
+</div>
+</div>
+<div class="op" id="op-TKI">
+<p class="sig"><code><span class="name">TKI</span> <var>TASK</var></code><a class="anchor" href="#op-TKI">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>hread: <b>KI</b>ll one &mdash; Stop one thread of this enemy.</p>
+<p>TASK is <code>$TASK</code> right after the thread's <code>TGO</code>, kept in a variable. Nothing happens if it's over. <code>task_running(task)</code> says whether it isn't.</p>
+</div></div>
+
+<h3 id="v-variables"><span class="num">3.3</span> Variables</h3>
+<div class="op" id="op-SET">
+<p class="sig"><code><span class="name">SET</span> <var>$A</var> <var>VALUE</var></code><a class="anchor" href="#op-SET">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SET</b> a variable &mdash; Same as $A = VALUE.</p>
+<p>Assignments (<code>$A = EXPR</code>, <code>+=</code>...) are usually clearer.</p>
+</div>
+</div>
+<div class="op" id="op-ARA">
+<p class="sig"><code><span class="name">ARA</span> <var>LIST</var> <var>VALUE</var></code><a class="anchor" href="#op-ARA">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>AR</b>ray: <b>A</b>dd &mdash; Adds a value at the end of a list.</p>
+<p>LIST is a number: from 0 to 63, each thread has its own; from 64 to 127, the enemy&#x27;s threads share them. 64 values at most. Read with <code>list_get(list, n)</code> and <code>list_size(list)</code>.</p>
+</div>
+</div>
+<div class="op" id="op-ARR">
+<p class="sig"><code><span class="name">ARR</span> <var>LIST</var> <var>VALUE</var></code><a class="anchor" href="#op-ARR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>AR</b>ray: <b>R</b>emove &mdash; Removes the first value equal to VALUE.</p>
+</div>
+</div>
+<div class="op" id="op-ARD">
+<p class="sig"><code><span class="name">ARD</span> <var>LIST</var> <var>N</var></code><a class="anchor" href="#op-ARD">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>AR</b>ray: <b>D</b>elete &mdash; Removes value number N.</p>
+</div>
+</div>
+<div class="op" id="op-ARS">
+<p class="sig"><code><span class="name">ARS</span> <var>LIST</var> <var>N</var> <var>VALUE</var></code><a class="anchor" href="#op-ARS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>AR</b>ray: <b>S</b>et &mdash; Changes value number N.</p>
+</div>
+</div>
+<div class="op" id="op-ARC">
+<p class="sig"><code><span class="name">ARC</span> <var>LIST</var></code><a class="anchor" href="#op-ARC">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>AR</b>ray: <b>C</b>lear &mdash; Empties a list.</p>
+</div>
+</div>
+<div class="op" id="op-ARP">
+<p class="sig"><code><span class="name">ARP</span> <var>LIST</var> <var>HOLDS</var></code><a class="anchor" href="#op-ARP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>AR</b>ray: <b>P</b>rune &mdash; Takes out what&#x27;s gone.</p>
+<p>HOLDS says what the numbers of the list are: 1 enemies, 2 lasers, 3 tasks.</p>
+</div>
+</div>
+<h3 id="screen-and-sound"><span class="num">3.4</span> Screen and sound</h3>
+<div class="op" id="op-SCR">
+<p class="sig"><code><span class="name">SCR</span> <var>EFFECT</var> <var>VALUE</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-SCR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SCR</b>een effect &mdash; DARK radius, ROTATE angle, FLIP_X / FLIP_Y 0 or 1, SHAKE strength.</p>
+<p>DARK: darkness except a circle of that radius around the player (0 = off). ROTATE: turns the whole field to that angle. FLIP_X / FLIP_Y: 1 mirrors the field. All glide over FRAMES. SHAKE: starts at full strength and dies down over FRAMES (0: keeps shaking until SHAKE 0).</p>
+</div>
+</div>
+<div class="op" id="op-SLE">
+<p class="sig"><code><span class="name">SLE</span> <var>LAYER</var> <var>EFFECT</var> <var>VALUE</var> <var>FRAMES</var></code><a class="anchor" href="#op-SLE">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>S</b>creen: <b>L</b>ayer <b>E</b>ffect &mdash; An effect on a layer of the field, reached in FRAMES: FX_BLUR, FX_PIXELATE, FX_WAVE (lengths), FX_HUE (an angle), FX_SATURATION, FX_BRIGHTNESS, FX_OPACITY (256 = as usual).</p>
+</div>
+</div>
+<div class="op" id="op-SFX">
+<p class="sig"><code><span class="name">SFX</span> <var>SOUND</var></code><a class="anchor" href="#op-SFX">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>S</b>ound <b>FX</b> &mdash; Play a sound, once per frame at most (names: SOUNDS above).</p>
+<p>Purely output: sounds never change the game (replays and rollback ignore them). Asking for the same sound twice in one frame plays it once.</p>
+</div>
+</div>
+<div class="op" id="op-PRT">
+<p class="sig"><code><span class="name">PRT</span> <span class="opt">[<var>V0</var>]</span> <span class="opt">[<var>V1</var>]</span> <span class="opt">[<var>V2</var>]</span> <span class="opt">[<var>V3</var>]</span> <var>TEXT</var></code><a class="anchor" href="#op-PRT">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>PR</b>in<b>T</b> &mdash; Show a text in the card tester.</p>
+<p>Written <code>PRT $32 $33 | phase {0:int} at {1:Length}</code>: <code>{0:Length}</code> is the first value, shown as a length (<code>int Length Angle Frames Scale</code>, or a constant's name). Only for testing: it's not part of the game's state.</p>
+</div></div>
+
+<div class="op" id="op-MUS">
+<p class="sig"><code><span class="name">MUS</span> <var>TRACK</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-MUS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>MUS</b>ic &mdash; Plays a music.</p>
+<p>TRACK is a name of <code>assets/assets.json</code>. The music before it fades out over FRAMES. <code>MUS -1 60</code>: silence, after one second.</p>
+</div>
+</div>
+<div class="op" id="op-BPM">
+<p class="sig"><code><span class="name">BPM</span> <var>BEATS</var> [<var>FIRST</var>]</code><a class="anchor" href="#op-BPM">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>eats <b>P</b>er <b>M</b>inute &mdash; The beat of the music, for beat_time() and to_beat(): BEATS a minute, the first one FIRST frames after its start.</p>
+</div>
+</div>
+<h3 id="waiting"><span class="num">3.5</span> Waiting</h3>
+<div class="op" id="op-PAU">
+<p class="sig"><code><span class="name">PAU</span> <var>FRAMES</var></code><a class="anchor" href="#op-PAU">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>PAU</b>se &mdash; This thread waits.</p>
+<p>Only this thread waits; the enemy's other threads and its movement go on.</p>
+</div>
+</div>
+<div class="op" id="op-STP">
+<p class="sig"><code><span class="name">STP</span> <var>ON</var> <span class="opt">[<var>PLAYER</var>]</span></code><a class="anchor" href="#op-STP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>S</b>to<b>P</b> time &mdash; Stops everything but this enemy (1), or lets time go on (0).</p>
+<p>With ON 1, bullets, lasers, the background and every other enemy (the stage script too) stand still; this enemy and all its threads go on, and so does the card's timer. With PLAYER 1 the player, the shots and the items stop too. Bullets fired meanwhile hang where they are, without their spawn effect, and can hurt. Time goes on with <code>STP 0</code>, or by itself when the thread that stopped it ends, when the enemy is gone, and at the end of the attack.</p>
+</div>
+</div>
+<h3 id="p-the-player-one-effect-of-each-kind-at-a-time-frames-as-lon"><span class="num">3.6</span> The player</h3>
+<p>One effect of each kind at a time; FRAMES 0: as long as this enemy is there.</p>
+<div class="op" id="op-PPU">
+<p class="sig"><code><span class="name">PPU</span> <var>ANGLE</var> <var>SPEED</var> <var>FRAMES</var></code><a class="anchor" href="#op-PPU">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>P</b>layer <b>PU</b>sh &mdash; Push: the player drifts toward ANGLE by SPEED a frame, like wind.</p>
+</div>
+</div>
+<div class="op" id="op-PPL">
+<p class="sig"><code><span class="name">PPL</span> <var>X</var> <var>Y</var> <var>SPEED</var> <var>FRAMES</var></code><a class="anchor" href="#op-PPL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>P</b>layer <b>P</b>u<b>L</b>l &mdash; Pull: the player drifts toward X Y.</p>
+</div>
+</div>
+<div class="op" id="op-PSP">
+<p class="sig"><code><span class="name">PSP</span> <var>SHARE</var> <var>FRAMES</var></code><a class="anchor" href="#op-PSP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>P</b>layer <b>SP</b>eed &mdash; Speed: the player moves at SHARE / 256 of the character&#x27;s speed.</p>
+</div>
+</div>
+<div class="op" id="op-PAR">
+<p class="sig"><code><span class="name">PAR</span> <var>X1</var> <var>Y1</var> <var>X2</var> <var>Y2</var> <var>FRAMES</var></code><a class="anchor" href="#op-PAR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>P</b>layer <b>AR</b>ea &mdash; Area: the player can&#x27;t leave this box, reached in FRAMES. It lasts as long as this enemy is there.</p>
+</div>
+</div>
+<div class="op" id="op-PCT">
+<p class="sig"><code><span class="name">PCT</span> <var>FRAMES</var></code><a class="anchor" href="#op-PCT">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>P</b>layer <b>C</b>on<b>T</b>rol &mdash; The keys no longer move the player: the script does, with <code>PMB</code> and $INX $INY. FRAMES 0: as long as this enemy is there.</p>
+</div>
+</div>
+<div class="op" id="op-PCL">
+<p class="sig"><code><span class="name">PCL</span></code><a class="anchor" href="#op-PCL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>P</b>layer <b>CL</b>ear &mdash; Stop all of them.</p>
+</div>
+</div>
+<div class="op" id="op-PMB">
+<p class="sig"><code><span class="name">PMB</span> <var>X</var> <var>Y</var></code><a class="anchor" href="#op-PMB">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>P</b>layer: <b>M</b>ove <b>B</b>y &mdash; Move the player by X Y, stopped by the walls and the area.</p>
+</div>
+</div>
+<div class="op" id="op-PHI">
+<p class="sig"><code><span class="name">PHI</span></code><a class="anchor" href="#op-PHI">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>P</b>layer: <b>HI</b>t &mdash; The player is hit, as if by a bullet (not while invincible).</p>
+</div>
+</div>
+<div class="op" id="op-PIN">
+<p class="sig"><code><span class="name">PIN</span> <var>FRAMES</var></code><a class="anchor" href="#op-PIN">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>P</b>layer: <b>IN</b>vincible &mdash; Nothing hits the player for that long.</p>
+</div>
+</div>
+<div class="op" id="op-PRL">
+<p class="sig"><code><span class="name">PRL</span> <var>WHAT</var> <var>VALUE</var></code><a class="anchor" href="#op-PRL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>P</b>layer: <b>R</b>u<b>L</b>es &mdash; Change a rule until the end of the stage: CAN_BOMB, CAN_SHOOT, CAN_FOCUS (0 or 1), GRAZE_POINTS, COLLECT_LINE (its Y), DEATH_POWER_LOSS; or what the player has: SET_LIVES, SET_BOMBS, SET_POWER (100 = 1.00), SET_SCORE.</p>
+</div>
+</div>
+
+<h3 id="t-levels-bigger-than-the-screen-and-walls-terrain"><span class="num">3.7</span> Levels bigger than the screen, and walls</h3>
+<p>TERRAIN.</p>
+<div class="op" id="op-TMP">
+<p class="sig"><code><span class="name">TMP</span> <var>TILE</var> <var>BULLETS</var> <var>X</var> <var>Y</var> <var>TEXT</var></code><a class="anchor" href="#op-TMP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>errain: <b>M</b>a<b>P</b> &mdash; A map, written <code>TMP</code> TILE BULLETS X Y | AB.A/A..A: rows of letters, TILE units each; the camera starts at X Y of it. BULLETS: what its walls do to the bullets, 0 stop them, 1 bounce them, 2 nothing. Say next what the letters are (<code>TLW</code>, <code>TLE</code>).</p>
+</div>
+</div>
+<div class="op" id="op-TLW">
+<p class="sig"><code><span class="name">TLW</span> <var>LETTER</var> <var>SURFACE</var></code><a class="anchor" href="#op-TLW">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>errain: <b>L</b>etter of a <b>W</b>all &mdash; That letter (0 = A) is a wall with this look, -1 = plain.</p>
+</div>
+</div>
+<div class="op" id="op-TLE">
+<p class="sig"><code><span class="name">TLE</span> <var>SCRIPT</var> <var>LETTER</var> <var>HP</var></code><a class="anchor" href="#op-TLE">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>errain: <b>L</b>etter of an <b>E</b>nemy &mdash; That letter is an enemy or an object, spawned when the camera comes close.</p>
+</div>
+</div>
+<div class="op" id="op-TEX">
+<p class="sig"><code><span class="name">TEX</span></code><a class="anchor" href="#op-TEX">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>errain: <b>EX</b>it &mdash; Forget the map, the camera goes back to 0 0.</p>
+</div>
+</div>
+<div class="op" id="op-TWA">
+<p class="sig"><code><span class="name">TWA</span> <var>X1</var> <var>Y1</var> <var>X2</var> <var>Y2</var> <var>FRAMES</var> <var>SURFACE</var> <var>BULLETS</var> <var>SHOTS</var></code><a class="anchor" href="#op-TWA">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>errain: <b>WA</b>ll &mdash; A wall from a corner to the other: the player can&#x27;t go through it. FRAMES 0: as long as this enemy is there. BULLETS: as in <code>TMP</code>; SHOTS 1: it stops the player&#x27;s.</p>
+</div>
+</div>
+<div class="op" id="op-TWX">
+<p class="sig"><code><span class="name">TWX</span></code><a class="anchor" href="#op-TWX">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>errain: <b>W</b>alls e<b>X</b>it &mdash; Remove the walls placed by <code>TWA</code>.</p>
+</div>
+</div>
+<div class="op" id="op-TCM">
+<p class="sig"><code><span class="name">TCM</span> <var>X</var> <var>Y</var> [<var>FRAMES</var>] [<var>EASE</var>]</code><a class="anchor" href="#op-TCM">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>errain: <b>C</b>amera <b>M</b>ove &mdash; The camera goes to X Y of the level (the point at the top left of the field). What belongs to the level is carried, the player and the bullets stay.</p>
+</div>
+</div>
+<div class="op" id="op-TCS">
+<p class="sig"><code><span class="name">TCS</span> <var>ANGLE</var> <var>SPEED</var></code><a class="anchor" href="#op-TCS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>errain: <b>C</b>amera <b>S</b>croll &mdash; The camera moves all the time; 0 0: it stays.</p>
+</div>
+</div>
+<div class="op" id="op-TCF">
+<p class="sig"><code><span class="name">TCF</span> <var>X</var> <var>Y</var></code><a class="anchor" href="#op-TCF">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>errain: <b>C</b>amera <b>F</b>ollows &mdash; The camera follows the player, who can walk freely X from the sides and Y from the top and bottom. Everything is carried, bullets too.</p>
+</div>
+</div>
+
+<h3 id="dr-drawing-only-in-the-code-of-edw-nothing-stays-it-draws-ag"><span class="num">3.8</span> Drawing</h3>
+<p>Only in the code of EDW: nothing stays, it draws again every frame.</p>
+<div class="op" id="op-DRL">
+<p class="sig"><code><span class="name">DRL</span> <var>X1</var> <var>Y1</var> <var>X2</var> <var>Y2</var> <var>WIDTH</var> <var>COLOR</var> <var>OPACITY</var> <var>TOP</var></code><a class="anchor" href="#op-DRL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>DR</b>aw: <b>L</b>ine &mdash; A line, for this frame. OPACITY 256 = opaque; TOP 1: over the bullets.</p>
+</div>
+</div>
+<div class="op" id="op-DRC">
+<p class="sig"><code><span class="name">DRC</span> <var>X</var> <var>Y</var> <var>RADIUS</var> <var>WIDTH</var> <var>COLOR</var> <var>OPACITY</var> <var>TOP</var></code><a class="anchor" href="#op-DRC">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>DR</b>aw: <b>C</b>ircle &mdash; A circle. WIDTH 0: full.</p>
+</div>
+</div>
+<div class="op" id="op-DRB">
+<p class="sig"><code><span class="name">DRB</span> <var>X1</var> <var>Y1</var> <var>X2</var> <var>Y2</var> <var>WIDTH</var> <var>COLOR</var> <var>OPACITY</var> <var>TOP</var></code><a class="anchor" href="#op-DRB">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>DR</b>aw: <b>B</b>ox &mdash; A box. WIDTH 0: full.</p>
+</div>
+</div>
+<div class="op" id="op-DRS">
+<p class="sig"><code><span class="name">DRS</span> <var>LOOK</var> <var>X</var> <var>Y</var> <var>SIZE</var> <var>ANGLE</var> <var>OPACITY</var> <var>TOP</var></code><a class="anchor" href="#op-DRS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>DR</b>aw: <b>S</b>prite &mdash; The image of a look (<code>ELK</code>). SIZE 256 = its own.</p>
+</div>
+</div>
+<div class="op" id="op-DRT">
+<p class="sig"><code><span class="name">DRT</span> <var>X</var> <var>Y</var> <var>SIZE</var> <var>COLOR</var> <var>OPACITY</var> <var>TOP</var> <var>VALUE</var> <var>TEXT</var></code><a class="anchor" href="#op-DRT">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>DR</b>aw: <b>T</b>ext &mdash; A text, written <code>DRT</code> ... | &quot;Keys: {}&quot;: {} is VALUE.</p>
+</div>
+</div>
+
+<h3 id="d-dialogue-who-the-player-the-boss-the-parent-this-enemy-or-"><span class="num">3.9</span> Dialogue</h3>
+<p>WHO: -1 the player, -2 the boss, -3 the parent, -4 this enemy, or an enemy&#x27;s number.</p>
+<div class="op" id="op-DLG">
+<p class="sig"><code><span class="name">DLG</span> <var>MODE</var></code><a class="anchor" href="#op-DLG">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>D</b>ia<b>L</b>o<b>G</b>ue &mdash; 1: a dialogue starts: the bullets fade out, nobody can shoot or be hit, and each <code>DSY</code> waits for the shoot key. 2: one that plays by itself while the game goes on, its lines timed. 0: it&#x27;s over (also by itself if this thread ends).</p>
+</div>
+</div>
+<div class="op" id="op-DSY">
+<p class="sig"><code><span class="name">DSY</span> <var>WHO</var> <var>FACE</var> <var>TIME</var> <var>X</var> <var>Y</var> <var>TEXT</var></code><a class="anchor" href="#op-DSY">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>D</b>ialogue: <b>S</b>a<b>Y</b> &mdash; Say: a speech bubble, written <code>DSY</code> WHO FACE TIME X Y | &quot;text&quot;. X Y: moves the bubble from its usual place. TIME: frames it stays, 0 = its own (until shoot is pressed, or a time that goes with its length). In a dialogue, $SAYING is 1 until it goes away.</p>
+</div>
+</div>
+<div class="op" id="op-DCH">
+<p class="sig"><code><span class="name">DCH</span> <var>TEXT</var></code><a class="anchor" href="#op-DCH">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>D</b>ialogue: <b>CH</b>oice &mdash; Add an answer to the bubble just said, written <code>DCH</code> | &quot;Yes&quot;. The arrows choose one, the shoot key takes it: $ANSWER, 0 for the first.</p>
+</div>
+</div>
+<div class="op" id="op-DPO">
+<p class="sig"><code><span class="name">DPO</span> <var>WHO</var> <var>ON</var> <var>FACE</var></code><a class="anchor" href="#op-DPO">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>D</b>ialogue: <b>PO</b>rtrait &mdash; Show (1) or hide (0) a portrait: the player&#x27;s on the left, the others&#x27; on the right.</p>
+</div>
+</div>
+<div class="op" id="op-EPO">
+<p class="sig"><code><span class="name">EPO</span> <var>PORTRAIT</var></code><a class="anchor" href="#op-EPO">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy&#x27;s <b>PO</b>rtrait &mdash; Which portrait of assets/assets.json is this enemy&#x27;s, -1 = none.</p>
+</div>
+</div>
+
+<h2 id="part-2"><span class="num">4.</span> Part 2 &mdash; Enemy commands: What an enemy does</h2>
+<p class="lead">For enemy, boss and spell card scripts: movement, bullets, lasers, its slaves, its life, spell cards. They act on the enemy running the script.</p>
+<h3 id="m-movement-each-one-replaces-the-previous-movement"><span class="num">4.1</span> Movement</h3>
+<p class="lead">Each one replaces the previous movement.</p>
+<div class="op" id="op-MOV">
+<p class="sig"><code><span class="name">MOV</span> <var>X</var> <var>Y</var> <var>FRAMES</var> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-MOV">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>MOV</b>e &mdash; Move to a spot (relative: MOV $X+DX $Y+DY ...).</p>
+<p>Absolute position; for a relative move write <code>MOV ($X + px(30)) $Y 40</code>.</p>
+</div>
+</div>
+<div class="op" id="op-MRN">
+<p class="sig"><code><span class="name">MRN</span> <var>RX</var> <var>RY</var> <var>FRAMES</var> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-MRN">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>M</b>ove <b>R</b>a<b>N</b>domly &mdash; Move to a random nearby spot, inside the bounds.</p>
+<p>Picks a spot within RX / RY of the enemy, kept inside the MBD bounds.</p>
+</div>
+</div>
+<div class="op" id="op-MBD">
+<p class="sig"><code><span class="name">MBD</span> <var>X1</var> <var>Y1</var> <var>X2</var> <var>Y2</var></code><a class="anchor" href="#op-MBD">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>M</b>ovement <b>B</b>oun<b>D</b>s &mdash; Set the bounds for MRN.</p>
+</div>
+</div>
+<div class="op" id="op-MVS">
+<p class="sig"><code><span class="name">MVS</span> <var>ANGLE</var> <var>SPEED</var></code><a class="anchor" href="#op-MVS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>M</b>o<b>V</b>e <b>S</b>traight &mdash; Constant velocity.</p>
+<p>SPEED in units per frame (<code>px(2)</code> = 2 px a frame).</p>
+</div>
+</div>
+<div class="op" id="op-MVT">
+<p class="sig"><code><span class="name">MVT</span> <var>TURN</var> <span class="opt">[<var>ACCEL</var>]</span></code><a class="anchor" href="#op-MVT">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>M</b>o<b>V</b>e and <b>T</b>urn &mdash; Turn and accelerate every frame (after MVS).</p>
+<p>Keeps the MVS movement, turning it by TURN (angle units) and changing its speed by ACCEL every frame.</p>
+</div>
+</div>
+<div class="op" id="op-MVC">
+<p class="sig"><code><span class="name">MVC</span> <var>CX</var> <var>CY</var> <var>RADIUS</var> <var>ANGLE</var> <var>SPIN</var> <span class="opt">[<var>RSPEED</var>]</span></code><a class="anchor" href="#op-MVC">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>M</b>o<b>V</b>e in a <b>C</b>ircle &mdash; Orbit a point.</p>
+<p>Orbits (CX, CY) at RADIUS, starting at ANGLE, turning SPIN angle units a frame; RSPEED grows (or shrinks) the radius every frame.</p>
+</div>
+</div>
+<div class="op" id="op-MVP">
+<p class="sig"><code><span class="name">MVP</span> <var>RADIUS</var> <var>ANGLE</var> <var>SPIN</var> <span class="opt">[<var>RSPEED</var>]</span></code><a class="anchor" href="#op-MVP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>M</b>o<b>V</b>e around the <b>P</b>arent &mdash; Orbit the parent.</p>
+<p>Like MVC around the parent (for slaves), following it as it moves.</p>
+</div>
+</div>
+<div class="op" id="op-MBZ">
+<p class="sig"><code><span class="name">MBZ</span> <var>X1</var> <var>Y1</var> <var>X2</var> <var>Y2</var> <var>X3</var> <var>Y3</var> <var>FRAMES</var> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-MBZ">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>M</b>ove on a <b>B</b>e<b>Z</b>ier curve &mdash; Move along a cubic Bezier curve from here to X3 Y3, pulled toward X1 Y1 and X2 Y2 (absolute, like MOV), over FRAMES with EASE.</p>
+<p>Like <code>MOV</code>, but along a cubic B&eacute;zier curve: it starts where the enemy is, ends at X3 Y3, and bends toward the control points X1 Y1 and X2 Y2 (it passes through neither). All points are absolute field positions, like MOV's target; for a move relative to the enemy write <code>($X + px(40))</code>. EASE shapes the progress along the curve over FRAMES, as in MOV (<code>IN_OUT_SINE</code> starts and stops gently). The speed also follows the curve's shape: the enemy goes faster where the control points are far apart. An arch over the top to the other side: <code>MBZ ($X, px(50)) ($CX + px(90), px(50)) ($CX + px(90), px(112)) 90 IN_OUT_SINE</code>. Replaced by the next movement instruction, like every M instruction.</p>
+</div>
+</div>
+<div class="op" id="op-MCR">
+<p class="sig"><code><span class="name">MCR</span> <var>FRAMES</var> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-MCR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>M</b>ove along the <b>C</b>u<b>R</b>ve &mdash; Follow this thread's CRV curve.</p>
+<p>The curve is shifted to start where the enemy is. Easings as in MOV.</p>
+</div></div>
+
+<h3 id="b-bullet-setup-applies-to-the-next-shots-and-lasers-of-this-thread"><span class="num">4.2</span> Bullet setup</h3>
+<p class="lead">Applies to the next shots and lasers of this thread.</p>
+<div class="op" id="op-BST">
+<p class="sig"><code><span class="name">BST</span> <var>TYPE</var> <var>COLOR</var> <span class="opt">[<var>ROTATION</var> <var>VALUE</var>]</span></code><a class="anchor" href="#op-BST">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>ST</b>yle &mdash; Look (rotation defaults to AIMED); also resets BHB to the type&#x27;s hitbox.</p>
+<p>ROTATION: NONE (upright), FIXED (always at angle VALUE), AIMED (points where it flies; the default), SPIN / SPIN_R (turns VALUE angle units a frame, one way or the other).</p>
+<p class="defaults">Omitted: <var>ROTATION</var> = <code>AIMED</code>. Other omitted arguments are 0.</p></div>
+</div>
+<div class="op" id="op-BHB">
+<p class="sig"><code><span class="name">BHB</span> <var>RADIUS</var></code><a class="anchor" href="#op-BHB">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>H</b>it<b>B</b>ox &mdash; Hitbox radius, until the next BST (0 = the type&#x27;s default).</p>
+<p>In units: <code>BHB px(4)</code>. 0 = the type's default (BulletCatalog).</p>
+</div>
+</div>
+<div class="op" id="op-BOF">
+<p class="sig"><code><span class="name">BOF</span> <var>DISTANCE</var></code><a class="anchor" href="#op-BOF">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>OF</b>fset &mdash; Spawn this far from the emitter.</p>
+</div>
+</div>
+<div class="op" id="op-BDL">
+<p class="sig"><code><span class="name">BDL</span> <var>FRAMES</var></code><a class="anchor" href="#op-BDL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>D</b>e<b>L</b>ay &mdash; Stay still before moving.</p>
+</div>
+</div>
+<div class="op" id="op-BAC">
+<p class="sig"><code><span class="name">BAC</span> <var>ACCEL</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-BAC">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>AC</b>celeration &mdash; Speed change per frame (0 frames = forever).</p>
+<p>Negative slows down (never below 0). FRAMES 0 = keeps accelerating.</p>
+</div>
+</div>
+<div class="op" id="op-BCV">
+<p class="sig"><code><span class="name">BCV</span> <var>TURN</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-BCV">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>C</b>ur<b>V</b>e &mdash; Direction change per frame (0 frames = forever).</p>
+<p>Curves the path by TURN angle units a frame.</p>
+</div>
+</div>
+<div class="op" id="op-BGR">
+<p class="sig"><code><span class="name">BGR</span> <var>STRENGTH</var> <var>ANGLE</var></code><a class="anchor" href="#op-BGR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>GR</b>avity &mdash; Constant pull (gravity).</p>
+<p>A constant pull, e.g. <code>BGR 24 deg(90)</code> = falling. Aimed sprites follow the bent path.</p>
+</div>
+</div>
+<div class="op" id="op-BWL">
+<p class="sig"><code><span class="name">BWL</span> <var>MODE</var> <var>WALLS</var> <var>COUNT</var></code><a class="anchor" href="#op-BWL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>W</b>a<b>L</b>ls &mdash; BOUNCE or WRAP on walls.</p>
+<p>MODE BOUNCE or WRAP; WALLS: LEFT RIGHT SIDES TOP BOTTOM TOP_BOTTOM ALL; COUNT = how many times (0 = off).</p>
+</div>
+</div>
+<div class="op" id="op-BRN">
+<p class="sig"><code><span class="name">BRN</span> <var>ANGLE</var> <var>SPEED</var></code><a class="anchor" href="#op-BRN">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>R</b>a<b>N</b>domness &mdash; Random +/- angle and speed per bullet.</p>
+<p>Each bullet gets a random extra angle within +/- ANGLE and speed within +/- SPEED.</p>
+</div>
+</div>
+<div class="op" id="op-BSQ">
+<p class="sig"><code><span class="name">BSQ</span> <var>STEP</var> <var>FRAMES</var> <span class="opt">[<var>A</var>]</span> <span class="opt">[<var>B</var>]</span></code><a class="anchor" href="#op-BSQ">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>S</b>e<b>Q</b>uence of steps &mdash; Add a step: HOLD ACCEL CURVE SPEED TURN ANGLE AIM LOOK EMIT POP HOME SIZE FADE.</p>
+<p>Up to 20 steps per bullet, run one after the other (see the step table below).</p>
+</div>
+</div>
+<div class="op" id="op-BRS">
+<p class="sig"><code><span class="name">BRS</span></code><a class="anchor" href="#op-BRS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>R</b>e<b>S</b>et &mdash; Reset behaviors and steps (keeps look, hitbox, group, size, opacity, spawn effect).</p>
+<p>Use it between two different patterns of the same thread, so steps and behaviors don't carry over.</p>
+</div>
+</div>
+<div class="op" id="op-BGP">
+<p class="sig"><code><span class="name">BGP</span> <var>GROUP</var></code><a class="anchor" href="#op-BGP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>G</b>rou<b>P</b> &mdash; Group 0-15 for the X instructions.</p>
+<p>The X instructions act on a group at once: <code>XSQ 3 AIM 0 px(3)</code> re-aims every bullet of group 3.</p>
+</div>
+</div>
+<div class="op" id="op-BEV">
+<p class="sig"><code><span class="name">BEV</span> <var>LABEL</var></code><a class="anchor" href="#op-BEV">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>EV</b>ent &mdash; Event run by EMIT / POP steps (bullets and lasers).</p>
+<p>The event label runs as a new thread of this enemy, from the bullet's position (see "Events").</p>
+</div>
+</div>
+<div class="op" id="op-BWE">
+<p class="sig"><code><span class="name">BWE</span> <var>LABEL</var></code><a class="anchor" href="#op-BWE">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>W</b>all <b>E</b>vent &mdash; Event run each time the bullet bounces on a wall.</p>
+<p>For bullets with <code>BWL BOUNCE</code>. The event is like BEV's: <code>$32</code> is the new angle, and <code>$34</code> the bounces it has left. Reset by BRS.</p>
+</div>
+</div>
+<div class="op" id="op-BNP">
+<p class="sig"><code><span class="name">BNP</span> <var>DISTANCE</var></code><a class="anchor" href="#op-BNP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>N</b>ear <b>P</b>layer &mdash; Pops when it comes this close to the player.</p>
+<p>As with a POP step: its BEV event runs, and the bullet is gone. 0 turns it off. Not while it's appearing (BSP). Reset by BRS.</p>
+</div>
+</div>
+<div class="op" id="op-BVL">
+<p class="sig"><code><span class="name">BVL</span> <var>A</var> <span class="opt">[<var>B</var>]</span> <span class="opt">[<var>C</var>]</span> <span class="opt">[<var>D</var>]</span></code><a class="anchor" href="#op-BVL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>V</b>a<b>L</b>ues &mdash; Numbers each bullet carries for its events.</p>
+<p>Its BEV and BWE events find them in <code>$37</code> to <code>$40</code>. Not for lasers. Reset by BRS.</p>
+</div>
+</div>
+<div class="op" id="op-BVS">
+<p class="sig"><code><span class="name">BVS</span> <var>NUMBER</var> <var>VALUE</var></code><a class="anchor" href="#op-BVS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>V</b>alue <b>S</b>et &mdash; Changes one of them.</p>
+<p>In an event only: value NUMBER (0 to 3) of the bullet it came from, for its next events. Nothing happens if the bullet is gone.</p>
+</div>
+</div>
+<div class="op" id="op-BTR">
+<p class="sig"><code><span class="name">BTR</span> <var>LABEL</var> <var>EVERY</var> <span class="opt">[<var>ANGLE</var>]</span> <span class="opt">[<var>SPEED</var>]</span> <span class="opt">[<var>VARIES</var>]</span></code><a class="anchor" href="#op-BTR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>TR</b>ail &mdash; The bullet leaves others behind it.</p>
+<p>Every EVERY frames, one is left where it is, flying toward its direction + ANGLE at SPEED. LABEL sets that one up: B instructions, then <code>TEN</code>. It runs once for all the bullets left together; with VARIES 1 (random values in it), once for each. Not for lasers. Reset by <code>BRS</code>.</p>
+</div>
+</div>
+<div class="op" id="op-BHP">
+<p class="sig"><code><span class="name">BHP</span> <var>HP</var></code><a class="anchor" href="#op-BHP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>H</b>it <b>P</b>oints &mdash; The player&#x27;s shots hit the bullet, and it takes HP of damage to shoot it down (not for lasers); 0: they go through it. Reset by <code>BRS</code>.</p>
+</div>
+</div>
+<div class="op" id="op-BDE">
+<p class="sig"><code><span class="name">BDE</span> <var>LABEL</var></code><a class="anchor" href="#op-BDE">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>DE</b>ath &mdash; Event run when the bullet is shot down (<code>BHP</code>). Reset by <code>BRS</code>.</p>
+</div>
+</div>
+<div class="op" id="op-BTC">
+<p class="sig"><code><span class="name">BTC</span> <var>GROUPS</var> <var>LABEL</var></code><a class="anchor" href="#op-BTC">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>T</b>ouch <b>C</b>ode &mdash; Event run when the bullet touches one of the GROUPS (one bit each: 1 &lt;&lt; group; -1 = any), once per contact. other_bullet() reads the other one. Reset by <code>BRS</code>.</p>
+</div>
+</div>
+<div class="op" id="op-BVA">
+<p class="sig"><code><span class="name">BVA</span> <var>WHICH</var> [<var>FRAMES</var>]</code><a class="anchor" href="#op-BVA">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>VA</b>nish &mdash; In an event: its bullet disappears (WHICH 0), or the one it touched (1), fading out over FRAMES.</p>
+</div>
+</div>
+<div class="op" id="op-BTA">
+<p class="sig"><code><span class="name">BTA</span> <var>WHICH</var> <var>ANGLE</var></code><a class="anchor" href="#op-BTA">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>T</b>urn to <b>A</b>ngle &mdash; In an event: gives a direction to its bullet (WHICH 0), or to the one it touched (1).</p>
+</div>
+</div>
+<div class="op" id="op-BSS">
+<p class="sig"><code><span class="name">BSS</span> <var>WHICH</var> <var>SPEED</var></code><a class="anchor" href="#op-BSS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>S</b>et <b>S</b>peed &mdash; In an event: gives a speed to its bullet (WHICH 0), or to the one it touched (1).</p>
+</div>
+</div>
+<div class="op" id="op-BFL">
+<p class="sig"><code><span class="name">BFL</span> <var>FRAMES</var> <var>LABEL</var> <var>START</var> <var>END</var> <span class="opt">[<var>P0</var> <var>P1</var> <var>P2</var> <var>P3</var>]</span></code><a class="anchor" href="#op-BFL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullets <b>F</b>o<b>L</b>low &mdash; Step: fly along a curve.</p>
+<p>For FRAMES, the bullet follows the curve computed by LABEL (as in <code>CRV</code>), from where it is and turned so that the curve&#x27;s right is the bullet&#x27;s direction. Then it flies on as before. The curve is measured when this runs. Not for lasers.</p>
+</div>
+</div>
+<div class="op" id="op-BFZ">
+<p class="sig"><code><span class="name">BFZ</span> <var>FRAMES</var> <var>X0</var> <var>Y0</var> <var>X1</var> <var>Y1</var> <var>X2</var> <var>Y2</var> <var>X3</var> <var>Y3</var></code><a class="anchor" href="#op-BFZ">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullets <b>F</b>ollow a be<b>Z</b>ier &mdash; Step: fly along a cubic Bezier curve.</p>
+<p>The same as <code>BFL</code>, with the four points of the curve.</p>
+</div>
+</div>
+<div class="op" id="op-BOR">
+<p class="sig"><code><span class="name">BOR</span> <var>SPIN</var> <span class="opt">[<var>CENTER</var>]</span></code><a class="anchor" href="#op-BOR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>OR</b>bit &mdash; Orbit: 0 firing point, 1 this enemy, 2 the event&#x27;s bullet (satellites).</p>
+<p>Bullets circle their center at SPIN angle units a frame while their speed moves them outward. CENTER 0: where they were fired; 1: this enemy (they follow it); 2: the bullet that started the event (satellites).</p>
+</div>
+</div>
+<div class="op" id="op-BSZ">
+<p class="sig"><code><span class="name">BSZ</span> <var>SIZE</var> <span class="opt">[<var>TARGET</var> <var>FRAMES</var>]</span></code><a class="anchor" href="#op-BSZ">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>S</b>i<b>Z</b>e &mdash; Size, 256 = normal (hitbox scales too).</p>
+<p>SIZE 256 = normal; with TARGET and FRAMES it grows / shrinks to TARGET over FRAMES. The hitbox scales too.</p>
+</div>
+</div>
+<div class="op" id="op-BAL">
+<p class="sig"><code><span class="name">BAL</span> <var>ALPHA</var> <span class="opt">[<var>TARGET</var> <var>FRAMES</var>]</span></code><a class="anchor" href="#op-BAL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>AL</b>pha &mdash; Opacity 0-255 (invisible bullets still hit).</p>
+<p>Like BSZ for opacity (0-255).</p>
+</div>
+</div>
+<div class="op" id="op-BRC">
+<p class="sig"><code><span class="name">BRC</span> <var>TARGET</var> <var>GROUP</var> <var>REACTION</var> <span class="opt">[<var>VALUE</var>]</span></code><a class="anchor" href="#op-BRC">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>R</b>ea<b>C</b>tion &mdash; On touching LASERS/BULLETS of GROUP: REFLECT or BURST.</p>
+<p>When one of this thread's bullets touches a LASERS or BULLETS of GROUP: REFLECT bounces it off like a mirror; BURST deletes it and runs its event with VALUE.</p>
+</div>
+</div>
+<div class="op" id="op-BSP">
+<p class="sig"><code><span class="name">BSP</span> <var>FRAMES</var></code><a class="anchor" href="#op-BSP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>B</b>ullet <b>SP</b>awn effect &mdash; Spawn effect: shrinks in from twice its size, fading in, over FAST NORMAL SLOW or FRAMES (0 = off); can&#x27;t hit meanwhile.</p>
+<p>The shrink-in of the official games. Each bullet fired after it starts twice its size and invisible, and over FRAMES shrinks to its normal size while fading in. FAST = 8 frames, NORMAL = 16, SLOW = 32, or any number; <code>BSP 0</code> turns it off. The bullet moves as usual meanwhile (add <code>BDL</code> to hold it still), and can&#x27;t hit the player until the effect ends. Purely a look for everything else: BSZ / BAL still apply on top. XFZ pauses it. Kept by BRS, like the look.</p>
+</div>
+</div>
+<div class="op" id="op-BEZ">
+<p class="sig"><code><span class="name">BEZ</span> <var>X0</var> <var>Y0</var> <var>X1</var> <var>Y1</var> <var>X2</var> <var>Y2</var> <var>X3</var> <var>Y3</var></code><a class="anchor" href="#op-BEZ">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>BEZ</b>ier curve &mdash; The curve for SPC: a cubic Bezier from X0 Y0 to X3 Y3, pulled toward X1 Y1 and X2 Y2 (relative to where the thread fires from).</p>
+<p>Sets the curve <code>SPC</code> fires along: a cubic B&eacute;zier that starts at X0 Y0, ends at X3 Y3, and is pulled toward the control points X1 Y1 and X2 Y2 (it passes through neither). The points are <em>relative to where the thread fires from</em> (the enemy, or the bullet of an event thread), so the curve moves with the boss. A closed shape ends where it starts: <code>BEZ (0, px(-40)) (px(-140), px(120)) (px(140), px(120)) (0, px(-40))</code> is a teardrop around the boss (points: see 2.5). Kept until the next <code>BEZ</code>; a thread started with <code>TGO</code> (or an event) inherits it.</p>
+</div>
+</div>
+<h4 id="steps">Bullet steps (<code>BSQ</code>, <code>XSQ</code>)</h4>
+<p><code>BSQ STEP FRAMES A B</code> adds a step to the bullets fired next. Steps run in order: a step's one-time part happens on its first frame, then it lasts FRAMES frames before the next one starts (0 = the next starts at once).</p>
+<table class="plain"><thead><tr><th>Step</th><th>FRAMES</th><th>A</th><th>B</th><th>Effect</th></tr></thead><tbody><tr><td><code>HOLD</code></td><td>FRAMES</td><td>-</td><td>-</td><td>Nothing for FRAMES frames: the bullet keeps going as it is.</td></tr><tr><td><code>ACCEL</code></td><td>FRAMES</td><td>change per frame</td><td>-</td><td>Speed changes by A every frame for FRAMES frames (never below 0).</td></tr><tr><td><code>CURVE</code></td><td>FRAMES</td><td>turn per frame</td><td>-</td><td>Direction turns by A every frame for FRAMES frames.</td></tr><tr><td><code>SPEED</code></td><td>wait after</td><td>speed</td><td>-</td><td>Sets the speed to A at once. <code>BSQ SPEED 0 0</code> stops it (until something else moves it).</td></tr><tr><td><code>TURN</code></td><td>wait after</td><td>angle</td><td>-</td><td>Turns the direction by A at once (<code>deg(180)</code> = back the way it came).</td></tr><tr><td><code>ANGLE</code></td><td>wait after</td><td>angle</td><td>-</td><td>Sets the direction to A at once.</td></tr><tr><td><code>AIM</code></td><td>wait after</td><td>speed (0: keep)</td><td>-</td><td>Points at the player at once (and leaves an orbit).</td></tr><tr><td><code>LOOK</code></td><td>wait after</td><td>type</td><td>color</td><td>Changes its look: <code>BSQ LOOK 0 KNIFE RED</code>.</td></tr><tr><td><code>EMIT</code></td><td>FRAMES</td><td>every A frames</td><td>value</td><td>Runs the bullet's event (BEV) on its first frame, then every A frames, with B as $34.</td></tr><tr><td><code>POP</code></td><td>-</td><td>value</td><td>-</td><td>Runs the event with A as $34, and the bullet disappears.</td></tr><tr><td><code>HOME</code></td><td>FRAMES</td><td>max turn per frame</td><td>-</td><td>Turns toward the player, at most A angle units a frame, for FRAMES frames.</td></tr><tr><td><code>SIZE</code></td><td>FRAMES</td><td>target size</td><td>-</td><td>Grows / shrinks to A (256 = normal) over FRAMES.</td></tr><tr><td><code>FADE</code></td><td>FRAMES</td><td>target opacity</td><td>-</td><td>Fades to A (0-255) over FRAMES.</td></tr></tbody></table>
+<pre><code>BSQ HOLD 40          # fly for 40 frames
+BSQ SPEED 30 0       # stop, and stay stopped 30 frames
+BSQ AIM 0 px(3)      # then aim at the player at 3 px a frame
+BSQ LOOK 0 KNIFE RED # and turn into a red knife</code></pre>
+<h4 id="events">Events</h4>
+<p>With <code>BEV label</code>, a bullet's EMIT / POP steps (and BURST reactions, and lasers' events) start <code>label</code> as a new thread of the enemy, positioned at the bullet: there <code>$X $Y $AIM $DIST</code> are the bullet's, and <code>$32</code> = its angle, <code>$33</code> its speed, <code>$34</code> the value, <code>$35</code> its color, <code>$36</code> a laser's length. End event code with <code>TEN</code>. The numbers it carries (<code>BVL</code>) are in <code>$37</code> to <code>$40</code>.</p>
+<div class="op" id="op-CRV">
+<p class="sig"><code><span class="name">CRV</span> <var>LABEL</var> <var>START</var> <var>END</var> <span class="opt">[<var>P0</var>]</span> <span class="opt">[<var>P1</var>]</span> <span class="opt">[<var>P2</var>]</span> <span class="opt">[<var>P3</var>]</span></code><a class="anchor" href="#op-CRV">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>C</b>u<b>RV</b>e &mdash; A curve computed by a label, for SPC and MCR.</p>
+<p>LABEL is run for each point needed, with <code>$32</code> going from START to END and P0-P3 in <code>$33</code>-<code>$36</code>. It gives the point with <code>RET X Y</code>, relative to where the thread fires from. It can only compute: no waits, no shots, no <code>$0</code>-<code>$31</code>, and no values of the game. Its points may be computed at any time, or not again.</p>
+</div></div>
+
+<h3 id="s-shots"><span class="num">4.3</span> Shots</h3>
+<div class="op" id="op-SPA">
+<p class="sig"><code><span class="name">SPA</span> <var>X</var> <var>Y</var> <var>SPEED</var> <var>ANGLE</var></code><a class="anchor" href="#op-SPA">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SP</b>awn <b>A</b>t &mdash; One bullet from a spot.</p>
+<p>From an absolute spot: <code>SPA $X $Y px(2) $AIM</code> = one aimed bullet from the enemy.</p>
+</div>
+</div>
+<div class="op" id="op-SPR">
+<p class="sig"><code><span class="name">SPR</span> <var>AMOUNT</var> <var>OFFSET</var> <var>SPEED</var></code><a class="anchor" href="#op-SPR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SP</b>awn <b>R</b>ing &mdash; Ring.</p>
+<p>AMOUNT bullets evenly around a full circle, the first at angle OFFSET.</p>
+</div>
+</div>
+<div class="op" id="op-SPF">
+<p class="sig"><code><span class="name">SPF</span> <var>AMOUNT</var> <var>ANGLE</var> <var>SPREAD</var> <var>SPEED</var></code><a class="anchor" href="#op-SPF">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SP</b>awn <b>F</b>an &mdash; Fan centered on an angle (aimed: ANGLE = $AIM).</p>
+<p>AMOUNT bullets spread over SPREAD (total angle), centered on ANGLE.</p>
+</div>
+</div>
+<div class="op" id="op-SPL">
+<p class="sig"><code><span class="name">SPL</span> <var>AMOUNT</var> <var>LAYERS</var> <var>OFFSET</var> <var>SPEED_MIN</var> <var>SPEED_MAX</var></code><a class="anchor" href="#op-SPL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SP</b>awn <b>L</b>ayers &mdash; Layered rings.</p>
+<p>LAYERS rings, speeds evenly from SPEED_MIN to SPEED_MAX.</p>
+</div>
+</div>
+<div class="op" id="op-SPC">
+<p class="sig"><code><span class="name">SPC</span> <var>AMOUNT</var> <var>SPEED</var> <span class="opt">[<var>DIRECTION</var>]</span> <span class="opt">[<var>ANGLE</var>]</span> <span class="opt">[<var>INTERVAL</var>]</span></code><a class="anchor" href="#op-SPC">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SP</b>awn on <b>C</b>urve &mdash; AMOUNT bullets evenly along the BEZ curve; DIRECTION: ACROSS ALONG OUTWARD EXPAND PARALLEL AT_PLAYER (+ ANGLE); INTERVAL &gt; 0: one bullet every INTERVAL frames, the thread waits until the curve is drawn.</p>
+<p>Fires AMOUNT bullets spaced evenly <em>by length</em> along the <code>BEZ</code> curve, first point to last (a closed curve gets no double bullet where its ends meet; AMOUNT 1 fires from the middle). The bullet setup applies as usual. DIRECTION says where each bullet flies, and ANGLE is added to it:<dl class="values"><dt><code>ACROSS</code></dt><dd>square to the curve, to the right of its drawing direction (the default)</dd><dt><code>ALONG</code></dt><dd>along the curve, the way it is drawn</dd><dt><code>OUTWARD</code></dt><dd>away from the firing point</dd><dt><code>EXPAND</code></dt><dd>away from the firing point, the farthest bullet at SPEED and the others slower in proportion: the shape grows without changing</dd><dt><code>PARALLEL</code></dt><dd>all at angle ANGLE</dd><dt><code>AT_PLAYER</code></dt><dd>each one aimed at the player</dd></dl>With INTERVAL 0 (the default) every bullet is fired at once. With INTERVAL &gt; 0 they come one every INTERVAL frames, drawing the curve, and the thread waits on the instruction until the last one is out (like <code>PAU</code>). The arguments are read again for each bullet and the curve follows the firing point, so a moving boss drags the curve along.</p>
+</div>
+</div>
+<div class="op" id="op-SPG">
+<p class="sig"><code><span class="name">SPG</span> <var>SIDES</var> <var>BULLETS</var> <var>ANGLE</var> <var>SPEED</var></code><a class="anchor" href="#op-SPG">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SP</b>awn poly<b>G</b>on &mdash; A polygon that grows.</p>
+<p>BULLETS on each side, a corner toward ANGLE. SPEED is the speed of the corners; the others are slower, so the sides stay straight.</p>
+</div>
+</div>
+<div class="op" id="op-SPS">
+<p class="sig"><code><span class="name">SPS</span> <var>POINTS</var> <var>BULLETS</var> <var>ANGLE</var> <var>SPEED</var> <var>INNER</var></code><a class="anchor" href="#op-SPS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SP</b>awn <b>S</b>tar &mdash; A star that grows.</p>
+<p>BULLETS on each of its 2 x POINTS sides, a point toward ANGLE at SPEED. Its inner corners are at INNER / 256 of it (98: the usual star with 5 points).</p>
+</div>
+</div>
+<div class="op" id="op-SPW">
+<p class="sig"><code><span class="name">SPW</span> <var>AMOUNT</var> <var>ANGLE</var> <var>WIDTH</var> <var>SPEED</var> <span class="opt">[<var>GAP</var>]</span> <span class="opt">[<var>X</var>]</span> <span class="opt">[<var>Y</var>]</span></code><a class="anchor" href="#op-SPW">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SP</b>awn <b>W</b>all &mdash; Bullets side by side.</p>
+<p>AMOUNT bullets on a line WIDTH long, centered on where the thread fires from, all flying toward ANGLE. With a GAP, none within half of it from X Y, measured along the wall.</p>
+</div>
+</div>
+<div class="op" id="op-SFR">
+<p class="sig"><code><span class="name">SFR</span> <var>ON</var> <span class="opt">[<var>X</var>]</span> <span class="opt">[<var>Y</var>]</span></code><a class="anchor" href="#op-SFR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>S</b>hots <b>FR</b>om &mdash; This thread fires from X Y instead of from its enemy.</p>
+<p>With ON 1, every shot of the thread leaves from X Y (field position), and <code>$X $Y $AIM $DIST</code> are measured from there. <code>SFR 0</code> goes back to the enemy, or the bullet of an event. A beam (<code>LFX</code>) fired this way stays there instead of following the enemy.</p>
+</div>
+</div>
+<h3 id="l-lasers-color-group-size-opacity-steps-event-from-the-bullet-setup"><span class="num">4.4</span> Lasers</h3>
+<p class="lead">Color, group, size, opacity, steps, event from the bullet setup.</p>
+<div class="op" id="op-LFX">
+<p class="sig"><code><span class="name">LFX</span> <var>ANGLE</var> <var>LENGTH</var> <var>WIDTH</var> <var>WARN</var> <var>ON</var> [<var>SPIN</var>] [<var>GROW</var>] [<var>FADE</var>]</code><a class="anchor" href="#op-LFX">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>L</b>aser <b>F</b>i<b>X</b>ed &mdash; Beam: warning line, widens over GROW frames, on, thins over FADE frames (both default 8); follows the enemy.</p>
+</div>
+</div>
+<div class="op" id="op-LSH">
+<p class="sig"><code><span class="name">LSH</span> <var>ANGLE</var> <var>SPEED</var> <var>LENGTH</var> <var>WIDTH</var></code><a class="anchor" href="#op-LSH">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>L</b>aser <b>SH</b>ot &mdash; Straight moving laser.</p>
+<p>A straight laser segment flying at SPEED.</p>
+</div>
+</div>
+<div class="op" id="op-LCV">
+<p class="sig"><code><span class="name">LCV</span> <var>ANGLE</var> <var>SPEED</var> <var>LENGTH</var> <var>TURN</var> <span class="opt">[<var>WIDTH</var>]</span></code><a class="anchor" href="#op-LCV">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>L</b>aser <b>C</b>ur<b>V</b>y &mdash; Curvy laser, LENGTH in frames (max 48).</p>
+<p>A laser that follows a curving path (TURN angle units a frame); LENGTH is how many frames of path it covers (max 48).</p>
+</div>
+</div>
+<div class="op" id="op-LSQ">
+<p class="sig"><code><span class="name">LSQ</span> <var>LASER</var> <var>STEP</var> <var>FRAMES</var> <span class="opt">[<var>A</var>]</span> <span class="opt">[<var>B</var>]</span></code><a class="anchor" href="#op-LSQ">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>L</b>aser <b>S</b>e<b>Q</b>uence &mdash; Applies a step to one laser, now.</p>
+<p>Like <code>XSQ</code>, for the laser with that number: <code>$LASER</code> right after <code>LFX</code>, <code>LSH</code> or <code>LCV</code>, kept in a variable. Nothing happens if it's gone; the same for the instructions below.</p>
+</div>
+</div>
+<div class="op" id="op-LTU">
+<p class="sig"><code><span class="name">LTU</span> <var>LASER</var> <var>ANGLE</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-LTU">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>L</b>aser <b>TU</b>rn &mdash; Turns it by ANGLE.</p>
+<p>At once, or over FRAMES. Its SPIN is added to it.</p>
+</div>
+</div>
+<div class="op" id="op-LTT">
+<p class="sig"><code><span class="name">LTT</span> <var>LASER</var> <var>ANGLE</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-LTT">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>L</b>aser <b>T</b>urn <b>T</b>o &mdash; Turns it to ANGLE, the short way around.</p>
+<p>At once, or over FRAMES.</p>
+</div>
+</div>
+<div class="op" id="op-LAM">
+<p class="sig"><code><span class="name">LAM</span> <var>LASER</var> <var>X</var> <var>Y</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-LAM">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>L</b>aser <b>A</b>i<b>M</b> &mdash; Turns it toward X Y, the short way around.</p>
+<p>At once, or over FRAMES.</p>
+</div>
+</div>
+<div class="op" id="op-LMV">
+<p class="sig"><code><span class="name">LMV</span> <var>LASER</var> <var>X</var> <var>Y</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-LMV">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>L</b>aser <b>M</b>o<b>V</b>e &mdash; Moves where a beam starts.</p>
+<p>It stops following its enemy. The lasers that fly ignore it.</p>
+</div>
+</div>
+<div class="op" id="op-LSP">
+<p class="sig"><code><span class="name">LSP</span> <var>LASER</var> <var>ANGLE</var></code><a class="anchor" href="#op-LSP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>L</b>aser <b>SP</b>in &mdash; How much it turns every frame.</p>
+<p>The SPIN of <code>LFX</code>, the TURN of <code>LCV</code>.</p>
+</div>
+</div>
+<div class="op" id="op-LFZ">
+<p class="sig"><code><span class="name">LFZ</span> <var>LASER</var> <var>FRAMES</var></code><a class="anchor" href="#op-LFZ">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>L</b>aser <b>F</b>ree<b>Z</b>e &mdash; Freezes it.</p>
+<p>It stops moving and getting older for FRAMES. It still hurts.</p>
+</div>
+</div>
+<div class="op" id="op-LEN">
+<p class="sig"><code><span class="name">LEN</span> <var>LASER</var></code><a class="anchor" href="#op-LEN">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>L</b>aser <b>EN</b>d &mdash; Ends it.</p>
+<p>A beam thins out over its FADE and no longer hurts. A warning line or a flying laser is gone at once.</p>
+</div>
+</div>
+<div class="op" id="op-MIR">
+<p class="sig"><code><span class="name">MIR</span> <var>ON</var></code><a class="anchor" href="#op-MIR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>MIR</b>rored shots &mdash; Fire both sides.</p>
+<p>After <code>MIR 1</code>, every shot and laser of this thread, and of the threads it starts, is also fired flipped left to right around its enemy. <code>MIR 0</code> ends it. It's counted: two <code>MIR 1</code> need two <code>MIR 0</code>.</p>
+</div></div>
+
+<h3 id="x-bullets-and-lasers-already-fired-group-1-all"><span class="num">4.5</span> Bullets and lasers already fired</h3>
+<p class="lead">GROUP -1 = all.</p>
+<div class="op" id="op-XCL">
+<p class="sig"><code><span class="name">XCL</span> <var>GROUP</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-XCL">&para;</a></p>
+<div class="body">
+<p class="meaning">e<b>X</b>isting bullets: <b>CL</b>ear &mdash; Delete; FRAMES (FAST NORMAL SLOW): bullets fade out growing, like BSP backwards.</p>
+<p>GROUP -1 = every bullet and laser on screen. With FRAMES the bullets don&#x27;t vanish at once: they stop, grow to twice their size and fade out over FRAMES (the spawn effect backwards). They can&#x27;t hit meanwhile. Lasers always go at once. The game does <code>XCL -1 NORMAL</code> by itself when a spell card ends and when the player dies.</p>
+<p class="defaults">Omitted: <var>FRAMES</var> = <code>0</code>. Other omitted arguments are 0.</p></div>
+</div>
+<div class="op" id="op-XFZ">
+<p class="sig"><code><span class="name">XFZ</span> <var>GROUP</var> <var>FRAMES</var></code><a class="anchor" href="#op-XFZ">&para;</a></p>
+<div class="body">
+<p class="meaning">e<b>X</b>isting bullets: <b>F</b>ree<b>Z</b>e &mdash; Freeze (real time stop).</p>
+<p>Frozen bullets and lasers stop moving and their steps pause, then everything resumes.</p>
+</div>
+</div>
+<div class="op" id="op-XSQ">
+<p class="sig"><code><span class="name">XSQ</span> <var>GROUP</var> <var>STEP</var> <var>FRAMES</var> <span class="opt">[<var>A</var>]</span> <span class="opt">[<var>B</var>]</span></code><a class="anchor" href="#op-XSQ">&para;</a></p>
+<div class="body">
+<p class="meaning">e<b>X</b>isting bullets: <b>S</b>e<b>Q</b>uence step &mdash; Apply a step to all of them now (SPEED, AIM, LOOK, POP, FADE...).</p>
+<p>Runs one step right now on every bullet of the group (same STEP / FRAMES / A / B as BSQ).</p>
+</div>
+</div>
+<div class="op" id="op-XAT">
+<p class="sig"><code><span class="name">XAT</span> <var>GROUP</var> <var>STRENGTH</var> <var>RADIUS</var> <var>FRAMES</var> <span class="opt">[<var>X</var> <var>Y</var>]</span></code><a class="anchor" href="#op-XAT">&para;</a></p>
+<div class="body">
+<p class="meaning">e<b>X</b>isting bullets: <b>AT</b>tract &mdash; Pulls bullets toward a point.</p>
+<p>For FRAMES (0: as long as this enemy is there), the bullets of GROUP (-1: all) within RADIUS (0: everywhere) gain STRENGTH of speed a frame toward X Y, or away if it&#x27;s below 0. Without X Y: toward this enemy as it moves. Not for lasers and orbiting bullets.</p>
+</div>
+</div>
+<div class="op" id="op-XZN">
+<p class="sig"><code><span class="name">XZN</span> <var>GROUP</var> <var>RADIUS</var> <var>WIDTH</var> <var>HEIGHT</var> <var>FRAMES</var> <var>SPEED</var> <var>COLOR</var> <var>BURST</var> <var>VISIBLE</var> <span class="opt">[<var>X</var> <var>Y</var>]</span></code><a class="anchor" href="#op-XZN">&para;</a></p>
+<div class="body">
+<p class="meaning">e<b>X</b>isting bullets: <b>Z</b>o<b>N</b>e &mdash; A zone that changes the bullets in it.</p>
+<p>A circle of RADIUS, or a box if WIDTH is above 0. In it, the bullets of GROUP fly at SPEED / 256 of their speed, take COLOR (-1: keep theirs), and burst if BURST is 1. FRAMES and X Y as for <code>XAT</code>.</p>
+</div>
+</div>
+<div class="op" id="op-XAR">
+<p class="sig"><code><span class="name">XAR</span></code><a class="anchor" href="#op-XAR">&para;</a></p>
+<div class="body">
+<p class="meaning">e<b>X</b>it, <b>AR</b>ea &mdash; Removes every zone, attraction and warning.</p>
+</div>
+</div>
+<div class="op" id="op-WAR">
+<p class="sig"><code><span class="name">WAR</span> <var>RADIUS</var> <var>WIDTH</var> <var>HEIGHT</var> <var>FRAMES</var> <span class="opt">[<var>X</var> <var>Y</var>]</span></code><a class="anchor" href="#op-WAR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>WAR</b>ning &mdash; Shows a red area that blinks.</p>
+<p>A circle, or a box if WIDTH is above 0. It has no effect.</p>
+</div>
+</div>
+<div class="op" id="op-WLN">
+<p class="sig"><code><span class="name">WLN</span> <var>ANGLE</var> <var>LENGTH</var> <var>WIDTH</var> <var>FRAMES</var> <span class="opt">[<var>X</var> <var>Y</var>]</span></code><a class="anchor" href="#op-WLN">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>W</b>arning <b>L</b>i<b>N</b>e &mdash; Shows a red line that blinks.</p>
+<p>It starts at X Y, or on this enemy.</p>
+</div>
+</div>
+<h3 id="e-this-enemy-and-its-slaves"><span class="num">4.6</span> This enemy and its slaves</h3>
+<div class="op" id="op-ENM">
+<p class="sig"><code><span class="name">ENM</span> <var>X</var> <var>Y</var> <var>HP</var> <var>LABEL</var> <span class="opt">[<var>P0</var> <var>P1</var> <var>P2</var> <var>P3</var>]</span></code><a class="anchor" href="#op-ENM">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>EN</b>e<b>M</b>y slave &mdash; Spawn a slave (params into its $0-$3).</p>
+<p>A slave: runs LABEL of this script, gets P0-P3 in its <code>$0</code>-<code>$3</code>, knows its parent ($SLAVE, $PARX, $PARY). HP 0: can't be killed.</p>
+</div>
+</div>
+<div class="op" id="op-EDL">
+<p class="sig"><code><span class="name">EDL</span></code><a class="anchor" href="#op-EDL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>D</b>e<b>L</b>ete &mdash; Delete this enemy and all its slaves.</p>
+<p>Removes it (no death code) and every slave.</p>
+</div>
+</div>
+<div class="op" id="op-ELK">
+<p class="sig"><code><span class="name">ELK</span> <var>SPRITE</var> <span class="opt">[<var>RADIUS</var>]</span></code><a class="anchor" href="#op-ELK">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>L</b>oo<b>K</b> &mdash; Look (-1 invisible) and hitbox (0: can&#x27;t be hit).</p>
+<p>SPRITE = an enemy look (ENEMY_LOOKS in field_renderer.gd); RADIUS in units, 0 = can't be hit. -1 = invisible.</p>
+<p class="defaults">Omitted: <var>RADIUS</var> = <code>-1</code>. Other omitted arguments are 0.</p></div>
+</div>
+<div class="op" id="op-EDT">
+<p class="sig"><code><span class="name">EDT</span> <var>LABEL</var></code><a class="anchor" href="#op-EDT">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>D</b>ea<b>T</b>h code &mdash; Death code: runs alone when HP hits 0, then the enemy goes.</p>
+<p>When HP reaches 0, every thread stops and only the death code runs. When it ends, the enemy is gone - unless the death code gives HP back with EHP (next phase).</p>
+</div>
+</div>
+<div class="op" id="op-EHP">
+<p class="sig"><code><span class="name">EHP</span> <var>HP</var></code><a class="anchor" href="#op-EHP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>HP</b> &mdash; Set HP (&gt; 0: alive again, next boss phase; 0: die now).</p>
+<p>HP > 0 also makes the enemy hittable (and alive again inside a death code). EHP 0 kills it now: its death code runs. A spell card that ends on its timer does <code>EHP 0</code> when <code>$TIME</code> reaches 0.</p>
+</div>
+</div>
+<div class="op" id="op-EIT">
+<p class="sig"><code><span class="name">EIT</span> <var>POWER</var> <var>POINTS</var> <span class="opt">[<var>PIECES</var>]</span></code><a class="anchor" href="#op-EIT">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>IT</b>ems &mdash; Items dropped each time its HP hits 0 or a threshold (default 1 1, bosses 6 10; life pieces 0).</p>
+<p>Power and point items, dropped where it was shot down (or where it crossed an ETH threshold). PIECES: life pieces (small hearts); 2 make a life, shown as a half heart until then. A spell card's death code is the usual place: <code>EIT 6 10 1</code> during the card. A boss drops one big power item per 5 power. Set it again in a death code for the next phase's drops; <code>EIT 0 0</code> drops nothing.</p>
+<p class="defaults">Omitted: <var>PIECES</var> = <code>0</code>. Other omitted arguments are 0.</p></div>
+</div>
+<div class="op" id="op-ETH">
+<p class="sig"><code><span class="name">ETH</span> <var>HP</var> <var>LABEL</var> <span class="opt">[<var>QUIET</var>]</span></code><a class="anchor" href="#op-ETH">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>TH</b>reshold &mdash; HP threshold: when HP falls to HP, LABEL runs alone (like EDT, but it lives on); up to 6 per bar, set after EHP.</p>
+<p>A non-spell and its spell card on one bar: <code>EHP 2100</code> (both), <code>ETH 1200 card</code> (the card's part). The bar is drawn in sections, one per attack, colored by their order in the bar: the non-spell pink, the first card red, a second card purple. For a non-spell and two cards on one bar, give two thresholds (<code>ETH 1600 card1</code>, <code>ETH 800 card2</code>, in any order). When HP falls to 1200, every thread stops, items drop, and <code>card</code> runs as the only thread: clear the bullets (<code>XCL -1 NORMAL</code>), <code>CEN</code>, <code>CRD</code> + <code>SFX SPELL_CARD</code>. HP and the bar go on from where they are. <code>EHP</code> removes the threshold: set it after.</p>
+<p>With QUIET 1 it's not a new attack, only the same one changing: no items drop, the slaves stay, and the bar shows no new part. One that's still waiting when the next attack starts never runs.</p>
+</div>
+</div>
+<div class="op" id="op-EPL">
+<p class="sig"><code><span class="name">EPL</span> <var>WHAT</var> <var>LABEL</var></code><a class="anchor" href="#op-EPL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>PL</b>ayer code &mdash; Run a label each time something happens to the player.</p>
+<p><code>PLAYER_HIT</code>: a life is lost (a hit saved by a bomb doesn't count). <code>PLAYER_BOMB</code>: a bomb starts. <code>PLAYER_GRAZE</code>: bullets graze them, once a frame at most. LABEL runs as one more thread, next to the others, and isn't started again while it's still running. All are forgotten when the enemy goes on to its next ETH (not QUIET) or EDT. While time is stopped (STP), they wait.</p>
+</div>
+</div>
+<div class="op" id="op-EMS">
+<p class="sig"><code><span class="name">EMS</span> <var>MESSAGE</var> <var>LABEL</var></code><a class="anchor" href="#op-EMS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>M</b>e<b>S</b>sage code &mdash; LABEL runs as one more thread each time MESSAGE (a number) is sent (<code>MSG</code>); up to 8 per enemy. Forgotten at the next <code>ETH</code> (not QUIET) or <code>EDT</code>.</p>
+</div>
+</div>
+<div class="op" id="op-MSG">
+<p class="sig"><code><span class="name">MSG</span> <var>MESSAGE</var></code><a class="anchor" href="#op-MSG">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>M</b>e<b>S</b>sa<b>G</b>e &mdash; Send a message (a number) to everyone, themselves included: heard in the next frame by <code>EMS</code> and got_message().</p>
+</div>
+</div>
+<div class="op" id="op-EKI">
+<p class="sig"><code><span class="name">EKI</span> <var>KINDS</var></code><a class="anchor" href="#op-EKI">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>KI</b>nd &mdash; Which kinds of enemy it is, one bit each, for nearest_enemy(), next_enemy() and count_enemies().</p>
+</div>
+</div>
+<div class="op" id="op-ERO">
+<p class="sig"><code><span class="name">ERO</span> <var>ROLE</var></code><a class="anchor" href="#op-ERO">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>RO</b>le &mdash; What it is: 0 an enemy, 1 an object (it doesn&#x27;t hurt, and isn&#x27;t counted or aimed at), 2 an item (an object that pops up, falls and is picked up).</p>
+</div>
+</div>
+<div class="op" id="op-ETC">
+<p class="sig"><code><span class="name">ETC</span> <var>LABEL</var></code><a class="anchor" href="#op-ETC">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>T</b>ou<b>C</b>h code &mdash; LABEL runs as one more thread each time the player starts touching it. An item: when it&#x27;s picked up, alone, then it&#x27;s gone.</p>
+</div>
+</div>
+<div class="op" id="op-ESH">
+<p class="sig"><code><span class="name">ESH</span> <var>LABEL</var></code><a class="anchor" href="#op-ESH">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>SH</b>ot code &mdash; LABEL runs as one more thread after each frame it was shot, the damage in $32. It can be shot even without HP.</p>
+</div>
+</div>
+<div class="op" id="op-EDW">
+<p class="sig"><code><span class="name">EDW</span> <var>LABEL</var></code><a class="anchor" href="#op-EDW">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>D</b>ra<b>W</b>s &mdash; LABEL runs at the end of every frame, to draw (<code>DRL</code> <code>DRC</code> <code>DRB</code> <code>DRS</code> <code>DRT</code>): it can&#x27;t wait.</p>
+</div>
+</div>
+<div class="op" id="op-EWA">
+<p class="sig"><code><span class="name">EWA</span> <var>WIDTH</var> <var>HEIGHT</var></code><a class="anchor" href="#op-EWA">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>WA</b>ll &mdash; It&#x27;s a wall this big (see <code>TWA</code>); 0 0: not anymore.</p>
+</div>
+</div>
+<div class="op" id="op-EAN">
+<p class="sig"><code><span class="name">EAN</span> <var>ON</var></code><a class="anchor" href="#op-EAN">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>AN</b>chored &mdash; 1: it belongs to the level, the camera carries it (what comes from a map already does). 0: it stays where it is on the screen.</p>
+</div>
+</div>
+<div class="op" id="op-ETT">
+<p class="sig"><code><span class="name">ETT</span> <var>TIME</var> <var>LABEL</var></code><a class="anchor" href="#op-ETT">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>T</b>ime <b>T</b>hreshold &mdash; Run a label when the timer gets there.</p>
+<p>When <code>$TIME</code> falls to TIME, every other thread of the enemy stops and LABEL runs, like a QUIET ETH. Up to 4 at once. They're forgotten when the timer ends.</p>
+</div></div>
+
+<div class="op" id="op-EHS">
+<p class="sig"><code><span class="name">EHS</span> <var>HP</var></code><a class="anchor" href="#op-EHS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>H</b>p <b>S</b>et &mdash; Set HP only, the bar keeps its length (0: die now).</p>
+<p>Unlike EHP, the bar's full length (and the threshold) stay. A non-spell that times out does <code>EHS 1200</code>: HP drops to the threshold and the card starts. At a card's start, <code>EHS 1200</code> also gives back what shots took during its intro.</p>
+</div>
+</div>
+<div class="op" id="op-EOR">
+<p class="sig"><code><span class="name">EOR</span> <var>ENEMY</var></code><a class="anchor" href="#op-EOR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>OR</b>der &mdash; The next instruction acts on another enemy.</p>
+<p>ENEMY is its number: <code>$NEW</code> right after ENM, ESP or EBS, kept in a variable. Nothing happens if it's gone. It works before the M instructions, ELK, EIT, EHP, EHS, EDL and SET, whose arguments are still this enemy's: <code>EOR $0</code> then <code>MOV $X 60px 30 LINEAR</code> calls it here.</p>
+</div>
+</div>
+<div class="op" id="op-ETG">
+<p class="sig"><code><span class="name">ETG</span> <var>ENEMY</var> <var>LABEL</var> <span class="opt">[<var>P0</var>]</span> <span class="opt">[<var>P1</var>]</span> <span class="opt">[<var>P2</var>]</span> <span class="opt">[<var>P3</var>]</span></code><a class="anchor" href="#op-ETG">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>T</b>hread <b>G</b>o &mdash; Starts a thread of another enemy.</p>
+<p>Like TGO, but the thread is ENEMY's: P0-P3 are in its <code>$32</code>-<code>$35</code>. Both have to run the same file.</p>
+</div>
+</div>
+<h3 id="spell-cards"><span class="num">4.7</span> Spell cards</h3>
+<div class="op" id="op-CRD">
+<p class="sig"><code><span class="name">CRD</span> <var>FRAMES</var> <var>Name</var> <var>of</var> <var>the</var> <var>card</var></code><a class="anchor" href="#op-CRD">&para;</a></p>
+<div class="body">
+<p class="meaning">spell <b>C</b>a<b>RD</b> &mdash; Name (rest of the line) and timer ($TIME).</p>
+<p>Starts a spell card: its name is the rest of the line, $TIME counts down from FRAMES. The card itself doesn't end on its own at 0: the script decides (see the boss recipe).</p>
+</div>
+</div>
+<div class="op" id="op-CTY">
+<p class="sig"><code><span class="name">CTY</span> <var>TYPE</var></code><a class="anchor" href="#op-CTY">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>C</b>ard <b>TY</b>pe &mdash; What kind of spell card it is. Goes right after <code>CRD</code>.</p>
+<p><code>TIMEOUT</code> (<code>CRD</code> needs a time): the boss can't be shot, and surviving until the end captures the card. <code>LAST_WORD</code> (after <code>CRD 0 Name</code>): no timer and no bombs: the boss has to be shot down, and getting hit ends the card (Dissolve Spell) without losing a life. Without CTY, a card is <code>REGULAR</code>. When a timeout card's time is out, the card is over by itself and <code>$TIME</code> is 0: a thread waiting for that runs what comes next. A Dissolve Spell takes the boss's HP to the end of the attack, so its <code>EDT</code> or <code>ETH</code> label runs, as if it had been shot down.</p>
+</div>
+</div>
+<div class="op" id="op-CGO">
+<p class="sig"><code><span class="name">CGO</span> <var>TEXT</var></code><a class="anchor" href="#op-CGO">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>C</b>ard <b>GO</b>al &mdash; Right after <code>CRD</code>: what has to be done to capture it (rest of the line), shown under its name. No bonus without <code>CGD</code>.</p>
+</div>
+</div>
+<div class="op" id="op-CGD">
+<p class="sig"><code><span class="name">CGD</span></code><a class="anchor" href="#op-CGD">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>C</b>ard <b>G</b>oal <b>D</b>one &mdash; The card&#x27;s goal is reached.</p>
+</div>
+</div>
+<div class="op" id="op-CFL">
+<p class="sig"><code><span class="name">CFL</span></code><a class="anchor" href="#op-CFL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>C</b>ard <b>F</b>ai<b>L</b>ed &mdash; The bonus of this card is lost; the card goes on.</p>
+</div>
+</div>
+<div class="op" id="op-CEN">
+<p class="sig"><code><span class="name">CEN</span></code><a class="anchor" href="#op-CEN">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>C</b>ard <b>EN</b>d &mdash; End the spell card (and its timer, or TMR&#x27;s).</p>
+</div>
+</div>
+<div class="op" id="op-TMR">
+<p class="sig"><code><span class="name">TMR</span> <var>FRAMES</var></code><a class="anchor" href="#op-TMR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>T</b>i<b>M</b>e<b>R</b> &mdash; Timer without a spell card, for a non-spell ($TIME counts down; shown over the field).</p>
+<p>A boss&#x27;s non-spell attacks have a time limit too: <code>TMR 1800</code> starts a 30-second timer, shown over the field like a card&#x27;s, with no name and no bonus. <code>$TIME</code> counts it down; at 0 the phase has timed out (end it yourself, e.g. with <code>EHP 0</code> from a thread that waits for <code>$TIME</code> to reach 0). <code>CEN</code> or the next <code>CRD</code> / <code>TMR</code> replaces it.</p>
+</div>
+</div>
+<div class="op" id="op-ENA">
+<p class="sig"><code><span class="name">ENA</span> <var>Name</var> <var>of</var> <var>the</var> <var>boss</var></code><a class="anchor" href="#op-ENA">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>NA</b>me &mdash; The boss&#x27;s name (rest of the line), shown over the field while a boss is there.</p>
+<p>Drawn at the top left of the field, under the health bar, with the ECR stars after it. Set it once at the start of the boss script.</p>
+</div>
+</div>
+<div class="op" id="op-ECR">
+<p class="sig"><code><span class="name">ECR</span> <var>COUNT</var></code><a class="anchor" href="#op-ECR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>C</b>a<b>R</b>ds left &mdash; Stars by the boss&#x27;s name: the HP bars left after this one.</p>
+<p>Like the originals: one star per bar still to come (a non-spell and its card share a bar). Lower it as each bar ends: <code>ECR 2</code> at the start of a 3-bar fight, <code>ECR 1</code> after the first bar...</p>
+</div>
+</div>
+<h2 id="part-3"><span class="num">5.</span> Part 3 &mdash; Stage commands: The stage script</h2>
+<p class="lead">For the stage script (EnemyManager.start_stage): when enemies come in, and the background. The background is a corridor the camera travels through (four sides: floor, ceiling, left and right walls), objects drawn as 2D sprites inside it, or a single still image instead; plus a spell card background on top. Bosses can use these too (e.g. GSC on their spell cards). Background units: positions and sizes in px(), angles in deg(), FRAMES 0 = at once, EASE = an easing name (LINEAR, IN_OUT_SINE...; default LINEAR). The camera looks along the corridor; X across it (right +), Y up (+), the corridor&#x27;s middle is 0 0. PITCH deg(-90) looks straight down at the floor; 0 looks straight along the corridor: a tunnel, or flying straight up a shaft (the corridor has no up or down of its own); deg(90) looks at the ceiling.</p>
+<h3 id="e-spawning-enemies"><span class="num">5.1</span> Spawning enemies</h3>
+<div class="op" id="op-ESP">
+<p class="sig"><code><span class="name">ESP</span> <var>SCRIPT</var> <var>X</var> <var>Y</var> <var>HP</var> <span class="opt">[<var>P0</var> <var>P1</var> <var>P2</var> <var>P3</var>]</span></code><a class="anchor" href="#op-ESP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>SP</b>awn &mdash; Spawn an enemy running SCRIPT: NAME (a USE), NAME.label, or a label here.</p>
+<p>SCRIPT: a USE name (from its start), NAME.label, or a label of this file. The enemy gets P0-P3 in its $0-$3. Off-screen enemies are removed once they leave (or after 10 s without ever coming in); bosses never are.</p>
+</div>
+</div>
+<div class="op" id="op-EBS">
+<p class="sig"><code><span class="name">EBS</span> <var>SCRIPT</var> <var>X</var> <var>Y</var> <var>HP</var> <span class="opt">[<var>P0</var> <var>P1</var> <var>P2</var> <var>P3</var>]</span></code><a class="anchor" href="#op-EBS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>B</b>oss <b>S</b>pawn &mdash; Same, as a boss.</p>
+<p>Bosses get a health bar, count for $BOSS, and are never removed for being off-screen.</p>
+</div>
+</div>
+<div class="op" id="op-SEC">
+<p class="sig"><code><span class="name">SEC</span> <var>NAME</var></code><a class="anchor" href="#op-SEC">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SEC</b>tion &mdash; A place of the stage that can be played directly (rest of the line): GameState.skip_to().</p>
+</div>
+</div>
+<div class="op" id="op-RST">
+<p class="sig"><code><span class="name">RST</span> <var>TEXT</var></code><a class="anchor" href="#op-RST">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>R</b>e<b>ST</b>art &mdash; Start this stage again from one of its sections, written <code>RST</code> | &quot;boss&quot; (| &quot;&quot; : the last one it went past). The player keeps the lives, the score and the kept values (<code>KEP</code>).</p>
+</div>
+</div>
+<div class="op" id="op-NXT">
+<p class="sig"><code><span class="name">NXT</span> <var>SCRIPT</var></code><a class="anchor" href="#op-NXT">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>N</b>e<b>XT</b> stage &mdash; Another stage takes the place of this one. The player goes on as they are.</p>
+</div>
+</div>
+<div class="op" id="op-KEP">
+<p class="sig"><code><span class="name">KEP</span> <var>NAME</var> <var>VALUE</var></code><a class="anchor" href="#op-KEP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>KE</b>e<b>P</b> &mdash; Keep a value (NAME: a number) for the next stages: read by kept().</p>
+</div>
+</div>
+<h3 id="g-background-camera-and-travel"><span class="num">5.2</span> Background: Camera and travel</h3>
+<div class="op" id="op-GSP">
+<p class="sig"><code><span class="name">GSP</span> <var>SPEED</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GSP">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>SP</b>eed &mdash; Travel speed along the corridor, per frame (px(2): 2 px a frame; 0 stops; negative goes back).</p>
+<p>Units per frame. The corridor keeps scrolling at this speed until changed.</p>
+</div>
+</div>
+<div class="op" id="op-GCA">
+<p class="sig"><code><span class="name">GCA</span> <var>PITCH</var> <var>YAW</var> <span class="opt">[<var>ROLL</var>]</span> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GCA">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>CA</b>mera angles &mdash; Camera angles (default deg(-40) 0 0): PITCH up/down, YAW turns (+ right), ROLL tilts the view (+ clockwise).</p>
+<p>Turn left/right with YAW (and a little ROLL into the turn) for a "turning" effect; PITCH 0 looks straight along the corridor (a tunnel, or flying up a shaft); a slow ROLL of deg(360) spins the view (and deg(360) = 0: set it back to 0 instantly, no jump).</p>
+</div>
+</div>
+<div class="op" id="op-GCP">
+<p class="sig"><code><span class="name">GCP</span> <var>X</var> <var>Y</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GCP">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>C</b>amera <b>P</b>osition &mdash; Camera position across the corridor (0 0 = its middle; default 0 px(120)).</p>
+<p>Moves the camera inside the corridor (X right, Y up, from its middle).</p>
+</div>
+</div>
+<div class="op" id="op-GFV">
+<p class="sig"><code><span class="name">GFV</span> <var>ANGLE</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GFV">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>F</b>ield of <b>V</b>iew &mdash; Field of view (default deg(60)): smaller zooms in, bigger is wide-angle.</p>
+<p>Vertical field of view.</p>
+</div>
+</div>
+<h3 id="g-background-corridor"><span class="num">5.3</span> Background: Corridor</h3>
+<div class="op" id="op-GSZ">
+<p class="sig"><code><span class="name">GSZ</span> <var>WIDTH</var> <var>HEIGHT</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GSZ">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round corridor <b>S</b>i<b>Z</b>e &mdash; Corridor size (default px(320) px(400)).</p>
+<p>Widen it for open areas (with GTX ALL_SIDES STARS / FLOOR WATER, it stops looking like a corridor).</p>
+</div>
+</div>
+<div class="op" id="op-GTX">
+<p class="sig"><code><span class="name">GTX</span> <var>SIDE</var> <var>SURFACE</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GTX">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>T</b>e<b>X</b>ture &mdash; A side&#x27;s look, crossfading over FRAMES. SIDE: FLOOR CEILING LEFT_WALL RIGHT_WALL WALLS ALL_SIDES.</p>
+<p>Each side crossfades from its current surface. SURFACE names: see the name tables.</p>
+</div>
+</div>
+<div class="op" id="op-GFG">
+<p class="sig"><code><span class="name">GFG</span> <var>NEAR</var> <var>FAR</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GFG">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>F</b>o<b>G</b> &mdash; Fog: starts NEAR away, full at FAR (default px(350) px(1500)).</p>
+<p>Distances in units from the camera.</p>
+</div>
+</div>
+<div class="op" id="op-GFC">
+<p class="sig"><code><span class="name">GFC</span> <var>RED</var> <var>GREEN</var> <var>BLUE</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GFC">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>F</b>og <b>C</b>olor &mdash; Fog color, also the color past the fog (0-255 each).</p>
+<p>Also the color of everything past the fog.</p>
+</div>
+</div>
+<div class="op" id="op-GLT">
+<p class="sig"><code><span class="name">GLT</span> <var>LEVEL</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GLT">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>L</b>igh<b>T</b> &mdash; Brightness of the background: 256 normal, 0 black, above 256 brighter.</p>
+<p>Dim the stage during a spell card: <code>GLT 140 30</code> ... <code>GLT 256 30</code>.</p>
+</div>
+</div>
+<h3 id="g-background-objects-2d-sprites-in-the-corridor-under-enemies-and-bullets"><span class="num">5.4</span> Background: Objects</h3>
+<p class="lead">Real 3D shapes in the corridor: in perspective, hidden by what is in front of them, fading into the fog. Only the faces turned to the camera are drawn.</p>
+<div class="op" id="op-GOB">
+<p class="sig"><code><span class="name">GOB</span> <var>OBJECT</var> <var>X</var> <var>Y</var> <span class="opt">[<var>SIZE</var>]</span> <span class="opt">[<var>DISTANCE</var>]</span> <span class="opt">[<var>GLOW</var>]</span></code><a class="anchor" href="#op-GOB">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>OB</b>ject &mdash; One object centered on X Y, DISTANCE ahead (0: at the end of the fog). SIZE 256 = its image&#x27;s size.</p>
+<p>X Y = the object's center, across the corridor (the floor is at Y = -HEIGHT/2). SIZE 256 makes it as many px tall as the image, at the corridor's scale. <code>PILLAR</code> is a square box with its image on the four sides; the others are flat images standing across the corridor.</p>
+<p>GLOW makes the object's bright parts shine: 256 = full, up to 512. The glow follows the object, fades into the fog with it, and is hidden by what is in front. It doesn't need <code>GFX GLOW</code>, which makes every bright part of the background shine; <code>GFX GLOW_SIZE</code> sets how far both spread. <code>GOB LANTERN 0 0 256 0 384</code> is a lit lantern. Up to 64 single objects.</p>
+<p class="defaults">Omitted: <var>SIZE</var> = <code>256</code>. Other omitted arguments are 0.</p></div>
+</div>
+<div class="op" id="op-GOR">
+<p class="sig"><code><span class="name">GOR</span> <var>OBJECT</var> <var>X</var> <var>Y</var> <var>SPACING</var> <span class="opt">[<var>SIZE</var>]</span> <span class="opt">[<var>GLOW</var>]</span></code><a class="anchor" href="#op-GOR">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>O</b>bject <b>R</b>ow &mdash; A row of objects at X Y, one every SPACING along the corridor, until GOX.</p>
+<p>Rows start at the end of the fog, so they never pop in close. Up to 8 rows.</p>
+<p class="defaults">Omitted: <var>SIZE</var> = <code>256</code>. Other omitted arguments are 0.</p></div>
+</div>
+<div class="op" id="op-GBX">
+<p class="sig"><code><span class="name">GBX</span> <var>SURFACE</var> <var>X</var> <var>Y</var> <var>WIDTH</var> <var>HEIGHT</var> <span class="opt">[<var>DEPTH</var>]</span> <span class="opt">[<var>DISTANCE</var>]</span> <span class="opt">[<var>GLOW</var>]</span></code><a class="anchor" href="#op-GBX">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>B</b>o<b>X</b> &mdash; A box centered on X Y, every face covered with a SURFACE (the corridor's: <code>STONE_FLOOR</code>, <code>BRICK_WALL</code>...).</p>
+<p>The image covers the face's height and repeats across it, like on the corridor's walls. DEPTH is its length along the corridor; 0 makes a flat rectangle, which is only seen from the front. To stand on the floor: Y = -corridor height/2 + HEIGHT/2. Boxes and single objects share the limit of 64.</p>
+<p class="defaults">Omitted arguments are 0 (DISTANCE 0: at the end of the fog).</p></div>
+</div>
+<div class="op" id="op-GBR">
+<p class="sig"><code><span class="name">GBR</span> <var>SURFACE</var> <var>X</var> <var>Y</var> <var>SPACING</var> <var>WIDTH</var> <var>HEIGHT</var> <span class="opt">[<var>DEPTH</var>]</span> <span class="opt">[<var>GLOW</var>]</span></code><a class="anchor" href="#op-GBR">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>B</b>ox <b>R</b>ow &mdash; A row of boxes at X Y, one every SPACING along the corridor, until GOX.</p>
+<p>The limit of 8 rows is shared with <code>GOR</code>.</p>
+</div>
+</div>
+<div class="op" id="op-GOX">
+<p class="sig"><code><span class="name">GOX</span> <span class="opt">[<var>NOW</var>]</span></code><a class="anchor" href="#op-GOX">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>O</b>bjects e<b>X</b>it &mdash; Stop the rows (the objects already there pass by); NOW 1: remove every object at once.</p>
+<p>Use <code>GOX</code> for smooth scene changes, <code>GOX 1</code> behind a still image or a fade.</p>
+</div>
+</div>
+<h3 id="g-background-still-image-and-spell-card-background"><span class="num">5.5</span> Background: Still image and spell card background</h3>
+<div class="op" id="op-GIM">
+<p class="sig"><code><span class="name">GIM</span> <var>IMAGE</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GIM">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>IM</b>age &mdash; Show a still image instead of the corridor, crossfading (CORRIDOR: back to the corridor).</p>
+<p>Like the stationary view of a final stage. Objects and the corridor are hidden under it (and the 3D corridor stops rendering).</p>
+</div>
+</div>
+<div class="op" id="op-GSC">
+<p class="sig"><code><span class="name">GSC</span> <var>SPELL</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GSC">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>S</b>pell <b>C</b>ard &mdash; A spell card background over the stage background, fading in (OFF: fade it out).</p>
+<p>An animated pattern covering the stage background, under lasers, enemies and bullets.</p>
+</div>
+</div>
+<h3 id="g-background-effects-on-the-whole-background-under-enemies-and-bullets"><span class="num">5.6</span> Background: Effects</h3>
+<p class="lead">On the whole background, under enemies and bullets.</p>
+<div class="op" id="op-GFX">
+<p class="sig"><code><span class="name">GFX</span> <var>EFFECT</var> <var>AMOUNT</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GFX">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>FX</b> &mdash; BLUR px(radius), GLOW intensity (256 = full, up to 1024), GLOW_LEVEL brightness that glows (0-256, default 160), GLOW_SIZE px(radius) (default px(10)), SATURATION / CONTRAST (256 normal), VIGNETTE shadow around the border (0-256), VIGNETTE_SIZE how far in it reaches (0-256, default 128), WOBBLE px(wave size) (max px(12)), WOBBLE_SPEED (default 32), HAZE drifting fog (0-256), HAZE_SPEED px(drift a frame) (default 64).</p>
+<p>Only the background changes: lasers, enemies, bullets and the player stay sharp on top. EFFECT:<br><code>BLUR</code> radius, <code>px(8)</code> = out of focus (up to <code>px(24)</code>; 0 = sharp)<br><code>GLOW</code> intensity of the glow around bright parts, 256 = full, up to 1024 (0 = none); where it is: GGA<br><code>GLOW_LEVEL</code> how bright a part must be to glow, 0-256 (default 160; lower: more glows)<br><code>GLOW_SIZE</code> radius of the glow (default <code>px(10)</code>)<br><code>SATURATION</code> 256 normal, 0 grey, above 256 more vivid<br><code>CONTRAST</code> 256 normal, lower flatter, higher punchier<br><code>VIGNETTE</code> a shadow around the border, 0-256 (its color: GVC, black by default)<br><code>VIGNETTE_SIZE</code> how far in the shadow reaches, 0-256 (default 128; 256 starts from the middle)<br><code>WOBBLE</code> the background waves gently, like heat haze or water: the wave's size, <code>px(3)</code> is subtle (max <code>px(12)</code>)<br><code>WOBBLE_SPEED</code> how fast it waves (default 32; negative waves the other way)<br><code>HAZE</code> soft fog drifting over the background, 0-256 (its color: GHC)<br><code>HAZE_SPEED</code> how fast it drifts, in units a frame (default 64: a quarter px)<br>A spell card that makes the stage glow and blurs it a little: <code>GFX GLOW 256 60</code>, <code>GFX BLUR px(4) 60</code>; at its end <code>GFX GLOW 0 60</code>, <code>GFX BLUR 0 60</code>.</p>
+</div>
+</div>
+<div class="op" id="op-GVC">
+<p class="sig"><code><span class="name">GVC</span> <var>RED</var> <var>GREEN</var> <var>BLUE</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GVC">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>V</b>ignette <b>C</b>olor &mdash; Color of the VIGNETTE border shadow (0-255 each, default 0 0 0).</p>
+<p>A dark red <code>GVC 120 0 20</code> for danger, a night blue <code>GVC 10 20 50</code>... It changes over FRAMES, so the shadow can shift color during a fight.</p>
+</div>
+</div>
+<div class="op" id="op-GHC">
+<p class="sig"><code><span class="name">GHC</span> <var>RED</var> <var>GREEN</var> <var>BLUE</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GHC">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>H</b>aze <b>C</b>olor &mdash; Color of the HAZE (0-255 each, default 200 205 225).</p>
+<p>Pale for mist, warm for dust or smoke (<code>GHC 150 110 80</code>), dark for gloom.</p>
+</div>
+</div>
+<div class="op" id="op-GGA">
+<p class="sig"><code><span class="name">GGA</span> <var>X</var> <var>Y</var> <var>RADIUS</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GGA">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>G</b>low <b>A</b>rea &mdash; Where the GLOW is: a circle around X Y (field position, like enemies), fading out from half the RADIUS to the RADIUS; RADIUS 0 = the whole background (default).</p>
+<p>Its intensity is <code>GFX GLOW</code> (256 = full, up to 1024), how far it spreads <code>GFX GLOW_SIZE</code>, what glows <code>GFX GLOW_LEVEL</code>. A boss can light up the background around herself: <code>GGA $X $Y px(140) 20</code> again every few frames while she moves. It moves over FRAMES, so a light can sweep across the hall.</p>
+</div>
+</div>
+<h2 id="player"><span class="num">6.</span> Player scripts (shot types and bombs)</h2>
+<p class="lead">How a character's shot type fires and what its bomb does: what the <code>ShotType</code> and <code>Bomb</code> classes of an <code>.ir5f</code> script are translated to. Instructions of its own, with only the tools a player needs.</p>
+<h3 id="player-running"><span class="num">6.1</span> How they run</h3>
+<p>A <b>shot script</b> runs while the shot button is held: it fires and waits with <code>PAU</code>. Reaching the end goes back to the top at once, but at most once a frame. Released, it starts over from the top next time (variables back to 0, homing off), but a <code>PAU</code> in progress has to finish first, so tapping never fires faster than holding.</p>
+<p>A <b>bomb script</b> starts when a bomb is used and runs until its end, or until the bomb is over (the <code>duration</code> of its class), whichever comes first. It has every shot tool, plus <code>CLR</code>, <code>DMG</code>, <code>INV</code>, <code>COL</code>, <code>SFX</code>, <code>SCL</code> and <code>EXP</code>. What a bomb looks like is its shots: big ones (<code>SSZ</code>) that go through enemies (<code>PRC</code>) and wipe out the bullets around them as they fly (<code>SCL</code>). Shots fired by the bomb script vanish when the bomb ends. What follows the label <code>__on_end</code> runs once, when the bomb is over. The bomb's invincibility (<code>invincibility</code>) is given when it starts; the script can add more.</p>
+<pre><code># Homing Amulet: two needles, then the options, every 4 frames
+SHT 0 px(-6) px(-16) UP px(20) 2
+SHT 0 px(6) px(-16) UP px(20) 2
+$0 = 0
+REP $OPTIONS
+    SHO $0 1 0 0 UP px(10) 1
+    $0 += 1
+END
+PAU 4</code></pre>
+<pre><code>SFX SPELL_CARD
+SSZ 512                  # 2x: 64 px (256 once the sprite is 64x64)
+SCL px(36)               # clears bullets as it flies
+HOM 24 8 24 8 8          # drifts for 24 frames, then homing, tightening slowly
+ACC 18                   # and faster every frame (256 = 1 px)
+EXP px(72)               # no damage on contact: explodes at the enemy&#x27;s center
+$0 = 0
+REP 8
+	$1 = UP + $0 * deg(45)
+	SHT YIN_YANG cos($1, px(40)) sin($1, px(40)) $1 (px(1) / 2) 24
+	$0 += 1
+	PAU 3
+END
+PAU 150                  # the orbs left explode when the bomb ends
+CLR</code></pre>
+<h3 id="player-values"><span class="num">6.2</span> Values and variables</h3>
+<table class="plain">
+<tr><td>Units</td><td>As in ECL: 256 units = 1 px (<code>px(6)</code>), angles 0&ndash;4095 for a full turn (<code>deg(90)</code>), 0 = right, 1024 = down.</td></tr>
+<tr><td>Sprites</td><td>Numbers: the character's <code>"sprites"</code> list (in <code>"art"</code>), from 0. A sprite given a <code>"name"</code> there can be written by name.</td></tr>
+<tr><td>Names</td><td><code>UP DOWN LEFT RIGHT</code>, the sprites' names, and the sound names (for <code>SFX</code>).</td></tr>
+<tr><td><code>$0</code>&ndash;<code>$31</code></td><td>The script's own variables; 0 when it starts.</td></tr>
+<tr><td><code>$FOCUS</code></td><td>1 while focused, else 0.</td></tr>
+<tr><td><code>$POWER</code></td><td>The player's power, 0&ndash;400.</td></tr>
+<tr><td><code>$OPTIONS</code></td><td>How many options the player has.</td></tr>
+<tr><td><code>$T</code></td><td>Frames since the script started.</td></tr>
+<tr><td>Expressions</td><td>As in ECL (<code>+ - * / %</code>, comparisons, <code>&amp;&amp; || !</code>, <code>abs min max clamp sin cos angle dist px deg</code>), but no <code>rand</code>: a player's shots and bombs are the same every time. Assignments: <code>$0 = EXPR</code>, <code>+= -= *= /= %=</code>.</td></tr>
+</table>
+<h3 id="player-instructions"><span class="num">6.3</span> Instructions</h3>
+<div class="op" id="op-p-SHT">
+<p class="sig"><code><span class="name">SHT</span> <var>SPRITE</var> <var>X</var> <var>Y</var> <var>ANGLE</var> <var>SPEED</var> <var>DAMAGE</var> <span class="opt">[<var>RADIUS</var>]</span></code><a class="anchor" href="#op-p-SHT">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SH</b>o<b>T</b> &mdash; Fire a shot from the player, X Y away from its center; SPEED per frame; RADIUS 0 = the sprite&#x27;s (JSON).</p>
+<p>X Y are measured from the player's center. RADIUS is the hitbox against enemies; 0 takes the sprite's (its <code>"radius"</code> in the JSON, or half its smaller side). Shots that leave the field disappear.</p>
+</div>
+</div>
+<div class="op" id="op-p-SHO">
+<p class="sig"><code><span class="name">SHO</span> <var>OPTION</var> <var>SPRITE</var> <var>X</var> <var>Y</var> <var>ANGLE</var> <var>SPEED</var> <var>DAMAGE</var> <span class="opt">[<var>RADIUS</var>]</span></code><a class="anchor" href="#op-p-SHO">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>SH</b>ot from <b>O</b>ption &mdash; The same from option OPTION (0 = the first); nothing if the player doesn&#x27;t have that option.</p>
+<p>Options are numbered from 0, in the order the player gets them. X Y are measured from the option. Writing a loop over <code>$OPTIONS</code> covers every option the player has.</p>
+</div>
+</div>
+<div class="op" id="op-p-HOM">
+<p class="sig"><code><span class="name">HOM</span> <var>DELAY</var> <span class="opt">[<var>EASE</var> <var>TURN</var> <var>GROWTH</var> <var>RAMP</var>]</span></code><a class="anchor" href="#op-p-HOM">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>HOM</b>ing &mdash; The next shots home on the nearest enemy after flying straight DELAY frames; HOM -1 = straight again.</p>
+<p>Applies to every shot fired after it by this script, until the next <code>HOM</code>. Once flying, a homing shot turns each frame 1/EASE of the way toward the nearest enemy, at most TURN angle units. Every RAMP frames the share grows (1/6, then 1/5...) and the cap grows by GROWTH a frame, so a shot that misses never ends up circling its target. <code>HOM -1</code> makes the next shots straight again.</p>
+<p class="defaults">Omitted: <var>EASE</var> = <code>6</code>, <var>TURN</var> = <code>64</code>, <var>GROWTH</var> = <code>16</code>, <var>RAMP</var> = <code>6</code>. Other omitted arguments are 0.</p></div>
+</div>
+<div class="op" id="op-p-PAU">
+<p class="sig"><code><span class="name">PAU</span> <var>FRAMES</var></code><a class="anchor" href="#op-p-PAU">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>PAU</b>se &mdash; Wait FRAMES frames.</p>
+<p>The fire rate of a shot type is its <code>PAU</code>: <code>PAU 4</code> at the end is a volley every 4 frames.</p>
+</div>
+</div>
+<div class="op" id="op-p-JMP">
+<p class="sig"><code><span class="name">JMP</span> <var>LABEL</var> <span class="opt">[<var>CONDITION</var>]</span></code><a class="anchor" href="#op-p-JMP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>J</b>u<b>MP</b> &mdash; Jump to LABEL (only if CONDITION isn&#x27;t 0).</p>
+<p><code>JMP needle $FOCUS</code> jumps only while focused. Labels are words ending with <code>:</code> on their own line.</p>
+<p class="defaults">Omitted: <var>CONDITION</var> = <code>1</code>. Other omitted arguments are 0.</p></div>
+</div>
+<div class="op" id="op-p-REP">
+<p class="sig"><code><span class="name">REP</span> <span class="opt">[<var>COUNT</var>]</span></code><a class="anchor" href="#op-p-REP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>REP</b>eat &mdash; Repeat until END, COUNT times (no COUNT = forever).</p>
+<p>Blocks can be nested, up to 8 deep. COUNT 0 or less skips the block.</p>
+</div>
+</div>
+<div class="op" id="op-p-END">
+<p class="sig"><code><span class="name">END</span></code><a class="anchor" href="#op-p-END">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>END</b> of block &mdash; End of the REP block.</p>
+</div>
+</div>
+<div class="op" id="op-p-CLR">
+<p class="sig"><code><span class="name">CLR</span> <span class="opt">[<var>RADIUS</var>]</span></code><a class="anchor" href="#op-p-CLR">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>CL</b>ea<b>R</b> &mdash; Clear the bullets and lasers within RADIUS of the player (0 or none = the whole field); each bullet scores PlayerRules.CANCEL_POINTS.</p>
+<p>Lasers within RADIUS are removed too. Without a radius it is the same as clearing the screen. <span class="tag">Bomb scripts only.</span></p>
+</div>
+</div>
+<div class="op" id="op-p-DMG">
+<p class="sig"><code><span class="name">DMG</span> <var>DAMAGE</var> <span class="opt">[<var>BOSS_DAMAGE</var>]</span> <span class="opt">[<var>RADIUS</var>]</span></code><a class="anchor" href="#op-p-DMG">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>D</b>a<b>M</b>a<b>G</b>e &mdash; Damage every enemy that can be shot within RADIUS of the player (0 or none = anywhere); bosses take BOSS_DAMAGE (-1 or none = DAMAGE).</p>
+<p>An enemy is in reach when its hitbox touches the circle. Use it every frame (<code>PAU 1</code> in a loop) for damage over time. <span class="tag">Bomb scripts only.</span></p>
+<p class="defaults">Omitted: <var>BOSS_DAMAGE</var> = <code>-1</code>. Other omitted arguments are 0.</p></div>
+</div>
+<div class="op" id="op-p-INV">
+<p class="sig"><code><span class="name">INV</span> <var>FRAMES</var></code><a class="anchor" href="#op-p-INV">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>INV</b>incible &mdash; The player stays invincible for at least FRAMES more frames.</p>
+<p>Never shortens invincibility the player already has. <span class="tag">Bomb scripts only.</span></p>
+</div>
+</div>
+<div class="op" id="op-p-COL">
+<p class="sig"><code><span class="name">COL</span> <var>FRAMES</var></code><a class="anchor" href="#op-p-COL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>COL</b>lect items &mdash; Every item flies to the player for FRAMES frames.</p>
+<p>Like going above the item line: items fly to the player while it lasts. <span class="tag">Bomb scripts only.</span></p>
+</div>
+</div>
+<div class="op" id="op-p-SFX">
+<p class="sig"><code><span class="name">SFX</span> <var>SOUND</var></code><a class="anchor" href="#op-p-SFX">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>S</b>ound <b>FX</b> &mdash; Play a sound (the ECL names: SPELL_CARD, CHARGE...).</p>
+<p>Purely output, like ECL's <code>SFX</code>. <span class="tag">Bomb scripts only.</span></p>
+</div>
+</div>
+<div class="op" id="op-p-SSZ">
+<p class="sig"><code><span class="name">SSZ</span> <var>SIZE</var></code><a class="anchor" href="#op-p-SSZ">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>S</b>hot <b>S</b>i<b>Z</b>e &mdash; The next shots&#x27; size, 256 = normal (512 = twice as big); their hitbox grows with them.</p>
+<p>Applies to every shot fired after it by this script, until the next <code>SSZ</code>. The sprite is drawn at that size and the hitbox (given or the sprite's) grows with it. Back to 256 when the script starts over.</p>
+</div>
+</div>
+<div class="op" id="op-p-PRC">
+<p class="sig"><code><span class="name">PRC</span> <var>FRAMES</var></code><a class="anchor" href="#op-p-PRC">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>P</b>ie<b>RC</b>e &mdash; The next shots pierce: they go through enemies, hitting at most once every FRAMES frames (0 = off: gone on their first hit).</p>
+<p>Applies to every shot fired after it by this script. A piercing shot keeps flying after a hit and can hit again FRAMES frames later (the same enemy or another), so its damage is per hit: DAMAGE every FRAMES frames while it touches an enemy.</p>
+</div>
+</div>
+<div class="op" id="op-p-SCL">
+<p class="sig"><code><span class="name">SCL</span> <var>RADIUS</var></code><a class="anchor" href="#op-p-SCL">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>S</b>hots <b>CL</b>ear &mdash; The next shots clear the bullets and lasers within RADIUS of them as they fly (0 = off).</p>
+<p>Applies to every shot fired after it by the bomb script. Every frame, each of those shots removes the bullets whose center is within RADIUS of it, and lasers that come that close (each bullet scores <code>PlayerRules.CANCEL_POINTS</code>). The shots look like the clearing area: give them a size (<code>SSZ</code>) that matches RADIUS. <span class="tag">Bomb scripts only.</span></p>
+</div>
+</div>
+<div class="op" id="op-p-ACC">
+<p class="sig"><code><span class="name">ACC</span> <var>ACCEL</var> <span class="opt">[<var>MAX_SPEED</var>]</span></code><a class="anchor" href="#op-p-ACC">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>ACC</b>elerate &mdash; The next shots speed up by ACCEL every frame, up to MAX_SPEED (0 = no limit).</p>
+<p>Homing shots only speed up while they chase an enemy; without one they slow down and wait. <code>ACC 0</code> = off.</p>
+</div>
+</div>
+<div class="op" id="op-p-EXP">
+<p class="sig"><code><span class="name">EXP</span> <var>RADIUS</var> <span class="opt">[<var>NEAR</var>]</span></code><a class="anchor" href="#op-p-EXP">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>EXP</b>lode &mdash; Bomb scripts only: the next shots don't hit what they touch, they explode NEAR the center of an enemy (default <code>px(8)</code>), or when the bomb ends.</p>
+<p>The explosion does the shot's DAMAGE to every enemy within RADIUS, and clears the bullets and lasers there. <code>EXP 0</code> = off.</p>
+</div>
+</div>
+<h3 id="player-errors"><span class="num">6.4</span> Errors</h3>
+<p>Every mistake (an unknown instruction, the wrong number of arguments, a bomb tool in a shot script, an unknown label, an unclosed <code>REP</code>) is reported with its file and line when the character is loaded, and the character falls back to a default script. A loop that never pauses is stopped after 1000 instructions in one frame.</p>
+<h2 id="recipes"><span class="num">7.</span> Recipes</h2>
+<h3 id="a-spell-card"><span class="num">7.1</span> A spell card</h3>
+<pre><code>CRD 3600 Sign "Name"            # 60 seconds
+SFX SPELL_CARD
+MBD px(120) px(80) px(264) px(140)
+MOV px(192) px(120) 60 IN_OUT_SINE
+PAU 30
+REP
+    BRS
+    BST RICE BLUE
+    SPR (16 + 4 * $LVL) $RANG px(2)
+    PAU 20
+    MRN px(40) px(16) 40 IN_OUT_SINE
+END</code></pre>
+<h3 id="a-boss-with-several-cards"><span class="num">7.2</span> A boss with several cards (phases)</h3>
+<pre><code>boss:
+    ELK 21 px(24)
+    MOV px(192) px(100) 90 OUT_CUBIC
+    PAU 90
+    EDT card1_end            # what happens when this card's HP runs out
+    EHP 2500
+    CRD 1800 Sign "First"
+    TGO card_timer           # ends the card when its timer runs out
+    ...pattern...
+
+card1_end:                   # runs alone; the enemy stays because of EHP below
+    XCL -1 NORMAL
+    CEN
+    PAU 60
+    EDT boss_down
+    EHP 2500
+    CRD 2100 Sign "Second"
+    TGO card_timer
+    ...pattern...
+
+boss_down:
+    XCL -1 NORMAL
+    CEN
+    SFX DEFEATED
+    TEN                      # the death code ends: the boss is gone
+
+card_timer:
+    PAU 1
+    JMP card_timer ($TIME > 0)
+    EHP 0                    # time's up: same as running out of HP
+    TEN</code></pre>
+<h3 id="a-stage"><span class="num">7.3</span> A stage</h3>
+<pre><code>GTX FLOOR STONE_FLOOR
+GTX WALLS BRICK_WALL
+GSP px(2)
+GOR PILLAR (-px(132)) (-px(60)) px(256) 320
+REP 6
+    ESP fairy px(60) (-px(16)) 20 1    # label "fairy" below, P0 = 1
+    PAU 18
+END
+CAL wait_clear
+EBS boss px(192) (-px(32)) 0
+CAL wait_boss
+TEN
+
+wait_clear:
+    PAU 1
+    JMP wait_clear ($ENEMIES > 0)
+    RET
+wait_boss:
+    PAU 1
+    JMP wait_boss ($BOSS)
+    RET</code></pre>
+<p>Examples: the cards in <code>ecl/cards/</code> are in <code>.ir5f</code>. Two scripts are still in ECL: <code>tests/cards/stress_test.txt</code>, a heavy load for profiling, and <code>tests/cards/laser_core.txt</code>. <code>tools/stg_to_ecl.gd</code> prints the ECL of the others.</p>
+<h3 id="a-time-stop"><span class="num">7.4</span> A time stop</h3>
+<p>Everything at once, the player too: <code>STP</code>. Only the bullets:</p>
+<pre><code>XFZ -1 60                    # every bullet freezes for 60 frames
+XSQ 1 LOOK 0 KNIFE RED       # group 1 changes look while frozen
+PAU 60
+XSQ 1 AIM 0 px(3)            # and flies at the player when time resumes</code></pre>
+<h3 id="bullets-on-a-curve"><span class="num">7.5</span> Bullets on a curve</h3>
+<pre><code>BST ORB PINK
+BEZ (0, px(-40)) (px(-140), px(120)) (px(140), px(120)) (0, px(-40))   # a teardrop around the boss
+SPC 40 px(2) EXPAND                  # all at once, growing outward
+
+BST RICE CYAN
+BEZ (px(-170), px(-20)) (px(-60), px(-110)) (px(60), px(90)) (px(170), px(-20))   # an S across
+SPC 30 px(2) ACROSS 0 2              # one every 2 frames, each square to the curve</code></pre>
+
+<h2 id="limits"><span class="num">8.</span> Limits</h2>
+<table class="plain">
+<tr><td>Threads per enemy</td><td>8</td></tr>
+<tr><td>CAL nesting</td><td>8 deep</td></tr>
+<tr><td>Steps per bullet</td><td>20</td></tr>
+<tr><td>Bullet groups</td><td>0-15</td></tr>
+<tr><td>Bullets / enemies</td><td>16384 / 100</td></tr>
+<tr><td>Background objects / rows</td><td>64 / 8</td></tr>
+<tr><td>Curvy laser length</td><td>48 frames</td></tr>
+</table>
+<h2 id="removed-instructions"><span class="num">9.</span> Removed instructions</h2>
+<p>Older scripts may use instructions that no longer exist; the compiler says what to write instead. The main ones:</p>
+<table class="plain">
+<tr><td>Arithmetic (VADD, VSUB, ADD, MUL, RND, ANG, DST, SIN, COS...)</td><td>assignments and expressions: <code>$A += 3</code>, <code>$A = rand(0, 9)</code>, <code>$A = angle(dx, dy)</code></td></tr>
+<tr><td>Conditional jumps (JZER, JEQU, JLES, JMZ, JME, JLT)</td><td><code>JMP label (condition)</code></td></tr>
+<tr><td>Loops (JLOP, JLP)</td><td><code>REP COUNT ... END</code></td></tr>
+<tr><td>Aimed fans (SAIM, SPH)</td><td><code>SPF AMOUNT $AIM SPREAD SPEED</code></td></tr>
+<tr><td>Bullet changes (BAIM, BCHG, BAI, BCH)</td><td>steps: <code>BSQ HOLD n</code>, <code>BSQ AIM 0 speed</code>, <code>BSQ LOOK 0 TYPE COLOR</code></td></tr>
+<tr><td>Group changes (XSPD, XTRN, XAIM, XLOK, XPOP, XSIZ, XALP)</td><td><code>XSQ GROUP STEP FRAMES A B</code></td></tr>
+<tr><td>4-letter names (MOVE, LOOP, WAIT, SPEL...)</td><td>the 3-letter names (MOV, REP, PAU, CRD...)</td></tr>
+</table>
+<h2 id="index"><span class="num">10.</span> Index of instructions</h2>
+<table class="index"><thead><tr><th>Name</th><th>Stands for</th><th>Section</th></tr></thead><tbody>
+<tr><td><a href="#op-BAC"><code>BAC</code></a></td><td><b>B</b>ullet <b>AC</b>celeration</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BAL"><code>BAL</code></a></td><td><b>B</b>ullet <b>AL</b>pha</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BCV"><code>BCV</code></a></td><td><b>B</b>ullet <b>C</b>ur<b>V</b>e</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BDL"><code>BDL</code></a></td><td><b>B</b>ullet <b>D</b>e<b>L</b>ay</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BEV"><code>BEV</code></a></td><td><b>B</b>ullet <b>EV</b>ent</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BEZ"><code>BEZ</code></a></td><td><b>BEZ</b>ier curve</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-CRV"><code>CRV</code></a></td><td><b>C</b>u<b>RV</b>e</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BGP"><code>BGP</code></a></td><td><b>B</b>ullet <b>G</b>rou<b>P</b></td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BGR"><code>BGR</code></a></td><td><b>B</b>ullet <b>GR</b>avity</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BHB"><code>BHB</code></a></td><td><b>B</b>ullet <b>H</b>it<b>B</b>ox</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BOF"><code>BOF</code></a></td><td><b>B</b>ullet <b>OF</b>fset</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BVL"><code>BVL</code></a></td><td><b>B</b>ullet <b>V</b>a<b>L</b>ues</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BVS"><code>BVS</code></a></td><td><b>B</b>ullet <b>V</b>alue <b>S</b>et</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BTR"><code>BTR</code></a></td><td><b>B</b>ullet <b>TR</b>ail</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BFL"><code>BFL</code></a></td><td><b>B</b>ullets <b>F</b>o<b>L</b>low</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BFZ"><code>BFZ</code></a></td><td><b>B</b>ullets <b>F</b>ollow a be<b>Z</b>ier</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BOR"><code>BOR</code></a></td><td><b>B</b>ullet <b>OR</b>bit</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BRC"><code>BRC</code></a></td><td><b>B</b>ullet <b>R</b>ea<b>C</b>tion</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BRN"><code>BRN</code></a></td><td><b>B</b>ullet <b>R</b>a<b>N</b>domness</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BRS"><code>BRS</code></a></td><td><b>B</b>ullet <b>R</b>e<b>S</b>et</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BSP"><code>BSP</code></a></td><td><b>B</b>ullet <b>SP</b>awn effect</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BSQ"><code>BSQ</code></a></td><td><b>B</b>ullet <b>S</b>e<b>Q</b>uence of steps</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BST"><code>BST</code></a></td><td><b>B</b>ullet <b>ST</b>yle</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BSZ"><code>BSZ</code></a></td><td><b>B</b>ullet <b>S</b>i<b>Z</b>e</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BWL"><code>BWL</code></a></td><td><b>B</b>ullet <b>W</b>a<b>L</b>ls</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-CAL"><code>CAL</code></a></td><td><b>CAL</b>l</td><td>Jumps, subroutines and loops</td></tr>
+<tr><td><a href="#op-CAK"><code>CAK</code></a></td><td><b>CA</b>ll and <b>K</b>eep</td><td>Jumps, subroutines and loops</td></tr>
+<tr><td><a href="#op-CTY"><code>CTY</code></a></td><td><b>C</b>ard <b>TY</b>pe</td><td>Spell cards</td></tr>
+<tr><td><a href="#op-CEN"><code>CEN</code></a></td><td><b>C</b>ard <b>EN</b>d</td><td>Spell cards</td></tr>
+<tr><td><a href="#op-p-CLR"><code>CLR</code></a></td><td><b>CL</b>ea<b>R</b></td><td>Player scripts (bombs)</td></tr>
+<tr><td><a href="#op-p-COL"><code>COL</code></a></td><td><b>COL</b>lect items</td><td>Player scripts (bombs)</td></tr>
+<tr><td><a href="#op-CRD"><code>CRD</code></a></td><td>spell <b>C</b>a<b>RD</b></td><td>Spell cards</td></tr>
+<tr><td><a href="#op-p-DMG"><code>DMG</code></a></td><td><b>D</b>a<b>M</b>a<b>G</b>e</td><td>Player scripts (bombs)</td></tr>
+<tr><td><a href="#op-EBS"><code>EBS</code></a></td><td><b>E</b>nemy <b>B</b>oss <b>S</b>pawn</td><td>Spawning enemies</td></tr>
+<tr><td><a href="#op-ECR"><code>ECR</code></a></td><td><b>E</b>nemy <b>C</b>a<b>R</b>ds left</td><td>Spell cards</td></tr>
+<tr><td><a href="#op-EDL"><code>EDL</code></a></td><td><b>E</b>nemy <b>D</b>e<b>L</b>ete</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-EDT"><code>EDT</code></a></td><td><b>E</b>nemy <b>D</b>ea<b>T</b>h code</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-EHP"><code>EHP</code></a></td><td><b>E</b>nemy <b>HP</b></td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-EHS"><code>EHS</code></a></td><td><b>E</b>nemy <b>H</b>p <b>S</b>et</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-EIT"><code>EIT</code></a></td><td><b>E</b>nemy <b>IT</b>ems</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-ELK"><code>ELK</code></a></td><td><b>E</b>nemy <b>L</b>oo<b>K</b></td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-ENA"><code>ENA</code></a></td><td><b>E</b>nemy <b>NA</b>me</td><td>Spell cards</td></tr>
+<tr><td><a href="#op-END"><code>END</code></a></td><td><b>END</b> of block</td><td>Jumps, subroutines and loops</td></tr>
+<tr><td><a href="#op-p-END"><code>END</code></a></td><td><b>END</b> of block</td><td>Player scripts</td></tr>
+<tr><td><a href="#op-ENM"><code>ENM</code></a></td><td><b>EN</b>e<b>M</b>y slave</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-ESP"><code>ESP</code></a></td><td><b>E</b>nemy <b>SP</b>awn</td><td>Spawning enemies</td></tr>
+<tr><td><a href="#op-ETH"><code>ETH</code></a></td><td><b>E</b>nemy <b>TH</b>reshold</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-EPL"><code>EPL</code></a></td><td><b>E</b>nemy <b>PL</b>ayer code</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-ETT"><code>ETT</code></a></td><td><b>E</b>nemy <b>T</b>ime <b>T</b>hreshold</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-GCA"><code>GCA</code></a></td><td>back<b>G</b>round <b>CA</b>mera angles</td><td>Background: Camera and travel</td></tr>
+<tr><td><a href="#op-GCP"><code>GCP</code></a></td><td>back<b>G</b>round <b>C</b>amera <b>P</b>osition</td><td>Background: Camera and travel</td></tr>
+<tr><td><a href="#op-GFC"><code>GFC</code></a></td><td>back<b>G</b>round <b>F</b>og <b>C</b>olor</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GFG"><code>GFG</code></a></td><td>back<b>G</b>round <b>F</b>o<b>G</b></td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GFV"><code>GFV</code></a></td><td>back<b>G</b>round <b>F</b>ield of <b>V</b>iew</td><td>Background: Camera and travel</td></tr>
+<tr><td><a href="#op-GFX"><code>GFX</code></a></td><td>back<b>G</b>round <b>FX</b></td><td>Background: Effects</td></tr>
+<tr><td><a href="#op-GGA"><code>GGA</code></a></td><td>back<b>G</b>round <b>G</b>low <b>A</b>rea</td><td>Background: Effects</td></tr>
+<tr><td><a href="#op-GHC"><code>GHC</code></a></td><td>back<b>G</b>round <b>H</b>aze <b>C</b>olor</td><td>Background: Effects</td></tr>
+<tr><td><a href="#op-GIM"><code>GIM</code></a></td><td>back<b>G</b>round <b>IM</b>age</td><td>Background: Still image and spell card background</td></tr>
+<tr><td><a href="#op-GLT"><code>GLT</code></a></td><td>back<b>G</b>round <b>L</b>igh<b>T</b></td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GBX"><code>GBX</code></a></td><td>back<b>G</b>round <b>B</b>o<b>X</b></td><td>Background: Objects</td></tr>
+<tr><td><a href="#op-GBR"><code>GBR</code></a></td><td>back<b>G</b>round <b>B</b>ox <b>R</b>ow</td><td>Background: Objects</td></tr>
+<tr><td><a href="#op-GOB"><code>GOB</code></a></td><td>back<b>G</b>round <b>OB</b>ject</td><td>Background: Objects</td></tr>
+<tr><td><a href="#op-GOR"><code>GOR</code></a></td><td>back<b>G</b>round <b>O</b>bject <b>R</b>ow</td><td>Background: Objects</td></tr>
+<tr><td><a href="#op-GOX"><code>GOX</code></a></td><td>back<b>G</b>round <b>O</b>bjects e<b>X</b>it</td><td>Background: Objects</td></tr>
+<tr><td><a href="#op-GSC"><code>GSC</code></a></td><td>back<b>G</b>round <b>S</b>pell <b>C</b>ard</td><td>Background: Still image and spell card background</td></tr>
+<tr><td><a href="#op-GSP"><code>GSP</code></a></td><td>back<b>G</b>round <b>SP</b>eed</td><td>Background: Camera and travel</td></tr>
+<tr><td><a href="#op-GSZ"><code>GSZ</code></a></td><td>back<b>G</b>round corridor <b>S</b>i<b>Z</b>e</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GTX"><code>GTX</code></a></td><td>back<b>G</b>round <b>T</b>e<b>X</b>ture</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GVC"><code>GVC</code></a></td><td>back<b>G</b>round <b>V</b>ignette <b>C</b>olor</td><td>Background: Effects</td></tr>
+<tr><td><a href="#op-p-HOM"><code>HOM</code></a></td><td><b>HOM</b>ing</td><td>Player scripts</td></tr>
+<tr><td><a href="#op-p-INV"><code>INV</code></a></td><td><b>INV</b>incible</td><td>Player scripts (bombs)</td></tr>
+<tr><td><a href="#op-JMP"><code>JMP</code></a></td><td><b>J</b>u<b>MP</b></td><td>Jumps, subroutines and loops</td></tr>
+<tr><td><a href="#op-p-JMP"><code>JMP</code></a></td><td><b>J</b>u<b>MP</b></td><td>Player scripts</td></tr>
+<tr><td><a href="#op-LCV"><code>LCV</code></a></td><td><b>L</b>aser <b>C</b>ur<b>V</b>y</td><td>Lasers</td></tr>
+<tr><td><a href="#op-LSQ"><code>LSQ</code></a></td><td><b>L</b>aser <b>S</b>e<b>Q</b>uence</td><td>Lasers</td></tr>
+<tr><td><a href="#op-LTU"><code>LTU</code></a></td><td><b>L</b>aser <b>TU</b>rn</td><td>Lasers</td></tr>
+<tr><td><a href="#op-LTT"><code>LTT</code></a></td><td><b>L</b>aser <b>T</b>urn <b>T</b>o</td><td>Lasers</td></tr>
+<tr><td><a href="#op-LAM"><code>LAM</code></a></td><td><b>L</b>aser <b>A</b>i<b>M</b></td><td>Lasers</td></tr>
+<tr><td><a href="#op-LMV"><code>LMV</code></a></td><td><b>L</b>aser <b>M</b>o<b>V</b>e</td><td>Lasers</td></tr>
+<tr><td><a href="#op-LSP"><code>LSP</code></a></td><td><b>L</b>aser <b>SP</b>in</td><td>Lasers</td></tr>
+<tr><td><a href="#op-LFZ"><code>LFZ</code></a></td><td><b>L</b>aser <b>F</b>ree<b>Z</b>e</td><td>Lasers</td></tr>
+<tr><td><a href="#op-LEN"><code>LEN</code></a></td><td><b>L</b>aser <b>EN</b>d</td><td>Lasers</td></tr>
+<tr><td><a href="#op-MIR"><code>MIR</code></a></td><td><b>MIR</b>rored shots</td><td>Lasers</td></tr>
+<tr><td><a href="#op-LSH"><code>LSH</code></a></td><td><b>L</b>aser <b>SH</b>ot</td><td>Lasers</td></tr>
+<tr><td><a href="#op-MBD"><code>MBD</code></a></td><td><b>M</b>ovement <b>B</b>oun<b>D</b>s</td><td>Movement</td></tr>
+<tr><td><a href="#op-MBZ"><code>MBZ</code></a></td><td><b>M</b>ove on a <b>B</b>e<b>Z</b>ier curve</td><td>Movement</td></tr>
+<tr><td><a href="#op-MCR"><code>MCR</code></a></td><td><b>M</b>ove along the <b>C</b>u<b>R</b>ve</td><td>Movement</td></tr>
+<tr><td><a href="#op-MOV"><code>MOV</code></a></td><td><b>MOV</b>e</td><td>Movement</td></tr>
+<tr><td><a href="#op-MRN"><code>MRN</code></a></td><td><b>M</b>ove <b>R</b>a<b>N</b>domly</td><td>Movement</td></tr>
+<tr><td><a href="#op-MVC"><code>MVC</code></a></td><td><b>M</b>o<b>V</b>e in a <b>C</b>ircle</td><td>Movement</td></tr>
+<tr><td><a href="#op-MVP"><code>MVP</code></a></td><td><b>M</b>o<b>V</b>e around the <b>P</b>arent</td><td>Movement</td></tr>
+<tr><td><a href="#op-MVS"><code>MVS</code></a></td><td><b>M</b>o<b>V</b>e <b>S</b>traight</td><td>Movement</td></tr>
+<tr><td><a href="#op-MVT"><code>MVT</code></a></td><td><b>M</b>o<b>V</b>e and <b>T</b>urn</td><td>Movement</td></tr>
+<tr><td><a href="#op-PAU"><code>PAU</code></a></td><td><b>PAU</b>se</td><td>Waiting</td></tr>
+<tr><td><a href="#op-STP"><code>STP</code></a></td><td><b>S</b>to<b>P</b> time</td><td>Waiting</td></tr>
+<tr><td><a href="#op-p-PAU"><code>PAU</code></a></td><td><b>PAU</b>se</td><td>Player scripts</td></tr>
+<tr><td><a href="#op-p-ACC"><code>ACC</code></a></td><td><b>ACC</b>elerate</td><td>Player scripts</td></tr>
+<tr><td><a href="#op-BNP"><code>BNP</code></a></td><td><b>B</b>ullet <b>N</b>ear <b>P</b>layer</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BWE"><code>BWE</code></a></td><td><b>B</b>ullet <b>W</b>all <b>E</b>vent</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-EOR"><code>EOR</code></a></td><td><b>E</b>nemy <b>OR</b>der</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-ETG"><code>ETG</code></a></td><td><b>E</b>nemy <b>T</b>hread <b>G</b>o</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-p-EXP"><code>EXP</code></a></td><td><b>EXP</b>lode</td><td>Player scripts (bombs)</td></tr>
+<tr><td><a href="#op-MUS"><code>MUS</code></a></td><td><b>MUS</b>ic</td><td>Screen and sound</td></tr>
+<tr><td><a href="#op-p-PRC"><code>PRC</code></a></td><td><b>P</b>ie<b>RC</b>e</td><td>Player scripts</td></tr>
+<tr><td><a href="#op-REP"><code>REP</code></a></td><td><b>REP</b>eat</td><td>Jumps, subroutines and loops</td></tr>
+<tr><td><a href="#op-p-REP"><code>REP</code></a></td><td><b>REP</b>eat</td><td>Player scripts</td></tr>
+<tr><td><a href="#op-RET"><code>RET</code></a></td><td><b>RET</b>urn</td><td>Jumps, subroutines and loops</td></tr>
+<tr><td><a href="#op-p-SCL"><code>SCL</code></a></td><td><b>S</b>hots <b>CL</b>ear</td><td>Player scripts (bombs)</td></tr>
+<tr><td><a href="#op-SCR"><code>SCR</code></a></td><td><b>SCR</b>een effect</td><td>Screen and sound</td></tr>
+<tr><td><a href="#op-SET"><code>SET</code></a></td><td><b>SET</b> a variable</td><td>Variables</td></tr>
+<tr><td><a href="#op-BHP"><code>BHP</code></a></td><td><b>B</b>ullet <b>H</b>it <b>P</b>oints</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BDE"><code>BDE</code></a></td><td><b>B</b>ullet <b>DE</b>ath</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BTC"><code>BTC</code></a></td><td><b>B</b>ullet <b>T</b>ouch <b>C</b>ode</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BVA"><code>BVA</code></a></td><td><b>B</b>ullet <b>VA</b>nish</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BTA"><code>BTA</code></a></td><td><b>B</b>ullet <b>T</b>urn to <b>A</b>ngle</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-BSS"><code>BSS</code></a></td><td><b>B</b>ullet <b>S</b>et <b>S</b>peed</td><td>Bullet setup</td></tr>
+<tr><td><a href="#op-LFX"><code>LFX</code></a></td><td><b>L</b>aser <b>F</b>i<b>X</b>ed</td><td>Lasers</td></tr>
+<tr><td><a href="#op-EMS"><code>EMS</code></a></td><td><b>E</b>nemy <b>M</b>e<b>S</b>sage code</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-MSG"><code>MSG</code></a></td><td><b>M</b>e<b>S</b>sa<b>G</b>e</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-EKI"><code>EKI</code></a></td><td><b>E</b>nemy <b>KI</b>nd</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-ERO"><code>ERO</code></a></td><td><b>E</b>nemy <b>RO</b>le</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-ETC"><code>ETC</code></a></td><td><b>E</b>nemy <b>T</b>ou<b>C</b>h code</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-ESH"><code>ESH</code></a></td><td><b>E</b>nemy <b>SH</b>ot code</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-EDW"><code>EDW</code></a></td><td><b>E</b>nemy <b>D</b>ra<b>W</b>s</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-EWA"><code>EWA</code></a></td><td><b>E</b>nemy <b>WA</b>ll</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-EAN"><code>EAN</code></a></td><td><b>E</b>nemy <b>AN</b>chored</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-CGO"><code>CGO</code></a></td><td><b>C</b>ard <b>GO</b>al</td><td>Spell cards</td></tr>
+<tr><td><a href="#op-CGD"><code>CGD</code></a></td><td><b>C</b>ard <b>G</b>oal <b>D</b>one</td><td>Spell cards</td></tr>
+<tr><td><a href="#op-CFL"><code>CFL</code></a></td><td><b>C</b>ard <b>F</b>ai<b>L</b>ed</td><td>Spell cards</td></tr>
+<tr><td><a href="#op-PPU"><code>PPU</code></a></td><td><b>P</b>layer <b>PU</b>sh</td><td>The player</td></tr>
+<tr><td><a href="#op-PPL"><code>PPL</code></a></td><td><b>P</b>layer <b>P</b>u<b>L</b>l</td><td>The player</td></tr>
+<tr><td><a href="#op-PSP"><code>PSP</code></a></td><td><b>P</b>layer <b>SP</b>eed</td><td>The player</td></tr>
+<tr><td><a href="#op-PAR"><code>PAR</code></a></td><td><b>P</b>layer <b>AR</b>ea</td><td>The player</td></tr>
+<tr><td><a href="#op-PCT"><code>PCT</code></a></td><td><b>P</b>layer <b>C</b>on<b>T</b>rol</td><td>The player</td></tr>
+<tr><td><a href="#op-PCL"><code>PCL</code></a></td><td><b>P</b>layer <b>CL</b>ear</td><td>The player</td></tr>
+<tr><td><a href="#op-PMB"><code>PMB</code></a></td><td><b>P</b>layer: <b>M</b>ove <b>B</b>y</td><td>The player</td></tr>
+<tr><td><a href="#op-PHI"><code>PHI</code></a></td><td><b>P</b>layer: <b>HI</b>t</td><td>The player</td></tr>
+<tr><td><a href="#op-PIN"><code>PIN</code></a></td><td><b>P</b>layer: <b>IN</b>vincible</td><td>The player</td></tr>
+<tr><td><a href="#op-PRL"><code>PRL</code></a></td><td><b>P</b>layer: <b>R</b>u<b>L</b>es</td><td>The player</td></tr>
+<tr><td><a href="#op-TMP"><code>TMP</code></a></td><td><b>T</b>errain: <b>M</b>a<b>P</b></td><td>Levels bigger than the screen, and walls</td></tr>
+<tr><td><a href="#op-TLW"><code>TLW</code></a></td><td><b>T</b>errain: <b>L</b>etter of a <b>W</b>all</td><td>Levels bigger than the screen, and walls</td></tr>
+<tr><td><a href="#op-TLE"><code>TLE</code></a></td><td><b>T</b>errain: <b>L</b>etter of an <b>E</b>nemy</td><td>Levels bigger than the screen, and walls</td></tr>
+<tr><td><a href="#op-TEX"><code>TEX</code></a></td><td><b>T</b>errain: <b>EX</b>it</td><td>Levels bigger than the screen, and walls</td></tr>
+<tr><td><a href="#op-TWA"><code>TWA</code></a></td><td><b>T</b>errain: <b>WA</b>ll</td><td>Levels bigger than the screen, and walls</td></tr>
+<tr><td><a href="#op-TWX"><code>TWX</code></a></td><td><b>T</b>errain: <b>W</b>alls e<b>X</b>it</td><td>Levels bigger than the screen, and walls</td></tr>
+<tr><td><a href="#op-TCM"><code>TCM</code></a></td><td><b>T</b>errain: <b>C</b>amera <b>M</b>ove</td><td>Levels bigger than the screen, and walls</td></tr>
+<tr><td><a href="#op-TCS"><code>TCS</code></a></td><td><b>T</b>errain: <b>C</b>amera <b>S</b>croll</td><td>Levels bigger than the screen, and walls</td></tr>
+<tr><td><a href="#op-TCF"><code>TCF</code></a></td><td><b>T</b>errain: <b>C</b>amera <b>F</b>ollows</td><td>Levels bigger than the screen, and walls</td></tr>
+<tr><td><a href="#op-DRL"><code>DRL</code></a></td><td><b>DR</b>aw: <b>L</b>ine</td><td>Drawing</td></tr>
+<tr><td><a href="#op-DRC"><code>DRC</code></a></td><td><b>DR</b>aw: <b>C</b>ircle</td><td>Drawing</td></tr>
+<tr><td><a href="#op-DRB"><code>DRB</code></a></td><td><b>DR</b>aw: <b>B</b>ox</td><td>Drawing</td></tr>
+<tr><td><a href="#op-DRS"><code>DRS</code></a></td><td><b>DR</b>aw: <b>S</b>prite</td><td>Drawing</td></tr>
+<tr><td><a href="#op-DRT"><code>DRT</code></a></td><td><b>DR</b>aw: <b>T</b>ext</td><td>Drawing</td></tr>
+<tr><td><a href="#op-DLG"><code>DLG</code></a></td><td><b>D</b>ia<b>L</b>o<b>G</b>ue</td><td>Dialogue</td></tr>
+<tr><td><a href="#op-DSY"><code>DSY</code></a></td><td><b>D</b>ialogue: <b>S</b>a<b>Y</b></td><td>Dialogue</td></tr>
+<tr><td><a href="#op-DCH"><code>DCH</code></a></td><td><b>D</b>ialogue: <b>CH</b>oice</td><td>Dialogue</td></tr>
+<tr><td><a href="#op-DPO"><code>DPO</code></a></td><td><b>D</b>ialogue: <b>PO</b>rtrait</td><td>Dialogue</td></tr>
+<tr><td><a href="#op-EPO"><code>EPO</code></a></td><td><b>E</b>nemy&#x27;s <b>PO</b>rtrait</td><td>Dialogue</td></tr>
+<tr><td><a href="#op-SLE"><code>SLE</code></a></td><td><b>S</b>creen: <b>L</b>ayer <b>E</b>ffect</td><td>Screen and sound</td></tr>
+<tr><td><a href="#op-BPM"><code>BPM</code></a></td><td><b>B</b>eats <b>P</b>er <b>M</b>inute</td><td>Screen and sound</td></tr>
+<tr><td><a href="#op-SEC"><code>SEC</code></a></td><td><b>SEC</b>tion</td><td>Spawning enemies</td></tr>
+<tr><td><a href="#op-RST"><code>RST</code></a></td><td><b>R</b>e<b>ST</b>art</td><td>Spawning enemies</td></tr>
+<tr><td><a href="#op-NXT"><code>NXT</code></a></td><td><b>N</b>e<b>XT</b> stage</td><td>Spawning enemies</td></tr>
+<tr><td><a href="#op-KEP"><code>KEP</code></a></td><td><b>KE</b>e<b>P</b></td><td>Spawning enemies</td></tr>
+<tr><td><a href="#op-ARA"><code>ARA</code></a></td><td><b>AR</b>ray: <b>A</b>dd</td><td>Variables</td></tr>
+<tr><td><a href="#op-ARR"><code>ARR</code></a></td><td><b>AR</b>ray: <b>R</b>emove</td><td>Variables</td></tr>
+<tr><td><a href="#op-ARD"><code>ARD</code></a></td><td><b>AR</b>ray: <b>D</b>elete</td><td>Variables</td></tr>
+<tr><td><a href="#op-ARS"><code>ARS</code></a></td><td><b>AR</b>ray: <b>S</b>et</td><td>Variables</td></tr>
+<tr><td><a href="#op-ARC"><code>ARC</code></a></td><td><b>AR</b>ray: <b>C</b>lear</td><td>Variables</td></tr>
+<tr><td><a href="#op-ARP"><code>ARP</code></a></td><td><b>AR</b>ray: <b>P</b>rune</td><td>Variables</td></tr>
+<tr><td><a href="#op-SFX"><code>SFX</code></a></td><td><b>S</b>ound <b>FX</b></td><td>Screen and sound</td></tr>
+<tr><td><a href="#op-PRT"><code>PRT</code></a></td><td><b>PR</b>in<b>T</b></td><td>Screen and sound</td></tr>
+<tr><td><a href="#op-p-SFX"><code>SFX</code></a></td><td><b>S</b>ound <b>FX</b></td><td>Player scripts (bombs)</td></tr>
+<tr><td><a href="#op-p-SHO"><code>SHO</code></a></td><td><b>SH</b>ot from <b>O</b>ption</td><td>Player scripts</td></tr>
+<tr><td><a href="#op-p-SHT"><code>SHT</code></a></td><td><b>SH</b>o<b>T</b></td><td>Player scripts</td></tr>
+<tr><td><a href="#op-SPA"><code>SPA</code></a></td><td><b>SP</b>awn <b>A</b>t</td><td>Shots</td></tr>
+<tr><td><a href="#op-SPC"><code>SPC</code></a></td><td><b>SP</b>awn on <b>C</b>urve</td><td>Shots</td></tr>
+<tr><td><a href="#op-SPG"><code>SPG</code></a></td><td><b>SP</b>awn poly<b>G</b>on</td><td>Shots</td></tr>
+<tr><td><a href="#op-SPS"><code>SPS</code></a></td><td><b>SP</b>awn <b>S</b>tar</td><td>Shots</td></tr>
+<tr><td><a href="#op-SPW"><code>SPW</code></a></td><td><b>SP</b>awn <b>W</b>all</td><td>Shots</td></tr>
+<tr><td><a href="#op-SFR"><code>SFR</code></a></td><td><b>S</b>hots <b>FR</b>om</td><td>Shots</td></tr>
+<tr><td><a href="#op-SPF"><code>SPF</code></a></td><td><b>SP</b>awn <b>F</b>an</td><td>Shots</td></tr>
+<tr><td><a href="#op-SPL"><code>SPL</code></a></td><td><b>SP</b>awn <b>L</b>ayers</td><td>Shots</td></tr>
+<tr><td><a href="#op-SPR"><code>SPR</code></a></td><td><b>SP</b>awn <b>R</b>ing</td><td>Shots</td></tr>
+<tr><td><a href="#op-p-SSZ"><code>SSZ</code></a></td><td><b>S</b>hot <b>S</b>i<b>Z</b>e</td><td>Player scripts</td></tr>
+<tr><td><a href="#op-TEN"><code>TEN</code></a></td><td><b>T</b>hread <b>EN</b>d</td><td>Threads</td></tr>
+<tr><td><a href="#op-TGO"><code>TGO</code></a></td><td><b>T</b>hread <b>GO</b></td><td>Threads</td></tr>
+<tr><td><a href="#op-TKA"><code>TKA</code></a></td><td><b>T</b>hreads: <b>K</b>ill <b>A</b>ll</td><td>Threads</td></tr>
+<tr><td><a href="#op-TKI"><code>TKI</code></a></td><td><b>T</b>hread: <b>KI</b>ll one</td><td>Threads</td></tr>
+<tr><td><a href="#op-TMR"><code>TMR</code></a></td><td><b>T</b>i<b>M</b>e<b>R</b></td><td>Spell cards</td></tr>
+<tr><td><a href="#op-XCL"><code>XCL</code></a></td><td>e<b>X</b>isting bullets: <b>CL</b>ear</td><td>Bullets and lasers already fired</td></tr>
+<tr><td><a href="#op-XFZ"><code>XFZ</code></a></td><td>e<b>X</b>isting bullets: <b>F</b>ree<b>Z</b>e</td><td>Bullets and lasers already fired</td></tr>
+<tr><td><a href="#op-XSQ"><code>XSQ</code></a></td><td>e<b>X</b>isting bullets: <b>S</b>e<b>Q</b>uence step</td><td>Bullets and lasers already fired</td></tr>
+<tr><td><a href="#op-XAT"><code>XAT</code></a></td><td>e<b>X</b>isting bullets: <b>AT</b>tract</td><td>Bullets and lasers already fired</td></tr>
+<tr><td><a href="#op-XZN"><code>XZN</code></a></td><td>e<b>X</b>isting bullets: <b>Z</b>o<b>N</b>e</td><td>Bullets and lasers already fired</td></tr>
+<tr><td><a href="#op-XAR"><code>XAR</code></a></td><td>e<b>X</b>it, <b>AR</b>ea</td><td>Bullets and lasers already fired</td></tr>
+<tr><td><a href="#op-WAR"><code>WAR</code></a></td><td><b>WAR</b>ning</td><td>Bullets and lasers already fired</td></tr>
+<tr><td><a href="#op-WLN"><code>WLN</code></a></td><td><b>W</b>arning <b>L</b>i<b>N</b>e</td><td>Bullets and lasers already fired</td></tr>
+</tbody></table>
+
+</main>
+<footer>
+<p>The signatures and short descriptions come from <code>simulation/ecl/ecl_instructions.gd</code> and <code>simulation/player_script.gd</code>, the same tables the compilers use; <code>ecl/opcodes.md</code> is the one-line-per-instruction summary. When an instruction changes, update its entry here too.</p>
+</footer>
+</body>
+</html>
