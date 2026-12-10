@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://cn74y5o4rt2jc"]
+
+[ext_resource type="Script" uid="uid://146m71chx27u" path="res://scenes/spell_test.gd" id="1"]
+
+[node name="SpellTest" type="Node2D" unique_id=1418800527]
+script = ExtResource("1")
