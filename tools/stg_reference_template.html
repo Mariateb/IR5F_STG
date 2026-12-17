@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The .ir5f Language</title>
+<style>
+/* Laid out like cppreference.com */
+:root { --bg:#ffffff; --page:#f4f4f4; --fg:#000000; --muted:#555555; --line:#aaaaaa; --soft:#dddddd; --box:#f9f9f9; --head:#e4e4e4;
+	--link:#0645ad; --visited:#0b0080; --kw:#0000dd; --ty:#0000ff; --nu:#000080; --st:#008000; --co:#666666; }
+@media (prefers-color-scheme: dark) { :root { --bg:#1c1c1e; --page:#141416; --fg:#e6e6e6; --muted:#a2a2a8; --line:#55555b; --soft:#38383d; --box:#242427; --head:#2c2c30;
+	--link:#7fa8f0; --visited:#b19cf0; --kw:#82aaff; --ty:#6fc3ff; --nu:#c3a6ff; --st:#9ccc65; --co:#8b8b93; } }
+html { background:var(--page); }
+body { margin:0; color:var(--fg); font:13px/1.5 "DejaVu Sans", "Segoe UI", Arial, sans-serif; }
+a { color:var(--link); text-decoration:none; }
+a:hover { text-decoration:underline; }
+a:visited { color:var(--visited); }
+.topbar { background:var(--head); border-bottom:1px solid var(--line); padding:.45em 1.2em; font-size:1.05em; }
+.topbar b { font-weight:bold; letter-spacing:.02em; }
+.topbar span { color:var(--muted); margin-left:.8em; }
+main { background:var(--bg); max-width:62em; margin:1em auto 3em; padding:1em 2em 2.5em; border:1px solid var(--line); }
+header h1 { font-size:1.9em; font-weight:normal; margin:.2em 0 .1em; padding-bottom:.1em; border-bottom:1px solid var(--line); }
+header p { color:var(--muted); margin:.3em 0 1em; }
+h2 { font-size:1.6em; font-weight:normal; margin:1.6em 0 .5em; padding-bottom:.1em; border-bottom:1px solid var(--line); }
+h3 { font-size:1.3em; font-weight:bold; margin:1.4em 0 .4em; padding-bottom:.05em; border-bottom:1px solid var(--soft); }
+.num { color:var(--muted); margin-right:.4em; font-weight:normal; }
+code, pre, var { font-family:"DejaVu Sans Mono", Consolas, "Courier New", monospace; }
+code { font-size:1em; }
+var { font-style:italic; }
+pre { font-size:1em; line-height:1.4; }
+pre, pre.example { background:var(--box); border:1px solid var(--soft); padding:.6em .9em; overflow:auto; margin:.5em 0 .9em; }
+pre code { background:none; padding:0; }
+table { border-collapse:collapse; margin:.5em 0 1em; }
+th, td { border:1px solid var(--soft); padding:.25em .6em; vertical-align:top; text-align:left; }
+th { background:var(--head); font-weight:bold; }
+.toc { list-style:none; padding-left:0; column-count:2; column-gap:2em; }
+.toc > li { break-inside:avoid; margin:.15em 0 .5em; font-weight:bold; }
+.toc ol { list-style:none; padding-left:1.1em; margin:.15em 0; font-weight:normal; }
+nav { border:1px solid var(--soft); background:var(--box); padding:.6em 1.2em; margin:1em 0 1.5em; }
+nav h2 { border:none; font-size:1.2em; font-weight:bold; margin:.2em 0 .3em; }
+
+/* An entry: name, declaration, description, then its sections */
+.entry { margin:1.8em 0 2.2em; padding-top:.4em; border-top:1px solid var(--soft); }
+.entry-title { font-size:1.45em; font-weight:normal; margin:.2em 0 .4em; font-family:"DejaVu Sans Mono", Consolas, monospace; }
+table.dcl { width:100%; border:none; margin:.3em 0 .8em; }
+table.dcl td { border:none; padding:0; }
+table.dcl pre { margin:0; border:none; border-top:1px solid var(--soft); border-bottom:1px solid var(--soft); background:var(--bg); padding:.45em .3em; }
+.dcl-where td { text-align:right; color:var(--muted); font-size:.92em; padding:.1em .3em .25em !important; }
+.dcl-where span { font-family:"DejaVu Sans Mono", Consolas, monospace; color:var(--fg); }
+.entry h5 { font-size:1.15em; font-weight:bold; margin:1em 0 .3em; padding-bottom:.05em; border-bottom:1px solid var(--line); }
+.entry p { margin:.4em 0; }
+table.par, table.see { border:none; }
+table.par td, table.see td { border:none; padding:.15em .5em .15em 0; }
+.par-name { font-family:"DejaVu Sans Mono", Consolas, monospace; white-space:nowrap; }
+.par-dash { color:var(--muted); padding-right:.7em !important; }
+table.see td:first-child { white-space:nowrap; padding-right:1.5em; }
+table.see td:last-child { color:var(--fg); }
+.kw { color:var(--kw); font-weight:bold; }
+.ty { color:var(--ty); }
+.nu { color:var(--nu); }
+.st { color:var(--st); }
+.co { color:var(--co); font-style:italic; }
+.lead, .defaults { color:var(--muted); }
+.tag { font-size:.85em; font-variant:small-caps; color:var(--muted); }
+dl.values dt { float:left; clear:left; width:8.5em; }
+dl.values dd { margin-left:9em; margin-bottom:.25em; }
+footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; color:var(--muted); font-size:.92em; }
+@media (max-width:700px) { main { margin:0; border:none; padding:.6em 1em; } .toc { column-count:1; } }
+</style>
+</head>
+<body>
+<div class="topbar"><b>IR5F reference</b><span>the .ir5f language</span></div>
+<main>
+<header>
+<h1>The .ir5f Language</h1>
+<p>For enemies, bosses, spell cards, stages, and the player's shots and bombs.</p>
+</header>
+<nav>
+<h2>Contents</h2>
+<ol class="toc">
+<li><a href="#first">1. A first script</a></li>
+<li><a href="#language">2. The language</a><ol>
+<li><a href="#units">2.1 Numbers and units</a></li><li><a href="#classes">2.2 Classes</a></li><li><a href="#variables">2.3 Variables and fields</a></li><li><a href="#flow">2.4 Conditions and loops</a></li><li><a href="#methods">2.5 Methods</a></li><li><a href="#waiting">2.6 Waiting, and doing two things at once</a></li><li><a href="#points">2.7 Points</a></li><li><a href="#lists">2.8 Lists</a></li><li><a href="#files">2.9 Several files</a></li><li><a href="#patterns">2.10 Patterns</a></li><li><a href="#packs">2.11 Packs</a></li></ol></li>
+<li><a href="#bullets">3. Bullets</a><ol>
+<li><a href="#settings">3.1 Settings</a></li><li><a href="#shots">3.2 Firing</a></li><li><a href="#steps">3.3 What a bullet does</a></li><li><a href="#bursting">3.4 Bursting</a></li><li><a href="#all">3.5 Bullets already fired</a></li><li><a href="#lasers">3.6 Lasers in variables</a></li><li><a href="#curves">3.7 Curves</a></li><li><a href="#touching">3.8 Bullets touching bullets</a></li></ol></li>
+<li><a href="#enemies">4. Enemies</a><ol>
+<li><a href="#enemy">4.1 The Enemy class</a></li><li><a href="#movement">4.2 Movement</a></li><li><a href="#spawning">4.3 Spawning</a></li><li><a href="#handles">4.4 Enemies in variables</a></li><li><a href="#reactions">4.5 Reacting to the player</a></li><li><a href="#objects">4.6 Objects and items</a></li><li><a href="#together">4.7 Finding and telling each other</a></li><li><a href="#drawing">4.8 Drawing</a></li></ol></li>
+<li><a href="#bosses">5. Bosses</a><ol>
+<li><a href="#attacks">5.1 Attacks</a></li><li><a href="#boss">5.2 The Boss class</a></li><li><a href="#dialogue">5.3 Dialogue</a></li></ol></li>
+<li><a href="#time">6. Stopping time</a></li>
+<li><a href="#stages">7. Stages</a><ol>
+<li><a href="#stage-flow">7.1 Timeline, sections and routes</a></li><li><a href="#level">7.2 Levels, walls and the camera</a></li><li><a href="#control">7.3 Moving the player, changing the rules</a></li></ol></li>
+<li><a href="#player">8. Shot types and bombs</a><ol>
+<li><a href="#shottype">8.1 Shot types</a></li><li><a href="#playershot">8.2 Player shots</a></li><li><a href="#bomb">8.3 Bombs</a></li></ol></li>
+<li><a href="#screen">9. Screen, sound and music</a><ol>
+<li><a href="#assets">9.1 Your own art, sounds and music</a></li></ol></li>
+<li><a href="#values">10. Values and math</a></li>
+<li><a href="#constants">11. Constants</a></li>
+<li><a href="#limits">12. Limits</a></li>
+<li><a href="#extending">13. Adding to the language</a></li>
+</ol>
+</nav>
+
+<h2 id="first"><span class="num">1.</span>A first script</h2>
+<p>Save this as <code>ecl/cards/my_card.ir5f</code> and start the card tester: it lists every script in that folder, and F4 reloads the one being played.</p>
+<p>The examples there show most of what the language can do, each around one idea:</p>
+<table>
+<tr><th>Card</th><th>What it shows</th></tr>
+<tr><td><code>01_firing</code></td><td>Bullet classes, <code>fire</code>, rings, fans, layers, polygons, stars, walls, values by difficulty</td></tr>
+<tr><td><code>02_bullet_steps</code></td><td>A bullet's <code>main</code>: stopping, turning, curving, homing, changing look; settings that change over time, <code>super</code></td></tr>
+<tr><td><code>03_bursting</code></td><td>Bullets that burst, bounce, wrap, wait for the player, or can be shot down; fields of a bullet</td></tr>
+<tr><td><code>04_enemies</code></td><td>Enemies with fields and HP, rows of enemies, orbits, a list of enemies and orders to them, <code>random_from</code>, <code>switch</code>, <code>on_hp</code></td></tr>
+<tr><td><code>05_curves</code></td><td><code>Curve</code> classes, <code>Bezier</code>, bullets placed on a curve or following one, a boss that follows one, <code>mirrored</code></td></tr>
+<tr><td><code>06_lasers</code></td><td>Beams kept in variables and moved, laser shots, curved lasers, warning lines, bullets a laser bursts</td></tr>
+<tr><td><code>07_groups_and_time</code></td><td>Stopping time, <code>Group</code>, <code>Task</code>, trails, answers to a graze, a bomb and a hit</td></tr>
+<tr><td><code>08_patterns</code></td><td>Patterns, a pack, a pattern that extends a pack's, <code>run</code> and <code>start</code>, <code>on_time_left</code></td></tr>
+<tr><td><code>09_timeout_card</code></td><td>A timeout card, zones that slow or remove bullets, attraction, bullets that go around the boss</td></tr>
+<tr><td><code>10_boss</code></td><td>A whole boss: a non-spell, a card and a Last Word, health bars, a corridor with objects</td></tr>
+<tr><td><code>11_effects</code></td><td>Pushing, slowing and closing in the player, sideways gravity, screen and background effects, easing</td></tr>
+<tr><td><code>12_dialogue</code></td><td>Dialogues before and after a boss, portraits, lines that don't stop the fight</td></tr>
+</table>
+<pre><code>class Orb : Bullet {
+    shape = Shape.ORB;
+    color = Color.BLUE;
+    spawn_time = Speed.FAST;
+}
+
+class TestSign : SpellCard {
+    name = 'Test Sign "Test"';
+    time = 30s;
+
+    void main() {
+        forever {
+            play_sound(Sound.ATTACK_MID);
+            Orb.fire_ring(12, start_angle=random_angle(), speed=1.5px);
+            wait(30f);
+            Orb.fire_fan(3, angle=angle_to_player, spread=20deg, speed=3px, color=Color.RED);
+            wait(30f);
+        }
+    }
+}</code></pre>
+<p>Everything is a class that extends one of the engine's: here a <code>Bullet</code> and a <code>SpellCard</code>. Its settings say what it is, and its methods what it does. The engine calls <code>main</code>.</p>
+<p>A file is about its last class: the last <code>Stage</code> if it has one, or else the last <code>Boss</code>, or else the last card, or else the last <code>Enemy</code>. Mistakes are shown in Godot's output with their line.</p>
+
+<h2 id="language"><span class="num">2.</span>The language</h2>
+<p>It looks like C, Java or C#: blocks in <code>{ }</code>, a <code>;</code> after each statement (not after a <code>}</code>), <code>// comments</code> and <code>/* comments */</code>. Arguments go in order or by name: <code>Orb.fire_ring(12, speed=2px)</code>.</p>
+<p>What does something starts with a verb: <code>fire_ring(...)</code>, <code>play_sound(...)</code>. What gives a value is named after it: <code>angle_to(Player)</code>. A question starts with <code>is_</code>, and a method the engine calls when something happens with <code>on_</code>.</p>
+
+<h3 id="units"><span class="num">2.1</span>Numbers and units</h3>
+<p>A number says what it measures. Giving a function the wrong kind is an error, so forgetting <code>px</code> is caught at once. A plain <code>0</code> works for all of them.</p>
+<table>
+<tr><th>Type</th><th>Written</th><th>For</th></tr>
+<tr><td><code>int</code></td><td><code>12</code></td><td>Whole numbers: amounts, HP. Also true (1) and false (0), and <code>bool</code> means the same.</td></tr>
+<tr><td><code>Length</code></td><td><code>2px</code> <code>1.5px</code></td><td>Distances. A speed is a length per frame.</td></tr>
+<tr><td><code>Angle</code></td><td><code>90deg</code></td><td>0deg is right, 90deg down, 180deg left, 270deg up.</td></tr>
+<tr><td><code>Frames</code></td><td><code>30f</code> <code>1.5s</code></td><td>Time. There are 60 frames in a second.</td></tr>
+<tr><td><code>Scale</code></td><td><code>1.5x</code></td><td>Sizes and strengths: 1x is normal.</td></tr>
+</table>
+<p>The same kinds add up: <code>2px + 1px</code>. An <code>int</code> multiplies or divides anything: <code>i * 90deg</code>. A <code>Scale</code> does too, with fractions: <code>speed * 1.5x</code>. A speed times a time is a length: <code>5px * 30f</code>. Dividing two of the same kind gives an <code>int</code>: <code>This.x / 1px</code> is the number of pixels. Dividing drops what's after the point, and <code>%</code> is the remainder.</p>
+
+<h3 id="classes"><span class="num">2.2</span>Classes</h3>
+<pre><code>class Fairy : Enemy {
+    look = Look.FAIRY_BLUE;     // a setting: every Enemy has it
+    hp = 20;
+    Angle turn = 0deg;          // a field: this class's own, so it has a type
+
+    void main() {               // a method
+        move(Direction.DOWN, speed=2px);
+        wait(40f);
+        This.attack();          // its own method
+        curve_path(This.turn);  // its own field
+    }
+
+    void attack() {
+        rice.fire(angle_to_player, speed=3px);
+    }
+}
+
+class BigFairy : Fairy {        // a Fairy, with changes
+    look = Look.FAIRY_BIG;
+    hp = 200;
+    turn = 0.5deg;
+
+    void attack() {             // Fairy.main calls this one
+        super.attack();         // what Fairy does
+        rice.fire_ring(12, speed=2px);
+    }
+}</code></pre>
+<p>What belongs to the object is written after <code>This.</code>: its fields, its methods, and what the engine knows about it (<code>This.hp</code>, <code>This.x</code>). A name alone is a variable of the method, a parameter, a constant or something built in, so a field and a variable with the same name never get mixed up.</p>
+<p>The classes to extend:</p>
+<table>
+<tr><th>Class</th><th>What it is</th><th>Methods the engine calls</th></tr>
+<tr><td><a href="#bullets"><code>Bullet</code></a></td><td>A bullet or laser of the enemies</td><td><code>main</code> (a list of steps), <code>on_burst</code>, <code>on_bounce</code></td></tr>
+<tr><td><a href="#enemy"><code>Enemy</code></a></td><td>A fairy, a familiar...</td><td><code>main</code>, <code>on_death</code></td></tr>
+<tr><td><a href="#boss"><code>Boss</code></a></td><td>A boss: the list of its attacks</td><td><code>on_start</code>, <code>on_defeat</code></td></tr>
+<tr><td><a href="#attacks"><code>NonSpell</code> <code>SpellCard</code> <code>TimeoutCard</code> <code>LastWord</code></a></td><td>An attack of a boss</td><td><code>main</code>, <code>on_end</code></td></tr>
+<tr><td><a href="#stages"><code>Stage</code></a></td><td>Who comes when, and the background</td><td><code>main</code></td></tr>
+<tr><td><a href="#shottype"><code>ShotType</code></a></td><td>How a character shoots</td><td><code>main</code></td></tr>
+<tr><td><a href="#bomb"><code>Bomb</code></a></td><td>What a bomb does</td><td><code>main</code>, <code>on_end</code></td></tr>
+<tr><td><a href="#playershot"><code>PlayerShot</code></a></td><td>A shot of the player's</td><td></td></tr>
+</table>
+
+<h3 id="variables"><span class="num">2.3</span>Variables and fields</h3>
+<pre><code>const int ARMS = 4;            // never changes; in a class, or outside; in capitals
+
+class Spinner : Enemy {
+    int phase = 0;             // a field: all of its methods see it, and each Spinner has its own
+
+    void main() {
+        Angle turn = 7deg;     // a variable: this method's, until the end of its { }
+        turn += 2deg;
+        This.phase++;          // the field
+        int phase = 3;         // a variable of main: another one
+        This.phase += phase;
+    }
+}</code></pre>
+<p>A field is written <code>This.phase</code> in every method, and a constant just <code>ARMS</code>: it's the same for everyone. A field can't have the name of one of the class's settings.</p>
+<p>A type is one of those above, or the prefix of a <a href="#constants">constant</a>: <code>Color c = Color.RED;</code>. An enemy can be <a href="#handles">kept in a variable</a> too. Outside a class there are only constants.</p>
+
+<h3 id="flow"><span class="num">2.4</span>Conditions and loops</h3>
+<pre><code>if (Player.x &lt; This.x &amp;&amp; This.phase == 2) { ... } else { ... }
+
+forever { ... }                    // never stops
+every 30f { ... }                  // the same, and waits 30f after each turn
+repeat 6 { ... }                   // 6 times
+for (int i = 0; i &lt; 6; i++) { ... }   // 6 times, counting
+while (This.hp &gt; 500) { ... }
+
+for (Angle a in circle(60)) { ... }   // 60 directions, all around
+for (Color c in rainbow) { ... }      // each value of a list
+
+Angle side = This.phase == 0 ? 7deg : -7deg;   // one or the other
+int amount = 12 | 16 | 20 | 26;           // easy | normal | hard | lunatic</code></pre>
+<p><code>break;</code> leaves a loop and <code>continue;</code> starts its next turn. The comparisons are <code>== != &lt; &lt;= &gt; &gt;=</code>, combined with <code>&amp;&amp;</code> (and), <code>||</code> (or) and <code>!</code> (not). A loop that never ends must wait somewhere: without it the game would freeze, so it's an error.</p>
+{{entry:language/circle}}
+
+<p><code>switch</code> does something different for each value. With an <code>enum</code>, a type of your own, an attack says what it's doing:</p>
+{{entry:language/enum}}
+{{entry:language/switch}}
+<p>And a <code>struct</code> keeps several values together:</p>
+{{entry:language/struct}}
+{{entry:language/Text}}
+
+<h3 id="methods"><span class="num">2.5</span>Methods</h3>
+<pre><code>void fire_spiral(Length speed, Angle turn = 7deg) {
+    Angle direction = 0deg;
+    repeat 40 {
+        rice.fire_ring(4, start_angle=direction, speed=speed);
+        direction += turn;
+        wait(4f);
+    }
+}
+
+This.fire_spiral(3px);                      // runs it, then goes on
+start(This.fire_spiral(3px, turn=7deg));    // runs it at the same time</code></pre>
+<p>A method takes up to 4 parameters. One with a value after <code>=</code> can be left out of the call. <code>return;</code> leaves it early.</p>
+<p>A method of the class is called with <code>This.</code>, like its fields. A method can also be outside the classes, for what several of them need: that one is called by its name alone. A method can't take the name of one of the engine's, like <code>move_to</code>.</p>
+<p>A <code>void</code> method gives nothing back. One that starts with a type gives back a value of that type, with <code>return</code>:</p>
+<pre><code>Length get_height(int i) {
+    if (i == 0) { return 40px; }
+    return 60px + i * 12px;
+}
+
+move_to((100px, This.get_height(3)), 60f);</code></pre>
+<p>The type can be any type a variable can have, or <code>Point</code>. The method can do things and wait before it returns. It has to return a value in every case: an <code>if</code> with no <code>else</code> isn't enough. The methods the engine calls (<code>main</code>, <code>on_...</code>) are always <code>void</code>.</p>
+
+<h3 id="waiting"><span class="num">2.6</span>Waiting, and doing two things at once</h3>
+<p>A script runs until it waits. Everything between two waits happens in the same frame. Only functions starting with <code>wait</code> wait, the movements with <code>wait=true</code>, <code>run</code> when its pattern does, and <code>fire_along</code> and <code>spawn_row</code> (and the ones like it) when they have <code>every=</code>.</p>
+{{flow}}
+<p><code>start</code> gives back a <code>Task</code>, to stop what it started:</p>
+{{task}}
+
+<h3 id="points"><span class="num">2.7</span>Points</h3>
+<p>A place on the field is <code>(x, y)</code>. The field is 384px wide and 448px high, from its top left corner. <code>This</code>, <code>Player</code>, <code>This.boss</code>, <code>This.parent</code> and <code>Field.center</code> are points too, and points add up:</p>
+<pre><code>move_to((Field.center.x, 100px), 60f);
+move_to(Field.center + offset(45deg, 80px), 60f);
+knife.fire(angle_to_player, speed=3px, at=This + (30px, 0px));
+
+Point target = (Player.x, 100px);     // in a method's variable, or a const
+target.x += 20px;</code></pre>
+
+<h3 id="lists"><span class="num">2.8</span>Lists</h3>
+<pre><code>Color[] rainbow = [Color.RED, Color.ORANGE, Color.YELLOW];
+const Point[] CORNERS = [(40px, 40px), (344px, 40px)];
+
+rice.fire_ring(12, speed=2px, color=rainbow[i]);
+for (int i = 0; i &lt; CORNERS.length; i++) {
+    orb.fire(angle_to_player, speed=2px, at=CORNERS[i]);
+}</code></pre>
+<p>Several values of one type. A list goes outside the classes, in a class, or in a method, and holds 64 values at most. The first one is <code>rainbow[0]</code>. Past the end it starts over: here <code>rainbow[3]</code> is red again, so no <code>%</code> is needed. <code>random_from(rainbow)</code> picks one.</p>
+<p>In a class or a method, a list without <code>const</code> can change. It can start empty:</p>
+<pre><code>Point[] marks;
+marks.add(This);                  // at the end
+marks[0] = Player;                // another value in its place
+marks[0] += (0px, 20px);
+
+Puppet[] puppets;                 // enemies too
+summon_ring(Puppet, 6, radius=60px, into=puppets);
+for (Puppet p in puppets) { p.start(attack()); }
+wait_until(puppets.length == 0);  // all gone</code></pre>
+{{list}}
+<p>A list of enemies, lasers or tasks forgets the ones that are gone when you ask for its <code>length</code> or go through it with <code>for</code>. An enemy taken by its number can be read at once (<code>puppets[0].hp</code>), but to command it, put it in a variable first: <code>Puppet p = puppets[0];</code>.</p>
+<p>A list in a method is for that method only, like a variable. One in the class is for all of them. Bullets, curves, shot types and bombs can't have a list that changes.</p>
+
+<h3 id="files"><span class="num">2.9</span>Several files</h3>
+<p><code>use "fairies.ir5f";</code> at the top of a script gives it all the classes and constants of that file. The path starts from the script's folder, or from the project with <code>res://</code>.</p>
+
+<h3 id="patterns"><span class="num">2.10</span>Patterns</h3>
+{{entry:classes/Pattern}}
+
+<h3 id="packs"><span class="num">2.11</span>Packs</h3>
+{{entry:language/pack}}
+<p>To make one, put its scripts in <code>ecl/packs/petals/</code>, with a <code>pack.json</code>:</p>
+<pre><code>{
+    "name": "Petals",
+    "author": "You",
+    "version": "1.0",
+    "license": "CC0",
+    "description": "Flowers, spirals and rain."
+}</code></pre>
+<p>The <b>name</b> is the one scripts write before its patterns. The rest is for whoever uses it. A file of a pack can <code>use</code> the others next to it, though they're all read anyway, and other packs. Give every field a good value and a comment: both show when the mouse is over the pattern's name.</p>
+
+<h2 id="bullets"><span class="num">3.</span>Bullets</h2>
+<h3 id="settings"><span class="num">3.1</span>Settings</h3>
+<p>A <code>Bullet</code> class says how a bullet looks and behaves. It needs a shape and a color, the rest has defaults.</p>
+<pre><code>class Knife : Bullet {
+    shape = Shape.KNIFE;
+    color = Color.CYAN;
+    acceleration = 0.02px;
+}
+
+class RedKnife : Knife { color = Color.RED; }
+
+Bullet rice = Bullet(Shape.RICE, Color.BLUE);    // a simple one, in one line</code></pre>
+{{settings:Bullet}}
+
+<h3 id="shots"><span class="num">3.2</span>Firing</h3>
+<p>Bullets are fired from their class. A parameter with a value after <code>=</code> can be left out, and it's used then. Every one of these also takes:</p>
+<ul>
+<li><code>at=</code>, a point to fire from instead of the enemy. The bullets leave from there, and <code>angle_to_player</code> written in the call is measured from there too.</li>
+<li>any of the settings above, for this time only: <code>Knife.fire_ring(8, speed=2px, color=Color.GREEN, size=2x)</code>.</li>
+</ul>
+{{shots}}
+<p>To fire the same thing on both sides:</p>
+{{entry:language/mirrored}}
+
+<h3 id="steps"><span class="num">3.3</span>What a bullet does</h3>
+<p>A bullet's <code>main</code> is a list of steps, done one after the other:</p>
+<pre><code>class Turncoat : Bullet {
+    shape = Shape.RICE;
+    color = Color.GREEN;
+
+    void main() {
+        wait(40f);
+        set_speed(0px, wait=30f);
+        aim_at_player(speed=3px);
+        set_look(Shape.KNIFE, Color.RED);
+    }
+}</code></pre>
+<p>Thousands of bullets do it at once, so it's only a fixed list: no variables, no <code>if</code>. A <code>repeat</code> with a fixed number works, and <code>super.main();</code> does the steps of the class it extends. 20 steps at most.</p>
+{{steps}}
+
+<h3 id="bursting"><span class="num">3.4</span>Bursting</h3>
+<p>With <code>burst</code> or <code>burst_repeatedly</code>, a bullet runs its <code>on_burst</code>, which is a method like an enemy's:</p>
+<pre><code>class Seed : Bullet {
+    shape = Shape.BIG_ORB;
+    color = Color.PURPLE;
+
+    void main() {
+        wait(60f);
+        burst(value=8);
+    }
+
+    void on_burst() {
+        rice.fire_ring(This.value, start_angle=This.angle, speed=2px, color=This.color);
+    }
+}</code></pre>
+<p>There, <code>This</code> is the bullet: shots leave from it and <code>angle_to_player</code> is measured from it.</p>
+<p id="carried">The fields of a Bullet class are values each bullet carries. Give them when firing, and its settings, its steps, <code>on_burst</code> and <code>on_bounce</code> can use them:</p>
+<pre><code>class Seed : Bullet {
+    shape = Shape.ORB;
+    color = Color.GREEN;
+    int petals = 5;          // unless the shot says otherwise
+    Frames fuse = 40f;
+
+    void main() {
+        wait(This.fuse);
+        burst();
+    }
+
+    void on_burst() {
+        rice.fire_ring(This.petals, This.angle, speed=1.5px);
+    }
+}
+
+// in an attack
+Seed.fire(angle_to_player, speed=2px, petals=12);</code></pre>
+<p>4 fields at most, and a laser can't carry any. Changing one (<code>petals++;</code>) lasts until the bullet's next bounce or burst.</p>
+<p>Three other ways to react. <code>burst_near_player</code> bursts a bullet when the player comes close. <code>on_bounce</code> runs each time it bounces on a wall, and the bullet goes on. <code>on_death</code> runs when the player shoots down a bullet that has an <code>hp</code>:</p>
+<pre><code>class Marble : Bullet {
+    shape = Shape.ORB;
+    color = Color.RED;
+    bounces = 3;
+
+    void on_bounce() {
+        rice.fire(This.angle + 20deg, speed=1.5px);
+    }
+}
+
+class Mine : Bullet {
+    shape = Shape.BIG_STAR;
+    color = Color.PINK;
+    burst_near_player = 60px;
+
+    void on_burst() {
+        rice.fire_ring(12, speed=1.5px);
+    }
+}
+
+class Egg : Bullet {
+    shape = Shape.BIG_ORB;
+    color = Color.YELLOW;
+    hp = 30;
+
+    void on_death() {
+        rice.fire_ring(5, speed=1px);
+    }
+}</code></pre>
+
+<h3 id="all"><span class="num">3.5</span>Bullets already fired</h3>
+<p><code>Knife.all</code> is every knife on the field, with those of the classes that extend it. It takes any of the <a href="#steps">steps</a>, done at once, and:</p>
+{{groups}}
+<pre><code>Knife.fire_ring(32, speed=3px);
+wait(40f);
+Knife.all.freeze(60f);
+wait(60f);
+Knife.all.aim_at_player(speed=3px);</code></pre>
+<p id="group">To command only some bullets, whatever their class, fire them into a <code>Group</code>:</p>
+{{entry:classes/Group}}
+<p>For all bullets and lasers:</p>
+{{bullets}}
+
+<h3 id="lasers"><span class="num">3.6</span>Lasers in variables</h3>
+{{entry:classes/Laser}}
+{{laser}}
+{{laser_values}}
+
+<h3 id="curves"><span class="num">3.7</span>Curves</h3>
+<p><code>Bezier(start, pull, pull, end)</code> goes from its first point to its last, pulled toward the two in the middle. <code>fire_along</code> puts bullets on it, with points measured from the enemy. <code>move_along</code> moves the enemy on it, with places on the field.</p>
+<pre><code>Bezier drop = Bezier((0px, -40px), (-140px, 120px), (140px, 120px), (0px, -40px));
+Orb.fire_along(drop, 40, speed=2px, direction=Along.EXPAND);
+
+move_along(Bezier(This, (This.x, 50px), (300px, 50px), (300px, 112px)), 90f);</code></pre>
+<p>Any other shape is a class that extends <code>Curve</code>:</p>
+{{entry:classes/Curve}}
+{{settings:Curve}}
+
+<h3 id="touching"><span class="num">3.8</span>Bullets touching bullets</h3>
+<p>A Bullet class with an <code>on_touch</code> reacts to the bullets it touches. In it, and in <code>on_bounce</code>:</p>
+{{entry:engine_methods/on_touch}}
+{{event_orders}}
+
+<h2 id="enemies"><span class="num">4.</span>Enemies</h2>
+<h3 id="enemy"><span class="num">4.1</span>The Enemy class</h3>
+{{settings:Enemy}}
+<p><code>on_death</code> runs when its HP reaches 0. Its other methods stop, and it disappears at the end of <code>on_death</code>. An enemy also leaves when it goes off the field.</p>
+<p id="on_hp">In an enemy's method, the block <code>on_hp(50) { }</code> runs when its HP falls to 50: everything else it was doing stops, and it goes on with the block. The block can't see the variables around it, only fields. 6 at most, and if one hit goes past several of them only the last one runs. It works in <a href="#attacks">a boss's attacks</a> too.</p>
+{{enemies}}
+
+<h3 id="movement"><span class="num">4.2</span>Movement</h3>
+<p>Each of these replaces the movement before it.</p>
+{{movement}}
+
+<h3 id="spawning"><span class="num">4.3</span>Spawning</h3>
+{{spawning}}
+<pre><code>spawn(Fairy, at=(60px, -16px));
+spawn(Fairy(turn=0.5deg, hp=40), at=(60px, -16px));   // its fields and settings can be changed</code></pre>
+
+<h3 id="handles"><span class="num">4.4</span>Enemies in variables</h3>
+<p><code>spawn</code> and <code>summon</code> give back the new enemy. Kept in a variable or a field, it can be watched and told what to do:</p>
+<pre><code>class TwinSign : SpellCard {
+    name = 'Twin Sign "Twins"';
+    Puppet left = null;                 // nobody yet
+
+    void main() {
+        This.left = summon(Puppet, at=This);
+        This.left.move_to((80px, 120px), 60f);
+        This.left.anger = 3;            // a field of its class
+        This.left.start(attack(5));     // a method of its class
+        wait_until(!This.left.is_alive);
+        rice.fire_ring(20, speed=2px);
+    }
+}</code></pre>
+<p>With its class as the type (<code>Puppet</code>), its fields and methods can be used. With <code>Enemy</code> it can be any enemy, but only what all of them have:</p>
+{{enemy_values}}
+<p>It's also a point: <code>angle_to(left)</code>, <code>at=left</code>, <code>left + (0px, 20px)</code>. It can be told to {{enemy_orders}}, and to <code>start</code> one of its methods.</p>
+<p>When it's gone, nothing breaks: <code>is_alive</code> is false, orders do nothing, its numbers are 0, and as a point it's where the reader is. <code>==</code> and <code>!=</code> compare two enemies, and <code>null</code> is nobody. An enemy can be given to a method (<code>void guard(Puppet who)</code>) and given back by one. Several can be kept in a <a href="#lists">list</a>.</p>
+
+<h3 id="reactions"><span class="num">4.5</span>Reacting to the player</h3>
+<p>An enemy, an attack or a stage can have these methods. Each runs when it happens, at the same time as the rest:</p>
+{{entry:engine_methods/on_player_hit}}
+{{entry:engine_methods/on_player_bomb}}
+{{entry:engine_methods/on_graze}}
+
+<h3 id="objects"><span class="num">4.6</span>Objects and items</h3>
+{{entry:classes/Object}}
+{{settings:Object}}
+{{entry:engine_methods/on_shot}}
+{{entry:classes/Item}}
+{{entry:engine_methods/on_collect}}
+
+<h3 id="together"><span class="num">4.7</span>Finding and telling each other</h3>
+{{entry:language/This.stage}}
+{{entry:language/on_message}}
+{{finding}}
+
+<h3 id="drawing"><span class="num">4.8</span>Drawing</h3>
+{{entry:engine_methods/on_draw}}
+{{drawing}}
+
+<h2 id="bosses"><span class="num">5.</span>Bosses</h2>
+<h3 id="attacks"><span class="num">5.1</span>Attacks</h3>
+<table>
+<tr><th>Class</th><th>Captured by</th><th></th></tr>
+<tr><td><code>NonSpell</code></td><td></td><td>What comes before a card: no name, no bonus.</td></tr>
+<tr><td><code>SpellCard</code></td><td>Shooting the boss down in time, without being hit or bombing.</td><td>The usual one.</td></tr>
+<tr><td><code>TimeoutCard</code></td><td>Surviving until the end, without being hit or bombing.</td><td>The boss can't be shot, so it has no <code>hp</code>. A big timer at the top replaces the health bar.</td></tr>
+<tr><td><code>LastWord</code></td><td>Shooting the boss down, without being hit.</td><td>No bombs and no <code>time</code>. The first hit causes a Dissolve Spell: the card ends with no bonus, and no life is lost.</td></tr>
+</table>
+<pre><code>class SpiralGarden : SpellCard {
+    name = 'Petal Sign "Spiral Garden"';
+    time = 40s;
+    hp = 2500;
+
+    void main() { ... }
+}</code></pre>
+{{settings:SpellCard}}
+<p>The attack starts with its timer, its name and its sound. The boss goes to its <code>position</code>, and <code>main</code> runs after one second. When the boss is shot down or the time is over, its methods stop, the bullets are cleared, and <code>on_end</code> runs.</p>
+<p><code>on_hp</code> makes a card change on the way, here at half health:</p>
+<pre><code>void main() {
+    on_hp(1250) {
+        forever { This.fire_everything(); wait(20f); }
+    }
+    forever { This.fire_a_little(); wait(40f); }
+}</code></pre>
+<p>With <code>on_hp(50%)</code>, the card's <code>hp</code> can change and this still happens halfway. <code>on_time_left(10s) { }</code> does the same when its timer gets there.</p>
+<p>It's still the same card: its time goes on, and no items drop. In an attack, <code>on_hp</code>, <code>This.hp</code> and <code>set_hp</code> count the attack's own HP, even when it shares a bar. A timeout card can't have one.</p>
+<p>An attack has an enemy's functions: <code>This</code> is the boss. And:</p>
+{{attacks}}
+
+<h3 id="boss"><span class="num">5.2</span>The Boss class</h3>
+<pre><code>class Clockmaker : Boss {
+    name = "Clockmaker";
+    look = Look.FAIRY_BIG;
+    bars = [
+        [Opening, SilverClockwork],     // these two share a health bar
+        [TurningHour],
+        [LastBell],
+    ];
+    int familiars = 0;                  // its attacks read it as This.boss.familiars
+
+    void on_defeat() { ... }
+}</code></pre>
+{{settings:Boss}}
+<p><code>bars</code> is the whole fight: a list of health bars, each with the attacks it holds (4 at most). The engine goes from one to the next by itself, and shows how many bars are left. <code>on_start</code> runs before the first attack, <code>on_defeat</code> after the last.</p>
+<p>A file with a card and no boss can be played too: a boss with only that card is made for it.</p>
+
+<h3 id="dialogue"><span class="num">5.3</span>Dialogue</h3>
+{{entry:classes/Dialogue}}
+{{settings:Dialogue}}
+{{dialogue}}
+
+<h2 id="time"><span class="num">6.</span>Stopping time</h2>
+<pre><code>stop_time {
+    repeat 12 {
+        Knife.fire(place + 180deg, speed=1.5px, at=Player + offset(place, 90px));
+        place += 30deg;
+        wait(4f);
+    }
+}</code></pre>
+<p>While the block runs, everything stands still except the enemy running it: bullets, lasers, the other enemies, the background, and the player with their shots and items. Bullets fired meanwhile hang where they are, and all leave together at the end of the block. The time of the card goes on. The background darkens and <code>Sound.TIME_STOP</code> plays by themselves.</p>
+<p><code>stop_time(player=false) { }</code> lets the player move. Bullets that stand still can hurt them.</p>
+<p>Time also goes on if the attack ends, or if the enemy dies.</p>
+
+<h2 id="stages"><span class="num">7.</span>Stages</h2>
+<p>A stage spawns enemies and changes the background. It's over when <code>main</code> ends.</p>
+<pre><code>use "fairies.ir5f";
+use "clockmaker.ir5f";
+
+class ClockHall : Stage {
+    void main() {
+        Background.set_texture(Side.FLOOR, Surface.STONE_FLOOR);
+        Background.set_speed(2px);
+
+        repeat 6 {
+            spawn(Fairy(turn=-0.5deg), at=(60px, -16px));
+            wait(18f);
+        }
+        wait_until(enemy_count == 0);
+
+        spawn(Clockmaker);
+        wait_until(!This.boss.is_alive);
+    }
+}</code></pre>
+<p>Most of these change over the time <b>over</b>, or at once without it.</p>
+{{background}}
+
+<h3 id="stage-flow"><span class="num">7.1</span>Timeline, sections and routes</h3>
+{{entry:language/timeline}}
+{{entry:language/beat}}
+<p><code>section</code>, <code>restart_from</code>, <code>go_to</code> and <code>keep_value</code> are with the <a href="#waiting">other functions that wait or start something</a>.</p>
+
+<h3 id="level"><span class="num">7.2</span>Levels, walls and the camera</h3>
+{{entry:classes/Map}}
+{{settings:Map}}
+{{level}}
+
+<h3 id="control"><span class="num">7.3</span>Moving the player, changing the rules</h3>
+{{entry:engine_methods/on_player_move}}
+<p>The rules are values that can be changed, until the end of the stage: <code>Rules.can_bomb = false;</code>. They're in the <a href="#values">list of values</a>, with what can be read of the keys.</p>
+
+<h2 id="player"><span class="num">8.</span>Shot types and bombs</h2>
+<p>A character's shot types are scripts too, listed in its JSON file (see <code>character/README.md</code>). Each holds a <code>ShotType</code>, its <code>Bomb</code>, and their <code>PlayerShot</code> classes. They have no random numbers: a player's shots are the same every time.</p>
+
+<h3 id="shottype"><span class="num">8.1</span>Shot types</h3>
+<pre><code>class HomingAmulet : ShotType {
+    name = "Homing Amulet";
+    bomb = FantasySeal;
+
+    void main() {
+        Needle.fire(Direction.UP, speed=20px, at=Player + (-6px, -16px));
+        Needle.fire(Direction.UP, speed=20px, at=Player + (6px, -16px));
+        for (Option option in Player.options) {
+            if (Player.is_focused) {
+                Needle.fire(Direction.UP, speed=20px, at=option);
+            } else {
+                Amulet.fire(Direction.UP, speed=10px, at=option);
+            }
+        }
+        wait(4f);
+    }
+}</code></pre>
+<p><code>main</code> runs while the shot button is held, again and again. When the button is released it starts over next time, but a <code>wait</code> still has to finish, so tapping is never faster than holding.</p>
+
+<h3 id="playershot"><span class="num">8.2</span>Player shots</h3>
+<pre><code>class Amulet : PlayerShot {
+    sprite = Sprite.AMULET;     // a sprite named in the character's JSON
+    damage = 1;
+    homing_delay = 6f;
+}</code></pre>
+{{playershots}}
+{{settings:PlayerShot}}
+
+<h3 id="bomb"><span class="num">8.3</span>Bombs</h3>
+<pre><code>class YinYangOrb : PlayerShot {
+    sprite = Sprite.YIN_YANG;
+    size = 2x;
+    damage = 24;
+    homing_delay = 24f;
+    acceleration = 0.07px;
+    clear_radius = 36px;
+    explosion_radius = 72px;
+}
+
+class FantasySeal : Bomb {
+    duration = 3s;
+    invincibility = 4s;
+
+    void main() {
+        play_sound(Sound.SPELL_CARD);
+        Angle direction = Direction.UP;
+        repeat 8 {
+            YinYangOrb.fire(direction, speed=0.5px, at=Player + offset(direction, 40px));
+            direction += 45deg;
+            wait(3f);
+        }
+    }
+
+    void on_end() {
+        clear_bullets();
+    }
+}</code></pre>
+{{settings:Bomb}}
+<p><code>main</code> runs once. When <code>duration</code> is over the bomb's shots vanish (those that explode do it then), and <code>on_end</code> runs. What a bomb looks like is its shots. A bomb has fields, and these functions:</p>
+{{bombs}}
+
+<h2 id="screen"><span class="num">9.</span>Screen, sound and music</h2>
+{{screen}}
+
+<h3 id="player-effects">What an attack does to the player</h3>
+{{player_effects}}
+
+<h3 id="assets"><span class="num">9.1</span>Your own art, sounds and music</h3>
+<p>Put the files in <code>assets/</code>, give each a name in <code>assets/assets.json</code>, and scripts can use it. No code to change:</p>
+<pre><code>{
+    "sounds": { "BELL": { "file": "sfx/bell.wav", "volume": -6 } },
+    "music":  { "BOSS_THEME": { "file": "music/boss.ogg", "loop_start": 12.5 } },
+    "looks":  { "PUPPET": { "image": "enemies/puppet.png", "scale": 0.5, "bobs": true },
+                "GHOST":  { "color": "#c080ff" } },
+    "portraits": { "PUPPET": { "NORMAL": "portraits/puppet.png", "ANGRY": "portraits/puppet_angry.png", "scale": 0.5 } },
+    "surfaces": { "MARBLE": "scenery/surfaces/marble.png" }
+}</code></pre>
+<pre><code>play_sound(Sound.BELL);
+play_music(Music.BOSS_THEME, fade=1s);
+look = Look.PUPPET;
+Background.set_texture(Side.FLOOR, Surface.MARBLE);</code></pre>
+<table>
+<tr><th>Part</th><th>In scripts</th><th>What can be given</th></tr>
+<tr><td><code>sounds</code></td><td><code>Sound.</code></td><td><code>file</code>, <code>volume</code> (in dB: 0 is as it is, -6 about half)</td></tr>
+<tr><td><code>music</code></td><td><code>Music.</code></td><td><code>file</code> (OGG, MP3 or WAV), <code>volume</code>, <code>loop</code> (true if not given), <code>loop_start</code> (where the loop goes back to, in seconds)</td></tr>
+<tr><td><code>looks</code></td><td><code>Look.</code></td><td><code>image</code>, <code>scale</code> (0.5 if not given: art drawn twice as big), <code>bobs</code> (floats up and down), or a <code>color</code> for a plain circle</td></tr>
+<tr><td><code>portraits</code></td><td><code>Portrait.</code></td><td>an image for each <code>Face</code> (<code>NORMAL</code> at least; any other name in capitals is a new face), <code>scale</code> (1 if not given), or a <code>color</code> for a plain shape. The bottom of the image is on the bottom of the field, 448px high</td></tr>
+<tr><td><code>surfaces</code></td><td><code>Surface.</code></td><td><code>file</code></td></tr>
+<tr><td><code>props</code></td><td><code>Prop.</code></td><td><code>file</code></td></tr>
+<tr><td><code>images</code></td><td><code>Image.</code></td><td><code>file</code></td></tr>
+<tr><td><code>backdrops</code></td><td><code>Backdrop.</code></td><td><code>file</code></td></tr>
+</table>
+<p>With only a file to give, its path alone is enough, as for <code>MARBLE</code>. Names are in capitals. A name the engine already has (<code>GRAZE</code>, <code>FAIRY_BLUE</code>...) replaces its file. A mistake or a missing file is reported in Godot's output. The list is read when the game starts, so restart it after a change.</p>
+<p>A <a href="#packs">pack</a> can have an <code>assets.json</code> of its own.</p>
+<p>The size of an enemy's hitbox doesn't come from its image: give the enemy a <code>radius</code>.</p>
+
+<h2 id="values"><span class="num">10.</span>Values and math</h2>
+{{values}}
+<p>In shot types and bombs:</p>
+{{player_values}}
+{{math}}
+
+<h2 id="constants"><span class="num">11.</span>Constants</h2>
+<p>Always written with their prefix: <code>Color.RED</code>.</p>
+{{constants}}
+
+<h2 id="limits"><span class="num">12.</span>Limits</h2>
+<table>
+<tr><td>Variables in a method, parameters included (in a pattern, with its fields)</td><td>32 at once</td></tr>
+<tr><td>Parameters</td><td>4</td></tr>
+<tr><td>Fields of an enemy, or of a boss and one of its attacks together</td><td>32</td></tr>
+<tr><td>Fields and variables of a shot type or a bomb, all together</td><td>32 at once</td></tr>
+<tr><td>Methods running at the same time, for one enemy (a boss's timer is one)</td><td>8</td></tr>
+<tr><td>Methods calling each other, and loops inside each other</td><td>8 deep</td></tr>
+<tr><td>Values given to <code>spawn</code> or a pattern that change during the game</td><td>4</td></tr>
+<tr><td>Fields of a bullet</td><td>4</td></tr>
+<tr><td>Bullet classes used with <code>.all</code> or in an <code>on_touch</code> (with the ones that extend them), plus one for each class fired into each <code>Group</code></td><td>15</td></tr>
+<tr><td>Steps of a bullet</td><td>20</td></tr>
+<tr><td><code>on_hp</code> waiting at the same time, plus the next attacks of the bar</td><td>6</td></tr>
+<tr><td><code>on_time_left</code> waiting at the same time</td><td>4</td></tr>
+<tr><td>Values in a list</td><td>64</td></tr>
+<tr><td>Lists that can change, in a script (a list of points is two)</td><td>64</td></tr>
+<tr><td>Zones, attractions and warnings at the same time</td><td>64</td></tr>
+<tr><td>Walls placed at the same time</td><td>64</td></tr>
+<tr><td>Drawings in a frame, by every <code>on_draw</code> together</td><td>1000</td></tr>
+<tr><td>Classes looked for with <code>find_nearest</code>, <code>find_all</code> and <code>count_enemies</code></td><td>31</td></tr>
+<tr><td>Different curves followed by bullets at the same time</td><td>64</td></tr>
+</table>
+<p>A <code>Point</code> variable counts as two, and a <code>struct</code> as each of its values. A method that gives back a value needs a free variable for it while the line it's in runs.</p>
+
+<h2 id="extending"><span class="num">13.</span>Adding to the language</h2>
+<p>Every name in this page comes from <code>simulation/stg/stg_library.gd</code>. A function is one line there: its parameters, and the instruction it writes.</p>
+<pre><code>"stop_moving": ["", "MVS 0 0"],
+"move_to": ["Point to, Frames over, Easing ease=LINEAR", "MOV {to} {over} {ease}"],</code></pre>
+<p>Then describe it in <code>tools/docs/</code>: an entry says what it does, each parameter, and an example. This page and the hover text of the editors are made from those files.</p>
+<p>Editors color <code>.ir5f</code> files, and say what a word means when the mouse is over it: Godot with the plugin in <code>addons/ir5f</code> (already on), VS Code with the extension in <code>tools/vscode-ir5f</code> (its README says how to install it). </p>
+<p>After a change, run <code>tools/write_syntax.gd</code> (the editors) and <code>tools/write_stg_reference.gd</code> (this page). The <code>stg</code> test checks that everything in the library compiles and is documented, and that every example works.</p>
+<p>An <code>.ir5f</code> script is translated to ECL, the engine's own instructions, when it loads. Nobody has to read them, but they're described in <a href="ecl_reference.html">their own reference</a>, and <code>tools/stg_to_ecl.gd</code> prints the ones of a script.</p>
+<footer>Written by tools/write_stg_reference.gd from StgLibrary and tools/docs/.</footer>
+</main>
+</body>
+</html>
