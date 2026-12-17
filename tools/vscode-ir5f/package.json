@@ -1,0 +1,24 @@
+{
+	"name": "ir5f",
+	"displayName": "IR5F scripts",
+	"description": "Syntax coloring and documentation on hover for .ir5f, the script language of the IR5F_STG danmaku engine.",
+	"version": "1.0.0",
+	"publisher": "ir5f-stg",
+	"engines": { "vscode": "^1.60.0" },
+	"categories": ["Programming Languages"],
+	"main": "./extension.js",
+	"activationEvents": ["onLanguage:ir5f"],
+	"contributes": {
+		"languages": [{
+			"id": "ir5f",
+			"aliases": ["IR5F"],
+			"extensions": [".ir5f"],
+			"configuration": "./language-configuration.json"
+		}],
+		"grammars": [{
+			"language": "ir5f",
+			"scopeName": "source.ir5f",
+			"path": "./syntaxes/ir5f.tmLanguage.json"
+		}]
+	}
+}

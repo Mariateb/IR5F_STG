@@ -1,0 +1,95 @@
+{
+	"$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+	"name": "IR5F",
+	"scopeName": "source.ir5f",
+	"fileTypes": [
+		"ir5f"
+	],
+	"patterns": [
+		{
+			"name": "comment.line.double-slash.ir5f",
+			"match": "//.*$"
+		},
+		{
+			"name": "comment.block.ir5f",
+			"begin": "/\\*",
+			"end": "\\*/"
+		},
+		{
+			"name": "string.quoted.double.ir5f",
+			"match": "\"[^\"]*\""
+		},
+		{
+			"name": "string.quoted.single.ir5f",
+			"match": "'[^']*'"
+		},
+		{
+			"match": "\\b(\\d+(?:\\.\\d+)?)(px|deg|f|s|x|beats?)?\\b",
+			"captures": {
+				"1": {
+					"name": "constant.numeric.ir5f"
+				},
+				"2": {
+					"name": "keyword.other.unit.ir5f"
+				}
+			}
+		},
+		{
+			"match": "\\b(class)\\s+(\\w+)(?:\\s*(:)\\s*(\\w+))?",
+			"captures": {
+				"1": {
+					"name": "storage.type.class.ir5f"
+				},
+				"2": {
+					"name": "entity.name.type.class.ir5f"
+				},
+				"4": {
+					"name": "entity.other.inherited-class.ir5f"
+				}
+			}
+		},
+		{
+			"name": "keyword.control.ir5f",
+			"match": "\\b(?:if|else|switch|case|default|for|in|while|forever|every|repeat|break|continue|return)\\b"
+		},
+		{
+			"name": "keyword.other.ir5f",
+			"match": "\\b(?:class|enum|struct|timeline|beat|const|use|void|This|super|true|false|null|stop_time|mirrored|pack)\\b"
+		},
+		{
+			"name": "storage.type.ir5f",
+			"match": "\\b(?:int|Length|Angle|Frames|Scale|Point|bool|Text)\\b"
+		},
+		{
+			"name": "support.class.ir5f",
+			"match": "\\b(?:Enemy|Object|Item|Map|Boss|NonSpell|SpellCard|TimeoutCard|LastWord|Stage|Pattern|Dialogue|Curve|Bullet|PlayerShot|ShotType|Bomb|Shape|Color|Easing|Rotation|Speed|Along|Wall|Touch|Reaction|Sound|Music|Side|Surface|Prop|Image|Backdrop|Direction|Difficulty|Around|Look|Portrait|Face|Layer|Key|WallEffect|Player|Field|Screen|Background|Bezier|Option|Sprite|Task|Group|Laser|Camera|Rules)\\b"
+		},
+		{
+			"name": "variable.other.constant.ir5f",
+			"match": "\\b[A-Z][A-Z0-9_]+\\b"
+		},
+		{
+			"name": "entity.name.type.ir5f",
+			"match": "\\b[A-Z]\\w*\\b"
+		},
+		{
+			"name": "entity.name.function.ir5f",
+			"match": "\\b[a-z_]\\w*(?=\\s*\\()"
+		},
+		{
+			"match": "\\b([a-z_]\\w*)\\s*(=)(?!=)",
+			"captures": {
+				"1": {
+					"name": "variable.parameter.ir5f"
+				},
+				"2": {
+					"name": "keyword.operator.ir5f"
+				}
+			}
+		},
+		{
+			"name": "keyword.operator.ir5f",
+			"match": "[-+*/%=<>!&|?]+"
+		}
+	]
+}
