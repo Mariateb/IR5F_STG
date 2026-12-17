@@ -1,0 +1,29 @@
+// Time stopped twice: the player too, then everything but them
+Bullet rice = Bullet(Shape.RICE, Color.RED);
+Bullet knife = Bullet(Shape.KNIFE, Color.BLUE, spawn_time=Speed.SLOW);
+
+class Stopper : Enemy {
+	hp = 100000;
+
+	void main() {
+		rice.fire_ring(16, speed=1px);
+		wait(20f);
+		stop_time {
+			repeat 10 {
+				knife.fire(Direction.DOWN, speed=2px, at=Player + (0px, -80px));
+				wait(2f);
+			}
+		}
+		wait(20f);
+		stop_time(player=false) {
+			for (int i = 0; i < 10; i++) {
+				wait(5f);
+				if (i == 3) {
+					break;
+				}
+			}
+			wait(10f);
+			return;
+		}
+	}
+}

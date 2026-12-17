@@ -1,0 +1,85 @@
+// Everything a boss goes through: a bar shared by a non-spell and two cards,
+// a timeout card, a Last Word, its fields and all its methods
+Bullet rice = Bullet(Shape.RICE, Color.RED);
+
+class Opening : NonSpell {
+	time = 2s;
+	hp = 500;
+	int shots = 1;
+
+	void main() {
+		forever {
+			rice.fire_ring(8 + This.shots, start_angle=0deg, speed=2px);
+			This.shots++;
+			wait(20f);
+		}
+	}
+
+	void on_end() {
+		This.boss.ended++;
+	}
+}
+
+class RedSign : SpellCard {
+	name = 'Red Sign "One"';
+	time = 2s;
+	hp = 600;
+	life_pieces = 1;
+
+	void main() {
+		start(This.move_around);
+		stop_other_tasks();   // the card's time still runs out
+		rice.fire(angle_to_player, speed=3px);
+	}
+
+	void move_around() {
+		forever {
+			move_randomly(40px, 20px, 30f);
+			wait_for_move();
+		}
+	}
+
+	void on_end() {
+		This.boss.ended++;
+	}
+}
+
+class BlueSign : RedSign {
+	name = 'Blue Sign "Two"';
+	hp = 700;
+}
+
+class Waiting : TimeoutCard {
+	name = 'Timeout Sign "Three"';
+	time = 2s;
+}
+
+class Ending : SpellCard {
+	name = 'Sign "Four"';
+	time = 5s;
+
+	void main() {
+		wait(30f);
+		end_attack();
+	}
+}
+
+class Final : LastWord {
+	name = '"Five"';
+	hp = 900;
+}
+
+class Tester : Boss {
+	name = "Tester";
+	bars = [[Opening, RedSign, BlueSign], [Waiting], [Ending], [Final]];
+	int ended = 0;
+	int defeated = 0;
+
+	void on_start() {
+		play_sound(Sound.HORN);
+	}
+
+	void on_defeat() {
+		This.defeated = 1;
+	}
+}

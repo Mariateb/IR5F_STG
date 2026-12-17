@@ -1,0 +1,65 @@
+// A boss with two cards, the first with familiars
+Bullet rice = Bullet(Shape.RICE, Color.RED);
+
+class Familiar : Enemy {
+	hp = 300;
+	Angle side = 0deg;
+
+	void main() {
+		orbit_parent(radius=60px, angle=This.side, spin=2deg);
+		forever {
+			rice.fire_fan(3, angle=angle_to_player, spread=20deg, speed=2.5px);
+			if (This.boss.hp < 1000) {
+				wait(20f);
+			} else {
+				wait(45f);
+			}
+		}
+	}
+
+	void on_death() {
+		rice.fire_ring(12, start_angle=angle_to_player, speed=2px);
+	}
+}
+
+class FirstSign : SpellCard {
+	name = 'Sign "First"';
+	time = 3s;
+	hp = 2500;
+
+	void main() {
+		repeat 4 {
+			summon(Familiar(side=This.boss.familiars * 90deg), at=This);
+			This.boss.familiars++;
+		}
+		forever {
+			rice.fire_ring(16, start_angle=random_angle(), speed=2px);
+			wait(20f);
+		}
+	}
+}
+
+class SecondSign : SpellCard {
+	name = 'Sign "Second"';
+	time = 3s;
+	hp = 2500;
+
+	void main() {
+		forever {
+			rice.fire_fan(5, angle=angle_to_player, spread=40deg, speed=3px);
+			wait(25f);
+		}
+	}
+}
+
+class Clockmaker : Boss {
+	name = "Clockmaker";
+	look = Look.FAIRY_BIG;
+	radius = 24px;
+	position = (Field.center.x, 100px);
+	bars = [
+		[FirstSign],
+		[SecondSign],
+	];
+	int familiars = 0;
+}

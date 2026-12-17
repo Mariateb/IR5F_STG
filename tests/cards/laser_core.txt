@@ -1,0 +1,70 @@
+# test: the `lasers` test's card (not a real spell card)
+# Every laser kind with every step lasers know, events, tweens and the X
+# instructions on lasers, so the test can compare BulletCore's lasers with
+# the GDScript ones (LaserSimulation, LaserManager.group_*) frame by frame.
+# Attach to a boss spawned above the field, e.g. at (192, -32) px.
+
+EHP 9999
+MOV px(192) px(100) 30 0
+PAU 30
+REP
+	# Beams: aimed and spinning, width / opacity tweens (BSZ, BAL), TURN, EMIT events
+	BRS
+	BST ORB RED
+	BGP 1
+	BEV laser_event
+	BSZ 256 384 20
+	BAL 255 120 30
+	BSQ HOLD 20
+	BSQ TURN 0 deg(20)
+	BSQ EMIT 40 10 1
+	LFX $AIM px(500) px(16) 30 60 4 10 12
+	LFX ($AIM + deg(120)) px(500) px(16) 30 60 (-4)
+	PAU 10
+	# Straight lasers: ACCEL, HOME, SPEED, then POP
+	BRS
+	BST ORB BLUE
+	BGP 2
+	BEV laser_event
+	BSQ ACCEL 20 16
+	BSQ HOME 40 24
+	BSQ SPEED 0 px(2)
+	BSQ HOLD 30
+	BSQ POP 0 2
+	REP 5
+		LSH ($AIM + rand(-deg(40), deg(40))) px(2) px(80) px(6)
+	END
+	PAU 10
+	# Curvy lasers: CURVE, AIM, ANGLE, SIZE, FADE
+	BRS
+	BST ORB GREEN
+	BGP 3
+	BSQ CURVE 30 8
+	BSQ AIM 0 px(3)
+	BSQ HOLD 10
+	BSQ ANGLE 0 deg(90)
+	BSQ SIZE 20 128
+	BSQ FADE 20 100
+	LCV $RANG px(3) 30 6
+	LCV $RANG px(4) 48 (-10) px(8)
+	PAU 20
+	# The X instructions on lasers
+	XSQ 2 SPEED 0 px(1)
+	XSQ 3 TURN 0 deg(45)
+	XSQ 1 LOOK 0 0 3
+	XSQ 3 AIM 0 px(5)
+	XSQ 2 SIZE 10 512
+	XSQ 1 FADE 10 60
+	XSQ 2 EMIT 0 4
+	XFZ 3 20
+	PAU 25
+	XSQ 2 POP 0 3
+	XCL 1
+	PAU 30
+END
+
+laser_event:
+	BRS
+	BST RICE WHITE
+	SPR 3 $32 px(2)
+	TEN

@@ -1,0 +1,67 @@
+# Stress Sign "Stress Test": a fixed, heavy load for profiling
+#
+# Ramps up over 30 s, then holds the same load: profile from 0:35 on.
+# Same rand seed every run, so two runs (or two builds) see the same frames.
+# Covers every path the renderer has:
+#   - BoWaP rice: 16x16 sheet, rotated sprites, one volley per frame, 4 -> 10 streams
+#   - Orb rings: 16x16 sheet, spawn effect (BSP), 32 -> 96 bullets every 4 frames
+#   - Big stars: 32x32 sheet, spinning, a ring every 20 frames
+#   - Curvy lasers: a fan every 30 frames
+#   - Fades: the big stars are cleared with a fade every 5 s (XCL)
+# Overlapping bullets everywhere: merged cores get a workout too.
+
+	CRD 7200 Stress Sign "Stress Test"
+	MOV px(192) px(150) 60 IN
+	PAU 60
+	TGO rings
+	TGO stars
+	TGO lasers
+	TGO clears
+
+	# BoWaP. Angle and turn speed x256 for precision: 0.07 degrees = 204 / 256
+	$2 = 0
+	$3 = 0
+	REP
+		$4 = 4 + 6 * min($T - 60, 1800) / 1800   # streams: 4 -> 10 over 30 s
+		BST RICE rand(0, 9)
+		SPR $4 ($2 / 256) px(3)
+		$3 = ($3 + 204) % (4096 * 256)
+		$2 = ($2 + $3) % (4096 * 256)
+		PAU 1
+	END
+
+rings:
+	BSP FAST
+	REP
+		$32 = 32 + 64 * min($T - 60, 1800) / 1800   # 32 -> 96
+		BST ORB rand(0, 9)
+		SPR $32 $RANG rand(px(2), px(3))
+		PAU 4
+	END
+
+stars:
+	BGP 2
+	REP
+		BST BIG_STAR rand(0, 9) SPIN 32
+		SPR 24 $RANG px(2)
+		PAU 20
+	END
+
+lasers:
+	REP
+		BST RICE rand(0, 9)
+		$33 = $RANG
+		$34 = 0
+		REP 8
+			LCV ($33 + $34) px(3) 30 12
+			LCV ($33 + $34) px(3) 30 (-12)
+			$34 = $34 + 512
+		END
+		PAU 30
+	END
+
+clears:
+	REP
+		PAU 300
+		XCL 2 NORMAL
+	END
