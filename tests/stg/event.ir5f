@@ -1,0 +1,29 @@
+// A bullet that bursts into others
+Bullet rice = Bullet(Shape.RICE, Color.RED);
+Bullet knife = Bullet(Shape.KNIFE, Color.RED);
+
+class Seed : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.PURPLE;
+	size = 1.25x;
+
+	void main() {
+		wait(60f);
+		burst(value=8);
+	}
+
+	void on_burst() {
+		Length slow = This.speed / 2;
+		rice.fire_ring(This.value, start_angle=This.angle, speed=slow, color=This.color);
+		knife.fire(angle_to(Player), speed=3px, color=This.color);
+	}
+}
+
+class Sower : Enemy {
+	void main() {
+		forever {
+			Seed.fire_fan(3, angle=angle_to_player, spread=60deg, speed=2px);
+			wait(120f);
+		}
+	}
+}

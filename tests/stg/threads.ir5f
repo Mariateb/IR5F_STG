@@ -1,0 +1,23 @@
+// Methods that run at the same time, with parameters
+Bullet rice = Bullet(Shape.RICE, Color.BLUE);
+
+class Spinner : Enemy {
+	const int ARMS = 4;
+
+	void main() {
+		for (int i = 0; i < 2; i++) {
+			start(This.fire_spiral(speed=3px - i * 1px, turn=(i == 0) ? 7deg : -7deg));
+		}
+		wait_until(enemy_count == 0);
+		This.fire_spiral(2px, 11deg);
+	}
+
+	void fire_spiral(Length speed, Angle turn) {
+		Angle direction = 0deg;
+		repeat 40 {
+			rice.fire_ring(ARMS, start_angle=direction, speed=speed);
+			direction += turn;
+			wait(4f);
+		}
+	}
+}

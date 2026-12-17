@@ -1,0 +1,327 @@
+extends RefCounted
+# The stage features of the .ir5f language (test "stg"): each case is a short
+# script that prints what happens, the keys held while it plays, and the lines
+# it must print. Every case is also played again from a snapshot taken in the
+# middle: it must end the same.
+
+const UP := PlayerState.IN_UP
+const DOWN := PlayerState.IN_DOWN
+const LEFT := PlayerState.IN_LEFT
+const RIGHT := PlayerState.IN_RIGHT
+const SHOT := PlayerState.IN_SHOT
+const BOMB := PlayerState.IN_BOMB
+const FOCUS := PlayerState.IN_FOCUS
+
+const COMMON := """class Rice : Bullet { shape = Shape.RICE; color = Color.RED; }
+class Orb : Bullet { shape = Shape.ORB; color = Color.BLUE; }
+"""
+
+# [title, frames, keys: [[from this frame, keys]...], script, lines to print]
+const CASES := [
+	["shared stage values", 60, [], """
+class Guard : Enemy { hp = 5; void main() { wait(2f); die(); } void on_death() { This.stage.keys += 1; } }
+class Level : Stage {
+	int keys = 0;
+	void main() { spawn(Guard, at=Field.center); spawn(Guard, at=Field.center); wait_until(This.keys == 2); print(This.keys); This.stage.start(more(5)); wait(5f); }
+	void more(int n) { This.keys += n; print(This.keys); }
+}""", ["2", "7"]],
+
+	["messages", 60, [], """
+class Door : Object { void main() { on_message("open") { print(This.x); } wait_for_message("close"); print(3); } }
+class Level : Stage { void main() {
+	spawn(Door, at=(10px, 10px)); spawn(Door, at=(20px, 10px)); wait(2f);
+	send("open"); wait(5f); send("open"); wait(5f); send("close"); wait(5f); print(9);
+} }""", ["10px", "20px", "10px", "20px", "3", "3", "9"]],
+
+	["finding", 60, [], """
+class Fairy : Enemy { hp = 50; void main() { wait(1000f); } }
+class Red : Fairy { }
+class Level : Stage { void main() {
+	spawn(Fairy, at=(40px, 40px)); spawn(Red, at=(100px, 40px)); spawn(Red, at=(200px, 40px)); wait(3f);
+	print(count_enemies(Fairy), count_enemies(Red));
+	Fairy near = find_nearest(Fairy, to=(90px, 40px)); print(near.x);
+	Fairy first = find_nearest(Fairy, to=(0px, 40px)); print(first.x);
+	int sum = 0; for (Red one in find_all(Red)) { sum += 1; one.die(); } wait(2f);
+	print(sum, count_enemies(Fairy));
+	for (Fairy one in find_all(Fairy)) { one.disappear(); } wait(2f);
+	Fairy left = find_nearest(Fairy); if (left == null) { print(7); }
+	Rice.fire_ring(6, speed=0px, at=(50px, 50px)); wait(12f);
+	print(count_bullets(at=(50px, 50px), radius=10px), count_bullets(at=(300px, 50px), radius=10px));
+} }""", ["3 2", "100px", "40px", "2 1", "7", "6 0"]],
+
+	["timeline", 80, [], """
+class Level : Stage { void main() {
+	wait(7f);
+	timeline {
+		at 10f { print(1); wait(5f); }
+		at 20f { print(2); wait(30f); }
+		at 40f { print(3); }
+	}
+	print(4);
+} }""", ["@17 1", "@27 2", "@57 3", "@57 4"]],
+
+	["rhythm", 110, [], """
+class Level : Stage { void main() {
+	set_beat(120); wait(10f);
+	wait_for_beat(); print(1); wait_for_beat(0.5); print(2);
+	repeat 2 { wait(1beats); } print(3); wait(1f); wait_for_beat(4); print(4);
+} }""", ["@30 1", "@45 2", "@105 3"]],
+
+	["sections and checkpoints", 60, [[0, 0]], """
+class Level : Stage {
+	int tries = 0;
+	void main() {
+		This.tries = get_kept_value("tries", 0); print(1);
+		wait(5f); section("two"); print(2);
+		wait(5f); section("three"); print(3);
+		if (This.tries < 2) { keep_value("tries", This.tries + 1); if (This.tries == 0) { restart_from("two"); } else { restart_from(); } }
+		print(4);
+	}
+}""", ["1", "2", "3", "2", "3", "3", "4"]],
+
+	["going to another stage", 60, [], """
+class Second : Stage { void main() { print(Player.lives, get_kept_value("keys"), get_kept_value("nothing", 8)); print(enemy_count, Rules.can_bomb); } }
+class Fairy : Enemy { void main() { wait(1000f); } }
+class First : Stage { void main() { Player.lives = 1; Rules.can_bomb = false; keep_value("keys", 3); spawn(Fairy, at=Field.center); wait(3f); go_to(Second); print(99); } }
+""", ["1 3 8", "0 1"]],
+
+	["a question", 120, [[20, DOWN], [24, 0], [28, DOWN], [32, 0], [40, SHOT], [44, 0]], """
+class Talk : Dialogue { void main() { int answer = Player.ask("Which?", "A", "B", "C"); print(answer); } }
+class Level : Stage { void main() { run(Talk); print(5); } }""", ["2", "5"]],
+
+	["rules", 90, [[30, BOMB], [34, 0]], """
+class Level : Stage { void main() {
+	print(Rules.graze_points, Rules.can_bomb); Rules.graze_points += 100; Rules.can_bomb = false;
+	int bombs = Player.bombs; wait(45f); print(Rules.graze_points, bombs - Player.bombs);
+	Player.score = 100; Player.score += 50; print(Player.score); Player.power = 300; print(Player.power);
+} }""", ["500 1", "600 0", "150", "300"]],
+
+	["control over the player", 90, [[0, RIGHT], [60, 0]], """
+class Level : Stage { void main() {
+	Player.take_control(20f); Point start = Player; wait(10f); print(Player.x - start.x, Player.input_x);
+	Player.move_by((-10px, 0px)); wait(1f); print(Player.x - start.x); wait(15f); Length now = Player.x; wait(5f);
+	if (Player.x > now) { print(1); } wait(40f); print(Player.is_held(Key.RIGHT));
+} }""", ["0px 1", "-10px", "1", "0"]],
+
+	["keys", 60, [[10, FOCUS], [30, 0]], """
+class Level : Stage { void main() {
+	int pressed = 0; int held = 0;
+	repeat 50 { if (Player.is_pressed(Key.FOCUS)) { pressed += 1; } if (Player.is_held(Key.FOCUS)) { held += 1; } wait(1f); }
+	print(pressed, held);
+} }""", ["1 20"]],
+
+	["a movement of its own", 120, [], """
+class Level : Stage {
+	Length fall = 0px;
+	void main() { wait(110f); print(Player.is_on_ground); print(This.fall); }
+	void on_player_move() {
+		if (Player.is_on_ground) { This.fall = 0px; }
+		This.fall += 0.5px;
+		Player.move_by((0px, This.fall));
+	}
+}""", ["1", "0.5px"]],
+
+	["walls stop the player", 90, [[0, LEFT]], """
+class Level : Stage { void main() {
+	place_wall((100px, 0px), (120px, 448px)); wait(80f); print(Player.x); clear_walls(); wait(5f); if (Player.x < 120px) { print(1); }
+} }""", ["124px", "1"]],
+
+	["walls and bullets", 90, [], """
+class Level : Stage { void main() {
+	place_wall((200px, 0px), (220px, 200px), bullets=WallEffect.BOUNCE);
+	place_wall((200px, 200px), (220px, 300px));
+	place_wall((200px, 300px), (220px, 448px), bullets=WallEffect.PASS);
+	Rice.fire(0deg, 4px, at=(150px, 100px)); Rice.fire(0deg, 4px, at=(150px, 250px)); Rice.fire(0deg, 4px, at=(150px, 350px));
+	wait(30f);
+	print(count_bullets((150px, 100px), 90px), count_bullets((150px, 250px), 60px), count_bullets((270px, 250px), 49px), count_bullets((270px, 350px), 49px));
+} }""", ["1 0 0 1"]],
+
+	["objects", 120, [[0, 0]], """
+class Plate : Object { radius = 10px; void on_touch() { print(1); } }
+class Block : Object { solid_size = (40px, 20px); void main() { wait(1000f); } }
+class Level : Stage { void main() {
+	Player.take_control(); Player.move_by((200px, 400px) - Player); wait(2f);
+	spawn(Plate, at=(200px, 400px)); print(enemy_count); wait(10f);
+	Player.move_by((100px, 0px)); wait(5f); Player.move_by((-100px, 0px)); wait(5f);
+	spawn(Block, at=(300px, 400px)); wait(2f); repeat 60 { Player.move_by((2px, 0px)); wait(1f); } print(Player.x);
+} }""", ["0", "1", "1", "276px"]],
+
+	["shooting an object", 60, [[0, SHOT]], """
+class Bell : Object { radius = 30px; int hits = 0; void on_shot(int damage) { if (damage > 0 && This.hits == 0) { This.hits = 1; print(1); } } }
+class Level : Stage { void main() { spawn(Bell, at=(Player.x, 200px)); wait(50f); } }""", ["1"]],
+
+	["items of its own", 90, [], """
+class Coin : Item { int worth = 1; void on_collect() { This.stage.coins += This.worth; print(This.stage.coins); } }
+class Level : Stage { int coins = 0; void main() { wait(2f); spawn(Coin(worth=3), at=Player); spawn(Coin(worth=4), at=Player); spawn(Coin, at=(20px, 20px)); wait(60f); print(enemy_count); } }""", ["3", "7", "0"]],
+
+	["a level and its camera", 60, [], """
+class Cave : Map {
+	rows = [
+		"########################",
+		"#.F..................S.#",
+		"#......................#",
+		"########################",
+	];
+	F = Fairy(number=4);
+	S = Fairy(number=5);
+}
+class Fairy : Enemy { int number = 0; void main() { print(This.number, This.x); wait(1000f); } }
+class Level : Stage { void main() {
+	load_map(Cave); wait(3f); print(Map.width, Map.height); Point corner = level_point((32px, 32px)); print(corner.x);
+	Camera.move_to((384px, 0px), 20f); wait(25f); corner = level_point((32px, 32px)); print(Camera.x, corner.x);
+	Fairy last = find_nearest(Fairy, to=(384px, 40px)); print(last.x);
+} }""", ["4 80px", "768px 128px", "32px", "5 *", "384px -352px", "304px"]],
+
+	["structs and texts", 30, [], """
+struct Wave { int count; Length speed = 2px; Text name = "none"; }
+const Wave FIRST = Wave(9);
+class Level : Stage {
+	Wave now = Wave(3, 1px);
+	Wave[] plan = [Wave(5), Wave(6, 3px), Wave(7, speed=4px, name="big")];
+	Wave[] later;
+	void main() {
+		Wave w = This.now; w.count += 2; print(w.count, This.now.count); This.now = FIRST; print(This.now.count, This.now.name);
+		for (Wave one in This.plan) { This.show(one); }
+		This.later.add(w); This.later.add(Wave(1)); This.later[0] = Wave(8); print(This.later.length, This.later[0].count, This.later[1].speed);
+		Text line = w.count > 3 ? "many" : "few"; if (line == "many") { print(line); }
+	}
+	void show(Wave which) { print(which.name, which.count, which.speed); }
+}""", ["5 3", "9 none", "none 5 2px", "none 6 3px", "big 7 4px", "2 8 2px", "many"]],
+
+	["bullets touching bullets", 90, [], """
+class Star : Bullet { shape = Shape.STAR; color = Color.YELLOW; int power = 2; }
+class BigStar : Star { color = Color.RED; }
+class Comet : Bullet { shape = Shape.BIG_ORB; color = Color.BLUE;
+	void on_touch(Star other) { This.stage.hits += other.power; other.disappear(); Orb.fire(90deg, 1px); This.set_speed(1px); } }
+class Level : Stage { int hits = 0; void main() {
+	Star.fire(0deg, 0px, at=(100px, 100px)); BigStar.fire(0deg, 0px, at=(160px, 100px)); Rice.fire(0deg, 0px, at=(130px, 100px));
+	Comet.fire(0deg, 3px, at=(40px, 100px)); wait(80f);
+	print(This.hits, count_bullets((130px, 100px), 5px), count_bullets((100px, 100px), 3px));
+} }""", ["4 1 0"]],
+
+	["bullets bouncing off each other", 60, [], """
+class Ball : Bullet { shape = Shape.ORB; color = Color.BLUE; void on_touch(Ball other) { This.set_angle(angle_to(other) + 180deg); } }
+class Level : Stage { void main() {
+	Ball.fire(0deg, 2px, at=(100px, 100px)); Ball.fire(180deg, 2px, at=(160px, 100px)); wait(50f);
+	print(count_bullets((60px, 100px), 40px), count_bullets((200px, 100px), 40px), count_bullets((130px, 100px), 10px));
+} }""", ["1 1 0"]],
+]
+
+# Scripts of one card: [title, script, whether the goal is reached, whether the bonus is lost]
+const CARDS := [
+	["a goal reached", "class C : SpellCard { name = 'C'; goal = 'Wait'; void main() { wait(5f); complete_goal(); forever { wait(1f); } } }", true, false],
+	["a goal missed", "class C : SpellCard { name = 'C'; goal = 'Wait'; void main() { forever { wait(1f); } } }", false, false],
+	["a bonus taken away", "class C : SpellCard { name = 'C'; void main() { wait(5f); fail_bonus(); forever { wait(1f); } } }", false, true],
+]
+
+# on_draw: what's drawn on a frame
+const DRAWING := """class Radar : Enemy { void main() { wait(1000f); }
+	void on_draw() { for (int i = 0; i < 3; i++) { draw_circle(This, 10px + i * 1px, width=1px); } draw_text('Age {}', This, value=7); } }
+class Level : Stage { void main() { spawn(Radar, at=Field.center); wait(1000f); } void on_draw() { draw_line((0px, 0px), Player); draw_box((0px, 0px), (5px, 5px)); draw_sprite(Look.FAIRY_RED, Field.center); } }"""
+
+var problems := PackedStringArray()
+
+# Plays everything; the problems it found, none if it's all right
+func run() -> PackedStringArray:
+	for case in CASES:
+		play_case(case)
+	play_cards()
+	play_drawing()
+	play_skip()
+	return problems
+
+func fail(text: String) -> void:
+	problems.append(text)
+
+func start(title: String, script: String) -> GameState:
+	var path := "user://stg_feature_%d.ir5f" % script.hash()   # scripts are kept by path
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(COMMON + script)
+	file.close()
+	var game := GameState.new(12345)
+	var ok := game.enemies.start_stage(path)
+	DirAccess.remove_absolute(path)
+	if not ok:
+		fail("%s: it doesn't compile" % title)
+		return null
+	return game
+
+func keys_at(keys: Array, frame: int) -> int:
+	var now := 0
+	for k in keys:
+		if frame >= k[0]:
+			now = k[1]
+	return now
+
+# Plays some frames and gives what was printed, "@frame " first
+func play(game: GameState, from: int, to: int, keys: Array) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for n in range(from, to):
+		game.step(keys_at(keys, n))
+		for p in game.enemies.prints:
+			lines.append("@%d %s" % [n, p[1]])
+	return lines
+
+func play_case(case: Array) -> void:
+	var game := start(case[0], case[3])
+	if game == null:
+		return
+	var frames: int = case[1]
+	var lines := play(game, 0, frames / 2, case[2])
+	var saved: Dictionary = game.snapshot()
+	var rest := play(game, frames / 2, frames, case[2])
+	var end: int = game.state_hash()
+	game.restore(saved)
+	if play(game, frames / 2, frames, case[2]) != rest or game.state_hash() != end:
+		fail("%s: a rollback changes it" % case[0])
+	lines.append_array(rest)
+	var wanted: Array = case[4]
+	var ok := lines.size() == wanted.size()
+	for k in mini(lines.size(), wanted.size()):   # "@frame " is only compared when it's asked for
+		var line := lines[k] if wanted[k].begins_with("@") else lines[k].substr(lines[k].find(" ") + 1)
+		ok = ok and line.match(wanted[k])
+	if not ok:
+		fail("%s: it prints %s, not %s" % [case[0], lines, wanted])
+
+func play_cards() -> void:
+	for card in CARDS:
+		var game := start(card[0], card[1] + "\nclass B : Boss { name = 'B'; bars = [[C]]; }\nclass Level : Stage { void main() { spawn(B); wait(1000f); } }")
+		if game == null:
+			continue
+		play(game, 0, 200, [])
+		var e := game.enemies
+		if not e.spell_active or e.goal_reached != card[2] or e.is_bonus_lost != card[3]:
+			fail("%s: active %s, goal reached %s, bonus lost %s" % [card[0], e.spell_active, e.goal_reached, e.is_bonus_lost])
+			continue
+		var score := game.player.score
+		e.damage(e.is_boss.find(1), 5000)
+		play(game, 200, 203, [])
+		var is_captured: bool = game.player.score - score > 500000
+		if is_captured != card[2]:
+			fail("%s: the bonus is %s" % [card[0], "given" if is_captured else "refused"])
+
+func play_drawing() -> void:
+	var game := start("drawing", DRAWING)
+	if game == null:
+		return
+	play(game, 0, 10, [])
+	var before := game.enemies.variables.duplicate()
+	var many: int = game.enemies.drawings.size()
+	game.enemies.run_drawings()
+	if many != 7 or game.enemies.drawings.size() != 7 or game.enemies.variables != before:
+		fail("drawing: %d drawings, then %d; the values changed: %s" % [many, game.enemies.drawings.size(), game.enemies.variables != before])
+
+# Starting a stage in the middle
+func play_skip() -> void:
+	var game := start("starting in the middle", """class Fairy : Enemy { void main() { Rice.fire(0deg, 1px); wait(1000f); } }
+class Level : Stage { int n = 0; void main() {
+	repeat 5 { This.n += 1; spawn(Fairy, at=Field.center); wait(60f); } wait_until(enemy_count == 0);
+	section('boss'); print(This.n, enemy_count); wait(100f); } }""")
+	if game == null:
+		return
+	if not game.skip_to("boss"):
+		fail("starting in the middle: it isn't reached")
+	var lines := PackedStringArray(game.enemies.prints.map(func(p): return "@0 " + p[1]))   # what follows the section ran on the frame it was reached
+	lines.append_array(play(game, 0, 3, []))
+	if lines.size() != 1 or not lines[0].ends_with(" 5 0") or game.bullets.is_used.count(1) != 0:
+		fail("starting in the middle: it prints %s" % lines)

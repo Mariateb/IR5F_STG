@@ -1,0 +1,40 @@
+// Fairies for stage.ir5f
+Bullet blue_rice = Bullet(Shape.RICE, Color.BLUE);
+
+class Fairy : Enemy {
+	look = Look.FAIRY_BLUE;
+	radius = 10px;
+	hp = 20;
+	Angle turn = 0deg;
+
+	void main() {
+		move(angle=Direction.DOWN, speed=2px);
+		wait(40f);
+		This.attack();
+		curve_path(This.turn);
+	}
+
+	void attack() {
+		blue_rice.fire_fan(3, angle=angle_to_player, spread=30deg, speed=2.5px);
+	}
+}
+
+// The same, but it goes for the player
+class Diver : Fairy {
+	look = Look.FAIRY_RED;
+	Length speed = 3px;
+	int shots = 2;
+
+	void main() {
+		move(angle_to(Player), This.speed);
+		repeat This.shots {
+			This.attack();
+			wait(15f);
+		}
+	}
+
+	void attack() {
+		super.attack();
+		blue_rice.fire(angle_to_player, speed=3px);
+	}
+}

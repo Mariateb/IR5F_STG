@@ -1,0 +1,32 @@
+// Bullets that do things one after the other, and commands to all of a class
+class Turncoat : Bullet {
+	shape = Shape.RICE;
+	color = Color.GREEN;
+
+	void main() {
+		wait(40f);
+		set_speed(0px, wait=30f);
+		aim_at_player(speed=3px);
+		set_look(Shape.KNIFE, Color.RED);
+	}
+}
+
+class Frozen : Bullet {
+	shape = Shape.RICE;
+	color = Color.CYAN;
+}
+
+class Thrower : Enemy {
+	void main() {
+		forever {
+			Turncoat.fire_ring(16, speed=2px);
+			Frozen.fire_ring(8, start_angle=10deg, speed=2px);
+			wait(40f);
+			Frozen.all.freeze(30f);
+			wait(31f);
+			Frozen.all.aim_at_player(speed=3px);
+			wait(60f);
+			Frozen.all.clear(fade=Speed.NORMAL);
+		}
+	}
+}

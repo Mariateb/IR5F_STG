@@ -1,0 +1,46 @@
+// Time Sign "The Second Between Seconds": a card that stops time
+// Knives are placed around the player while nothing moves, the player
+// included. Then time goes on, and they all fly.
+
+class Knife : Bullet {
+	shape = Shape.KNIFE;
+	color = Color.BLUE;
+}
+
+class Orb : Bullet {
+	shape = Shape.ORB;
+	color = Color.PURPLE;
+	spawn_time = Speed.FAST;
+}
+
+class SecondBetweenSeconds : SpellCard {
+	name = 'Time Sign "The Second Between Seconds"';
+	time = 45s;
+	hp = 3000;
+
+	void main() {
+		forever {
+			repeat 4 {
+				play_sound(Sound.ATTACK_MID);
+				Orb.fire_ring(choose_by_difficulty(12, 16, 20, 24), start_angle=random_angle(), speed=1.5px);
+				wait(25f);
+			}
+
+			// For a player who should still move: stop_time(player=false) { }
+			stop_time {
+				wait(20f);
+				Angle place = random_angle();
+				repeat choose_by_difficulty(8, 10, 12, 14) {
+					play_sound(Sound.TWINKLE_SHORT);
+					// Around the player, pointing at them, slow enough to slip out
+					Knife.fire(place + 180deg, speed=1.2px, at=Player + offset(place, 90px));
+					place += 360deg / choose_by_difficulty(8, 10, 12, 14);
+					wait(4f);
+				}
+				wait(15f);
+			}
+			play_sound(Sound.ATTACK_BRIGHT);
+			wait(90f);
+		}
+	}
+}

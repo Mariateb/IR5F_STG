@@ -1,0 +1,34 @@
+// A bit of a stage
+use "fairies.ir5f";
+use "boss.ir5f";
+
+class ClockHall : Stage {
+	void main() {
+		Background.set_texture(Side.FLOOR, Surface.STONE_FLOOR);
+		Background.set_texture(Side.WALLS, Surface.BRICK_WALL);
+		Background.set_speed(2px);
+
+		repeat 6 {
+			spawn(Fairy(turn=-0.5deg), at=(60px, -16px));
+			wait(18f);
+		}
+		spawn(Diver(speed=3px, shots=choose_by_difficulty(2, 3, 4, 5)), at=(Field.width - 60px, -16px));
+		spawn(Sleeper, at=Field.center);
+		wait_until(enemy_count == 0);
+
+		Background.set_speed(6px, over=60f, ease=Easing.IN_OUT_SINE);
+		Background.set_brightness(0.55x, over=30f);
+		Background.set_vignette(0.5x, over=30f);
+		spawn(Clockmaker, at=(Field.center.x, -32px));
+		wait_until(!This.boss.is_alive);
+		Screen.shake(6px, 20f);
+		Background.set_speed(2px, over=60f);
+	}
+}
+
+class Sleeper : Enemy {
+	void main() {
+		wait(30f);
+		disappear();
+	}
+}
