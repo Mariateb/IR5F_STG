@@ -1,0 +1,116 @@
+// 4. Enemies
+//    The boss calls helpers: a row of small ones that walk down, and a few
+//    larger ones that circle it and attack when told to.
+//    Shows: Enemy classes with fields, HP and on_death, summon, summon_row,
+//    orbit_parent, a list of enemies, orders to each of them, random_from, an
+//    enum with switch, a method that gives back a value, on_hp
+
+enum Kind { RING, FAN }
+
+class Dot : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.WHITE;
+	spawn_time = Speed.FAST;
+}
+
+class Arrow : Bullet {
+	shape = Shape.ARROWHEAD;
+	color = Color.RED;
+}
+
+// Walks down, firing now and then
+class Walker : Enemy {
+	look = Look.FAIRY_BLUE;
+	hp = 40;
+	point_items = 1;
+
+	void main() {
+		move(Direction.DOWN, speed=0.8px);
+		every 60f {
+			Dot.fire(angle_to_player, speed=1.6px);
+		}
+	}
+}
+
+// Goes around the boss. Its fields can be given when it's summoned
+class Helper : Enemy {
+	look = Look.FAIRY_RED;
+	hp = 300;
+	point_items = 3;
+	Kind kind = Kind.RING;
+	Angle place = 0deg;
+
+	void main() {
+		orbit_parent(70px, This.place, 0.8deg);
+	}
+
+	// Called by the boss
+	void attack() {
+		play_sound(Sound.ATTACK_DARK);
+		switch (This.kind) {
+			case Kind.RING:
+				Arrow.fire_ring(8 | 10 | 12 | 14, random_angle(), speed=1.5px);
+			case Kind.FAN:
+				Arrow.fire_fan(3 | 4 | 5 | 6, angle_to_player, spread=50deg, speed=2px, color=Color.YELLOW);
+		}
+	}
+
+	void on_death() {
+		play_sound(Sound.DEFEATED);
+		Dot.fire_ring(8, random_angle(), speed=1px);
+	}
+}
+
+class Enemies : SpellCard {
+	name = 'Example "Enemies"';
+	hp = 3200;
+	time = 60s;
+	position = (Field.center.x, 130px);
+
+	Helper[] helpers;
+
+	void main() {
+		// Below 40% of its HP, the helpers come back and attack faster
+		on_hp(40%) {
+			play_sound(Sound.CAUTION);
+			This.call_helpers();
+			This.command(40f);
+		}
+		start(This.send_walkers());
+		This.call_helpers();
+		This.command(80f);
+	}
+
+	// Four helpers around the boss, one of each kind in turn
+	void call_helpers() {
+		for (int i = This.helpers.length; i < 4; i++) {
+			This.helpers.add(summon(Helper(kind=i % 2 == 0 ? Kind.RING : Kind.FAN, place=i * 90deg), at=This));
+			wait(10f);
+		}
+	}
+
+	// One of them, chosen at random, attacks
+	void command(Frames pause) {
+		forever {
+			wait(pause);
+			if (This.helpers.length > 0) {
+				Helper chosen = random_from(This.helpers);
+				chosen.start(attack());
+			}
+			Dot.fire_ring(This.ring_size(), random_angle(), speed=1.2px);
+		}
+	}
+
+	// More bullets when fewer helpers are left
+	int ring_size() {
+		return 6 + (4 - This.helpers.length) * 3;
+	}
+
+	// A row of walkers across the top, every few seconds
+	void send_walkers() {
+		forever {
+			summon_row(Walker, 5, from=(40px, -16px), to=(Field.width - 40px, -16px), every=8f);
+			wait(6s);
+		}
+	}
+}

@@ -1,0 +1,480 @@
+// Feature demo: one stage that tries the newer parts of the language.
+// Play it with scenes/stage_player.tscn (stage_path), or start in the middle
+// with start_section = "cellar", "ledges", "rhythm" or "boss".
+//
+//   start   a dialogue with a question, Rules, struct + Text waves, a timeline,
+//           the player walked in by the script, on_draw for a small HUD
+//   cellar  a map bigger than the screen, the camera following the player,
+//           walls, a switch that sends a message to a door, coins (Item),
+//           find_all / count_bullets, effects on the background layer
+//   ledges  gravity written in on_player_move, ledges, moving platforms
+//   rhythm  set_beat, every beat, bullets that touch bullets (on_touch)
+//   boss    a card with a goal, fail_bonus, checkpoints, go_to an epilogue
+
+// ---------------------------------------------------------------------------
+// Bullets
+// ---------------------------------------------------------------------------
+
+class Rice : Bullet { shape = Shape.RICE; color = Color.RED; }
+class Pellet : Bullet { shape = Shape.PELLET; color = Color.WHITE; }
+
+// Rings on the beat
+class Star : Bullet { shape = Shape.STAR; color = Color.YELLOW; }
+
+// Pushes the stars it touches out of its way, and leaves sparks behind
+class Comet : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.BLUE;
+
+	void on_touch(Star other) {
+		other.set_angle(angle_to(other));
+		other.set_speed(2.5px);
+		Pellet.fire(other.angle + 180deg, 1px, at=other);
+	}
+}
+
+// Two of them meeting both burst
+class Bubble : Bullet {
+	shape = Shape.ORB;
+	color = Color.CYAN;
+
+	void on_touch(Bubble other) {
+		Rice.fire_ring(6, speed=1.5px, start_angle=This.angle);
+		This.disappear(fade=16f);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Waves: a struct with a Text in it
+// ---------------------------------------------------------------------------
+
+struct Wave {
+	int count;                  // fairies in the wave
+	Length x;                   // where they come in
+	Angle turn = 0deg;          // how they curve
+	Text name = "Fairies";      // shown while it comes
+}
+
+class Fairy : Enemy {
+	look = Look.FAIRY_BLUE;
+	hp = 12;
+	Angle turn = 0deg;   // every frame, after the first half second
+
+	void main() {
+		move(Direction.DOWN, 1.6px);
+		wait(30f);
+		curve_path(This.turn);   // turns a little every frame
+		every 50f { Rice.fire(angle_to(Player), 2px); }
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The cellar: a map, a switch, a door, coins
+// ---------------------------------------------------------------------------
+
+class Cellar : Map {
+	tile = 32px;
+	wall = Surface.BRICK_WALL;
+	bullets = WallEffect.STOP;
+	rows = [
+		"############",
+		"#...C..C...#",
+		"#..F..G.F..#",
+		"#....C.....#",
+		"#####..#####",
+		"#..........#",
+		"#.S......F.#",
+		"#..........#",
+		"#WWW....WWW#",
+		"#..........#",
+		"#...C..C...#",
+		"#..........#",
+		"###......###",
+		"#..........#",
+		"#.F......F.#",
+		"#..........#",
+		"#....##....#",
+		"#..........#",
+		"#C........C#",
+		"#..........#",
+		"#..##..##..#",
+		"#..........#",
+		"#..........#",
+		"#....CC....#",
+		"#..........#",
+		"#..........#",
+		"#..........#",
+		"############",
+	];
+	F = Sentry;
+	S = Switch;
+	C = Coin;
+	G = Goal;
+	W = Surface.WOOD_FLOOR;
+}
+
+// Fires at the player, but not into a crowd of its own bullets
+class Sentry : Enemy {
+	look = Look.FAIRY_RED;
+	hp = 30;
+
+	void main() {
+		every 70f {
+			if (count_bullets(at=This, radius=90px) < 6) {
+				Rice.fire_fan(3, angle_to(Player), 12deg, speed=1.8px);
+			}
+		}
+	}
+}
+
+// Touch it, or shoot it, and the door opens
+class Switch : Object {
+	look = Look.FAIRY_BIG;
+	radius = 12px;
+	bool is_on = false;
+
+	void on_touch() { This.turn_on(); }
+	void on_shot(int damage) { This.turn_on(); }
+
+	void turn_on() {
+		if (!This.is_on) {
+			This.is_on = true;
+			play_sound(Sound.BONUS);
+			send("open");
+		}
+	}
+}
+
+// A solid block in the gap of the wall; it slides into the wall when it hears "open"
+class Door : Object {
+	solid_size = (64px, 32px);
+
+	void main() {
+		set_anchored(true);
+		wait_for_message("open");
+		move_to(This + (96px, 0px), 50f, Easing.IN_OUT_SINE, wait=true);
+		set_solid((0px, 0px));
+		disappear();
+	}
+
+	void on_draw() {
+		draw_box(This - (32px, 16px), This + (32px, 16px), color=Color.ORANGE);
+		draw_box(This - (32px, 16px), This + (32px, 16px), width=2px, color=Color.YELLOW);
+	}
+}
+
+class Coin : Item {
+	look = Look.FAIRY_BLUE;
+	void on_collect() {
+		This.stage.coins += 1;
+		play_sound(Sound.ITEM);
+	}
+}
+
+// The end of the cellar
+class Goal : Object {
+	radius = 16px;
+	void on_touch() { This.stage.is_out = true; }
+	void on_draw() { draw_circle(This, 14px + sin(This.age * 6deg, 3px), width=2px, color=Color.GREEN); }
+}
+
+// ---------------------------------------------------------------------------
+// The ledges: gravity of its own, solid platforms
+// ---------------------------------------------------------------------------
+
+// While it's there, the player falls and jumps (UP)
+class Gravity : Object {
+	Length fall = 0px;
+
+	void main() { wait(1000s); }
+
+	void on_player_move() {
+		if (Player.is_on_ground) {
+			This.fall = 0px;
+			if (Player.is_pressed(Key.UP)) { This.fall = -6.5px; }
+		}
+		This.fall += 0.25px;
+		if (This.fall > 5px) { This.fall = 5px; }
+		Player.move_by((Player.input_x * Player.speed, This.fall));
+	}
+}
+
+class Platform : Object {
+	solid_size = (72px, 12px);
+	Length reach = 90px;
+
+	void main() {
+		forever {
+			move_to(This + (This.reach, 0px), 100f, Easing.IN_OUT_SINE, wait=true);
+			move_to(This - (This.reach, 0px), 100f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+
+	void on_draw() { draw_box(This - (36px, 6px), This + (36px, 6px), color=Color.TEAL); }
+}
+
+// Drops slow pellets on the ledges
+class Dropper : Enemy {
+	look = Look.FAIRY_RED;
+	hp = 40;
+	void main() {
+		move_to((random(60px, 324px), 40px), 60f, Easing.OUT);
+		every 40f { Pellet.fire(90deg + random(-15deg, 15deg), 1.2px); }
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The boss
+// ---------------------------------------------------------------------------
+
+class Keeper : Boss {
+	name = "The Keeper of Rules";
+	look = Look.FAIRY_BIG;
+	portrait = Portrait.PLACEHOLDER_RED;
+	bars = [[Warmup, CloseCalls]];
+
+	void on_start() { move_to((192px, 110px), 60f, Easing.OUT, wait=true); }
+}
+
+class Warmup : NonSpell {
+	hp = 700;
+	time = 25s;
+
+	void main() {
+		Angle turn = 0deg;
+		every 24f {
+			Bubble.fire_ring(10, speed=1.4px, start_angle=turn);
+			Bubble.fire_ring(10, speed=1.4px, start_angle=-turn);
+			turn += 11deg;
+		}
+	}
+}
+
+// The bonus needs 60 grazes, and is lost by bombing
+class CloseCalls : SpellCard {
+	name = 'Rule Sign "Close Calls"';
+	goal = "Graze 60 bullets";
+	hp = 1200;
+	time = 40s;
+	int first_graze = 0;
+
+	void main() {
+		This.first_graze = Player.graze;
+		start(This.watch_graze());
+		every 6f {
+			Rice.fire(angle_to(Player) + random(-40deg, 40deg), 2.4px);
+		}
+	}
+
+	void watch_graze() {
+		wait_until(Player.graze - This.first_graze >= 60);
+		complete_goal();
+		play_sound(Sound.TWINKLE);
+	}
+
+	void on_player_bomb() { fail_bonus(); }
+
+	// An aura around the boss that shrinks with its HP
+	void on_draw() {
+		draw_circle(This, 20px + This.hp * 0.03px, width=1px, color=Color.PURPLE, opacity=0.6x);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Dialogue with a question
+// ---------------------------------------------------------------------------
+
+class Rulebook : Dialogue {
+	void main() {
+		Player.say("A cellar under the shrine...");
+		This.stage.mode = Player.ask("How do I play this?", "Normal rules", "No bombs, graze pays double", "With checkpoints");
+		if (This.stage.mode == 1) { Player.say("No bombs then. Let's be brave.", face=Face.CONFIDENT); }
+		if (This.stage.mode == 2) { Player.say("If I fall, I start the part again.", face=Face.HAPPY); }
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The epilogue (the last Stage class of a file is the one that starts: this one goes first)
+// ---------------------------------------------------------------------------
+
+// What was kept, from the stage before
+class Epilogue : Stage {
+	int found = 0;
+
+	void main() {
+		This.found = get_kept_value("coins", 0);
+		Background.set_speed(0.5px);
+		wait(8s);
+	}
+
+	void on_draw() {
+		draw_text("The demo is over", (120px, 200px), size=1.5x, on_top=true);
+		draw_text("Coins found: {}", (130px, 236px), value=This.found, color=Color.YELLOW, on_top=true);
+		draw_text("Score: {}", (130px, 256px), value=Player.score, on_top=true);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The stage
+// ---------------------------------------------------------------------------
+
+class FeatureDemo : Stage {
+	int mode = 0;         // the answer to the question, kept for the next stages
+	int coins = 0;
+	bool is_out = false;  // reached the end of the cellar
+	Text part = "Waves";  // shown at the top left
+
+	Wave[] waves = [
+		Wave(4, 80px, 0.5deg, "Left side"),
+		Wave(4, 304px, -0.5deg, "Right side"),
+		Wave(6, 192px, name="Down the middle"),
+	];
+
+	void main() {
+		Background.set_texture(Side.FLOOR, Surface.STONE_FLOOR);
+		Background.set_texture(Side.WALLS, Surface.BRICK_WALL);
+		Background.set_speed(1px);
+
+		// The answer stays when the stage restarts from a section
+		This.mode = get_kept_value("mode", -1);
+		if (This.mode == -1) {
+			Player.take_control(80f);
+			repeat 80 { Player.move_by((0px, -1px)); wait(1f); }
+			run(Rulebook());
+			keep_value("mode", This.mode);
+		}
+		This.set_rules();
+
+		// Waves on a timeline
+		This.part = "Waves";
+		timeline {
+			at 1s { This.send_wave(This.waves[0]); }
+			at 5s { This.send_wave(This.waves[1]); }
+			at 9s { This.send_wave(This.waves[2]); }
+		}
+		wait_until(count_enemies(Fairy) == 0);
+		wait(1s);
+
+		This.cellar();
+		This.ledges();
+		This.rhythm();
+
+		section("boss");
+		This.set_rules();
+		This.part = "Boss";
+		Background.set_speed(0px, over=2s);
+		spawn(Keeper);
+		wait(2f);
+		wait_until(!This.boss.is_alive);
+		wait(2s);
+		keep_value("coins", This.coins);
+		go_to(Epilogue);
+	}
+
+	void set_rules() {
+		Rules.can_bomb = This.mode != 1;
+		Rules.graze_points = This.mode == 1 ? 1000 : 500;
+	}
+
+	void send_wave(Wave w) {
+		This.part = w.name;
+		repeat w.count {
+			spawn(Fairy(turn=w.turn), at=(w.x, -16px));
+			wait(18f);
+		}
+	}
+
+	// A map bigger than the screen, seen from its bottom
+	void cellar() {
+		section("cellar");
+		This.set_rules();
+		This.part = "Cellar: find the switch";
+		Background.set_speed(0px);
+		Screen.set_saturation(0.4x, Layer.BACKGROUND, over=1s);
+		Screen.blur(3px, Layer.BACKGROUND, over=1s);
+
+		load_map(Cellar, start=(0px, 448px));
+		Camera.follow_player(margin_x=100px, margin_y=160px);
+		spawn(Door, at=level_point((192px, 144px)));
+
+		on_message("open") {
+			This.part = "Cellar: the door is open";
+			Screen.shift_hue(40deg, Layer.BACKGROUND, over=1s);
+		}
+		start(This.give_up(90s));
+		wait_until(This.is_out);
+
+		// Whoever is left goes away
+		for (Sentry one in find_all(Sentry)) { one.disappear(); }
+		clear_map();
+		Screen.set_saturation(1x, Layer.BACKGROUND, over=1s);
+		Screen.blur(0px, Layer.BACKGROUND, over=1s);
+		Screen.shift_hue(0deg, Layer.BACKGROUND, over=1s);
+		wait(1s);
+	}
+
+	void give_up(Frames after) {
+		wait(after);
+		This.is_out = true;
+	}
+
+	// Falling and jumping, for 25 seconds
+	void ledges() {
+		section("ledges");
+		This.set_rules();
+		This.part = "Ledges: jump with UP";
+		Gravity gravity = spawn(Gravity, at=Field.center);
+		place_wall((0px, 360px), (110px, 372px), surface=Surface.WOOD_FLOOR, bullets=WallEffect.PASS);
+		place_wall((274px, 300px), (384px, 312px), surface=Surface.WOOD_FLOOR, bullets=WallEffect.PASS);
+		place_wall((140px, 220px), (244px, 232px), surface=Surface.WOOD_FLOOR, bullets=WallEffect.PASS);
+		spawn(Platform, at=(150px, 290px));
+		spawn(Platform(reach=-90px), at=(234px, 170px));
+		spawn_row(Coin, 5, from=(60px, 330px), to=(330px, 140px), every=10f);
+		repeat 3 { spawn(Dropper, at=(192px, -16px)); wait(4s); }
+		wait(13s);
+		gravity.disappear();
+		clear_walls();
+		for (Enemy one in find_all(Platform)) { one.disappear(); }
+		wait(1s);
+	}
+
+	// Stars on the beat, comets every bar that push them away
+	void rhythm() {
+		section("rhythm");
+		This.set_rules();
+		This.part = "Rhythm: 128 beats a minute";
+		set_beat(128);
+		Background.set_speed(2px, over=1s);
+		Screen.wave(2px, Layer.BACKGROUND, over=1s);
+		Angle turn = 0deg;
+		start(This.comets());
+		repeat 32 {
+			wait_for_beat();
+			Star.fire_ring(14, speed=1.2px, start_angle=turn, at=(192px, 120px));
+			Screen.set_brightness(1.3x, Layer.BACKGROUND);
+			Screen.set_brightness(1x, Layer.BACKGROUND, over=0.5beats);
+			turn += 9deg;
+		}
+		Screen.wave(0px, Layer.BACKGROUND, over=1s);
+		wait(2s);
+	}
+
+	void comets() {
+		repeat 8 {
+			wait_for_beat(4);
+			Comet.fire(angle_to(Player), 2px, at=(random(40px, 344px), 0px));
+		}
+	}
+
+	// Checkpoints, when asked for
+	void on_player_hit() {
+		if (This.mode == 2) { restart_from(); }
+	}
+
+	// A small HUD
+	void on_draw() {
+		draw_text(This.part, (24px, 20px), on_top=true);
+		draw_text("Coins: {}", (24px, 36px), value=This.coins, color=Color.YELLOW, on_top=true);
+		if (This.mode == 1) { draw_text("No bombs", (24px, 52px), color=Color.RED, on_top=true); }
+	}
+}

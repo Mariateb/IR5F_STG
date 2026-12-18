@@ -1,0 +1,40 @@
+// The Pillar Hall: shows the corridor's objects, boxes and glow (no enemies)
+// In the card tester, F5 puts it behind any card.
+
+class PillarHall : Stage {
+	void main() {
+		Background.set_texture(Side.FLOOR, Surface.STONE_FLOOR);
+		Background.set_texture(Side.WALLS, Surface.BRICK_WALL);
+		Background.set_size(440px, 400px);
+
+		forever {
+			// Pillars standing on the floor, a lit lantern between each pair. The hall
+			// darkens, and the lanterns go on glowing
+			Background.add_object_row(Prop.PILLAR, at=(-150px, -60px), spacing=280px, size=1.25x);
+			Background.add_object_row(Prop.PILLAR, at=(150px, -60px), spacing=280px, size=1.25x);
+			wait(70f);
+			Background.add_object_row(Prop.LANTERN, at=(-150px, -140px), spacing=280px, size=1.25x, glow=1.5x);
+			Background.add_object_row(Prop.LANTERN, at=(150px, -140px), spacing=280px, size=1.25x, glow=1.5x);
+			wait(8s);
+			Background.set_brightness(0.6x, over=60f);
+			wait(7s);
+			Background.set_brightness(1x, over=60f);
+
+			// Stone steps along the walls, with wooden beams across, over the floor
+			Background.clear_objects();
+			Background.add_box_row(Surface.BRICK_WALL, at=(-180px, -160px), spacing=300px, width=80px, height=80px, depth=120px);
+			Background.add_box_row(Surface.BRICK_WALL, at=(180px, -160px), spacing=300px, width=80px, height=80px, depth=120px);
+			Background.add_box_row(Surface.WOOD_FLOOR, at=(0px, -100px), spacing=600px, width=440px, height=24px, depth=40px);
+			wait(15s);
+
+			// Paper screens, lit from inside: depth 0, so flat rectangles, on alternating sides
+			Background.clear_objects();
+			repeat 8 {
+				Background.add_box(Surface.SHOJI_WALL, at=(-120px, -100px), width=200px, height=200px, glow=0.5x);
+				wait(1.5s);
+				Background.add_box(Surface.SHOJI_WALL, at=(120px, -100px), width=200px, height=200px, glow=0.5x);
+				wait(1.5s);
+			}
+		}
+	}
+}

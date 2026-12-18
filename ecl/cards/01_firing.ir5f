@@ -1,0 +1,77 @@
+// 1. Firing
+//    The ways to fire bullets, one after the other.
+//    Shows: bullet classes, fire, fire_ring, fire_fan, fire_layers,
+//    fire_polygon, fire_star, fire_wall, values by difficulty (a | b | c | d),
+//    sounds, waiting, loops, moving the boss
+
+// A bullet class: its shape and color, and how it appears
+class Orb : Bullet {
+	shape = Shape.ORB;
+	color = Color.BLUE;
+	spawn_time = Speed.FAST;
+}
+
+// A class that extends another one changes only what it says
+class RedOrb : Orb {
+	color = Color.RED;
+}
+
+class Rice : Bullet {
+	shape = Shape.RICE;
+	color = Color.GREEN;
+}
+
+class Firing : SpellCard {
+	name = 'Example "Firing"';
+	hp = 3000;
+	time = 60s;
+	position = (Field.center.x, 120px);
+
+	void main() {
+		forever {
+			This.rings();
+			This.fans();
+			This.shapes();
+			This.wall();
+			move_randomly(60px, 20px, 40f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+
+	// A full circle, turned a little more each time
+	void rings() {
+		Angle first = random_angle();
+		repeat 4 {
+			play_sound(Sound.ATTACK_MID);
+			Orb.fire_ring(12 | 16 | 20 | 24, first, speed=1.6px);   // easy | normal | hard | lunatic
+			first += 8deg;
+			wait(30f);
+		}
+	}
+
+	// Side by side, toward the player, then several speeds at once
+	void fans() {
+		repeat 3 {
+			play_sound(Sound.ATTACK_BRIGHT);
+			RedOrb.fire_fan(3 | 5 | 5 | 7, angle_to_player, spread=40deg, speed=2.4px);
+			wait(20f);
+		}
+		Rice.fire_layers(8 | 10 | 12 | 14, 3, random_angle(), slowest=1.2px, fastest=2.2px);
+		wait(40f);
+	}
+
+	// A square and a star, made of bullets
+	void shapes() {
+		play_sound(Sound.TWINKLE);
+		Rice.fire_polygon(4, 5 | 6 | 7 | 8, random_angle(), speed=1.8px, color=Color.YELLOW);
+		wait(40f);
+		Rice.fire_star(5, 3 | 4 | 5 | 6, angle_to_player, speed=2px, inner=0.45x, color=Color.PURPLE);
+		wait(50f);
+	}
+
+	// A line across the field, with a gap where the player is
+	void wall() {
+		play_sound(Sound.ATTACK_DARK);
+		Orb.fire_wall(9 | 10 | 11 | 12, Direction.DOWN, gap=70px, gap_at=Player, speed=1px, at=(Field.center.x, -10px), color=Color.CYAN);
+		wait(60f);
+	}
+}
