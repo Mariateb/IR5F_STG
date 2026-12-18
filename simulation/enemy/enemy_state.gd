@@ -272,6 +272,13 @@ var spell_serial := 0             # +1 at each CRD: a card handed straight to th
 var boss_name := ""
 var boss_bars := 0                # stars: HP bars left after the current one
 
+# Rows a script adds to the info panel, under Graze (PNL: Panel.show). They
+# go away with the next stage
+const MAX_PANEL_ROWS := 2
+var panel_labels := PackedStringArray()
+var panel_values := PackedInt32Array()
+var panel_out_of := PackedInt32Array()   # 0: just the value, else value/out_of
+
 # Stage (start_stage): the enemy running the stage script
 var section := ""                 # the last section() the stage went past
 var skip_to := ""                 # skipping to this one (GameState.skip_to)

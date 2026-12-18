@@ -4,7 +4,7 @@ class_name GameScreen
 # ---------------------------------------------------------------------------
 # The whole game screen for one player: the frame art, the field (FieldView)
 # at its place, and the information panel (hi score, score, lives, bombs,
-# power, graze). Over the field: the phase timer, the spell card's name and
+# power, graze, and up to 2 rows of the scripts: Panel.show). Over the field: the phase timer, the spell card's name and
 # its bonus, the capture bonus and GAME OVER. In the bottom-right corner of
 # the screen (the margin under the panel): the FPS, always. Under the field,
 # at the boss's X: the boss marker.
@@ -20,10 +20,12 @@ class_name GameScreen
 # Layout and screen size: ScreenLayout. Frame art: assets/ui/.
 # ---------------------------------------------------------------------------
 
-# Panel rows (top of each row, px from the panel's top): three pairs,
-# centered in the 200 px above the info box
-const ROWS := [20, 44, 80, 104, 140, 164]
+# Panel rows, in pairs spread evenly over the px above the info box: three
+# pairs (tops 20, 44, 80, 104, 140, 164), four with the scripts' rows
 const ROW_NAMES := ["HiScore", "Score", "Lives", "Bombs", "Power", "Graze"]
+const ROWS_HEIGHT := 200.0   # px from the panel's top to the info box
+const PAIR_STEP := 24.0      # px from a row's top to the next one's in a pair
+const PAIR_HEIGHT := 40.0    # px from a pair's top to under its second row
 const ROW_HEIGHT := 16.0   # px from a row's top to under its text
 const BASELINE := 13.0     # px from a row's top to its text's baseline
 const ICON_DY := 0.0       # px from a row's top to its icons' top
@@ -191,7 +193,8 @@ func refresh() -> void:
 		name_serial = e.spell_serial
 		name_age = 0
 	var now := [name_age, hi_score, p.score, p.lives, p.life_pieces, p.bombs, p.power, p.graze, p.bonus_timer > 0, p.last_bonus, p.is_playing(),
-			e.spell_active, e.spell_name, e.spell_type, e.spell_timer, p.spell_failed or e.is_bonus_lost, e.spell_goal, e.goal_reached, p.dissolve_timer > 0, e.boss_name, e.boss_bars, boss_x() >= 0]
+			e.spell_active, e.spell_name, e.spell_type, e.spell_timer, p.spell_failed or e.is_bonus_lost, e.spell_goal, e.goal_reached, p.dissolve_timer > 0, e.boss_name, e.boss_bars, boss_x() >= 0,
+			e.panel_labels.duplicate(), e.panel_values.duplicate(), e.panel_out_of.duplicate()]   # copies: the state's arrays change in place
 	if now != shown:
 		shown = now
 		panel.queue_redraw()
@@ -251,27 +254,43 @@ static func score_text(n: int) -> String:
 		digits = digits.left(digits.length() - 3)
 	return ("-" if n < 0 else "") + digits + out
 
+# Top of each panel row (px from the panel's top), for COUNT rows
+static func row_tops(count: int) -> Array[float]:
+	@warning_ignore("integer_division")
+	var pairs := (count + 1) / 2
+	var gap := (ROWS_HEIGHT - pairs * PAIR_HEIGHT) / (pairs + 1)
+	var tops: Array[float] = []
+	for r in count:
+		@warning_ignore("integer_division")
+		tops.append(gap + (r / 2) * (PAIR_HEIGHT + gap) + (r % 2) * PAIR_STEP)
+	return tops
+
 # Draws the score panel (in its own scaled coordinates: panel px / PANEL_TEXT_SCALE)
 func draw_panel() -> void:
 	var p := game.player
+	var e := game.enemies
 	var font := UiFont.font()
 	var s := PANEL_TEXT_SCALE
 	var width := ScreenLayout.panel_rect().size.x
-	var top: float = ROWS[0] - SHADE_PAD
-	var bottom: float = ROWS[ROWS.size() - 1] + ROW_HEIGHT + SHADE_PAD
+	var names: Array = ROW_NAMES + Array(e.panel_labels)
+	var tops := row_tops(names.size())
+	var top: float = tops[0] - SHADE_PAD
+	var bottom: float = tops[tops.size() - 1] + ROW_HEIGHT + SHADE_PAD
 	panel.draw_rect(Rect2(0, top / s, width / s, (bottom - top) / s), PANEL_SHADE)
 	var left := PANEL_INSET / s
 	var right := (width - PANEL_INSET) / s
-	for r in ROWS.size():
-		var y: float = (ROWS[r] + BASELINE) / s
-		panel.draw_string_outline(font, Vector2(left, y), ROW_NAMES[r], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color.BLACK)
-		panel.draw_string(font, Vector2(left, y), ROW_NAMES[r], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, TEXT)
+	for r in names.size():
+		var y: float = (tops[r] + BASELINE) / s
+		panel.draw_string_outline(font, Vector2(left, y), names[r], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color.BLACK)
+		panel.draw_string(font, Vector2(left, y), names[r], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, TEXT)
 		var value := ""
 		match r:
 			0: value = score_text(hi_score)
 			1: value = score_text(p.score)
 			4: value = "%.2f/%.2f" % [p.power / 100.0, PlayerState.MAX_POWER / 100.0]
 			5: value = str(p.graze)
+			2, 3: pass   # icons (draw_icon_rows)
+			_: value = script_row_text(r - ROW_NAMES.size())
 		if value != "":
 			var x := right - font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 			panel.draw_string_outline(font, Vector2(x, y), value, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color.BLACK)
@@ -282,12 +301,20 @@ static func smooth_sprites(node: CanvasItem) -> void:
 	node.material = SpriteShaders.material(SpriteShaders.SPRITE)
 	node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
+# A script's row (Panel.show): its value, or value/out_of
+func script_row_text(k: int) -> String:
+	var e := game.enemies
+	if e.panel_out_of[k] > 0:
+		return "%s/%s" % [with_commas(e.panel_values[k]), with_commas(e.panel_out_of[k])]
+	return with_commas(e.panel_values[k])
+
 # Draws the lives and bombs
 func draw_icon_rows() -> void:
 	var p := game.player
 	var right := ScreenLayout.panel_rect().size.x - PANEL_INSET
-	draw_icons(right, ROWS[2] + ICON_DY, p.lives, PlayerState.MAX_LIVES, LIFE_FULL, LIFE_EMPTY, LIFE_HALF if p.life_pieces > 0 else LIFE_EMPTY)
-	draw_icons(right, ROWS[3] + ICON_DY, p.bombs, PlayerState.MAX_BOMBS, BOMB_FULL, BOMB_EMPTY, BOMB_EMPTY)
+	var tops := row_tops(ROW_NAMES.size() + game.enemies.panel_labels.size())
+	draw_icons(right, tops[2] + ICON_DY, p.lives, PlayerState.MAX_LIVES, LIFE_FULL, LIFE_EMPTY, LIFE_HALF if p.life_pieces > 0 else LIFE_EMPTY)
+	draw_icons(right, tops[3] + ICON_DY, p.bombs, PlayerState.MAX_BOMBS, BOMB_FULL, BOMB_EMPTY, BOMB_EMPTY)
 
 # Draws a row of icons
 func draw_icons(right: float, row_y: float, count: int, slots: int, full: Rect2, empty: Rect2, next: Rect2) -> void:

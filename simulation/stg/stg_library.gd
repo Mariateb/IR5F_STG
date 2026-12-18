@@ -348,6 +348,9 @@ const FUNCTIONS := {
 	"Screen.set_saturation": ["Scale amount, Layer layer=LAYER_EVERYTHING, Frames over=0", "SLE {layer} FX_SATURATION {amount} {over}"],
 	"Screen.set_brightness": ["Scale amount, Layer layer=LAYER_EVERYTHING, Frames over=0", "SLE {layer} FX_BRIGHTNESS {amount} {over}"],
 	"Screen.set_opacity": ["Scale amount, Layer layer=LAYER_EVERYTHING, Frames over=0", "SLE {layer} FX_OPACITY {amount} {over}"],
+	# Info panel
+	"Panel.show": ["text label, int value, int out_of=0", "PNL 1 {value} {out_of} | \"{label}\""],
+	"Panel.hide": ["text label", "PNL 0 0 0 | \"{label}\""],
 	# Drawing: only in on_draw (DRAWING)
 	"draw_line": ["Point from, Point to, Length width=256, Color color=WHITE, Scale opacity=256, bool on_top=0", "DRL {from} {to} {width} {color} {opacity} {on_top}"],
 	"draw_circle": ["Point at, Length radius, Length width=0, Color color=WHITE, Scale opacity=256, bool on_top=0", "DRC {at} {radius} {width} {color} {opacity} {on_top}"],

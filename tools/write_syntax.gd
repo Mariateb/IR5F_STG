@@ -31,7 +31,7 @@ static func text_of(path: String) -> String:
 	return JSON.stringify(words() if path == GODOT else grammar(words()), "\t", false) + "\n"
 
 static func words() -> Dictionary:
-	var classes := StgLibrary.CLASSES.keys() + StgLibrary.NAMES.keys() + ["Player", "Field", "Screen", "Background", "Bezier", "Option", "Sprite", "Task", "Group", "Laser", "Camera", "Rules"]
+	var classes := StgLibrary.CLASSES.keys() + StgLibrary.NAMES.keys() + ["Player", "Field", "Screen", "Panel", "Background", "Bezier", "Option", "Sprite", "Task", "Group", "Laser", "Camera", "Rules"]
 	var types := StgLibrary.VALUE_TYPES + ["Point", "bool", "Text"]
 	var lists := { "keywords": KEYWORDS, "control": CONTROL, "types": types, "classes": classes }
 	for key in lists:
