@@ -89,6 +89,7 @@
 		"Player",
 		"Field",
 		"Screen",
+		"Panel",
 		"Background",
 		"Bezier",
 		"Option",

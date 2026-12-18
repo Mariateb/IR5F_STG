@@ -80,7 +80,7 @@ const ASK := ["text question, text answers...", "int"]
 const TASK := { "stop": [""], "is_running": ["bool"] }
 const ORDER := { "start": ["method what"] }
 const EXTRA_VALUES := { "Player.options": ["Option[]"] }
-const EXTRA_CLASSES := ["Bezier", "Field", "Screen", "Background", "Option", "Sprite", "Player", "Group", "Task", "Laser", "Rules"]
+const EXTRA_CLASSES := ["Bezier", "Field", "Screen", "Panel", "Background", "Option", "Sprite", "Player", "Group", "Task", "Laser", "Rules"]
 
 static var problems := []
 

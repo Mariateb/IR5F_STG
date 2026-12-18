@@ -1800,6 +1800,17 @@ Screen.shake(5px, 30f);
 
 See: Screen.shake, Screen.darken, Screen.rotate, Screen.flip_horizontally
 
+## Panel
+`Panel.show(...), Panel.hide(...)`
+
+The information panel on the right of the field. Under Graze, it has room for 2 rows of the scripts' own numbers, like medals collected or keys found.
+
+```
+Panel.show("Keys", 2, out_of=3);
+```
+
+See: Panel.show, Panel.hide
+
 ## Rules
 `Rules.can_bomb, Rules.graze_points, ...`
 

@@ -228,6 +228,7 @@ func run() -> PackedStringArray:
 	play_cards()
 	play_drawing()
 	play_skip()
+	play_panel()
 	return problems
 
 func fail(text: String) -> void:
@@ -325,3 +326,36 @@ class Level : Stage { int n = 0; void main() {
 	lines.append_array(play(game, 0, 3, []))
 	if lines.size() != 1 or not lines[0].ends_with(" 5 0") or game.bullets.is_used.count(1) != 0:
 		fail("starting in the middle: it prints %s" % lines)
+
+# Rows of the info panel (Panel.show / Panel.hide): 2 at most, by name
+const PANEL := """class Level : Stage {
+	int medals = 0;
+	void main() {
+		Panel.show("Medals", This.medals, out_of=20); wait(2f);
+		This.medals = 5;
+		Panel.show("Medals", This.medals, out_of=20);
+		Panel.show("Keys", 1);
+		Panel.show("Extra", 9);
+		wait(2f);
+		Panel.hide("Keys");
+		Panel.show("Gems", 3);
+		wait(1000f);
+	}
+}"""
+func play_panel() -> void:
+	var game := start("panel rows", PANEL)
+	if game == null:
+		return
+	var e := game.enemies
+	play(game, 0, 3, [])
+	if e.panel_labels != PackedStringArray(["Medals", "Keys"]) or e.panel_values != PackedInt32Array([5, 1]) or e.panel_out_of != PackedInt32Array([20, 0]):
+		fail("panel rows: %s %s %s after 3 frames" % [e.panel_labels, e.panel_values, e.panel_out_of])
+	play(game, 3, 10, [])
+	if e.panel_labels != PackedStringArray(["Medals", "Gems"]) or e.panel_values != PackedInt32Array([5, 3]):
+		fail("panel rows: %s %s after 10 frames" % [e.panel_labels, e.panel_values])
+	var tops := GameScreen.row_tops(6)
+	if tops != [20.0, 44.0, 80.0, 104.0, 140.0, 164.0]:
+		fail("panel rows: the usual rows moved to %s" % [tops])
+	var with_more := GameScreen.row_tops(8)
+	if with_more[7] + GameScreen.ROW_HEIGHT + GameScreen.SHADE_PAD > GameScreen.ROWS_HEIGHT:
+		fail("panel rows: 8 rows go past the info box (%s)" % [with_more])

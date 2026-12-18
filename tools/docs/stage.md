@@ -216,6 +216,49 @@ Screen.set_opacity(0.3x, Layer.BULLETS, over=1s);
 
 See: Layer
 
+## Panel.show
+Shows a number of the script's in the info panel on the right, under Graze: a row with its name on the left and the number on the right. Call it again with the same name each time the number changes.
+
+- label: the row's name. The first call with a new name adds a row.
+- value: the number shown.
+- out_of: when it's more than 0, the row shows `value/out_of`.
+
+```
+class Medal : Enemy {
+    hp = 10;
+
+    void on_death() {
+        This.stage.medals++;
+        Panel.show("Medals", This.stage.medals, out_of=20);
+    }
+}
+
+class Level : Stage {
+    int medals = 0;
+
+    void main() {
+        Panel.show("Medals", 0, out_of=20);
+        spawn(Medal, at=Field.center);
+        wait(10s);
+    }
+}
+```
+
+> The panel has room for 2 rows of the scripts: a third name isn't shown. The rows go away with the next stage.
+
+See: Panel.hide
+
+## Panel.hide
+Removes the row with this name from the info panel. A name that isn't shown does nothing.
+
+- label: the row's name, as given to `Panel.show`.
+
+```
+Panel.hide("Medals");
+```
+
+See: Panel.show
+
 # player_effects
 
 ## Player.push

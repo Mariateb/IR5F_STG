@@ -135,6 +135,7 @@ SFX SOUND                        # (Sound FX) play a sound, once per frame at mo
 MUS TRACK [FRAMES]               # (MUSic) play a music of assets/assets.json, by its name; the one before fades out over FRAMES. MUS -1: silence
 BPM BEATS [FIRST]                # (Beats Per Minute) the beat of the music, for beat_time() and to_beat(): BEATS a minute, the first one FIRST frames after its start
 PRT [V0 V1 V2 V3] TEXT           # (PRinT) (FOR TESTING) show a text in the card tester, written PRT $32 $33 | phase {0:int} at {1:Length}: {0:Length} is value 0 shown as a length (int, Length, Angle, Frames, Scale)
+PNL ON VALUE OUT_OF TEXT         # (PaNeL row) a row of the info panel under Graze, written PNL 1 $0 0 | "Medals": the row with that name shows VALUE (VALUE/OUT_OF when OUT_OF > 0); a new name adds a row, 2 at most. PNL 0 0 0 | "Medals" removes it
 
 # ----- WAITING -----
 PAU FRAMES                       # (PAUse) this thread waits

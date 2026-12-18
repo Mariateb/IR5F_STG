@@ -2184,6 +2184,28 @@
 			"see": "Screen.shake, Screen.darken, Screen.rotate, Screen.flip_horizontally"
 		}
 	],
+	"Panel": [
+		{
+			"sig": "Panel.show(...), Panel.hide(...)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"The information panel on the right of the field. Under Graze, it has room for 2 rows of the scripts' own numbers, like medals collected or keys found."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"Panel.show(\"Keys\", 2, out_of=3);"
+				]
+			],
+			"notes": [],
+			"see": "Panel.show, Panel.hide"
+		}
+	],
 	"Rules": [
 		{
 			"sig": "Rules.can_bomb, Rules.graze_points, ...",
@@ -4568,6 +4590,70 @@
 				"Bullets that can't be seen still hit: warn the player."
 			],
 			"see": "Layer"
+		}
+	],
+	"Panel.show": [
+		{
+			"sig": "Panel.show(text label, int value, int out_of = 0)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Shows a number of the script's in the info panel on the right, under Graze: a row with its name on the left and the number on the right. Call it again with the same name each time the number changes."
+				]
+			],
+			"params": [
+				[
+					"text label",
+					"The row's name. The first call with a new name adds a row."
+				],
+				[
+					"int value",
+					"The number shown."
+				],
+				[
+					"int out_of = 0",
+					"When it's more than 0, the row shows `value/out_of`."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"class Medal : Enemy {\n    hp = 10;\n\n    void on_death() {\n        This.stage.medals++;\n        Panel.show(\"Medals\", This.stage.medals, out_of=20);\n    }\n}\n\nclass Level : Stage {\n    int medals = 0;\n\n    void main() {\n        Panel.show(\"Medals\", 0, out_of=20);\n        spawn(Medal, at=Field.center);\n        wait(10s);\n    }\n}"
+				]
+			],
+			"notes": [
+				"The panel has room for 2 rows of the scripts: a third name isn't shown. The rows go away with the next stage."
+			],
+			"see": "Panel.hide"
+		}
+	],
+	"Panel.hide": [
+		{
+			"sig": "Panel.hide(text label)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Removes the row with this name from the info panel. A name that isn't shown does nothing."
+				]
+			],
+			"params": [
+				[
+					"text label",
+					"The row's name, as given to `Panel.show`."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Panel.hide(\"Medals\");"
+				]
+			],
+			"notes": [],
+			"see": "Panel.show"
 		}
 	],
 	"Player.push": [

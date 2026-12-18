@@ -193,6 +193,7 @@ func build_actions() -> void:
 	actions[O.MUS] = op_mus
 	actions[O.BPM] = op_bpm
 	actions[O.PRT] = op_prt
+	actions[O.PNL] = op_pnl
 	actions[O.GSP] = op_scenery
 	actions[O.GCA] = op_scenery
 	actions[O.GCP] = op_scenery
@@ -1218,6 +1219,31 @@ func op_sfx(enemy: int, opcode: int, mask: int) -> bool:
 func op_mus(enemy: int, opcode: int, mask: int) -> bool:
 	var track := arg(enemy, mask, 0)
 	play_music(track, arg(enemy, mask, 1))
+	return true
+
+@warning_ignore("unused_parameter")
+# PNL: shows, changes or removes a row of the info panel, by its name
+func op_pnl(enemy: int, opcode: int, mask: int) -> bool:
+	var is_shown := arg(enemy, mask, 0) != 0
+	var value := arg(enemy, mask, 1)
+	var out_of := maxi(arg(enemy, mask, 2), 0)
+	var label := read_text(enemy)
+	var row := panel_labels.find(label)
+	if not is_shown:
+		if row >= 0:
+			panel_labels.remove_at(row)
+			panel_values.remove_at(row)
+			panel_out_of.remove_at(row)
+		return true
+	if row < 0:
+		if panel_labels.size() >= MAX_PANEL_ROWS:
+			return true   # the panel is full: not shown
+		panel_labels.append(label)
+		panel_values.append(value)
+		panel_out_of.append(out_of)
+		return true
+	panel_values[row] = value
+	panel_out_of[row] = out_of
 	return true
 
 @warning_ignore("unused_parameter")

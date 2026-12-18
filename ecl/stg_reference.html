@@ -6232,6 +6232,67 @@ Screen.blur(<span class="nu">0px</span>, <span class="ty">Layer</span>.ENEMIES, 
 <tr><td><a href="#Layer"><code>Layer</code></a></td><td>The parts of the picture, for the effects of <code>Screen</code>.</td></tr>
 </table>
 </div>
+<div class="entry" id="Panel.show">
+<h4 class="entry-title">Panel.show</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Screen, sound and music</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Panel.show(<span class="ty">text</span> label, <span class="ty">int</span> value, <span class="ty">int</span> out_of = <span class="nu">0</span>);</pre></td></tr>
+</table>
+<p>Shows a number of the script's in the info panel on the right, under Graze: a row with its name on the left and the number on the right. Call it again with the same name each time the number changes.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">label</td><td class="par-dash">-</td><td>The row's name. The first call with a new name adds a row.</td></tr>
+<tr><td class="par-name">value</td><td class="par-dash">-</td><td>The number shown.</td></tr>
+<tr><td class="par-name">out_of</td><td class="par-dash">-</td><td>When it's more than 0, the row shows <code>value/out_of</code>.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>The panel has room for 2 rows of the scripts: a third name isn't shown. The rows go away with the next stage.</p>
+<h5>Example</h5>
+<pre class="example"><span class="kw">class</span> Medal : <span class="ty">Enemy</span> {
+    hp = <span class="nu">10</span>;
+
+    <span class="kw">void</span> on_death() {
+        This.<span class="kw">stage</span>.medals++;
+        Panel.show(<span class="st">"Medals"</span>, This.<span class="kw">stage</span>.medals, out_of=<span class="nu">20</span>);
+    }
+}
+
+<span class="kw">class</span> Level : <span class="ty">Stage</span> {
+    <span class="ty">int</span> medals = <span class="nu">0</span>;
+
+    <span class="kw">void</span> main() {
+        Panel.show(<span class="st">"Medals"</span>, <span class="nu">0</span>, out_of=<span class="nu">20</span>);
+        spawn(Medal, <span class="kw">at</span>=Field.center);
+        wait(<span class="nu">10s</span>);
+    }
+}</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Panel.hide"><code>Panel.hide</code></a></td><td>Removes the row with this name from the info panel.</td></tr>
+</table>
+</div>
+<div class="entry" id="Panel.hide">
+<h4 class="entry-title">Panel.hide</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Screen, sound and music</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Panel.hide(<span class="ty">text</span> label);</pre></td></tr>
+</table>
+<p>Removes the row with this name from the info panel. A name that isn't shown does nothing.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">label</td><td class="par-dash">-</td><td>The row's name, as given to <code>Panel.show</code>.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Panel.hide(<span class="st">"Medals"</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Panel.show"><code>Panel.show</code></a></td><td>Shows a number of the script's in the info panel on the right, under Graze: a row with its name on the left and the number on the right.</td></tr>
+</table>
+</div>
 
 
 <h3 id="player-effects">What an attack does to the player</h3>

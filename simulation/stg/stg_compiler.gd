@@ -484,7 +484,7 @@ static func pack_info(pack: String) -> Dictionary:
 	var info = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not info is Dictionary or not str(info.get("name", "")).is_valid_ascii_identifier() or "__" in info.name:
 		return { "error": "the pack.json of '%s' needs a name that can be written in a script: { \"name\": \"Petals\" }" % pack }
-	if StgLibrary.CLASSES.has(info.name) or StgLibrary.NAMES.has(info.name) or info.name in ["Field", "Background", "Screen"]:
+	if StgLibrary.CLASSES.has(info.name) or StgLibrary.NAMES.has(info.name) or info.name in ["Field", "Background", "Screen", "Panel"]:
 		return { "error": "the pack '%s' can't be called %s: it's a built-in name" % [pack, info.name] }
 	return info
 
@@ -616,7 +616,7 @@ func scan_tokens(tokens: Array) -> void:
 # Test for a name the language already has
 static func is_taken(name: String) -> bool:
 	return StgLibrary.CLASSES.has(name) or StgLibrary.NAMES.has(name) or name in OBJECT_TYPES \
-			or name in StgLibrary.VALUE_TYPES + ["Point", "Player", "Field", "Background", "Screen", "Camera", "Rules", "Sprite", "Option", "Task", "Laser", "Text"]
+			or name in StgLibrary.VALUE_TYPES + ["Point", "Player", "Field", "Background", "Screen", "Panel", "Camera", "Rules", "Sprite", "Option", "Task", "Laser", "Text"]
 
 # enum Phase { CALM, ANGRY }: a type, whose values are 0, 1, 2...
 func add_enum(node: Dictionary) -> void:
@@ -938,7 +938,7 @@ func check_name(name: String, line: int) -> void:
 	elif enums.has(name):
 		err(line, "%s is an enum: pick another name" % name)
 	elif StgLibrary.VALUES.has(name) or StgLibrary.NAMES.has(name) or StgLibrary.CLASSES.has(name) \
-			or name in OBJECT_TYPES or name in ["Background", "Screen", "Field", "Sprite"]:
+			or name in OBJECT_TYPES or name in ["Background", "Screen", "Panel", "Field", "Sprite"]:
 		err(line, "%s is a built-in name: pick another one" % name)
 
 # Checks a variable's type
