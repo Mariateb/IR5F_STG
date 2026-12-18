@@ -158,7 +158,6 @@ class Garden : SpellCard {
 
 > Inside the pack's own files its name isn't needed: they just say `Flower`.
 > The card tester plays the patterns of every installed pack, after the cards.
-> A pack holds scripts only, no images or sounds.
 
 A pack can bring its own sounds, music and images: an `assets.json` in its folder, written like the one of the project, with paths that start from the pack's folder. Its own scripts name them as usual (`Sound.BELL`), the others put the pack's name first.
 
@@ -169,6 +168,7 @@ go_to(Petals.GardenStage);
 
 > A stage of a pack can be played directly, by giving the stage player `res://ecl/packs/petals#GardenStage`. The card tester lists the cards and patterns of every pack.
 > Open the project in Godot once after copying a pack that has images or sounds: it has to import them.
+> Every name, the packs' ones too, gets a number in the order of the packs' folders: two players (or a replay) need the same packs.
 
 See: use, Pattern, run
 
