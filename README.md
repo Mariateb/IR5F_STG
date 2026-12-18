@@ -1,0 +1,137 @@
+# IR5F_STG
+
+A danmaku (bullet hell) engine for Godot, in the style of the Touhou Project
+games, with its own scripting language: `.ir5f`. Spell cards, enemies,
+bosses, whole stages, the player's shots and bombs are all written as
+scripts, and the engine plays them.
+
+```
+class Orb : Bullet {
+    shape = Shape.ORB;
+    color = Color.BLUE;
+}
+
+class TestSign : SpellCard {
+    name = 'Test Sign "Test"';
+    time = 30s;
+
+    void main() {
+        forever {
+            Orb.fire_ring(12, start_angle=random_angle(), speed=1.5px);
+            wait(30f);
+        }
+    }
+}
+```
+
+> This is an unofficial fan work of the Touhou Project. Touhou Project and its
+> characters belong to Team Shanghai Alice (ZUN). Nothing here comes from the
+> official games.
+
+## What it has
+
+- **A scripting language** made for patterns: classes for bullets, enemies,
+  attacks, bosses and stages; units (`2px`, `30f`, `90deg`, `1.5s`); waiting
+  and doing several things at once; patterns, curves, lasers, dialogues,
+  timelines, rhythm, maps bigger than the screen, and packs to share your own.
+- **A deterministic simulation**: whole numbers only, so the same inputs
+  always give the same game, bit for bit. Ready for replays and rollback.
+- **Fast bullets**: thousands at once, simulated in C++ (BulletCore, a
+  GDExtension) with the same results as its GDScript twin.
+- **Tools**: a card tester that reloads a script as you save it, compile
+  errors shown over the field, colors and hover help in the Godot script
+  editor and in VS Code, and a test suite.
+
+## Requirements
+
+- **Godot 4.8** (the standard build, not .NET). The project uses the
+  Compatibility renderer.
+- **Windows** (x86_64). BulletCore is only built for Windows.
+
+## Getting started
+
+1. Open `project.godot` in Godot.
+2. Run the project (F5): it plays the stage set in `scenes/stage_player.tscn`
+   (`stage_path` in the inspector).
+3. To test spell cards, open `scenes/spell_test.tscn` and run it (F6). It
+   plays every card in `ecl/cards/`. F1 shows its keys; F4 reloads the card
+   from disk after you save it.
+
+Controls: arrows to move, Z to shoot, Shift to focus, X to bomb, F (or Esc)
+to pause.
+
+## Writing scripts
+
+| Folder | What goes there |
+|---|---|
+| `ecl/cards/` | spell cards, one per file, played by the card tester |
+| `ecl/stages/` | stages: waves, bosses, backgrounds, dialogues |
+| `ecl/packs/` | packs of patterns, bullets and assets to reuse and share |
+| `character/` | playable characters: stats, shot types and bombs (see `character/README.md`) |
+| `assets/` | images, sounds, music and fonts; `assets/assets.json` names them for the scripts |
+
+The language is documented in **`ecl/stg_reference.html`**: a guide, then
+every function, value and setting. The example cards in `ecl/cards/` each
+show a few features, and `ecl/stages/feature_demo.ir5f` goes through the
+stage features.
+
+Scripts compile to a bytecode, ECL, documented in `ecl/ecl_reference.html`.
+You never need to write it, but it's what the engine runs.
+
+### Editor help
+
+- **Godot**: the `addons/ir5f` plugin (on by default) colors `.ir5f` files
+  and shows what a word means when the mouse is over it.
+- **VS Code**: copy `tools/vscode-ir5f` into VS Code's extensions folder (see
+  its README).
+
+## Running the tests
+
+From the project folder:
+
+```
+godot --headless -s tests/run_tests.gd
+godot --headless -s tests/run_tests.gd -- --only stg
+```
+
+`tests/run_tests.gd` lists every test group and option at its top.
+
+## Building BulletCore
+
+The project comes with the built library
+(`bullet_core/bin/bullet_core.windows.x86_64.dll`), so this is only needed if
+you change the C++ in `bullet_core/src/`.
+
+1. Install the Visual Studio Build Tools (the "Desktop development with C++"
+   workload) and Python 3 with SCons (`pip install scons`).
+2. In the project folder, get godot-cpp 4.5:
+   `git clone -b 4.5 https://github.com/godotengine/godot-cpp`
+3. Close Godot (it locks the loaded DLL), then in `bullet_core/`:
+   `scons target=template_release`
+
+The engine checks `BulletCore.version()`: an older DLL is still used for what
+it can do, and the GDScript twins do the rest. The `core` and `draw` tests
+check that both give the same results.
+
+## Exporting a game
+
+Add a "Windows Desktop" preset in Project > Export. The scripts and tables are
+read at runtime as plain files, so the preset's "Filters to export non-resource
+files" must list them, or the game can't start:
+
+```
+ecl/stages/*.ir5f, ecl/cards/*.ir5f, ecl/packs/*.ir5f, ecl/packs/*.json,
+simulation/math/*.txt, character/*.json, character/*.ir5f, assets/assets.json
+```
+
+and "Filters to exclude files" can leave out what the game doesn't need:
+
+```
+tests/*, tools/*, addons/*, godot-cpp/*, export/*, *.md, *.html
+```
+
+## License
+
+MIT (see `LICENSE`), for the code and the project's own art and sounds. The
+fonts in `assets/fonts/` have their own licenses, next to them. Touhou Project
+characters belong to ZUN.
