@@ -1,0 +1,64 @@
+// A ring whose speed goes up and down around it, so it opens as a flower
+class Flower : Pattern {
+	int petals = 5;
+	int bullets = 60;          // in the whole flower
+	Length speed = 2px;        // of the petals' tips
+	Length depth = 0.8px;      // how much slower it is between two petals
+	Angle start_angle = 270deg;
+	Color color = Color.PINK;
+
+	void main() {
+		play_sound(Sound.ATTACK_BRIGHT);
+		for (Angle a in circle(This.bullets)) {
+			Length slower = (This.depth - cos(a * This.petals, This.depth)) / 2;
+			Petal.fire(This.start_angle + a, This.speed - slower, color=This.color);
+		}
+	}
+}
+
+// Arms that turn while they fire
+class Spiral : Pattern {
+	int arms = 4;
+	Angle turn = 7deg;         // between two shots
+	Length speed = 2px;
+	Frames interval = 4f;      // between two shots
+	int shots = 40;            // of each arm
+	Color color = Color.TEAL;
+
+	void main() {
+		Angle direction = random_angle();
+		repeat This.shots {
+			Petal.fire_ring(This.arms, direction, This.speed, color=This.color);
+			direction += This.turn;
+			wait(This.interval);
+		}
+	}
+}
+
+// Petals falling from the top of the field
+class Rain : Pattern {
+	int drops = 40;
+	Length speed = 1.5px;
+	Frames interval = 6f;      // between two drops
+	Color color = Color.PINK;
+
+	void main() {
+		repeat This.drops {
+			Point top = (random(0px, Field.width), 0px);
+			Petal.fire(Direction.DOWN + random(-8deg, 8deg), This.speed, at=top, color=This.color);
+			wait(This.interval);
+		}
+	}
+}
+
+// Seeds thrown in a fan, each opens into a ring aimed at the player
+class Sowing : Pattern {
+	int seeds = 5;
+	Angle spread = 120deg;
+	Length speed = 3px;
+
+	void main() {
+		play_sound(Sound.ATTACK_MID);
+		Seed.fire_fan(This.seeds, angle_to_player, This.spread, This.speed);
+	}
+}

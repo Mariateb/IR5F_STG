@@ -1,0 +1,81 @@
+// 9. A card to survive
+//    A timeout card: the boss can't be shot down, the player waits out the
+//    timer. Areas of the field change the bullets in them.
+//    Shows: TimeoutCard, zones (one that slows bullets, one that removes
+//    them), attract_bullets, attraction of one class, bullets that go around
+//    the enemy, on_time_left, life_pieces
+
+class Star : Bullet {
+	shape = Shape.STAR;
+	color = Color.YELLOW;
+	rotation = Rotation.SPIN;
+	rotation_angle = 6deg;
+	spawn_time = Speed.SLOW;
+
+	void main() {
+		wait(6s);
+		resize(0.1x, 30f);
+		vanish();
+	}
+}
+
+// Goes around the boss, and never reaches it
+class Dust : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.ORANGE;
+	start_distance = 50px;
+	orbit_spin = 1.5deg;
+
+	void main() {
+		wait(5s);
+		vanish();
+	}
+}
+
+class Drop : Bullet {
+	shape = Shape.RICE;
+	color = Color.CYAN;
+}
+
+class Survive : TimeoutCard {
+	name = 'Example "A Card to Survive"';
+	time = 40s;
+	position = Field.center;
+	life_pieces = 1;
+
+	void main() {
+		play_sound(Sound.ENERGY);
+		place_zone(radius=30px, color=Color.PURPLE, burst=true);                        // bullets that reach it are gone
+		place_zone(size=(Field.width, 80px), speed=0.5x, color=Color.BLUE, at=(Field.center.x, Field.height - 40px));   // slower at the bottom
+		attract_bullets(0.01px);                                                          // everything is pulled toward the boss
+
+		on_time_left(15s) {
+			play_sound(Sound.CAUTION);
+			This.fall(30f | 26f | 22f | 20f);
+		}
+		This.fall(50f | 44f | 38f | 34f);
+	}
+
+	// Rings of stars from the edge of the field, aimed a little beside the boss
+	void fall(Frames interval) {
+		start(This.circle_dust());
+		int count = 0;
+		every interval {
+			play_sound(Sound.TWINKLE);
+			for (Angle a in circle(7 | 9 | 11 | 13, count * 23deg)) {
+				Star.fire(a + 180deg + 25deg, speed=1.5px, at=Field.center + offset(a, 220px));
+			}
+			count++;
+			if (count % 4 == 0) {
+				Drop.fire_ring(12, random_angle(), speed=2px);
+				Drop.all.attract(0.04px, time=60f);   // only this class, for a moment
+			}
+		}
+	}
+
+	void circle_dust() {
+		every 3s {
+			Dust.fire_ring(10 | 12 | 14 | 16, random_angle(), speed=0.05px);
+		}
+	}
+}

@@ -1,0 +1,93 @@
+// 11. Effects on the player and the screen
+//    The boss pushes the player with wind, slows them down, and closes the
+//    field in. The screen and the background change with it.
+//    Shows: Player.push, Player.set_speed, Player.set_area, sideways gravity,
+//    Screen (shake, flip_horizontally, darken), Background effects (haze,
+//    brightness, saturation, vignette, glow), easing with lerp and ease
+
+class Leaf : Bullet {
+	shape = Shape.RICE;
+	color = Color.GREEN;
+	gravity = 0.006px;                   // pushed to the side
+	gravity_angle = Direction.LEFT;
+}
+
+class Orb : Bullet {
+	shape = Shape.ORB;
+	color = Color.WHITE;
+}
+
+class Effects : SpellCard {
+	name = 'Example "Effects"';
+	hp = 3200;
+	time = 60s;
+	position = (Field.center.x, 100px);
+
+	void main() {
+		Background.set_haze_color(200, 220, 220);
+		Background.set_haze(0.4x, over=1s);
+		start(This.blow());
+		start(This.leaves());
+
+		on_hp(50%) {
+			This.close_in();
+			This.fire_rings();
+		}
+		This.fire_rings();
+	}
+
+	// Rings whose speed goes up and down with an easing
+	void fire_rings() {
+		int count = 0;
+		forever {
+			play_sound(Sound.ATTACK_MID);
+			Orb.fire_ring(12 | 16 | 20 | 24, random_angle(), speed=lerp(1.2px, 2.2px, ease(count % 6 * 0.2x, Easing.IN_OUT)));
+			count++;
+			wait(36f | 32f | 28f | 24f);
+		}
+	}
+
+	void leaves() {
+		every 9f | 7f | 6f | 5f {
+			Leaf.fire(100deg, speed=2.4px, at=(random(0px, Field.width + 80px), 0px));
+		}
+	}
+
+	// Wind from one side, a rest, then from the other. The haze shows where it blows
+	void blow() {
+		int side = 1;
+		forever {
+			wait(3s);
+			Background.set_haze_speed(side * 3px, over=40f);
+			wait(40f);
+			Player.push(side > 0 ? Direction.RIGHT : Direction.LEFT, speed=0.5px | 0.6px | 0.8px | 1px, time=3s);
+			wait(3s);
+			Background.set_haze_speed(side * 0.4px, over=40f);
+			side = -side;
+		}
+	}
+
+	// The player is slowed for a moment, the field gets smaller, and the screen changes
+	void close_in() {
+		play_sound(Sound.CAUTION);
+		Screen.shake(4px, 40f);
+		Player.set_speed(0.6x, time=90f);
+		Player.set_area((60px, 120px), (Field.width - 60px, Field.height), over=90f);
+		Screen.darken(160px, over=2s);
+		Background.set_brightness(0.7x, over=1s);
+		Background.set_saturation(0.5x, over=1s);
+		Background.set_vignette(0.6x, over=1s);
+		Background.set_glow(0.8x, over=1s);
+		freeze_bullets(60f);
+		Screen.flip_horizontally(true, over=50f);
+	}
+
+	void on_end() {
+		Screen.flip_horizontally(false, over=20f);
+		Screen.darken(0px, over=30f);
+		Background.set_brightness(1x, over=1s);
+		Background.set_saturation(1x, over=1s);
+		Background.set_vignette(0x, over=1s);
+		Background.set_glow(0x, over=1s);
+	}
+}

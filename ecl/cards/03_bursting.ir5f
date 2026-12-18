@@ -1,0 +1,125 @@
+// 3. Bursting and bouncing
+//    Bullets that turn into other bullets, bounce off the walls, come back
+//    from the other side, or can be shot down.
+//    Shows: burst and on_burst, fields of a bullet (given when firing),
+//    burst_repeatedly, burst_near_player, bounces and on_bounce, wraps,
+//    bullets with hp and on_death
+
+class Small : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.WHITE;
+}
+
+// Bursts into a ring after a while. How many: a field, given when firing
+class Seed : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.GREEN;
+	int pieces = 8;
+
+	void main() {
+		wait(50f);
+		burst();
+	}
+
+	void on_burst() {
+		play_sound(Sound.TWINKLE_SHORT);
+		Small.fire_ring(This.pieces, This.angle, speed=1.4px, color=This.color);
+	}
+}
+
+// Leaves a few bullets behind it, again and again
+class Sower : Bullet {
+	shape = Shape.STAR;
+	color = Color.YELLOW;
+
+	void main() {
+		burst_repeatedly(20f, every=20f);
+	}
+
+	void on_burst() {
+		Small.fire_fan(2, This.angle + 180deg, spread=60deg, speed=0.6px, color=Color.YELLOW);
+	}
+}
+
+// Waits until the player comes close
+class Mine : Bullet {
+	shape = Shape.GEMSTONE;
+	color = Color.PURPLE;
+	burst_near_player = 50px;
+
+	void main() {
+		wait(5s);
+		burst(value=-1);                 // nobody came: it just goes out
+	}
+
+	void on_burst() {
+		if (This.value == -1) { return; }
+		Small.fire_ring(6 | 7 | 8 | 10, angle_to_player + 180deg, speed=1px, color=Color.PURPLE);
+	}
+}
+
+// Bounces off the sides once
+class Bouncer : Bullet {
+	shape = Shape.CRYSTAL;
+	color = Color.CYAN;
+	bounces = 1;
+	walls = Wall.SIDES;
+
+	void on_bounce() {
+		play_sound(Sound.TWINKLE_SHORT);
+	}
+}
+
+// Leaves by one side, comes back from the other
+class Wrapper : Bullet {
+	shape = Shape.BUTTERFLY;
+	color = Color.PINK;
+	wraps = 1;
+	walls = Wall.SIDES;
+}
+
+// Can be shot down: on_death runs when it is
+class Egg : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.ORANGE;
+	hp = 20 | 25 | 30 | 35;
+
+	void main() {
+		wait(120f);
+		burst();
+	}
+
+	void on_burst() {
+		Small.fire_ring(12 | 16 | 20 | 24, random_angle(), speed=1.4px, color=Color.RED);
+	}
+
+	void on_death() {
+		Small.fire_ring(4, angle_to_player, speed=0.8px, color=Color.ORANGE);
+	}
+}
+
+class Bursting : SpellCard {
+	name = 'Example "Bursting and Bouncing"';
+	hp = 3200;
+	time = 60s;
+	position = (Field.center.x, 110px);
+
+	void main() {
+		forever {
+			play_sound(Sound.ATTACK_MID);
+			Seed.fire_ring(5, random_angle(), speed=1.6px, pieces=6 | 8 | 10 | 12);
+			wait(60f);
+			Sower.fire_fan(3, angle_to_player, spread=60deg, speed=1.2px);
+			wait(60f);
+
+			play_sound(Sound.ATTACK_BRIGHT);
+			Bouncer.fire_fan(7 | 9 | 11 | 13, Direction.DOWN, spread=160deg, speed=2px);
+			Wrapper.fire_ring(6 | 8 | 10 | 12, random_angle(), speed=1.2px);
+			wait(60f);
+
+			Mine.fire(0deg, 0px, at=(Player.x, 140px));
+			Egg.fire_fan(2 | 2 | 3 | 3, Direction.DOWN, spread=80deg, speed=0.6px);
+			wait(90f);
+		}
+	}
+}

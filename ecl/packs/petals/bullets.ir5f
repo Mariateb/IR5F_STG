@@ -1,0 +1,30 @@
+// The bullets of the pack. Use them too: Petals.Petal.fire_ring(...)
+
+class Petal : Bullet {
+	shape = Shape.RICE;
+	color = Color.PINK;
+	spawn_time = Speed.FAST;
+}
+
+class Pollen : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;
+}
+
+// Opens into a small ring after a moment
+class Seed : Bullet {
+	shape = Shape.ORB;
+	color = Color.GREEN;
+
+	void main() {
+		accelerate(-0.05px, 40f);
+		wait(20f);
+		burst();
+	}
+
+	void on_burst() {
+		play_sound(Sound.TWINKLE_SHORT);
+		Petal.fire_ring(8, angle_to_player, speed=1.5px);
+	}
+}

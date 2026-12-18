@@ -1,0 +1,82 @@
+// 8. Patterns and packs
+//    Attacks written once as patterns, run with different values. Some come
+//    from a pack (ecl/packs/petals), one extends a pack's pattern. Which ones
+//    run depends on the time left.
+//    Shows: Pattern classes, use pack, extending a pack's pattern, run and
+//    start, values given to a pattern, on_time_left, a background that changes
+
+use pack "petals";
+
+class Snow : Bullet {
+	shape = Shape.RING;
+	color = Color.WHITE;
+	spawn_time = Speed.NORMAL;
+}
+
+// One of the pack's patterns, with other values
+class BigFlower : Petals.Flower {
+	petals = 8;
+	bullets = 64;
+	speed = 2.2px;
+	color = Color.YELLOW;
+}
+
+// A pattern of its own: lines of bullets in a few directions
+class Star : Pattern {
+	int arms = 6;
+	Length speed = 1.5px;
+
+	void main() {
+		play_sound(Sound.TWINKLE);
+		for (Angle a in circle(This.arms, random_angle())) {
+			for (int i = 0; i < 4; i++) {
+				Snow.fire(a, This.speed - i * 0.25px);
+			}
+		}
+	}
+}
+
+class Patterns : SpellCard {
+	name = 'Example "Patterns"';
+	hp = 4000;
+	time = 60s;
+	position = (Field.center.x, 110px);
+
+	void main() {
+		// Each one stops what came before
+		on_time_left(40s) { This.change_color(60, 90, 50); This.second_part(); }
+		on_time_left(20s) { This.change_color(150, 170, 200); This.third_part(); }
+
+		This.change_color(120, 70, 90);
+		This.first_part();
+	}
+
+	// run waits for the pattern to end; start doesn't
+	void first_part() {
+		start(Petals.Rain(drops=300, interval=12f | 10f | 8f | 7f));
+		every 100f {
+			run(Petals.Flower(petals=5, bullets=50 | 60 | 70 | 80, start_angle=angle_to_player));
+		}
+	}
+
+	void second_part() {
+		forever {
+			run(BigFlower(start_angle=random_angle()));
+			run(Petals.Spiral(arms=2, shots=22 | 26 | 30 | 34, speed=1.9px, interval=4f, color=Color.GREEN));
+		}
+	}
+
+	void third_part() {
+		every 60f | 52f | 45f | 40f {
+			run(Star(arms=6 | 6 | 7 | 8));
+			move_randomly(60px, 20px, 40f, Easing.IN_OUT_SINE);
+		}
+	}
+
+	void change_color(int red, int green, int blue) {
+		play_sound(Sound.TWINKLE_SWEEP);
+		clear_bullets(fade=Speed.SLOW);
+		Background.set_fog_color(red, green, blue, over=2s);
+		wait(40f);
+	}
+}
