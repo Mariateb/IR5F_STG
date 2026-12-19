@@ -716,7 +716,7 @@ static func is_script_file(file_name: String) -> bool:
 # Loads and compiles a script file (once). "res://ecl/packs/petals#Flower": one
 # pattern of a pack, over and over
 static func load_ecl(path: String) -> int:
-	path = path.simplify_path()
+	path = ScriptFolder.find(path).simplify_path()   # next to the exe, in an exported game
 	if loaded_paths.has(path):
 		return loaded_paths[path]
 	if loading_paths.has(path):

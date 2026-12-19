@@ -67,7 +67,7 @@ static var entries := {}
 # Reads the project's list
 static func _static_init() -> void:
 	load_text(FileAccess.get_file_as_string(PATH) if FileAccess.file_exists(PATH) else "{}", PATH)
-	load_packs()
+	load_packs(ScriptFolder.packs())
 	# Godot may have set up StgLibrary before this: give it the tables again
 	if not StgLibrary.NAMES.is_empty():
 		for prefix in PREFIXES:

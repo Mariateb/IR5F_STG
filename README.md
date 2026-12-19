@@ -127,7 +127,11 @@ ecl/stages/*.ir5f, ecl/cards/*.ir5f, ecl/packs/*.ir5f, ecl/packs/*.json,
 simulation/math/*.txt, character/*.json, character/*.ir5f, assets/assets.json
 ```
 
-and "Filters to exclude files" can leave out what the game doesn't need:
+An exported game reads the `ecl` folder next to its exe when there is one
+(cards, stages, packs: their scripts, not their images or sounds), otherwise
+the scripts packed inside it (`simulation/script_folder.gd`).
+
+"Filters to exclude files" can leave out what the game doesn't need:
 
 ```
 tests/*, tools/*, addons/*, godot-cpp/*, export/*, *.md, *.html

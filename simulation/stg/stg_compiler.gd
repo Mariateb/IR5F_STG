@@ -463,7 +463,7 @@ func read_pack(pack: String, line: int, tree: Array, tokens: Array) -> String:
 		err(line, "two packs are called %s" % info.name)
 		return ""
 	packs[pack] = { "prefix": info.name, "names": {} }
-	var dir := PACKS_DIR + "/" + pack
+	var dir := ScriptFolder.packs() + "/" + pack
 	var texts := {}
 	for file in pack_files(pack):
 		texts[file] = FileAccess.get_file_as_string(dir + "/" + file)
@@ -478,9 +478,9 @@ func read_pack(pack: String, line: int, tree: Array, tokens: Array) -> String:
 
 # What a pack's pack.json says: { name, author... }, or { error }
 static func pack_info(pack: String) -> Dictionary:
-	var path := "%s/%s/pack.json" % [PACKS_DIR, pack]
+	var path := "%s/%s/pack.json" % [ScriptFolder.packs(), pack]
 	if not pack.is_valid_filename() or not FileAccess.file_exists(path):
-		return { "error": "there's no pack '%s' (a folder of %s with a pack.json)" % [pack, PACKS_DIR] }
+		return { "error": "there's no pack '%s' (a folder of %s with a pack.json)" % [pack, ScriptFolder.packs()] }
 	var info = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not info is Dictionary or not str(info.get("name", "")).is_valid_ascii_identifier() or "__" in info.name:
 		return { "error": "the pack.json of '%s' needs a name that can be written in a script: { \"name\": \"Petals\" }" % pack }
@@ -490,13 +490,13 @@ static func pack_info(pack: String) -> Dictionary:
 
 # Every pack, sorted
 static func list_packs() -> Array:
-	var list := Array(DirAccess.get_directories_at(PACKS_DIR)).filter(func(d): return FileAccess.file_exists("%s/%s/pack.json" % [PACKS_DIR, d]))
+	var list := Array(DirAccess.get_directories_at(ScriptFolder.packs())).filter(func(d): return FileAccess.file_exists("%s/%s/pack.json" % [ScriptFolder.packs(), d]))
 	list.sort()
 	return list
 
 # The scripts of a pack, sorted
 static func pack_files(pack: String) -> Array:
-	var list := Array(DirAccess.get_files_at(PACKS_DIR + "/" + pack)).filter(func(f): return f.get_extension() == "ir5f")
+	var list := Array(DirAccess.get_files_at(ScriptFolder.packs() + "/" + pack)).filter(func(f): return f.get_extension() == "ir5f")
 	list.sort()
 	return list
 

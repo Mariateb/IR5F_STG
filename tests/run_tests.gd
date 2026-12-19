@@ -1111,7 +1111,7 @@ func stg_sample_settings(cls: String, without := []) -> String:
 
 # Everything in StgLibrary compiles: a mistake in its tables shows here
 func test_stg_library() -> void:
-	AssetList.load_text('{ "music": { "TEST": "sfx/horn.wav" }, "portraits": { "TEST": { "color": "#ffffff" } } }')   # so there's a Music and a Portrait
+	AssetList.load_text('{ "music": { "TEST": "sfx/horn.wav" }, "portraits": { "TEST": { "color": "#ffffff" }, "PLACEHOLDER_RED": { "color": "#c8505a" } } }')   # so there's a Music and a Portrait (and Reimu's)
 	var lines := PackedStringArray()
 	for f in StgLibrary.TALK:
 		if f == "ask":   # only in a Dialogue (test_stg_features)
@@ -1599,7 +1599,7 @@ func test_stg_bullet_hp() -> void:
 # Dialogues: the lines wait for the shoot key, nobody is hit or shot meanwhile,
 # and a line outside of one doesn't stop anything
 func test_stg_dialogue() -> void:
-	AssetList.load_text('{ "portraits": { "TEST": { "color": "#ffffff" } } }')
+	AssetList.load_text('{ "portraits": { "TEST": { "color": "#ffffff" }, "PLACEHOLDER_RED": { "color": "#c8505a" } } }')   # and Reimu's
 	var game = stg_game("""class R : Bullet { shape = Shape.RICE; color = Color.RED; }
 		class Talk : Dialogue { void main() {
 			This.boss.say("One"); Player.say("Two", face=Face.ANGRY); This.boss.show_portrait(); This.boss.say("Three", face=Face.SAD); } }
@@ -1943,7 +1943,8 @@ func test_assets() -> void:
 	var ok := AssetList.load_text('''{ "_note": "x",
 		"sounds": { "BELL": { "file": "sfx/horn.wav", "volume": -6 }, "GRAZE": "sfx/item.wav" },
 		"music": { "THEME": { "file": "sfx/horn.wav", "loop_start": 0.5 } },
-		"looks": { "GHOST": { "color": "#c080ff" }, "PUPPET": "sfx/../../icon.svg" } }''')
+		"looks": { "GHOST": { "color": "#c080ff" }, "PUPPET": "sfx/../../icon.svg" },
+		"portraits": { "PLACEHOLDER_RED": { "color": "#c8505a" } } }''')   # Reimu's portrait
 	var bell: int = AssetList.sounds.get("BELL", -1)
 	var game = stg_game("""class G : Enemy { look = Look.GHOST; }
 		class C : SpellCard { name = 'C'; void main() { play_music(Music.THEME, fade=30f); summon(G, at=This); forever { play_sound(Sound.BELL); wait(1f); } } }""")

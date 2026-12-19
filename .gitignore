@@ -21,3 +21,6 @@ bullet_core/bin/~*
 # Local notes at the root: only the README is part of the engine
 /*.md
 !/README.md
+
+# Local export settings (the README says what a preset needs)
+/export_presets.cfg

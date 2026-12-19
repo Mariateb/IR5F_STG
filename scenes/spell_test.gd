@@ -73,16 +73,17 @@ var sim_ms := 0.0          # simulation time of one frame, smoothed
 
 # Starts the card tester
 func _ready() -> void:
-	for f in DirAccess.get_files_at(CARDS_DIR):
+	var cards_dir := ScriptFolder.find(CARDS_DIR)   # next to the exe, in an exported game
+	for f in DirAccess.get_files_at(cards_dir):
 		if ECLParser.is_script_file(f):
-			cards.append(CARDS_DIR + "/" + f)
+			cards.append(cards_dir + "/" + f)
 	cards.sort()
 	for pack in StgCompiler.list_packs():
 		for pattern in StgCompiler.pack_classes(pack, StgLibrary.PATTERNS + StgLibrary.ATTACKS):
-			cards.append("%s/%s#%s" % [StgCompiler.PACKS_DIR, pack, pattern])
+			cards.append("%s/%s#%s" % [ScriptFolder.packs(), pack, pattern])
 	if FileAccess.file_exists(STRESS_TEST):   # last: for profiling, not an example
 		cards.append(STRESS_TEST)
-	card = maxi(0, cards.find(CARDS_DIR + "/" + START_CARD))
+	card = maxi(0, cards.find(cards_dir + "/" + START_CARD))
 
 	sfx = SoundPlayer.new()
 	add_child(sfx)
@@ -152,7 +153,7 @@ func start() -> void:
 	add_child(screen)
 	move_child(screen, 0)   # under the HUD
 
-	if background == Background.DEMO_STAGE_SHOW and FileAccess.file_exists(DEMO_STAGE):
+	if background == Background.DEMO_STAGE_SHOW and FileAccess.file_exists(ScriptFolder.find(DEMO_STAGE)):
 		game.enemies.start_stage(DEMO_STAGE)
 
 	card_ok = false
