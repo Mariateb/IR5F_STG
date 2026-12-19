@@ -51,11 +51,14 @@ class TestSign : SpellCard {
 ## Getting started
 
 1. Open `project.godot` in Godot.
-2. Run the project (F5): it plays the stage set in `scenes/stage_player.tscn`
-   (`stage_path` in the inspector).
-3. To test spell cards, open `scenes/spell_test.tscn` and run it (F6). It
-   plays every card in `ecl/cards/`. F1 shows its keys; F4 reloads the card
-   from disk after you save it.
+2. Run the project (F5): a menu (`scenes/menu.tscn`) lets you choose between
+   the stage player and the spell test, with the arrows and Z or Enter.
+   - The stage player (`scenes/stage_player.tscn`) plays the stage set by
+     `stage_path` in the inspector.
+   - The spell test (`scenes/spell_test.tscn`) plays every card in
+     `ecl/cards/`. F1 shows its keys; F4 reloads the card from disk after you
+     save it.
+   Either one can also be opened and run on its own (F6).
 
 Controls: arrows to move, Z to shoot, Shift to focus, X to bomb, F (or Esc)
 to pause.
