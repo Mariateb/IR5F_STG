@@ -1,0 +1,344 @@
+// 15. Fast boss
+//    A whole boss, and a hard one. She dashes, and what she fires is fast with wide gaps: read it early, move
+//    little, and don't stay in a corner.
+//    Shows: a boss with three health bars built like the ones of a real game
+//    (NonSpell, SpellCard, on_hp to speed up and to change gear), dashes
+//    behind a warning line, a boss that can't be seen for a moment (set_look),
+//    Player.push with the haze that shows the wind, Background and Screen
+//    effects on what happens
+
+const Point NEST = (192px, 100px);           // where she comes back to
+
+// ---------------------------------------------------------------------------
+// Her bullets
+// ---------------------------------------------------------------------------
+
+class Feather : Bullet {
+	shape = Shape.ARROWHEAD;
+	color = Color.CYAN;
+	spawn_time = Speed.FAST;
+}
+
+class Quill : Bullet {
+	shape = Shape.DART;
+	color = Color.RED;
+	spawn_time = Speed.FAST;
+}
+
+// Hangs where she dropped it, then finds its address
+class Letter : Bullet {
+	shape = Shape.OFUDA;
+	color = Color.WHITE;
+	spawn_time = Speed.FAST;
+
+	void main() {
+		wait(26f);
+		set_look(Shape.OFUDA, Color.RED);
+		aim_at_player(speed=0.5px);
+		accelerate(0.11px, 40f);
+	}
+}
+
+class Seal : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.PURPLE;
+	spawn_time = Speed.NORMAL;
+}
+
+// What a slash leaves in the air: it waits, then opens
+class Shard : Bullet {
+	shape = Shape.KUNAI;
+	color = Color.BLUE;
+	spawn_time = Speed.FAST;
+
+	void main() {
+		wait(16f);
+		accelerate(0.07px, 40f);
+	}
+}
+
+class Gust : Bullet {
+	shape = Shape.LASER;
+	color = Color.CYAN;
+}
+
+// ---------------------------------------------------------------------------
+// Bar 1
+// ---------------------------------------------------------------------------
+
+// Four dashes, a burst of feathers after each, then two rings
+class NonSpell1 : NonSpell {
+	hp = 1700;
+	time = 30s;
+
+	void main() {
+		int side = 1;
+		forever {
+			repeat 4 {
+				move_to((Field.center.x + side * random(60px, 130px), random(60px, 130px)), 12f, Easing.OUT, wait=true);
+				This.burst();
+				wait(12f);
+				side = -side;
+			}
+			move_to(NEST, 14f, Easing.OUT, wait=true);
+			for (int i = 0; i < 2; i++) {
+				play_sound(Sound.ATTACK_DARK);
+				Seal.fire_ring(16 | 20 | 24 | 28, angle_to_player + i * 8deg, speed=2.6px);
+				wait(14f);
+			}
+			wait(24f | 20f | 16f | 12f);
+		}
+	}
+
+	// The same fan, each time faster: it reaches the player as a spear
+	void burst() {
+		play_sound(Sound.ATTACK_BRIGHT);
+		Angle aim = angle_to_player;
+		for (int i = 0; i < (4 | 5 | 6 | 7); i++) {
+			Feather.fire_fan(5 | 5 | 7 | 7, aim, spread=100deg, speed=2.6px + 0.45px * i);
+		}
+	}
+}
+
+// She crosses the sky and drops her letters, which leave one after the other:
+// lead them to one side, and slip back through the seals
+class LettersCard : SpellCard {
+	name = "Letters";
+	hp = 2600;
+	time = 45s;
+	life_pieces = 1;
+
+	void main() {
+		int side = -1;
+		int trip = 0;
+		move_to((40px, 60px), 20f, Easing.OUT, wait=true);
+		forever {
+			play_sound(Sound.ENERGY);
+			side = -side;
+			move_to((Field.center.x + side * 152px, 50px + 30px * (trip % 3)), 44f | 40f | 36f | 32f, Easing.IN_OUT_SINE);
+			while (This.is_moving) {
+				Letter.fire_fan(2, Direction.DOWN, spread=180deg, speed=0px);
+				Letter.fire(Direction.DOWN, speed=0px, at=This + (random(-8px, 8px), 24px));
+				wait(3f | 3f | 2f | 2f);
+			}
+			trip++;
+			play_sound(Sound.ATTACK_DARK);
+			Seal.fire_ring(10 | 12 | 15 | 18, random_angle(), speed=2px);
+			wait(14f | 10f | 8f | 4f);
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Bar 2
+// ---------------------------------------------------------------------------
+
+// Two wheels turning against each other, and quills thrown through them
+class NonSpell2 : NonSpell {
+	hp = 1900;
+	time = 30s;
+	position = (192px, 110px);
+
+	void main() {
+		start(This.throw_quills());
+		Angle turn = random_angle();
+		int count = 0;
+		every 5f | 4f | 4f | 3f {
+			play_sound(Sound.ATTACK_MID);
+			Feather.fire_ring(3 | 3 | 4 | 4, turn, speed=3.8px);
+			Feather.fire_ring(3 | 3 | 4 | 4, -turn, speed=3.2px, color=Color.GREEN);
+			turn += 9deg + 0.05deg * (count % 60);     // it winds up, then lets go
+			count++;
+		}
+	}
+
+	void throw_quills() {
+		wait(60f);
+		forever {
+			play_sound(Sound.TWINKLE_SHORT);
+			Angle aim = angle_to_player;
+			repeat 5 {
+				Quill.fire_fan(1 | 3 | 3 | 5, aim, spread=36deg, speed=5.6px);
+				wait(3f);
+			}
+			wait(44f | 38f | 32f | 26f);
+		}
+	}
+}
+
+// She can't be seen while it lasts. `path` is the way she goes through
+class Afterimage : Enemy {
+	look = Look.INVISIBLE;
+	radius = 0px;
+	Angle path = 0deg;
+
+	void main() {
+		show_warning_line(This.path, 30f, width=16px);
+		wait(30f);
+		play_sound(Sound.LASER_SHORT);
+		Gust.fire_laser(This.path, speed=26px, length=240px, width=14px);
+		for (int i = 1; i < (9 | 11 | 13 | 15); i++) {
+			Point mark = This + offset(This.path, 620px * i / (9 | 11 | 13 | 15));
+			Shard.fire(This.path + 90deg, speed=0px, at=mark);
+			Shard.fire(This.path - 90deg, speed=0px, at=mark);
+		}
+		wait(2f);
+		disappear();
+	}
+}
+
+class DashesCard : SpellCard {
+	name = "Dashes";
+	hp = 2700;
+	time = 50s;
+	position = NEST;
+	life_pieces = 1;
+
+	void main() {
+		on_hp(40%) {
+			play_sound(Sound.CAUTION);
+			Screen.shake(4px, 30f);
+			This.hunt(5 | 6 | 7 | 8, 15f);
+		}
+		This.hunt(3 | 4 | 5 | 6, 20f);
+	}
+
+	// Slashes through where the player is, one after the other
+	void hunt(int slashes, Frames pause) {
+		forever {
+			play_sound(Sound.CHARGE);
+			set_look(Look.INVISIBLE);
+			Angle path = random(20deg, 160deg);
+			repeat slashes {
+				spawn(Afterimage(path=path), at=Player - offset(path, 310px));
+				path += random(50deg, 130deg);
+				wait(pause);
+			}
+			wait(22f);
+			move_randomly(100px, 30px, 1f);
+			wait(2f);
+			set_look(Look.FAIRY_BIG);
+			play_sound(Sound.HORN);
+			Feather.fire_ring(22 | 28 | 34 | 42, angle_to_player, speed=3.4px);
+			wait(10f);
+			Feather.fire_ring(22 | 28 | 34 | 42, angle_to_player, speed=3.4px, color=Color.GREEN);
+			wait(40f | 34f | 28f | 22f);
+		}
+	}
+
+	void on_end() { set_look(Look.FAIRY_BIG); }
+}
+
+// ---------------------------------------------------------------------------
+// Bar 3
+// ---------------------------------------------------------------------------
+
+// Three gears. The rings always leave a gap in front of the player, but never
+// the same one twice, and the wind changes with the gear
+class LastCard : SpellCard {
+	name = "Last Card";
+	hp = 4800;
+	time = 75s;
+	position = (192px, 120px);
+
+	void main() {
+		on_hp(66%) { This.shift(2); }
+		on_hp(33%) { This.shift(3); }
+		This.shift(1);
+	}
+
+	void shift(int gear) {
+		play_sound(gear == 3 ? Sound.CAUTION : Sound.HORN);
+		Screen.shake(2px * gear, 30f);
+		Background.set_speed(3px * gear, over=1s);
+		Background.set_vignette(0.2x * gear, over=1s);
+		clear_bullets(fade=Speed.FAST);
+		move_to((192px, 120px), 20f, Easing.OUT);
+		wait(40f);
+		start(This.blow(gear));
+		start(This.deliver(gear));
+
+		int count = 0;
+		int way = 1;
+		every (20f | 18f | 16f | 14f) - 2f * gear {
+			play_sound(Sound.ATTACK_MID);
+			int amount = (12 | 14 | 16 | 18) + gear * 2;
+			// Half a gap away from the player, a little more each time
+			Feather.fire_ring(amount, angle_to_player + 180deg / amount + way * count % 5 * 3deg, speed=2.8px + 0.45px * gear, color=way > 0 ? Color.CYAN : Color.GREEN);
+			way = -way;
+			count++;
+		}
+	}
+
+	// Spears of quills, from both sides of her
+	void deliver(int gear) {
+		wait(50f);
+		forever {
+			play_sound(Sound.ATTACK_BRIGHT);
+			for (int i = 0; i < 3 + gear; i++) {
+				mirrored {
+					Quill.fire(60deg - i * 6deg, speed=2px, at=This + (40px, 0px), acceleration=0.06px, acceleration_time=60f);
+				}
+				wait(4f);
+			}
+			if (gear == 3) { Seal.fire_fan(3 | 3 | 5 | 5, angle_to_player, spread=50deg, speed=3px); }
+			wait(56f - 8f * gear);
+		}
+	}
+
+	void blow(int gear) {
+		if (gear == 1) { return; }
+		forever {
+			Background.set_haze_speed(3px, over=30f);
+			Player.push(Direction.RIGHT, speed=0.25px * gear, time=2s);
+			wait(3s);
+			Background.set_haze_speed(-3px, over=30f);
+			Player.push(Direction.LEFT, speed=0.25px * gear, time=2s);
+			wait(3s);
+		}
+	}
+
+	void on_end() {
+		Background.set_vignette(0x, over=1s);
+		Background.set_speed(2px, over=2s);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Herself
+// ---------------------------------------------------------------------------
+
+class Courier : Boss {
+	name = "Boss";
+	look = Look.FAIRY_BIG;
+	portrait = Portrait.PLACEHOLDER_BLUE;
+
+	// Each [ ] is a health bar
+	bars = [
+		[NonSpell1, LettersCard],
+		[NonSpell2, DashesCard],
+		[LastCard],
+	];
+
+	void on_start() {
+		Background.set_texture(Side.FLOOR, Surface.STONE_FLOOR);
+		Background.set_texture(Side.CEILING, Surface.STARS);
+		Background.set_speed(4px, over=2s);
+		Background.set_haze_color(170, 200, 230);
+		Background.set_haze(0.4x, over=2s);
+		Background.set_haze_speed(3px);
+		// She's there before you see her
+		play_sound(Sound.TWINKLE_SWEEP);
+		move_to(NEST, 16f, Easing.OUT, wait=true);
+		This.say("Out of the way! Express mail!", time=1.5s);
+		wait(50f);
+	}
+
+	void on_defeat() {
+		play_sound(Sound.DEFEATED);
+		This.say("...Return to sender.", time=2s);
+		Background.set_haze(0x, over=2s);
+		Background.set_speed(1px, over=2s);
+		wait(60f);
+	}
+}

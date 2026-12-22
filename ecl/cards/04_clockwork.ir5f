@@ -1,0 +1,109 @@
+// 4. Clockwork
+//    Knives leave in two spirals. When the clock strikes, time stops, then it
+//    goes back: every knife returns the way it came, and leaves again on
+//    another path. What was safe behind you isn't anymore.
+//    Shows: Group and the orders to it (set_speed, turn, clear), orders to a
+//    whole class (Knife.all), Task (start, stop, is_running), stop_time, beams
+//    that spin, a Laser in a field, for with circle and offset, freeze,
+//    bullets in orbit around the boss, on_player_hit, sounds with another pitch
+//    and speed
+
+const Length KNIFE_SPEED = 1.7px;
+const Frames REWIND = 70f;                   // how long time goes back
+
+class Hand : Bullet {
+	shape = Shape.LASER;
+	color = Color.YELLOW;
+}
+
+class Knife : Bullet {
+	shape = Shape.KNIFE;
+	color = Color.BLUE;
+}
+
+// The hours of the dial, around the boss
+class Hour : Bullet {
+	shape = Shape.RING;
+	color = Color.ORANGE;
+	start_distance = 46px;
+	orbit_spin = 1.5deg;
+	orbit_around = Around.ENEMY;             // they follow the boss
+	spawn_time = Speed.NORMAL;
+}
+
+class Clockwork : SpellCard {
+	name = "Clockwork";
+	hp = 3600;
+	time = 60s;
+	position = (Field.center.x, 130px);
+
+	Group forward;                           // the knives of one spiral
+	Group backward;
+	Laser long_hand = null;
+
+	void main() {
+		int hour = 0;
+		forever {
+			if (hour % 2 == 0) { Hour.fire_ring(12, speed=0px); }
+			This.wind_hands(hour % 2 == 0 ? 1 : -1);
+			Task spirals = start(This.throw_knives());
+			wait(200f);
+			spirals.stop();
+			wait_until(!spirals.is_running);
+			This.strike();
+			wait(110f | 100f | 90f | 80f);
+			hour++;
+		}
+	}
+
+	// The clock's hands. They're shorter than the way down to the player
+	void wind_hands(int way) {
+		play_sound(Sound.CHARGE);
+		This.long_hand = Hand.fire_beam(Direction.UP, length=170px, width=8px, warning=50f, duration=4.5s, spin=way * 1.5deg);
+		Hand.fire_beam(Direction.UP, length=100px, width=12px, warning=50f, duration=4.5s, spin=way * -0.5deg, color=Color.RED);
+	}
+
+	void throw_knives() {
+		Angle angle = random_angle();
+		every 14f | 12f | 10f | 8f {
+			play_sound(Sound.ATTACK_MID);
+			Knife.fire_ring(3 | 4 | 4 | 5, angle, speed=KNIFE_SPEED, group=This.forward);
+			Knife.fire_ring(3 | 4 | 4 | 5, -angle, speed=KNIFE_SPEED, group=This.backward, color=Color.GREEN);
+			angle += 17deg;
+		}
+	}
+
+	// Time stops, goes back, and starts again
+	void strike() {
+		play_sound(Sound.HORN);
+		if (This.long_hand.is_alive) { This.long_hand.set_spin(0deg); }
+		stop_time {
+			wait(30f);
+			Scale pitch = 0.8x;              // each knife rings higher than the one before
+			for (Angle a in circle(6 | 7 | 8 | 10, angle_to_player)) {
+				Knife.fire(a + 180deg, speed=1.2px, at=Player + offset(a, 110px), color=Color.PURPLE);
+				play_sound(Sound.TWINKLE_SHORT, pitch=pitch);
+				pitch += 0.1x;
+				wait(4f);
+			}
+			wait(12f);
+		}
+		play_sound(Sound.TWINKLE_SWEEP, speed=0.6x);    // slower, as time goes back
+		This.forward.set_speed(-KNIFE_SPEED);    // less than 0: they back up, point first
+		This.backward.set_speed(-KNIFE_SPEED);
+		wait(REWIND);
+		freeze_bullets(12f);
+		wait(12f);
+		play_sound(Sound.ATTACK_BRIGHT);
+		This.forward.turn(12deg);
+		This.backward.turn(-12deg);
+		This.forward.set_speed(KNIFE_SPEED);
+		This.backward.set_speed(KNIFE_SPEED);
+	}
+
+	// A pause to recover
+	void on_player_hit() {
+		This.backward.clear(fade=Speed.SLOW);
+		Knife.all.freeze(40f);
+	}
+}

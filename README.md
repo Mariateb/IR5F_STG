@@ -79,9 +79,12 @@ the spell test, Esc does.
 | `assets/` | images, sounds, music and fonts; `assets/assets.json` names them for the scripts |
 
 The language is documented in **`ecl/stg_reference.html`**: a guide, then
-every function, value and setting. The example cards in `ecl/cards/` each
-show a few features, and `ecl/stages/feature_demo.ir5f` goes through the
-stage features.
+every function, value and setting. The 15 example cards in `ecl/cards/`
+are each built around one idea, and show most of the language between them.
+In `ecl/stages/`, `lantern_road.ir5f` is a template for a normal stage (waves,
+a midboss, a boss), `the_machine.ir5f` pushes the engine (gravity, pinball,
+thousands of bullets, moving walls), and `feature_demo.ir5f` goes through the
+stage features one by one.
 
 Scripts compile to a bytecode, ECL, documented in `ecl/ecl_reference.html`.
 You never need to write it, but it's what the engine runs.

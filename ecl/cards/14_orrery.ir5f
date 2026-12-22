@@ -1,0 +1,155 @@
+// 14. Orrery
+//    Huge planets go around the boss with their moons. Asteroids can be shot
+//    down before they hatch, a comet leaves its tail behind, and now and then
+//    the boss's gravity pulls in everything that's loose.
+//    Shows: the 64x64 bullets, bullets that orbit the boss or another bullet,
+//    bullets with HP (hp, on_death), sprite trails (trail_every, trail_speed),
+//    attract_bullets, a Last Word, an enemy that can't be seen, clamp,
+//    sqrt, distance_to_player, Player.pull, Screen.shake, Background.set_glow
+
+class Planet : Bullet {
+	shape = Shape.HUGE_ORB;
+	color = Color.RED;
+	spawn_time = Speed.SLOW;
+	orbit_spin = 0.6deg;
+	orbit_around = Around.ENEMY;
+	int moons = 2;
+
+	void main() {
+		burst_repeatedly(1f, every=2f);      // once: on_burst gives it its moons
+	}
+
+	void on_burst() {
+		Moon.fire_ring(This.moons, speed=0px);
+	}
+}
+
+// Goes around its planet
+class Moon : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.WHITE;
+	start_distance = 46px;
+	orbit_spin = 2.4deg;
+	orbit_around = Around.BULLET;
+}
+
+// Shoot it in time: it breaks into three. Too late: it hatches
+class Asteroid : Bullet {
+	shape = Shape.YIN_YANG;
+	color = Color.ORANGE;
+	rotation = Rotation.SPIN;
+	rotation_angle = 3deg;
+	size = 1.6x;
+	spawn_time = Speed.NORMAL;
+	hp = 40;
+
+	void main() {
+		wait(150f | 140f | 130f | 120f);
+		burst();
+	}
+
+	void on_death() {
+		play_sound(Sound.TWINKLE_SHORT);
+		Dust.fire_ring(3, This.angle, speed=1px, color=Color.WHITE);
+	}
+
+	void on_burst() {
+		play_sound(Sound.ATTACK_DARK);
+		Dust.fire_ring(14 | 18 | 22 | 28, This.angle, speed=1.5px, color=Color.ORANGE);
+	}
+}
+
+class Dust : Bullet {
+	shape = Shape.FLASH;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;
+}
+
+class Comet : Bullet {
+	shape = Shape.HUGE_FLASH;
+	color = Color.CYAN;
+	trail = Tail;
+	trail_every = 5f;
+	trail_speed = 0.3px;
+	trail_angle = 90deg;                     // to its side
+}
+
+class Tail : Bullet {
+	shape = Shape.BIG_FLASH;
+	color = Color.BLUE;
+
+	void main() {
+		wait(50f | 60f | 70f | 80f);
+		resize(0.2x, 30f);
+		vanish();
+	}
+}
+
+// Where a comet comes from: it can't be seen or shot. The further the player
+// is, the faster it goes
+class CometGate : Enemy {
+	look = Look.INVISIBLE;
+	radius = 0px;
+
+	void main() {
+		Angle aim = angle_to_player;
+		show_warning_line(aim, 40f, width=30px);
+		play_sound(Sound.CHARGE);
+		wait(40f);
+		play_sound(Sound.ENERGY);
+		Comet.fire(aim, speed=clamp(distance_to_player / 90, 3px, 5px));
+		wait(3s);                            // a trail stops when who fired it is gone
+		disappear();
+	}
+}
+
+class Orrery : LastWord {
+	name = "Planets";
+	hp = 4400;
+	position = (Field.center.x, 150px);
+
+	void main() {
+		Background.set_glow(0.6x, over=1s);
+		Planet.fire(0deg, speed=0px, start_distance=100px, moons=2);
+		Planet.fire(180deg, speed=0px, start_distance=100px, moons=2, color=Color.BLUE);
+
+		int year = 0;
+		forever {
+			This.throw_asteroids(2 + sqrt(year));   // more and more, but less and less so
+			wait(50f);
+			This.call_comet();
+			wait(60f);
+			if (year % 2 == 1) { This.pull(); }
+			year++;
+		}
+	}
+
+	void throw_asteroids(int pairs) {
+		repeat pairs {
+			play_sound(Sound.ATTACK_MID);
+			mirrored {
+				Asteroid.fire(random(20deg, 80deg), speed=1.3px);
+			}
+			wait(34f | 30f | 26f | 22f);
+		}
+	}
+
+	// From the top corner that's the furthest from the player
+	void call_comet() {
+		spawn(CometGate, at=(Player.x < Field.center.x ? Field.width + 10px : -10px, 20px));
+	}
+
+	// Everything that isn't in orbit falls toward the boss
+	void pull() {
+		play_sound(Sound.HORN);
+		Screen.shake(2px, 60f);
+		attract_bullets(0.03px, time=90f);
+		Dust.fire_ring(24 | 30 | 36 | 44, random_angle(), speed=2.6px);
+		Player.pull(This, speed=0.5px, time=90f);
+		wait(90f);
+	}
+
+	void on_end() {
+		Background.set_glow(0x, over=1s);
+	}
+}

@@ -1,0 +1,124 @@
+// 9. Hourglass
+//    A card to survive, inside an hourglass. The sand piles up behind the neck
+//    and pours down. Then the glass turns over, the screen with it, and the
+//    sand comes from behind.
+//    Shows: TimeoutCard, place_wall and clear_walls, zones that slow bullets
+//    (place_zone, clear_zones), attraction of one class, gravity_angle,
+//    walls that bullets bounce on, Screen.rotate, freeze_bullets,
+//    on_time_left, while, This.boss, life_pieces, on_end
+
+const Length NECK_Y = 170px;                 // the middle of the neck
+const Length HALF_NECK = 34px;
+
+class Sand : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;
+	gravity = 0.012px;
+	bounces = 2;
+	walls = Wall.SIDES;
+}
+
+// The same sand, once the glass is turned: it falls to the other side
+class LateSand : Sand {
+	color = Color.ORANGE;
+	gravity_angle = Direction.UP;
+}
+
+// What the boss throws in with the sand
+class Glint : Bullet {
+	shape = Shape.STAR;
+	color = Color.CYAN;
+	rotation = Rotation.SPIN;
+	rotation_angle = 6deg;
+	spawn_time = Speed.FAST;
+}
+
+class Hourglass : TimeoutCard {
+	name = "Hourglass";
+	time = 45s;
+	position = (Field.center.x, 60px);
+	life_pieces = 1;
+
+	bool is_turned = false;
+
+	void main() {
+		This.build_glass();
+		on_time_left(12s) {
+			This.finish();
+		}
+		forever {
+			This.pour(12s);
+			This.turn_over();
+		}
+	}
+
+	// The glass gets thinner in steps, down to the neck
+	void build_glass() {
+		for (int i = 0; i < 4; i++) {
+			Length inside = HALF_NECK + 40px * (3 - i);
+			Length y = NECK_Y - 48px + 16px * i;
+			place_wall((0px, y), (Field.center.x - inside, y + 16px), bullets=WallEffect.BOUNCE);
+			place_wall((Field.center.x + inside, y), (Field.width, y + 16px), bullets=WallEffect.BOUNCE);
+		}
+		// Sand is slow in the neck, and free after it
+		Sand.all.place_zone(size=(HALF_NECK * 2, 60px), speed=0.5x, color=Color.RED, at=(Field.center.x, NECK_Y));
+	}
+
+	void pour(Frames how_long) {
+		int grain = 0;
+		Frames left = how_long;
+		while (left > 0f) {
+			grain++;
+			if (This.is_turned) {
+				// From the bottom of the field, which is now the top of the screen
+				LateSand.fire(Direction.UP + random(-12deg, 12deg), speed=0.5px, at=(random(20px, Field.width - 20px), Field.height + 4px));
+			}
+			else {
+				Sand.fire(Direction.DOWN + random(-50deg, 50deg), speed=1px, at=This + (random(-90px, 90px), 0px));
+				if (grain % 30 == 0) { Sand.all.attract(0.02px, radius=140px, time=20f, at=(Field.center.x, NECK_Y)); }
+			}
+			if (grain % 20 == 0) {
+				play_sound(Sound.TWINKLE);
+				Glint.fire_ring(10 | 13 | 16 | 20, random_angle(), speed=1.4px);
+			}
+			Frames pause = 6f | 5f | 4f | 3f;
+			wait(pause);
+			left -= pause;
+		}
+	}
+
+	// Everything hangs in the air while it turns
+	void turn_over() {
+		play_sound(Sound.CAUTION);
+		This.is_turned = !This.is_turned;
+		freeze_bullets(80f);
+		Screen.rotate(This.is_turned ? 180deg : 0deg, over=80f);
+		wait(80f);
+		play_sound(Sound.HORN);
+		Sand.all.accelerate(0.02px, 30f);
+	}
+
+	// The glass breaks
+	void finish() {
+		play_sound(Sound.HORN);
+		Screen.shake(6px, 40f);
+		Screen.rotate(0deg, over=60f);
+		freeze_bullets(60f);
+		clear_walls();
+		clear_zones();
+		wait(60f);
+		Angle turn = 0deg;
+		every choose_by_difficulty(16f, 14f, 12f, 10f) {      // the long way to write 16f | 14f | 12f | 10f
+			play_sound(time_left < 4s ? Sound.CAUTION : Sound.TWINKLE_SHORT);
+			mirrored {
+				Glint.fire_ring(5 | 6 | 7 | 8, turn, speed=1.6px, color=Color.YELLOW);
+			}
+			turn += 7deg;
+		}
+	}
+
+	void on_end() {
+		Screen.rotate(0deg, over=30f);
+	}
+}

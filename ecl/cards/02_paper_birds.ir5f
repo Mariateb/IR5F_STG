@@ -1,0 +1,125 @@
+// 2. Paper birds
+//    A page hangs in the air, then folds one column after the other. Each row
+//    becomes another kind of bird: some dive, some glide, some search.
+//    Shows: the steps of a bullet (its main): set_speed, turn, set_angle,
+//    curve, accelerate, aim_at_player, home, set_look, resize, fade, vanish,
+//    wait; super, start_delay; and what changes by itself: acceleration, turn,
+//    gravity, size, opacity, rotation
+
+const int ROWS = 4;
+const Length SQUARE = 34px;                  // between two sheets of the page
+
+// Every bird starts as this: a sheet that hangs in the page, then folds twice
+class Paper : Bullet {
+	shape = Shape.OFUDA;
+	color = Color.WHITE;
+	opacity = 0.2x;                          // it appears little by little
+	final_opacity = 1x;
+	opacity_time = 40f;
+
+	void main() {
+		wait(60f);
+		turn(90deg, wait=10f);
+		turn(90deg, wait=10f);
+	}
+}
+
+// Dives at the player, faster and faster
+class Crane : Paper {
+	void main() {
+		super.main();                        // the steps of Paper, then these
+		set_look(Shape.BUTTERFLY, Color.CYAN);   // its hitbox becomes a butterfly's too
+		aim_at_player(speed=0.6px);
+		accelerate(0.035px, 60f);
+	}
+}
+
+// Swings from side to side on its way down, then is gone
+class Glider : Paper {
+	void main() {
+		super.main();
+		set_look(Shape.ARROWHEAD, Color.PINK);
+		set_angle(Direction.DOWN - 40deg);
+		set_speed(1.5px);
+		repeat 3 {
+			curve(2.4deg, 34f);
+			curve(-2.4deg, 34f);
+		}
+		fade(0.2x, 20f);
+		vanish();
+	}
+}
+
+// Flies up first, then looks for the player for a second
+class Swallow : Paper {
+	void main() {
+		super.main();
+		set_look(Shape.ARROW, Color.BLUE);
+		set_angle(Direction.UP);
+		set_speed(1.8px);
+		wait(20f);
+		home(2.2deg, 60f);
+	}
+}
+
+// Falls from the page. Everything in it changes by itself, without a main
+class Feather : Bullet {
+	shape = Shape.BIG_RICE;
+	color = Color.YELLOW;
+	start_delay = 12f;                       // waits before it leaves
+	rotation = Rotation.SPIN;                // spins as it flies
+	rotation_angle = 4deg;
+	acceleration = -0.03px;                  // slows down for 40 frames
+	acceleration_time = 40f;
+	turn = 0.6deg;                           // and turns for 50
+	turn_time = 50f;
+	gravity = 0.015px;                       // while it falls more and more
+	size = 1.4x;
+	final_size = 0.8x;
+	size_time = 60f;
+}
+
+class PaperBirds : SpellCard {
+	name = "Paper Birds";
+	hp = 3200;
+	time = 60s;
+	position = (Field.center.x, 90px);
+
+	void main() {
+		int page = 0;
+		forever {
+			This.write_page(page, page % 2 == 0);
+			wait(50f);
+
+			// What's shaken off while the page folds
+			play_sound(Sound.TWINKLE);
+			Feather.fire_fan(8 | 11 | 14 | 17, Direction.UP, spread=170deg, speed=2.6px);
+			move_randomly(70px, 16px, 50f, Easing.IN_OUT_SINE, wait=true);
+			wait(70f | 60f | 45f | 35f);
+			page++;
+		}
+	}
+
+	// Column by column, so that it folds in the same order. The rows change
+	// place from one page to the next
+	void write_page(int first_row, bool from_left) {
+		int columns = 6 | 7 | 8 | 9;
+		Length left = Field.center.x - SQUARE * (columns - 1) / 2;
+		for (int i = 0; i < columns; i++) {
+			int column = from_left ? i : columns - 1 - i;
+			play_sound(Sound.TWINKLE_SHORT);
+			for (int row = 0; row < ROWS; row++) {
+				Point sheet = (left + SQUARE * column, 40px + SQUARE * row);
+				switch ((row + first_row) % ROWS) {
+					case 0:
+						Crane.fire(Direction.UP, speed=0px, at=sheet);
+					case 2:
+						Swallow.fire(Direction.UP, speed=0px, at=sheet);
+					default:
+						Glider.fire(Direction.UP, speed=0px, at=sheet);
+				}
+			}
+			wait(10f);
+		}
+	}
+}

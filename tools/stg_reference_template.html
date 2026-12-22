@@ -106,21 +106,21 @@ footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; col
 <p>The examples there show most of what the language can do, each around one idea:</p>
 <table>
 <tr><th>Card</th><th>What it shows</th></tr>
-<tr><td><code>01_firing</code></td><td>Bullet classes, <code>fire</code>, rings, fans, layers, polygons, stars, walls, values by difficulty</td></tr>
-<tr><td><code>02_bullet_steps</code></td><td>A bullet's <code>main</code>: stopping, turning, curving, homing, changing look; settings that change over time, <code>super</code></td></tr>
-<tr><td><code>03_bursting</code></td><td>Bullets that burst, bounce, wrap, wait for the player, or can be shot down; fields of a bullet</td></tr>
-<tr><td><code>04_enemies</code></td><td>Enemies with fields and HP, rows of enemies, orbits, a list of enemies and orders to them, <code>random_from</code>, <code>switch</code>, <code>on_hp</code></td></tr>
-<tr><td><code>05_curves</code></td><td><code>Curve</code> classes, <code>Bezier</code>, bullets placed on a curve or following one, a boss that follows one, <code>mirrored</code></td></tr>
-<tr><td><code>06_lasers</code></td><td>Beams kept in variables and moved, laser shots, curved lasers, warning lines, bullets a laser bursts</td></tr>
-<tr><td><code>07_groups_and_time</code></td><td>Stopping time, <code>Group</code>, <code>Task</code>, trails, answers to a graze, a bomb and a hit</td></tr>
-<tr><td><code>08_patterns</code></td><td>Patterns, a pack, a pattern that extends a pack's, <code>run</code> and <code>start</code>, <code>on_time_left</code></td></tr>
-<tr><td><code>09_timeout_card</code></td><td>A timeout card, zones that slow or remove bullets, attraction, bullets that go around the boss</td></tr>
-<tr><td><code>10_boss</code></td><td>A whole boss: a non-spell, a card and a Last Word, health bars, a corridor with objects</td></tr>
-<tr><td><code>11_effects</code></td><td>Pushing, slowing and closing in the player, sideways gravity, screen and background effects, easing</td></tr>
-<tr><td><code>12_dialogue</code></td><td>Dialogues before and after a boss, portraits, lines that don't stop the fight</td></tr>
-<tr><td><code>13_abstract_classes</code></td><td>Abstract classes and interfaces: what several enemies share, and what each writes its own way</td></tr>
-<tr><td><code>14_huge_bullets</code></td><td>The 64x64 bullets, flashes, bullets that bounce</td></tr>
-<tr><td><code>15_boss_team</code></td><td>Two bosses who fight together, each with her cards, timer and bonus</td></tr>
+<tr><td><code>01_fireworks</code></td><td>Bullet classes and their fields, every way to fire (<code>fire</code>, rings, fans, layers, polygons, stars, walls), <code>burst</code>, trails, gravity, values by difficulty</td></tr>
+<tr><td><code>02_paper_birds</code></td><td>A bullet's <code>main</code>: stopping, turning, curving, homing, changing look; settings that change over time, <code>super</code></td></tr>
+<tr><td><code>03_billiards</code></td><td>Bullets that bounce, wrap, and touch other bullets; walls, warning lines, the 64x64 bullets</td></tr>
+<tr><td><code>04_clockwork</code></td><td>Stopping time, sending bullets back, <code>Group</code>, <code>Task</code>, beams that spin, <code>on_player_hit</code></td></tr>
+<tr><td><code>05_garden</code></td><td><code>Curve</code> classes, <code>Bezier</code>, bullets and a boss that follow them, <code>mirrored</code>, a pack, a pattern that extends the pack's</td></tr>
+<tr><td><code>06_prism</code></td><td>Beams, laser shots and curved lasers kept in variables and moved, bullets that a laser sets off</td></tr>
+<tr><td><code>07_puppets</code></td><td>Enemies with fields and HP, abstract classes and interfaces, a list of enemies and orders to them, <code>on_shot</code>, <code>on_death</code>, <code>on_hp</code></td></tr>
+<tr><td><code>08_storm</code></td><td>Pushing, pulling, slowing and closing in the player, warnings, zones, background and screen effects</td></tr>
+<tr><td><code>09_hourglass</code></td><td>A timeout card, walls, zones that slow bullets, attraction, a screen that turns over, <code>on_time_left</code></td></tr>
+<tr><td><code>10_lake</code></td><td>Drawing with <code>on_draw</code>, effects on the layers of the screen, a zone as big as half the field</td></tr>
+<tr><td><code>11_fools_gold</code></td><td>A card with a goal, items of your own, the panel, <code>Rules</code>, <code>on_graze</code>, a struct</td></tr>
+<tr><td><code>12_storyteller</code></td><td>A whole boss with dialogues, faces, and a question whose answer chooses the last card</td></tr>
+<tr><td><code>13_eclipse</code></td><td>Two bosses who fight together, with their own attacks and then with cards they share</td></tr>
+<tr><td><code>14_orrery</code></td><td>A Last Word: bullets in orbit around bullets, bullets with HP, sprite trails, attraction</td></tr>
+<tr><td><code>15_courier</code></td><td>A hard boss with three health bars: non-spells, cards that speed up, dashes behind warning lines, wind</td></tr>
 </table>
 <pre><code>class Orb : Bullet {
     shape = Shape.ORB;

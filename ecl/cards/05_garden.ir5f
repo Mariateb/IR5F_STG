@@ -1,0 +1,122 @@
+// 5. Garden
+//    Flowers only open where a bee has landed: watch the bees to know where.
+//    The boss flies in figure eights over the garden.
+//    Shows: Curve classes (get_point) and Bezier, fire_along and its
+//    directions, move_along for a bullet and for the boss, mirrored,
+//    burst_repeatedly and This.value, bullets in orbit around a bullet, a pack
+//    (use pack "petals"), a list that values are taken out of (remove), a
+//    pattern that extends one of the pack's, run, start
+
+use pack "petals";
+
+// A flower: its radius goes up and down around the circle
+class Rose : Curve {
+	Length size = 30px;
+	int petals = 5;
+
+	Point get_point(Angle t) {
+		Length radius = This.size + sin(t * This.petals, This.size / 3);
+		return (cos(t, radius), sin(t, radius));
+	}
+}
+
+// What the boss flies along
+class Eight : Curve {
+	Length width = 70px;
+
+	Point get_point(Angle t) {
+		return (sin(t, This.width), sin(t * 2, This.width / 4));
+	}
+}
+
+class Petal : Bullet {
+	shape = Shape.RICE;
+	color = Color.PINK;
+	spawn_time = Speed.NORMAL;
+}
+
+// Turns around the bee that carries it, wherever it goes
+class Pollen : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.ORANGE;
+	start_distance = 18px;
+	orbit_spin = 4deg;
+	orbit_around = Around.BULLET;
+
+	void main() {
+		wait(118f);
+		vanish();
+	}
+}
+
+// Flies along a curve and lands. `petals` is the flower it carries
+class Bee : Bullet {
+	shape = Shape.BIG_STAR;
+	color = Color.YELLOW;
+	int petals = 5;
+
+	void main() {
+		burst_repeatedly(1f, every=2f, value=1);      // once: on_burst gives it its pollen
+		move_along(Bezier((0px, 0px), (90px, -50px), (150px, 60px), (190px, 0px)), 90f);
+		set_speed(0px, wait=28f);
+		burst(value=2);
+	}
+
+	void on_burst() {
+		if (This.value == 1) {
+			Pollen.fire_ring(3 | 4 | 5 | 6, speed=0px);
+			return;
+		}
+		play_sound(Sound.TWINKLE_SHORT);
+		// EXPAND: the flower keeps its shape as it grows. ALONG: it whirls apart
+		Petal.fire_along(Rose(petals=This.petals), 20 | 24 | 30 | 36, speed=1px, direction=Along.EXPAND, color=This.petals % 2 == 0 ? Color.CYAN : Color.PINK);
+		Petal.fire_along(Rose(size=12px, petals=3), 6 | 8 | 10 | 12, speed=1.3px, direction=Along.ALONG, color=Color.YELLOW);
+	}
+}
+
+// One of the pack's patterns, with other values
+class Sunflower : Petals.Flower {
+	petals = 8;
+	bullets = 40 | 48 | 56 | 64;
+	speed = 1.9px;
+	color = Color.YELLOW;
+}
+
+class Garden : SpellCard {
+	name = "Garden";
+	hp = 3400;
+	time = 60s;
+	position = (Field.center.x, 100px);
+
+	void main() {
+		start(This.fly());
+		int day = 0;
+		forever {
+			int[] kinds = [3, 4, 5, 6, 7];   // the flowers of the day, never twice the same
+			repeat 3 {
+				int kind = random_from(kinds);
+				kinds.remove(kind);
+				play_sound(Sound.ATTACK_BRIGHT);
+				Angle way = random(20deg, 75deg);
+				mirrored {                   // written for one side, fired on both
+					Bee.fire(way, speed=1px, petals=kind);
+				}
+				wait(70f | 60f | 50f | 42f);
+			}
+			// Every other time, the garden answers with the pack's patterns
+			day++;
+			if (day % 2 == 0) {
+				start(Petals.Rain(drops=16 | 20 | 24 | 28, interval=6f));   // start goes on at once
+				run(Sunflower(start_angle=angle_to_player));                // run waits for its end
+			}
+			wait(50f);
+		}
+	}
+
+	void fly() {
+		forever {
+			move_along(Eight(), 7s, wait=true);
+			move_along(Eight(width=-70px), 7s, ease=Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+}

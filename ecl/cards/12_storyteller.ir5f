@@ -1,0 +1,240 @@
+// 12. The storyteller
+//    The boss tells a story and what it says appears. It asks how the story
+//    should end, and the last card is the ending the player chose.
+//    Shows: a whole Boss (bars, on_start, on_defeat, name, portrait), Dialogue,
+//    say (bubbles and portraits), faces, ask, is_interactive, line_time, Text
+//    and lists of texts, NonSpell, fields of a boss read with This.boss,
+//    set_move_area, on_time_left, run, a private method
+
+enum Ending { WOLF, SNOW }
+
+// ---------------------------------------------------------------------------
+// What's said
+// ---------------------------------------------------------------------------
+
+class Prologue : Dialogue {
+	void main() {
+		This.boss.say("Sit down. It's a long night, and I have a story.");
+		Player.show_portrait();
+		This.boss.show_portrait();
+		Player.say("Does it have a happy ending?", face=Face.HAPPY);
+		This.boss.say("That depends on you.", face=Face.CONFIDENT);
+		Text last = Player.lives <= 1 ? "You look tired. I'll keep it short." : "Once upon a time...";
+		This.boss.hide_portrait();
+		Player.hide_portrait();
+		This.boss.say(last);
+	}
+}
+
+// The question. The card hears the answer as a message
+class Question : Dialogue {
+	void main() {
+		int answer = This.boss.ask("What did they find at the end of the forest?", "A wolf", "The snow");
+		if (answer == 1) { send("snow"); }
+		This.boss.say(answer == 0 ? "A hungry one." : "And silence.", face=Face.CONFIDENT);
+	}
+}
+
+// Said while the game goes on
+class Verse : Dialogue {
+	is_interactive = false;
+	line_time = 2.5s;
+
+	void main() {
+		This.boss.say("...but the trees had closed behind them.");
+	}
+}
+
+class Epilogue : Dialogue {
+	line_time = 6s;                          // goes on by itself if nobody presses shoot
+
+	void main() {
+		This.boss.say("The end. Nobody ever stays awake until there.", face=Face.SAD);
+		Player.show_portrait(face=Face.HAPPY);
+		Player.say("Tell me another one tomorrow.", face=Face.HAPPY);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// What's told
+// ---------------------------------------------------------------------------
+
+class Trunk : Bullet {
+	shape = Shape.LASER;
+	color = Color.GREEN;
+}
+
+class Leaf : Bullet {
+	shape = Shape.RICE;
+	color = Color.GREEN;
+	spawn_time = Speed.FAST;
+	gravity = 0.008px;
+}
+
+class Star : Bullet {
+	shape = Shape.STAR;
+	color = Color.YELLOW;
+	rotation = Rotation.SPIN;
+	rotation_angle = 5deg;
+	spawn_time = Speed.FAST;
+}
+
+class Fang : Bullet {
+	shape = Shape.ARROWHEAD;
+	color = Color.RED;
+}
+
+class Snowflake : Bullet {
+	shape = Shape.GEMSTONE;
+	color = Color.WHITE;
+	spawn_time = Speed.NORMAL;
+
+	void main() {
+		repeat 4 {
+			curve(0.7deg, 50f);
+			curve(-0.7deg, 50f);
+		}
+	}
+}
+
+// Each line of the story, and what comes with it
+class OnceUponATime : NonSpell {
+	hp = 1500;
+	time = 40s;
+
+	void main() {
+		set_move_area((90px, 60px), (294px, 130px));
+		const Text[] STORY = ["There was a sky full of stars,", "and a forest nobody had left,", "and the wind that lives in it."];
+		on_time_left(8s) {
+			start(Verse());                  // starts talking, and goes on
+			forever {
+				This.grow_forest();
+				This.scatter_stars();
+			}
+		}
+		int line = 0;
+		forever {
+			This.say(STORY[line % STORY.length], time=2s);
+			wait(30f);
+			switch (line % STORY.length) {
+				case 0: This.scatter_stars();
+				case 1: This.grow_forest();
+				case 2: This.blow_leaves();
+			}
+			line++;
+			This.boss.tales += 1;
+			move_randomly(60px, 20px, 40f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+
+	private void scatter_stars() {
+		for (int i = 0; i < 5; i++) {
+			play_sound(Sound.TWINKLE_SHORT);
+			Star.fire_ring(12 | 15 | 18 | 22, i * 9deg, speed=1.2px + 0.15px * i);
+			wait(16f);
+		}
+	}
+
+	// Tree trunks, with a path between them
+	private void grow_forest() {
+		play_sound(Sound.CHARGE);
+		Length path = random(80px, Field.width - 80px);
+		for (Length x = 12px; x < Field.width; x += 40px) {
+			if (abs(x - path) > 34px) {
+				Trunk.fire_beam(Direction.DOWN, length=Field.height, width=12px, warning=50f, duration=70f, at=(x, 0px));
+			}
+		}
+		wait(60f);
+		repeat 3 {
+			play_sound(Sound.ATTACK_MID);
+			Leaf.fire_fan(5 | 7 | 9 | 11, Direction.UP, spread=140deg, speed=2px);
+			wait(24f);
+		}
+	}
+
+	private void blow_leaves() {
+		play_sound(Sound.ENERGY);
+		int gusts = 0;
+		forever {
+			gusts++;
+			if (gusts > (difficulty == Difficulty.LUNATIC ? 34 : 24)) { break; }
+			mirrored {
+				Leaf.fire(random(10deg, 50deg), speed=random(1.4px, 2.6px));
+			}
+			wait(4f | 4f | 3f | 3f);
+		}
+	}
+}
+
+class LastPage : SpellCard {
+	name = "Chosen Ending";
+	hp = 2400;
+	time = 50s;
+	position = (Field.center.x, 100px);
+
+	Ending ending = Ending.WOLF;
+
+	void main() {
+		on_message("snow") { This.ending = Ending.SNOW; }
+		run(Question());                     // the game waits for the answer
+		wait(30f);
+		if (This.ending == Ending.WOLF) { This.release_wolf(); }
+		else { This.let_it_snow(); }
+	}
+
+	// It circles the player, and jumps
+	void release_wolf() {
+		forever {
+			play_sound(Sound.CAUTION);
+			Angle side = random_angle();
+			for (int i = 0; i < (10 | 12 | 14 | 18); i++) {
+				Angle a = side + i * 20deg;
+				Fang.fire(a + 180deg, speed=0px, at=Player + offset(a, 120px));
+				wait(3f);
+			}
+			wait(16f);
+			play_sound(Sound.ATTACK_BRIGHT);
+			Fang.all.accelerate(0.05px, 40f);
+			repeat 3 {
+				Star.fire_ring(10 | 14 | 17 | 21, random_angle(), speed=1.6px);
+				wait(26f | 23f | 20f | 17f);
+			}
+		}
+	}
+
+	// Slower and slower, thicker and thicker
+	void let_it_snow() {
+		Background.set_brightness(1.3x, over=2s);
+		int flakes = 0;
+		every 7f | 6f | 5f | 4f {
+			Snowflake.fire(random(70deg, 110deg), speed=random(0.8px, 1.4px), at=(random(0px, Field.width), -8px));
+			flakes++;
+			if (flakes % 16 == 0) {
+				play_sound(Sound.TWINKLE);
+				Snowflake.fire_polygon(This.boss.tales > 6 ? 8 : 6, 4 | 5 | 6 | 7, random_angle(), speed=1.3px, color=Color.CYAN);
+			}
+		}
+	}
+
+	void on_end() {
+		Background.set_brightness(1x, over=1s);
+	}
+}
+
+class StoryTeller : Boss {
+	name = "Boss";
+	look = Look.FAIRY_BIG;
+	portrait = Portrait.PLACEHOLDER_BLUE;
+	bars = [[OnceUponATime, LastPage]];
+
+	int tales = 0;                           // lines told so far: its attacks read it with This.boss
+
+	void on_start() {
+		move_to((Field.center.x, 100px), 60f, ease=Easing.OUT, wait=true);
+		run(Prologue());
+	}
+
+	void on_defeat() {
+		run(Epilogue());
+	}
+}

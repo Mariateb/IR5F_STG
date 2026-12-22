@@ -401,7 +401,7 @@ func test_card_types(_cards: PackedStringArray) -> void:
 # Bombs with a boss on the field, then with nobody
 func test_bomb(_cards: PackedStringArray) -> void:
 	for boss_there in [true, false]:
-		var game: GameState = Scenario.create("res://ecl/cards/03_bursting.ir5f")
+		var game: GameState = Scenario.create("res://ecl/cards/10_lake.ir5f")
 		var e := game.enemies
 		var s := game.shots
 		var b: int = e.is_boss.find(1)

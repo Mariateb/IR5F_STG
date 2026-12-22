@@ -1,0 +1,152 @@
+// 11. Fool's gold
+//    The boss throws its gold in the air. Most of it is bullets, but a few
+//    coins are real: they have a halo. Catch 8 of them to win the bonus. The
+//    purse is full of them, if you can shoot it open.
+//    Shows: a goal (complete_goal, fail_bonus), Item and on_collect,
+//    Panel.show and Panel.hide, Rules (graze_points, collect_line,
+//    can_bomb), Player values (graze, power, score, y), on_graze, on_shot,
+//    count_bullets, lists of points, draw_circle and draw_text, end_attack,
+//    a struct
+
+const int WANTED = 8;                        // real coins to catch
+
+// How a handful of gold is thrown
+struct Handful {
+	int coins;
+	Angle angle;
+	Angle spread;
+	Length speed = 3px;                      // a value that can be left out
+}
+
+class FakeCoin : Bullet {
+	shape = Shape.COIN;
+	color = Color.YELLOW;
+	gravity = 0.03px;
+	spawn_time = Speed.FAST;
+}
+
+class Shard : Bullet {
+	shape = Shape.CRYSTAL;
+	color = Color.ORANGE;
+	spawn_time = Speed.FAST;
+}
+
+// It swings under the boss. Shots shake false coins out of it, and it's full of
+// real ones
+class Purse : Enemy {
+	look = Look.FAIRY_BIG;
+	hp = 420;
+	health_bar = HealthBar.ABOVE;
+	int shaken = 0;                          // damage taken since the last coin
+
+	void main() {
+		orbit_parent(60px, 90deg, 0deg);
+		forever {
+			wait_until(distance_to(Player) > 120px);
+			FakeCoin.fire(angle_to_player, speed=2.4px, gravity=0px);
+			wait(50f);
+		}
+	}
+
+	void on_shot(int damage) {
+		This.shaken += damage;
+		if (This.shaken >= 60 && count_bullets(at=Player, radius=80px) < 12) {
+			This.shaken = 0;
+			FakeCoin.fire_fan(2, Direction.UP, spread=50deg, speed=2px);
+		}
+	}
+
+	void on_death() {
+		play_sound(Sound.BONUS_2);
+		repeat 3 { spawn(RealCoin, at=This + (random(-30px, 30px), 0px)); }
+	}
+}
+
+// A real one: it pops up and falls among the others
+class RealCoin : Item {
+	void on_collect() {
+		play_sound(Sound.BONUS);
+		Player.score += 20000;
+		send("caught");
+	}
+
+	void on_draw() {
+		draw_circle(This, 6px, width=0px, color=Color.YELLOW, on_top=true);
+		draw_circle(This, 10px + sin(This.age * 10deg, 2px), width=1.5px, color=Color.WHITE, on_top=true);
+	}
+}
+
+class FoolsGold : SpellCard {
+	name = "Real Coins";
+	goal = "Catch 8 real coins";
+	hp = 5200;
+	time = 50s;
+	position = (Field.center.x, 90px);
+
+	int caught = 0;
+
+	Handful[] throws = [
+		Handful(14, -90deg, 100deg),
+		Handful(10, -60deg, 60deg, 3.6px),
+		Handful(10, -120deg, 60deg, 3.6px),
+		Handful(20, -90deg, 170deg, 2.4px),
+	];
+	Point[] corners = [(70px, 80px), (314px, 80px), (192px, 60px)];
+
+	void main() {
+		Rules.collect_line = 60px;           // no taking everything from the top
+		Rules.graze_points = 1000;
+		Panel.show("Gold", 0, out_of=WANTED);
+		on_message("caught") { This.count_coin(); }
+
+		int turn = 0;
+		forever {
+			if (count_enemies(Purse) == 0) { summon(Purse, at=This); }
+			for (Handful hand in This.throws) {
+				play_sound(Sound.TWINKLE_SWEEP);
+				repeat 2 | 2 | 3 | 3 {
+					FakeCoin.fire_fan(hand.coins, hand.angle + random(-6deg, 6deg), hand.spread, speed=hand.speed + random(-0.4px, 0.4px));
+					wait(10f);
+				}
+				spawn(RealCoin, at=This + (random(-60px, 60px), 0px));
+				wait(70f | 62f | 54f | 46f);
+				Shard.fire_fan(3 | 3 | 5 | 5, angle_to_player, spread=40deg, speed=2.2px);
+			}
+			move_to(This.corners[turn % This.corners.length], 50f, Easing.OUT_BACK, wait=true);
+			turn++;
+		}
+	}
+
+	void count_coin() {
+		This.caught += 1;
+		Panel.show("Gold", This.caught, out_of=WANTED);
+		if (This.caught == WANTED) {
+			play_sound(Sound.TWINKLE);
+			complete_goal();
+			Player.power = min(Player.power + 50, 400);   // half a point of power
+		}
+		// All that gold for nothing: it gives up
+		if (This.caught == WANTED + 4) { end_attack(); }
+	}
+
+	// Brushing against the gold pays too
+	void on_graze() {
+		if (Player.graze % 10 == 0) { play_sound(Sound.ITEM); }
+		wait(6f);
+	}
+
+	// Buying it back with a bomb isn't fair play
+	void on_player_bomb() { fail_bonus(); }
+
+	void on_draw() {
+		if (Player.y < Rules.collect_line + 60px) {
+			draw_text("Nothing up here!", Player + (-44px, -26px), size=0.8x, color=Color.YELLOW, on_top=true);
+		}
+	}
+
+	void on_end() {
+		Panel.hide("Gold");
+		Rules.collect_line = 128px;
+		Rules.graze_points = 500;
+	}
+}

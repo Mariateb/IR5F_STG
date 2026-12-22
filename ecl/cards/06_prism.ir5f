@@ -1,0 +1,129 @@
+// 6. Prism
+//    A white beam sweeps the field. Each crystal it goes through splits it into
+//    seven colored rays, and the mirrors on its way are thrown back. The beam
+//    itself is too short to reach the bottom of the field.
+//    Shows: fire_beam, fire_laser, fire_curved_laser, a Laser in a variable and
+//    its orders (turn, set_angle, aim_at, move_to, set_spin, set_color, resize,
+//    fade, end) and values (is_on, tip, x), bullets that react to a laser
+//    (touch, reaction, touch_value), lasers that bounce, show_warning_line
+
+class Light : Bullet {
+	shape = Shape.LASER;
+	color = Color.WHITE;
+}
+
+// A laser touching it sends it the other way
+class Mirror : Bullet {
+	shape = Shape.OFUDA;
+	color = Color.CYAN;
+	spawn_time = Speed.FAST;
+	touch = Touch.LASERS;
+	touch_class = Light;
+	reaction = Reaction.REFLECT;
+}
+
+// A laser touching it makes it burst, with 7 as its value
+class Crystal : Bullet {
+	shape = Shape.GEMSTONE;
+	color = Color.PURPLE;
+	size = 1.5x;
+	spawn_time = Speed.NORMAL;
+	touch = Touch.LASERS;
+	touch_class = Light;
+	reaction = Reaction.BURST;
+	touch_value = 7;
+
+	void main() {
+		wait(200f);
+		burst(value=0);                      // no laser came: it just goes out
+	}
+
+	void on_burst() {
+		if (This.value == 0) { return; }
+		play_sound(Sound.LASER_SHORT);
+		const Color[] RAINBOW = [Color.RED, Color.ORANGE, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.PURPLE];
+		for (int i = 0; i < This.value; i++) {
+			Ray.fire_laser(angle_to_player - 48deg + i * 16deg, speed=2.4px, length=70px, width=5px, color=RAINBOW[i]);
+		}
+	}
+}
+
+class Glint : Bullet {
+	shape = Shape.CRYSTAL;
+	color = Color.RED;
+}
+
+// Folds where it bounces, and its body follows
+class Ray : Light {
+	color = Color.GREEN;
+	bounces = 1;
+	walls = Wall.SIDES;
+
+	void on_bounce() {
+		Glint.fire(This.angle, speed=1.2px, color=This.color);
+	}
+}
+
+class Prism : SpellCard {
+	name = "Prism";
+	hp = 3400;
+	time = 60s;
+	position = (Field.center.x, 80px);
+
+	void main() {
+		int turn = 0;
+		forever {
+			This.sweep(turn % 2 == 0 ? 1 : -1);
+			This.split();
+			turn++;
+		}
+	}
+
+	// The beam goes from one side to the other over what was just fired
+	void sweep(int way) {
+		for (Angle a in circle(3 | 4 | 5 | 6, 45deg)) {
+			Crystal.fire(a, speed=0px, at=Field.center + (0px, -40px) + offset(a, 80px));
+		}
+		Mirror.fire_layers(12 | 15 | 18 | 21, 3, random_angle(), slowest=0.8px, fastest=1.1px);
+
+		Laser beam = Light.fire_beam(90deg + way * 70deg, length=250px, width=14px, warning=60f, duration=150f);
+		wait_until(beam.is_on || !beam.is_alive);
+		play_sound(Sound.LASER_LONG);
+		beam.turn(way * -140deg, over=110f);
+		wait(60f);
+		beam.set_color(Color.YELLOW);
+		Mirror.fire_ring(8 | 10 | 12 | 14, random_angle(), speed=1.2px, at=beam.tip);   // from where it ends
+		wait(50f);
+		beam.resize(0.3x, over=30f);
+		beam.fade(0.4x, over=30f);
+		wait(30f);
+		beam.end();
+	}
+
+	// Thin rays that fold on the sides, then one that looks for the player
+	void split() {
+		repeat 2 {
+			play_sound(Sound.LASER_SHORT);
+			mirrored {
+				Ray.fire_laser(38deg, speed=4px, length=180px, width=7px);
+				Ray.fire_curved_laser(70deg, speed=2.2px, length=30f, curve=0.5deg, width=6px, color=Color.BLUE);
+			}
+			Glint.fire_ring(12 | 15 | 18 | 22, random_angle(), speed=1.3px, color=Color.BLUE);
+			wait(56f);
+		}
+
+		Laser seeker = Light.fire_beam(angle_to_player, length=520px, width=18px, warning=70f, duration=40f, color=Color.RED);
+		seeker.move_to((clamp(Player.x, 60px, 324px), 40px), over=30f);
+		repeat 5 {
+			seeker.aim_at(Player, over=10f);
+			wait(10f);
+		}
+		// It stops looking 20 frames before it hits, next to a line for its neighbor
+		show_warning_line(Direction.DOWN, 30f, width=10px, at=(Field.width - seeker.x, 0px));
+		wait(30f);
+		play_sound(Sound.LASER_SHORT);
+		Light.fire_laser(Direction.DOWN, speed=12px, length=120px, width=10px, at=(Field.width - seeker.x, 0px), color=Color.RED);
+		seeker.set_spin(0.1deg);
+		wait(60f);
+	}
+}

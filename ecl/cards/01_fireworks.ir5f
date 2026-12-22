@@ -1,0 +1,122 @@
+// 1. Fireworks
+//    The rockets go up from the riverbank, right next to the player, and open
+//    over their head. The color says which shape is coming, and the sparks fall
+//    back like a willow. The finale is a waterfall with a way through.
+//    Shows: bullet classes, a class that extends another, fields of a bullet,
+//    enum and switch, burst and on_burst, trails, gravity, every way to fire
+//    (fire, fire_ring, fire_fan, fire_layers, fire_polygon, fire_star,
+//    fire_wall), constants, values by difficulty (easy | normal | hard | lunatic)
+
+enum Firework { RING, STAR, SQUARE, WILLOW }
+
+const int ROCKETS = 4;                       // in a salvo
+const Frames FUSE = 46f;                     // how long a rocket goes up
+
+class Spark : Bullet {
+	shape = Shape.FLASH;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;                 // it can't hit while it appears
+	gravity = 0.01px;
+}
+
+// The same with another shape, and a few degrees off where it's aimed
+class Ember : Spark {
+	shape = Shape.SMALL_ORB;
+	color = Color.ORANGE;
+	random_turn = 8deg;
+	random_speed = 0.3px;
+}
+
+// What a rocket leaves behind. It goes out by itself
+class Smoke : Bullet {
+	shape = Shape.PELLET;
+	color = Color.WHITE;
+
+	void main() {
+		resize(0.4x, 20f);
+		vanish();
+	}
+}
+
+// `kind` is given when it's fired: Rocket.fire(..., kind=Firework.STAR)
+class Rocket : Bullet {
+	shape = Shape.DART;
+	color = Color.RED;
+	trail = Smoke;
+	trail_every = 4f;
+	Firework kind = Firework.RING;
+
+	void main() {
+		accelerate(-0.12px, FUSE);
+		burst();
+	}
+
+	void on_burst() {
+		play_sound(Sound.TWINKLE_SHORT);
+		switch (This.kind) {
+			case Firework.STAR:
+				Spark.fire_star(5, 2 | 3 | 3 | 4, random_angle(), speed=1.7px, inner=0.45x, color=This.color);
+			case Firework.SQUARE:
+				Spark.fire_polygon(4, 3 | 4 | 5 | 6, random_angle(), speed=1.5px, color=This.color);
+			case Firework.WILLOW:
+				Ember.fire_layers(6 | 7 | 8 | 10, 3, random_angle(), slowest=0.5px, fastest=1.5px, color=This.color);
+			default:
+				Spark.fire_ring(12 | 16 | 20 | 24, random_angle(), speed=1.4px, color=This.color);
+		}
+	}
+}
+
+class Fireworks : SpellCard {
+	name = "Fireworks";
+	hp = 3200;
+	time = 60s;
+	position = (Field.center.x, 80px);
+
+	void main() {
+		forever {
+			This.launch(Firework.RING, Color.RED);
+			This.launch(Firework.STAR, Color.YELLOW);
+			This.launch(Firework.SQUARE, Color.CYAN);
+			This.launch(Firework.WILLOW, Color.PURPLE);
+			This.pour();
+		}
+	}
+
+	// A salvo of one kind, along the ground. The boss lights the fuses
+	void launch(Firework kind, Color color) {
+		bool from_left = random(0, 1) == 0;
+		Length gap = Field.width / ROCKETS;
+		Length first = random(16px, 80px);
+		for (int i = 0; i < ROCKETS; i++) {
+			int place = from_left ? i : ROCKETS - 1 - i;
+			Point ground = (first + gap * place, Field.height + 6px);
+			show_warning_line(Direction.UP, 40f, width=12px, at=ground, length=Field.height);
+			Ember.fire(angle_to(ground), speed=2.2px, gravity=0px);
+			start(This.light(ground.x, kind, color));
+			wait(14f);
+		}
+		wait(74f | 64f | 54f | 44f);
+		move_randomly(60px, 16px, 40f, Easing.IN_OUT_SINE);
+	}
+
+	void light(Length x, Firework kind, Color color) {
+		wait(40f);
+		play_sound(Sound.ATTACK_MID);
+		Rocket.fire(Direction.UP + random(-3deg, 3deg), speed=9.5px, kind=kind, color=color, at=(x, Field.height + 6px));
+	}
+
+	// The waterfall: lines of sparks across the field, whose way through moves along
+	void pour() {
+		wait(20f);
+		play_sound(Sound.ATTACK_DARK);
+		Length way = random(90px, Field.width - 90px);
+		Length step = way < Field.center.x ? 26px : -26px;
+		repeat 6 {
+			Spark.fire_wall(13 | 15 | 17 | 19, Direction.DOWN, gap=84px, gap_at=(way, 0px), speed=1.2px, gravity=0.004px, at=(Field.center.x, -10px));
+			way += step;
+			wait(26f);
+		}
+		Ember.fire_fan(3 | 3 | 5 | 5, angle_to_player, spread=50deg, speed=2px, gravity=0px);
+		wait(60f);
+	}
+}

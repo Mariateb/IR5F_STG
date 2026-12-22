@@ -1,0 +1,129 @@
+// 10. Lake
+//    The lower half of the field is under water. Drops that fall in turn blue
+//    and slow down, and bubbles come up and pop at the surface. At half its
+//    health, the boss turns the lake over.
+//    Shows: on_draw (draw_box, draw_line, draw_circle, draw_sprite, draw_text),
+//    a zone as big as half the field, the screen's effects and the layers they
+//    apply to (wave, shift_hue, blur, pixelate, set_opacity, set_saturation,
+//    set_brightness, flip_vertically), on_hp, burst_near_player, on_end
+
+const Length SURFACE = 250px;
+
+class Drop : Bullet {
+	shape = Shape.RICE;
+	color = Color.WHITE;
+	spawn_time = Speed.FAST;
+}
+
+class Splash : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.CYAN;
+	spawn_time = Speed.FAST;
+	gravity = 0.03px;
+}
+
+// Comes up and pops at the surface, or next to the player
+class Bubble : Bullet {
+	shape = Shape.RING;
+	color = Color.CYAN;
+	size = 0.5x;                             // it grows on its way
+	final_size = 1.6x;
+	size_time = 150f;
+	burst_near_player = 26px;
+
+	void main() {
+		wait(165f);
+		burst();
+	}
+
+	void on_burst() {
+		play_sound(Sound.TWINKLE_SHORT);
+		Splash.fire_fan(4 | 5 | 6 | 8, Direction.UP, spread=110deg, speed=1.6px);
+	}
+}
+
+class Lake : SpellCard {
+	name = "Lake";
+	hp = 3400;
+	time = 60s;
+	position = (Field.center.x, 100px);
+
+	void main() {
+		Screen.wave(2px, Layer.BACKGROUND, over=1s);
+		Drop.all.place_zone(size=(Field.width, Field.height - SURFACE), speed=0.55x, color=Color.BLUE, at=(Field.center.x, (SURFACE + Field.height) / 2), visible=false);
+		start(This.breathe());
+		on_hp(50%) {
+			This.turn_over();
+			start(This.breathe());
+			This.rain(3deg);
+		}
+		This.rain(0deg);
+	}
+
+	// Two arms of drops that cross, and rings between them
+	void rain(Angle lean) {
+		Angle turn = 0deg;
+		int count = 0;
+		every 11f | 9f | 8f | 7f {
+			play_sound(Sound.ATTACK_MID);
+			Drop.fire_ring(4 | 5 | 5 | 6, turn, speed=2.4px);
+			Drop.fire_ring(4 | 5 | 5 | 6, -turn + lean, speed=2.4px);
+			turn += 8deg + lean;
+			count++;
+			if (count % 45 == 0) {
+				move_randomly(80px, 20px, 60f, Easing.IN_OUT_SINE);
+			}
+		}
+	}
+
+	// Bubbles, from the bottom
+	void breathe() {
+		every 60f | 50f | 40f | 32f {
+			Bubble.fire(Direction.UP, speed=1.2px, at=(random(20px, Field.width - 20px), Field.height + 6px));
+		}
+	}
+
+	// What was up is down: the picture melts, turns, and comes back clear
+	void turn_over() {
+		play_sound(Sound.CAUTION);
+		freeze_bullets(90f);
+		Screen.pixelate(8px, over=30f);
+		Screen.blur(4px, Layer.BACKGROUND, over=30f);
+		Screen.set_opacity(0.3x, Layer.BULLETS, over=30f);
+		Screen.set_saturation(0.3x, over=30f);
+		wait(30f);
+		play_sound(Sound.HORN);
+		Screen.flip_vertically(true, over=30f);
+		Screen.shift_hue(150deg, Layer.BACKGROUND, over=30f);
+		wait(30f);
+		Screen.pixelate(0px, over=30f);
+		Screen.blur(0px, Layer.BACKGROUND, over=30f);
+		Screen.set_opacity(1x, Layer.BULLETS, over=30f);
+		Screen.set_saturation(1x, over=30f);
+		Screen.set_brightness(1.2x, Layer.BACKGROUND, over=30f);
+		wait(30f);
+	}
+
+	// The water, its ripples, and the boss's reflection in it
+	void on_draw() {
+		draw_box((0px, SURFACE), (Field.width, Field.height), color=Color.BLUE, opacity=0.18x);
+		draw_line((0px, SURFACE), (Field.width, SURFACE), width=1.5px, color=Color.WHITE, opacity=0.6x);
+		for (int i = 0; i < 3; i++) {
+			Length wide = 30px + 26px * i + sin(This.age * 2deg + i * 60deg, 8px);
+			draw_line((This.x - wide, SURFACE + 14px + 12px * i), (This.x + wide, SURFACE + 14px + 12px * i), width=1px, color=Color.CYAN, opacity=0.4x);
+		}
+		draw_sprite(Look.FAIRY_BIG, (This.x + sin(This.age * 4deg, 2px), SURFACE * 2 - This.y), angle=180deg, opacity=0.35x);
+		draw_circle((This.x, SURFACE * 2 - This.y), 34px + sin(This.age * 3deg, 3px), width=1px, color=Color.YELLOW, opacity=0.4x);
+	}
+
+	void on_end() {
+		Screen.flip_vertically(false, over=30f);
+		Screen.wave(0px, Layer.BACKGROUND, over=30f);
+		Screen.shift_hue(0deg, Layer.BACKGROUND, over=30f);
+		Screen.set_brightness(1x, Layer.BACKGROUND, over=30f);
+		Screen.set_opacity(1x, Layer.BULLETS);
+		Screen.set_saturation(1x);
+		Screen.pixelate(0px);
+		Screen.blur(0px, Layer.BACKGROUND);
+	}
+}

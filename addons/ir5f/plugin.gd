@@ -41,7 +41,7 @@ func color_later(_which: Variant = null) -> void:
 # plugin. Once per tab: the Syntax Highlighter menu can still change it
 func color_open_files() -> void:
 	for editor in EditorInterface.get_script_editor().get_open_script_editors():
-		# A tab has no path, but it's named after its file: 07_groups_and_time_ir5f
+		# A tab has no path, but it's named after its file: 07_puppets_ir5f
 		if "_ir5f" in editor.name and not editor.has_meta("ir5f_colored"):
 			editor.set_meta("ir5f_colored", true)
 			var edit: CodeEdit = editor.get_base_editor()

@@ -1,0 +1,115 @@
+// 3. Billiards
+//    The boss sets the balls in a triangle, takes aim, and breaks it with a
+//    huge cue ball. What it touches flies off and bounces on the cushions.
+//    Shows: bounces, bounce_from, walls, wraps, on_bounce, bullets that touch
+//    bullets (on_touch), place_wall with WallEffect.BOUNCE, hitbox, the 64x64
+//    bullets, a list of colors, show_warning_line, Screen.shake
+
+const Length BALL = 19px;                    // from one ball of the triangle to the next
+const Length HEAD_Y = 150px;                 // its first ball
+
+class Cue : Bullet {
+	shape = Shape.HUGE_YIN_YANG;
+	color = Color.WHITE;
+	rotation = Rotation.SPIN;
+	rotation_angle = 5deg;
+	bounces = 2;
+	bounce_from = BounceFrom.EDGE;           // CENTER: half of it would go out first
+	walls = Wall.SIDES;
+
+	void on_bounce() {
+		play_sound(Sound.ATTACK_DARK);
+		Screen.shake(3px, 14f);
+	}
+}
+
+// Stays in the triangle until the cue ball gets there
+class Ball : Bullet {
+	shape = Shape.ORB;
+	color = Color.RED;
+	spawn_time = Speed.SLOW;
+	bounces = 2;
+
+	// `other` is the cue ball: this one leaves the other way
+	void on_touch(Cue other) {
+		This.set_angle(angle_to(other) + 180deg + random(-8deg, 8deg));
+		This.set_speed(random(1.4px, 2.4px));
+	}
+
+	void on_bounce() {
+		Chalk.fire(This.angle + random(-20deg, 20deg), speed=0.9px, color=This.color);
+	}
+}
+
+class Chalk : Bullet {
+	shape = Shape.CRYSTAL;
+	color = Color.WHITE;
+	spawn_time = Speed.FAST;
+}
+
+// Leaves the table by one side, and is back by the other
+class Ghost : Bullet {
+	shape = Shape.HUGE_INVERTED_ORB;
+	color = Color.PURPLE;
+	hitbox = 14px;                           // smaller than its picture
+	spawn_time = Speed.NORMAL;
+	wraps = 1;
+	walls = Wall.SIDES;
+	acceleration = -0.004px;
+}
+
+class Billiards : SpellCard {
+	name = "Billiards";
+	hp = 3200;
+	time = 60s;
+	position = (Field.center.x, 60px);
+
+	void main() {
+		// The cushions. The player can't go through them, but their shots can
+		place_wall((0px, 236px), (56px, 248px), surface=Surface.WOOD_FLOOR, bullets=WallEffect.BOUNCE, stops_shots=false);
+		place_wall((328px, 236px), (384px, 248px), surface=Surface.WOOD_FLOOR, bullets=WallEffect.BOUNCE, stops_shots=false);
+
+		int game = 0;
+		forever {
+			Length head = Field.center.x + random(-50px, 50px);
+			This.set_triangle(head);
+			This.shoot(head);
+			game++;
+			if (game % 2 == 0) {
+				play_sound(Sound.ENERGY);
+				Ghost.fire(random(0, 1) == 0 ? 20deg : 160deg, speed=2.6px);
+				wait(60f);
+			}
+		}
+	}
+
+	// One ball, then two, then three... from the head down
+	void set_triangle(Length head) {
+		const Color[] COLORS = [Color.RED, Color.YELLOW, Color.BLUE, Color.ORANGE, Color.GREEN, Color.PURPLE];
+		for (int row = 0; row < (4 | 5 | 6 | 7); row++) {
+			play_sound(Sound.TWINKLE_SHORT);
+			for (int i = 0; i <= row; i++) {
+				Ball.fire(Direction.DOWN, speed=0px, at=(head + BALL * i - BALL * row / 2, HEAD_Y + BALL * row * 0.86x), color=COLORS[(row + i * 2) % 6]);
+			}
+			wait(8f);
+		}
+	}
+
+	// From one side or the other, always through the head of the triangle
+	void shoot(Length head) {
+		move_to((random(60px, Field.width - 60px), 50px), 40f, Easing.IN_OUT_SINE, wait=true);
+		Angle aim = angle_to((head, HEAD_Y));
+		play_sound(Sound.CHARGE);
+		show_warning_line(aim, 45f, width=30px);
+		repeat 3 {
+			Chalk.fire_ring(9 | 11 | 13 | 16, random_angle(), speed=1.4px, color=Color.CYAN);
+			wait(15f);
+		}
+		play_sound(Sound.HORN);
+		Cue.fire(aim, speed=4.5px);
+		wait(150f | 135f | 120f | 105f);
+
+		// The balls nobody touched roll down by themselves
+		Ball.all.accelerate(0.02px, 40f);
+	}
+}

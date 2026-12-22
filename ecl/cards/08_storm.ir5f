@@ -1,0 +1,132 @@
+// 8. Storm
+//    The wind pushes the player and the leaves. Lightning falls where a circle
+//    warned, and sets off all the hail around it: don't stand near hail when it
+//    strikes. Then the eye of the storm pulls the player in.
+//    Shows: a zone that bursts one class of bullets, Player.push, Player.pull,
+//    Player.set_speed, Player.set_area, Player.clear_effects, Player.protect, sideways gravity, show_warning,
+//    Screen.darken and shake, the background's haze, vignette, wobble,
+//    saturation and brightness, lerp and ease, on_end
+
+class Leaf : Bullet {
+	shape = Shape.RICE;
+	color = Color.GREEN;
+	gravity = 0.006px;                       // pulled to the side
+	gravity_angle = Direction.LEFT;
+}
+
+class Hail : Bullet {
+	shape = Shape.ORB;
+	color = Color.CYAN;
+	spawn_time = Speed.FAST;
+
+	// Struck by lightning
+	void on_burst() {
+		Spark.fire_fan(3 | 4 | 5 | 6, This.angle, spread=90deg, speed=1.6px);
+	}
+}
+
+class Bolt : Bullet {
+	shape = Shape.LASER;
+	color = Color.YELLOW;
+}
+
+class Spark : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;
+}
+
+class Storm : SpellCard {
+	name = "Storm";
+	hp = 3400;
+	time = 60s;
+	position = (Field.center.x, 90px);
+
+	int side = 1;                            // where the wind blows: 1 right, -1 left
+
+	void main() {
+		Background.set_haze_color(190, 210, 220);
+		Background.set_haze(0.5x, over=1s);
+		Background.set_brightness(0.7x, over=1s);
+		start(This.blow());
+		start(This.drop_leaves());
+
+		on_hp(50%) {
+			This.open_eye();
+			This.hail();
+		}
+		This.hail();
+	}
+
+	// The haze moves one second before the wind does
+	void blow() {
+		forever {
+			wait(2.5s);
+			This.side = -This.side;
+			Background.set_haze_speed(This.side * 3px, over=40f);
+			wait(1s);
+			Player.push(This.side > 0 ? Direction.RIGHT : Direction.LEFT, speed=0.5px | 0.6px | 0.8px | 1px, time=2.5s);
+		}
+	}
+
+	// The leaves always fall the way the wind goes
+	void drop_leaves() {
+		every 11f | 9f | 8f | 6f {
+			Angle lean = This.side * 14deg;
+			Leaf.fire(90deg - lean, speed=random(1.6px, 2.4px), gravity_angle=This.side > 0 ? 0deg : 180deg, at=(random(0px, Field.width), 0px));
+		}
+	}
+
+	// Rings that get faster, then lightning
+	void hail() {
+		forever {
+			for (int i = 0; i < 4; i++) {
+				play_sound(Sound.ATTACK_MID);
+				Hail.fire_ring(11 | 14 | 17 | 20, random_angle(), speed=lerp(1.1px, 2px, ease(i * 0.33x, Easing.IN_OUT)));
+				wait(38f | 34f | 30f | 26f);
+			}
+			This.strike();
+			wait(30f);
+		}
+	}
+
+	// Where the player was when the warning came
+	void strike() {
+		Point target = Player;
+		play_sound(Sound.CHARGE);
+		show_warning(50f, radius=34px, at=target);
+		wait(50f);
+		play_sound(Sound.LASER_SHORT);
+		Screen.shake(4px, 20f);
+		const Scale FLASH = 1.5x;
+		Background.set_brightness(FLASH);
+		Background.set_brightness(0.7x, over=30f);
+		Bolt.fire_beam(Direction.DOWN, length=target.y + 10px, width=26px, warning=0f, duration=12f, at=(target.x, -10px));
+		Hail.all.place_zone(radius=100px, burst=true, time=4f, at=target, visible=false);
+	}
+
+	// The field closes in and gets dark, and the player is drawn to its middle
+	void open_eye() {
+		play_sound(Sound.CAUTION);
+		Player.clear_effects();              // the wind stops
+		Player.protect(40f);                 // nothing hits while it changes
+		Player.set_speed(0.7x, time=60f);
+		Player.set_area((50px, 150px), (Field.width - 50px, Field.height), over=90f);
+		Player.pull((Field.center.x, 330px), speed=0.3px);
+		Screen.darken(170px, over=2s);
+		Background.set_saturation(0.4x, over=1s);
+		Background.set_vignette(0.7x, over=1s);
+		Background.set_wobble(4px, over=1s);
+		wait(60f);
+	}
+
+	// The effects on the player end with the card, the picture's don't
+	void on_end() {
+		Screen.darken(0px, over=30f);
+		Background.set_haze(0x, over=1s);
+		Background.set_brightness(1x, over=1s);
+		Background.set_saturation(1x, over=1s);
+		Background.set_vignette(0x, over=1s);
+		Background.set_wobble(0px, over=1s);
+	}
+}

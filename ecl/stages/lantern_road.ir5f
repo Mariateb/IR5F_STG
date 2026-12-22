@@ -1,0 +1,515 @@
+// A normal stage, like in a real game, in about four minutes.
+//    Fairies in waves, a midboss, more fairies, a dialogue, a boss with three
+//    health bars, and the end of the road. Nothing here is a trick: it's a
+//    template for a normal stage.
+//    Start in the middle with start_section = "midboss", "second half" or "boss".
+//
+//    Shows: a timeline, spawn_row, spawn_ring, set_drops, a struct for the
+//    waves, an abstract class for the fairies, a midboss that leaves, a boss
+//    with a dialogue, sections to start from, and a corridor that follows the stage
+
+// ---------------------------------------------------------------------------
+// Bullets
+// ---------------------------------------------------------------------------
+
+class Rice : Bullet { shape = Shape.RICE; color = Color.BLUE; spawn_time = Speed.FAST; }
+class Orb : Bullet { shape = Shape.ORB; color = Color.RED; spawn_time = Speed.FAST; }
+class Kunai : Bullet { shape = Shape.KUNAI; color = Color.GREEN; spawn_time = Speed.FAST; }
+class Glow : Bullet { shape = Shape.BIG_ORB; color = Color.ORANGE; spawn_time = Speed.NORMAL; }
+class Moth : Bullet { shape = Shape.BUTTERFLY; color = Color.PURPLE; spawn_time = Speed.FAST; }
+
+// ---------------------------------------------------------------------------
+// Fairies
+// ---------------------------------------------------------------------------
+
+// They all come in, do their thing, and fly away
+abstract class Fairy : Enemy {
+	look = Look.FAIRY_BLUE;
+	hp = 14;
+	power_items = 1;
+	point_items = 1;
+	Angle bend = 0deg;                       // how it turns, every frame
+
+	abstract void attack();
+
+	void main() {
+		start(This.attack());
+		move(Direction.DOWN, 1.8px);
+		wait(40f);
+		curve(This.bend, 90f);
+	}
+}
+
+// One shot at the player, and gone
+class Scout : Fairy {
+	void attack() {
+		wait(random(30f, 70f));
+		play_sound(Sound.ATTACK_MID);
+		Rice.fire_fan(1 | 3 | 3 | 5, angle_to_player, spread=30deg, speed=2.2px);
+	}
+}
+
+// A small ring, twice
+class Dancer : Fairy {
+	look = Look.FAIRY_RED;
+	hp = 24;
+
+	void attack() {
+		repeat 2 {
+			wait(45f);
+			play_sound(Sound.ATTACK_BRIGHT);
+			Orb.fire_ring(8 | 10 | 13 | 16, angle_to_player, speed=1.7px);
+		}
+	}
+}
+
+// The big one: it stops, and holds its place until it's shot down or tired
+class Matron : Enemy {
+	look = Look.FAIRY_BIG;
+	hp = 420;
+	Length stop_y = 100px;
+
+	void main() {
+		set_drops(6, 8);
+		move_to((This.x, This.stop_y), 50f, Easing.OUT);
+		wait_for_move();
+		Angle turn = random_angle();
+		repeat 26 {
+			play_sound(Sound.ATTACK_MID);
+			mirrored { Kunai.fire_ring(5 | 6 | 7 | 9, turn, speed=1.9px); }
+			turn += 9deg;
+			wait(12f);
+		}
+		move(Direction.UP, speed=1.5px);
+	}
+
+	void on_death() {
+		play_sound(Sound.TWINKLE);
+		clear_bullets(fade=Speed.NORMAL);
+	}
+}
+
+// A lantern somebody left on: it does nothing, and gives a lot
+class LostLantern : Enemy {
+	look = Look.FAIRY_BIG;
+	hp = 90;
+	power_items = 8;
+
+	void main() {
+		move(Direction.DOWN, speed=0.9px);
+		forever {
+			curve(0.5deg, 50f, wait=true);
+			curve(-0.5deg, 100f, wait=true);
+			curve(0.5deg, 50f, wait=true);
+		}
+	}
+
+	void on_draw() { draw_circle(This, 26px + sin(This.age * 5deg, 3px), width=1.5px, color=Color.YELLOW, opacity=0.6x); }
+}
+
+// ---------------------------------------------------------------------------
+// The midboss
+// ---------------------------------------------------------------------------
+
+class MidbossNonSpell : NonSpell {
+	hp = 1100;
+	time = 22s;
+
+	void main() {
+		set_move_area((80px, 60px), (304px, 130px));
+		forever {
+			for (int i = 0; i < 4; i++) {
+				play_sound(Sound.ATTACK_MID);
+				Orb.fire_ring(14 | 18 | 22 | 27, i * 6deg + angle_to_player, speed=1.6px + 0.25px * i, color=Color.YELLOW);
+				wait(10f);
+			}
+			move_randomly(70px, 24px, 50f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+}
+
+// He lights the street lamps one by one, from one side to the other
+class LampsCard : SpellCard {
+	name = "Lamps";
+	hp = 1500;
+	time = 32s;
+	position = (192px, 90px);
+
+	void main() {
+		int walk = 0;
+		forever {
+			for (int i = 0; i < 6; i++) {
+				play_sound(Sound.TWINKLE_SHORT);
+				int lamp = walk % 2 == 0 ? i : 5 - i;
+				start(This.light(32px + 64px * lamp));
+				wait(16f | 14f | 12f | 10f);
+			}
+			Rice.fire_fan(5 | 7 | 9 | 11, angle_to_player, spread=70deg, speed=2.4px);
+			wait(66f | 58f | 50f | 42f);
+			walk++;
+		}
+	}
+
+	void light(Length x) {
+		show_warning(30f, radius=16px, at=(x, 40px));
+		wait(30f);
+		Glow.fire(Direction.DOWN, speed=1.1px, at=(x, 40px));
+		Rice.fire_ring(9 | 12 | 15 | 18, random_angle(), speed=1.5px, at=(x, 40px), color=Color.ORANGE);
+	}
+}
+
+class StageMidboss : Boss {
+	name = "Midboss";
+	look = Look.FAIRY_BIG;
+	portrait = Portrait.PLACEHOLDER_RED;
+	bars = [[MidbossNonSpell, LampsCard]];
+
+	void on_start() { move_to((192px, 90px), 50f, Easing.OUT, wait=true); }
+
+	// He isn't beaten, he's late
+	void on_defeat() {
+		play_sound(Sound.TWINKLE_SWEEP);
+		This.say("I've other streets to light!", time=1.5s);
+		wait(60f);
+		move_to((192px, -60px), 60f, Easing.IN, wait=true);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The boss
+// ---------------------------------------------------------------------------
+
+class Greeting : Dialogue {
+	void main() {
+		This.boss.show_portrait();
+		This.boss.say("You followed the lanterns all the way here.");
+		Player.show_portrait();
+		Player.say("They were lit. It seemed rude not to.", face=Face.HAPPY);
+		This.boss.say("They're not for people. They're for the moths.", face=Face.CONFIDENT);
+		Player.say(Player.bombs > 2 ? "I brought plenty of light myself." : "Then I'll be a moth tonight.", face=Face.CONFIDENT);
+	}
+}
+
+class Farewell : Dialogue {
+	line_time = 5s;
+
+	void main() {
+		This.boss.say("Take the last one. The road is dark after me.", face=Face.SAD);
+		Player.show_portrait(face=Face.HAPPY);
+		Player.say("I'll bring it back.", face=Face.HAPPY);
+	}
+}
+
+class NonSpell1 : NonSpell {
+	hp = 1500;
+	time = 30s;
+
+	void main() {
+		Angle turn = 0deg;
+		int count = 0;
+		every 8f | 7f | 6f | 5f {
+			play_sound(Sound.ATTACK_MID);
+			Moth.fire_ring(3 | 4 | 4 | 5, turn, speed=1.9px);
+			turn += 13deg;
+			count++;
+			if (count % 14 == 0) {
+				play_sound(Sound.ATTACK_DARK);
+				Glow.fire_ring(8 | 10 | 12 | 14, angle_to_player + 15deg, speed=1.5px);
+			}
+			if (count % 40 == 0) { move_randomly(80px, 20px, 50f, Easing.IN_OUT_SINE); }
+		}
+	}
+}
+
+// Hangs in the air. The moths can't help it
+class Flame : Enemy {
+	look = Look.FAIRY_RED;
+	radius = 0px;                            // can't be shot
+
+	void main() {
+		wait(20f);
+		forever {
+			Moth.all.attract(0.035px, radius=130px, time=60f, at=This);
+			wait(60f);
+		}
+	}
+
+	void on_draw() {
+		draw_circle(This, 12px + sin(This.age * 9deg, 2px), color=Color.ORANGE, opacity=0.5x);
+		draw_circle(This, 40px + sin(This.age * 4deg, 6px), width=1px, color=Color.YELLOW, opacity=0.4x);
+	}
+}
+
+// Their flight bends around two flames that move: the safe side changes
+class MothsCard : SpellCard {
+	name = "Moths";
+	hp = 2300;
+	time = 45s;
+	position = (192px, 80px);
+
+	void main() {
+		Flame left = summon(Flame, at=This);
+		Flame right = summon(Flame, at=This);
+		left.orbit((110px, 190px), radius=34px, angle=0deg, spin=0.8deg);
+		right.orbit((274px, 190px), radius=34px, angle=180deg, spin=-0.8deg);
+		wait(40f);
+		int count = 0;
+		every 22f | 19f | 16f | 13f {
+			play_sound(Sound.TWINKLE_SHORT);
+			Moth.fire_ring(9 | 11 | 13 | 16, count * 11deg, speed=1.9px, color=count % 2 == 0 ? Color.PURPLE : Color.CYAN);
+			count++;
+		}
+	}
+}
+
+class NonSpell2 : NonSpell {
+	hp = 1700;
+	time = 30s;
+
+	void main() {
+		forever {
+			for (int i = 0; i < 8; i++) {
+				play_sound(Sound.ATTACK_BRIGHT);
+				mirrored {
+					Kunai.fire_fan(3 | 4 | 5 | 6, 20deg + i * 9deg, spread=24deg, speed=1.7px + 0.15px * i, color=Color.PURPLE);
+				}
+				wait(9f);
+			}
+			Glow.fire_layers(5 | 6 | 7 | 8, 3, angle_to_player, slowest=1.4px, fastest=2.4px);
+			move_randomly(90px, 24px, 50f | 45f | 40f | 35f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+}
+
+// All the lanterns go out but the player's
+class DarknessCard : SpellCard {
+	name = "Darkness";
+	hp = 2300;
+	time = 45s;
+	position = (192px, 100px);
+
+	void main() {
+		play_sound(Sound.HORN);
+		Screen.darken(130px | 115px | 105px | 95px, over=1s);
+		Background.set_brightness(0.3x, over=1s);
+		wait(50f);
+		int row = 0;
+		every 54f | 48f | 42f | 36f {
+			play_sound(Sound.ATTACK_DARK);
+			// Lines that come from a side, then from the other, with a door
+			Length door = random(60px, Field.width - 60px);
+			Rice.fire_wall(16 | 18 | 20 | 22, Direction.DOWN, gap=84px, gap_at=(door, 0px), speed=1.5px, at=(Field.center.x, -8px), color=Color.WHITE);
+			row++;
+			if (row % 2 == 0) { Glow.fire_ring(9 | 11 | 13 | 15, random_angle(), speed=1.4px); }
+		}
+	}
+
+	void on_end() {
+		Screen.darken(0px, over=1s);
+		Background.set_brightness(1x, over=1s);
+	}
+}
+
+// Set on the river, it floats up to the sky. It opens on its way
+class PaperLantern : Bullet {
+	shape = Shape.HUGE_FLASH;
+	color = Color.ORANGE;
+	spawn_time = Speed.SLOW;
+
+	void main() {
+		wait(80f);
+		repeat 3 {
+			burst_repeatedly(1f, every=2f);
+			wait(70f);
+		}
+	}
+
+	void on_burst() {
+		play_sound(Sound.TWINKLE_SHORT);
+		Moth.fire_ring(7 | 9 | 11 | 14, This.angle + random(0deg, 40deg), speed=1.2px, color=Color.YELLOW);
+	}
+}
+
+// The last card: lanterns from below, and the boss's light from above
+class LanternsCard : SpellCard {
+	name = "Lanterns";
+	hp = 3600;
+	time = 70s;
+	position = (192px, 90px);
+	life_pieces = 1;
+
+	void main() {
+		on_hp(35%) {
+			play_sound(Sound.CAUTION);
+			This.float_lanterns(76f | 68f | 60f | 52f, 7);
+		}
+		This.float_lanterns(100f | 90f | 80f | 70f, 5);
+	}
+
+	void float_lanterns(Frames pause, int arms) {
+		start(This.shine(arms));
+		int lane = 0;
+		every pause {
+			lane = (lane + random(1, 3)) % 4;
+			Length x = 48px + 96px * lane;
+			show_warning(45f, radius=24px, at=(x, Field.height - 10px));
+			wait(45f);
+			play_sound(Sound.ENERGY);
+			PaperLantern.fire(Direction.UP, speed=1.5px, at=(x, Field.height + 20px));
+		}
+	}
+
+	void shine(int arms) {
+		Angle turn = 0deg;
+		every 30f | 26f | 22f | 18f {
+			play_sound(Sound.ATTACK_MID);
+			Rice.fire_ring(arms * 2, turn, speed=1.6px);
+			Orb.fire_ring(arms, -turn, speed=1.3px);
+			turn += 10deg;
+		}
+	}
+}
+
+class StageBoss : Boss {
+	name = "Boss";
+	look = Look.FAIRY_BIG;
+	portrait = Portrait.PLACEHOLDER_BLUE;
+	bars = [
+		[NonSpell1, MothsCard],
+		[NonSpell2, DarknessCard],
+		[LanternsCard],
+	];
+
+	void on_start() {
+		move_to((192px, 100px), 70f, Easing.OUT, wait=true);
+		run(Greeting());
+	}
+
+	void on_defeat() {
+		play_sound(Sound.DEFEATED);
+		run(Farewell());
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The stage
+// ---------------------------------------------------------------------------
+
+struct Wave {
+	int count;
+	Length x;                                // where they come in
+	Angle bend = 0deg;
+	bool dancers = false;                    // Dancers, not Scouts
+}
+
+class LanternRoad : Stage {
+	int title_time = 0;                      // frames the title has been there, 0 = not shown
+
+	Wave[] opening = [
+		Wave(6, 70px, 0.6deg),
+		Wave(6, 314px, -0.6deg),
+		Wave(5, 130px, 0.3deg, true),
+		Wave(5, 254px, -0.3deg, true),
+	];
+
+	void main() {
+		This.build_road();
+		wait(1s);
+
+		timeline {
+			at 1s { start(This.show_title()); }
+			at 5s { start(This.send_wave(This.opening[0])); }
+			at 8s { start(This.send_wave(This.opening[1])); }
+			at 11s { spawn(LostLantern, at=(192px, -20px)); }
+			at 13s { start(This.send_wave(This.opening[2])); }
+			at 16s { start(This.send_wave(This.opening[3])); }
+			at 20s { spawn_row(Scout, 8, from=(40px, -16px), to=(344px, -16px), every=10f); }
+			at 24s { spawn(Matron, at=(192px, -24px)); }
+		}
+		This.wait_for_wave(12s);
+
+		section("midboss");
+		spawn(StageMidboss);
+		This.wait_for_boss();
+
+		// After him, more lanterns are lit and the road goes faster
+		section("second half");
+		Background.set_speed(3.5px, over=3s);
+		Background.turn_camera(-32deg, roll=4deg, over=4s, ease=Easing.IN_OUT_SINE);
+		repeat 3 {
+			spawn_row(Dancer(bend=0.5deg), 4, from=(50px, -16px), to=(140px, -16px), every=12f);
+			spawn_row(Dancer(bend=-0.5deg), 4, from=(334px, -16px), to=(244px, -16px), every=12f);
+			wait(2s);
+			spawn_ring(Scout, 6, radius=40px, at=(random(100px, 284px), -50px));
+			wait(3s);
+		}
+		spawn(Matron(stop_y=80px), at=(100px, -24px));
+		spawn(Matron(stop_y=130px), at=(284px, -24px));
+		This.wait_for_wave(12s);
+
+		section("boss");
+		Background.set_speed(0.8px, over=4s, ease=Easing.OUT);
+		Background.turn_camera(-24deg, over=4s, ease=Easing.IN_OUT_SINE);
+		Background.set_haze(0.3x, over=4s);
+		Background.add_object(Prop.PILLAR, at=(-90px, -40px), size=1.4x);    // the gate at the end of the road
+		Background.add_object(Prop.PILLAR, at=(90px, -40px), size=1.4x);
+		wait(1s);
+		spawn(StageBoss);
+		This.wait_for_boss();
+		Background.set_speed(0px, over=3s, ease=Easing.OUT);
+		wait(2s);
+	}
+
+	// Wooden houses on both sides, and a row of lanterns along each
+	void build_road() {
+		Background.set_texture(Side.FLOOR, Surface.STONE_FLOOR);
+		Background.set_texture(Side.WALLS, Surface.SHOJI_WALL);
+		Background.set_texture(Side.CEILING, Surface.STARS);
+		Background.set_size(480px, 420px);
+		Background.set_fog(300px, 1200px);
+		Background.set_fog_color(24, 18, 44);
+		Background.set_speed(2px, over=3s, ease=Easing.OUT);
+		Background.set_glow(0.5x);
+		Background.add_object_row(Prop.LANTERN, at=(-150px, -40px), spacing=240px, glow=1.2x);
+		Background.add_object_row(Prop.LANTERN, at=(150px, -40px), spacing=240px, glow=1.2x);
+	}
+
+	void send_wave(Wave w) {
+		repeat w.count {
+			if (w.dancers) { spawn(Dancer(bend=w.bend), at=(w.x, -16px)); }
+			else { spawn(Scout(bend=w.bend), at=(w.x, -16px)); }
+			wait(16f);
+		}
+	}
+
+	// Until nobody is left, or this long at most
+	void wait_for_wave(Frames longest) {
+		Frames waited = 0f;
+		while (enemy_count > 0 && waited < longest) {
+			wait(10f);
+			waited += 10f;
+		}
+		wait(1s);
+	}
+
+	void wait_for_boss() {
+		wait(2f);
+		wait_until(!This.boss.is_alive);
+		wait(2s);
+	}
+
+	void show_title() {
+		repeat 200 {
+			This.title_time += 1;
+			wait(1f);
+		}
+		This.title_time = 0;
+	}
+
+	void on_draw() {
+		if (This.title_time == 0) { return; }
+		draw_line((92px, 214px), (292px, 214px), width=1px, color=Color.ORANGE);
+		draw_text("Stage 1", (92px, 190px), color=Color.ORANGE);
+		draw_text("Example Stage", (92px, 218px), size=1.5x);
+	}
+}

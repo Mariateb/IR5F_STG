@@ -1,0 +1,193 @@
+// 13. Eclipse
+//    Two sisters, two bosses. They start with an attack each, then share a
+//    card: they turn around each other, and each time the Moon passes in front
+//    of the Sun the field goes dark but for the corona.
+//    Shows: BossTeam, bosses, next_attack, TeamCard with a SpellCard and with a
+//    TimeoutCard, This.bosses, health bars around the bosses, bar_style,
+//    find_nearest, distance_to, orders to another boss, helpers
+
+class MoonOrb : Bullet {
+	shape = Shape.ORB;
+	color = Color.BLUE;
+	spawn_time = Speed.NORMAL;
+}
+
+class Crescent : Bullet {
+	shape = Shape.KUNAI;
+	color = Color.CYAN;
+	spawn_time = Speed.FAST;
+}
+
+class SunSpark : Bullet {
+	shape = Shape.FLASH;
+	color = Color.ORANGE;
+	spawn_time = Speed.FAST;
+}
+
+class Corona : Bullet {
+	shape = Shape.LASER;
+	color = Color.YELLOW;
+}
+
+// ---------------------------------------------------------------------------
+// Alone: an attack each
+// ---------------------------------------------------------------------------
+
+// Crescents: rings with a piece bitten off, on the side of the Sun
+class HalfMoon : NonSpell {
+	hp = 1300;
+	time = 28s;
+
+	void main() {
+		every 64f | 56f | 48f | 40f {
+			play_sound(Sound.ATTACK_DARK);
+			Angle dark_side = angle_to(find_nearest(Sun));
+			Crescent.fire_fan(12 | 15 | 18 | 22, dark_side + 180deg, spread=250deg, speed=1.7px);
+			wait(12f);
+			MoonOrb.fire_fan(6 | 7 | 9 | 11, dark_side + 180deg, spread=200deg, speed=1.3px);
+		}
+	}
+}
+
+// Rays: the same fan again and again, faster each time
+class Noon : NonSpell {
+	hp = 1300;
+	time = 28s;
+
+	void main() {
+		forever {
+			Angle aim = angle_to_player;
+			for (int i = 0; i < 5; i++) {
+				play_sound(Sound.TWINKLE_SHORT);
+				SunSpark.fire_fan(3 | 5 | 5 | 7, aim, spread=80deg, speed=1.6px + 0.35px * i);
+				wait(7f);
+			}
+			wait(60f | 52f | 44f | 36f);
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Together
+// ---------------------------------------------------------------------------
+
+class Totality : SpellCard, TeamCard {
+	name = "Eclipse 1";
+	hp = 3600;
+	time = 60s;
+
+	Group moonlight;
+
+	void main() {
+		start(This.shine());
+		forever {
+			This.pass(1);
+			This.pass(-1);
+		}
+	}
+
+	// They cross in the middle. `way` is the side the Moon goes to
+	void pass(int way) {
+		This.bosses[0].move_to((Field.center.x + way * 100px, 110px), 200f, Easing.LINEAR);
+		This.bosses[1].move_to((Field.center.x - way * 100px, 110px), 200f, Easing.LINEAR);
+		wait_until(abs(This.bosses[0].x - This.bosses[1].x) < 6px);
+		This.eclipse();
+		wait_until(!This.bosses[0].is_moving);
+		wait(60f | 50f | 40f | 30f);
+	}
+
+	void eclipse() {
+		play_sound(Sound.HORN);
+		Screen.darken(120px, over=16f);
+		This.bosses[0].stop_moving();
+		This.bosses[1].stop_moving();
+		// Rays all around, and the player is between two of them
+		for (Angle a in circle(10 | 12 | 14 | 16, angle_to_player + 15deg)) {
+			Corona.fire_beam(a, length=460px, width=9px, warning=45f, duration=50f, spin=0.12deg);
+		}
+		wait(45f);
+		play_sound(Sound.LASER_LONG);
+		This.moonlight.freeze(40f);          // what the Moon fired waits in the dark
+		MoonOrb.fire_ring(16 | 20 | 24 | 30, random_angle(), speed=1.4px);
+		wait(50f);
+		Screen.darken(0px, over=30f);
+		This.bosses[0].move_to((This.bosses[0].x < Field.center.x ? 292px : 92px, 110px), 60f);
+		This.bosses[1].move_to((This.bosses[1].x < Field.center.x ? 292px : 92px, 110px), 60f);
+		wait(2f);
+	}
+
+	void shine() {
+		Angle turn = 0deg;
+		every 24f | 20f | 17f | 14f {
+			play_sound(Sound.ATTACK_MID);
+			Crescent.fire_ring(6 | 7 | 8 | 10, turn, speed=1.7px, at=This.bosses[0], group=This.moonlight);
+			SunSpark.fire_ring(4 | 5 | 6 | 7, -turn * 2, speed=1.4px, at=This.bosses[1]);
+			turn += 13deg;
+		}
+	}
+
+	void on_end() { Screen.darken(0px); }
+}
+
+// The last light: they turn around the middle, out of reach
+class DiamondRing : TimeoutCard, TeamCard {
+	name = "Eclipse 2";
+	time = 28s;
+
+	void main() {
+		on_time_left(14s) {
+			// Seen in a mirror, and the other way around: the ring seems to go on
+			play_sound(Sound.HORN);
+			Screen.flip_horizontally(true, over=30f);
+			This.go_around(-1.2deg);
+		}
+		This.go_around(1.2deg);
+	}
+
+	void go_around(Angle spin) {
+		This.bosses[0].orbit((Field.center.x, 130px), radius=70px, angle=180deg, spin=spin);
+		This.bosses[1].orbit((Field.center.x, 130px), radius=70px, angle=0deg, spin=spin);
+		int beat = 0;
+		every 16f | 14f | 12f | 10f {
+			play_sound(Sound.TWINKLE_SHORT);
+			// Away from the middle: the two arms draw a ring. This is the first boss
+			Angle outward = angle_to(This.bosses[1]);
+			SunSpark.fire_fan(3 | 3 | 5 | 5, outward, spread=40deg, speed=1.8px, at=This.bosses[1]);
+			Crescent.fire_fan(3 | 3 | 5 | 5, outward + 180deg, spread=40deg, speed=1.8px, at=This.bosses[0]);
+			beat++;
+			if (beat % 8 == 0) { MoonOrb.fire(angle_to_player, speed=2px, color=Color.WHITE); }
+		}
+	}
+
+	void on_end() { Screen.flip_horizontally(false, over=30f); }
+}
+
+class Moon : Boss {
+	name = "Boss 1";
+	look = Look.FAIRY_BIG;
+	position = (92px, 110px);
+	health_bar = HealthBar.AROUND;                   // a ring around her, not a bar at the top
+	bar_style = BarStyle.NOTCHES;
+	bars = [[HalfMoon], [Totality], [DiamondRing]];
+}
+
+class Sun : Boss {
+	name = "Boss 2";
+	look = Look.FAIRY_BIG;
+	position = (292px, 110px);
+	health_bar = HealthBar.AROUND;
+	bar_style = BarStyle.COLORS;                     // a color for each attack
+	bars = [[Noon], [Totality], [DiamondRing]];
+}
+
+class Sisters : BossTeam {
+	bosses = [Moon, Sun];
+
+	// ALL_DOWN: the shared card starts when both attacks are down. ONE_DOWN: as
+	// soon as one of them is
+	next_attack = NextAttack.ALL_DOWN;
+
+	void on_defeat() {
+		play_sound(Sound.TWINKLE);
+	}
+}

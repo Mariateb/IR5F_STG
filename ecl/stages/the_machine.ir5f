@@ -1,0 +1,590 @@
+// A stage that asks the engine for everything.
+//    Each part is another game, with the same player and the same bullets.
+//    Start in the middle with start_section = "shaft", "table", "flood" or "core".
+//
+//   shaft   a map that scrolls sideways, where UP and DOWN turn gravity over
+//   table   a pinball table, and the player is the ball
+//   flood   thousands of bullets at once, and one bubble of air to stay in
+//   core    a boss made of solid pistons and of gears drawn with bullets, on a
+//           screen that turns to the beat
+//
+//    Shows: Camera.scroll, on_player_move, orders to the player (Player.move,
+//    set_gravity, set_bounces), on_player_bounce, Player.hit, Rules, zones that
+//    follow somebody, enemies that land on walls (hits_walls), solid entities that move, beats, what's kept from one
+//    stage to the next, and nearly every Background function
+
+// ---------------------------------------------------------------------------
+// Bullets
+// ---------------------------------------------------------------------------
+
+class Bolt : Bullet { shape = Shape.RICE; color = Color.ORANGE; spawn_time = Speed.FAST; }
+class Rivet : Bullet { shape = Shape.PELLET; color = Color.WHITE; spawn_time = Speed.FAST; }
+class Drop : Bullet { shape = Shape.SMALL_ORB; color = Color.BLUE; }
+class Steam : Bullet { shape = Shape.LASER; color = Color.WHITE; }
+
+// A tooth of a gear: it turns around the place it was fired from
+class Tooth : Bullet {
+	shape = Shape.CRYSTAL;
+	color = Color.YELLOW;
+	spawn_time = Speed.SLOW;
+	orbit_around = Around.FIRING_POINT;
+}
+
+// ---------------------------------------------------------------------------
+// The shaft: gravity goes the way you say
+// ---------------------------------------------------------------------------
+
+class Shaft : Map {
+	tile = 32px;
+	wall = Surface.BRICK_WALL;
+	bullets = WallEffect.STOP;
+	rows = [
+		"################################################################################################",
+		"..........................###.................##................##...............##.............",
+		"..........................###..G..............##..G.............##..G............##..G..........",
+		"..........................###.................##................##...............##.............",
+		"................C.........###.K..K...C........K#..............K.##.............K.##.............",
+		"..........................W##.................W#................W#......C........##.............",
+		"........................................................C........................W#.............",
+		"................W#...................W##........................................................",
+		"................##...................###................................W##.....................",
+		"................##...................###................W#..............###.....................",
+		"................##...................###................##..............###.....................",
+		"................##...................###................##..............###.....................",
+		"................##...................###................##..............###.....................",
+		"################################################################################################",
+	];
+	W = Surface.WOOD_FLOOR;
+	C = Cog;
+	G = Gunner;
+	K = Crab;
+}
+
+// While it's there, the player falls, to the floor or to the ceiling
+class TwoWayGravity : Entity {
+	private const Length PULL = 0.3px;
+	private const Length FASTEST = 6px;
+
+	private int side = 1;                    // 1: the floor, -1: the ceiling
+	private Length fall = 0px;
+
+	void main() { wait(1000s); }
+
+	void on_player_move() {
+		int wanted = Player.input_y;
+		if (wanted != 0 && wanted != This.side) {
+			This.side = wanted;
+			This.fall = 0px;
+			play_sound(Sound.ENERGY);
+		}
+		This.fall = clamp(This.fall + PULL * This.side, -FASTEST, FASTEST);
+		Player.move_by((Player.input_x * Player.speed, This.fall));
+	}
+
+	// An arrow next to the player: which way is down
+	void on_draw() {
+		draw_line(Player + (18px, -6px * This.side), Player + (18px, 6px * This.side), width=2px, color=Color.YELLOW, on_top=true);
+		draw_circle(Player + (18px, 8px * This.side), 3px, color=Color.YELLOW, on_top=true);
+	}
+}
+
+class Cog : Item {
+	void on_collect() {
+		This.stage.cogs += 1;
+		Player.score += 10000;
+		Panel.show("Cogs", This.stage.cogs, out_of=COGS);
+		play_sound(Sound.ITEM);
+	}
+
+	void on_draw() { draw_circle(This, 9px + sin(This.age * 6deg, 2px), width=2px, color=Color.YELLOW); }
+}
+
+class Gunner : Enemy {
+	look = Look.FAIRY_RED;
+	hp = 20;
+
+	void main() {
+		every 76f | 64f | 52f | 42f {
+			if (This.x < Field.width && count_bullets(at=This, radius=80px) < 6) {
+				play_sound(Sound.ATTACK_MID);
+				Bolt.fire_fan(1 | 2 | 3 | 3, angle_to_player, spread=24deg, speed=2px);
+			}
+		}
+	}
+}
+
+// It falls on what's under it, and jumps. For it, down is always down
+class Crab : Enemy {
+	look = Look.FAIRY_BLUE;
+	hp = 60;
+	gravity = 0.2px;
+	hits_walls = true;
+	bool is_angry = false;
+
+	void main() {
+		forever {
+			wait_until(This.is_on_ground);
+			wait(40f);
+			move(Direction.UP, speed=4px);
+			wait(10f);
+			Rivet.fire_ring(5 | 6 | 7 | 9, random_angle(), speed=1.4px);
+		}
+	}
+
+	// It stops jumping, and fires until it's down
+	void on_shot(int damage) {
+		if (This.is_angry) { return; }
+		This.is_angry = true;
+		stop_other_tasks();
+		repeat 4 {
+			Bolt.fire(angle_to_player, speed=2.4px, color=Color.RED);
+			wait(20f);
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The table: the player is the ball
+// ---------------------------------------------------------------------------
+
+class Lamp : Entity {
+	radius = 17px;
+	bool is_lit = false;
+
+	void on_touch() {
+		play_sound(This.is_lit ? Sound.TWINKLE_SHORT : Sound.BONUS);
+		if (!This.is_lit) {
+			This.is_lit = true;
+			This.stage.lit += 1;
+			Panel.show("Lamps", This.stage.lit, out_of=LAMPS);
+		}
+		Player.score += 5000;
+		Player.move(angle_to_player, speed=6.5px);   // kicked away
+		Screen.shake(2px, 8f);
+		wait(8f);
+	}
+
+	void on_draw() {
+		draw_circle(This, 15px, color=This.is_lit ? Color.YELLOW : Color.BLUE, opacity=0.7x);
+		draw_circle(This, 17px, width=2px, color=Color.WHITE);
+	}
+}
+
+// It throws the player in, and keeps them moving. FOCUS holds them in the air.
+// The first two falls down the drain are free
+class Table : Entity {
+	int spare_balls = 2;
+
+	void main() {
+		This.launch();
+		every 4f {
+			Player.set_gravity(Player.is_held(Key.FOCUS) ? 0.03px : 0.09px);
+			// The drain, in the middle of the bottom
+			if (Player.y > Field.height - 24px) {
+				if (This.spare_balls == 0) { Player.hit(); }
+				else {
+					This.spare_balls--;
+					play_sound(Sound.CAUTION);
+					This.launch();
+				}
+				wait(20f);
+			}
+		}
+	}
+
+	void launch() {
+		Player.set_bounces(FOREVER);
+		Player.move(random(240deg, 300deg), speed=9px);
+		Player.protect(40f);
+	}
+
+	// Losing a life stops what the player was doing: they're thrown in again
+	void on_player_hit() {
+		wait(80f);
+		This.launch();
+	}
+
+	void on_player_bounce() { play_sound(Sound.ATTACK_DARK); }
+
+	void on_draw() {
+		draw_line((152px, Field.height - 14px), (232px, Field.height - 14px), width=5px, color=Color.RED);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The flood: stay in the bubble
+// ---------------------------------------------------------------------------
+
+// Nothing gets in it. It goes its own way, and gets smaller
+class AirBubble : Entity {
+	Length room = 62px;
+
+	void main() {
+		move_along(Bezier(This, (2px, 280px), (382px, 140px), (192px, 140px)), 9s, wait=true);
+		move_along(Bezier(This, (362px, 160px), (342px, 350px), (102px, 350px)), 8s, wait=true);
+		move_along(Bezier(This, (42px, 290px), (142px, 230px), (192px, 370px)), 6s, wait=true);
+	}
+
+	void breathe() {
+		every 10f {
+			place_zone(radius=This.room, time=11f, burst=true, visible=false);
+			This.room = max(This.room - 0.2px, 34px);
+		}
+	}
+
+	void on_draw() {
+		draw_circle(This, This.room, color=Color.CYAN, opacity=0.12x);
+		draw_circle(This, This.room, width=2px, color=Color.WHITE, opacity=0.8x, on_top=true);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The core
+// ---------------------------------------------------------------------------
+
+// A solid block that comes out of a side of the field and goes back. It pushes
+// the player, and crushes them against another one
+class Piston : Entity {
+	solid_size = (150px, 28px);
+	int side = 1;                            // 1: from the left, -1: from the right
+	Length reach = 120px;
+
+	void main() {
+		forever {
+			wait_for_message("push");
+			play_sound(Sound.CHARGE);
+			show_warning(40f, size=(This.reach, 28px), at=(This.side > 0 ? This.reach / 2 : Field.width - This.reach / 2, This.y));
+			wait(40f);
+			play_sound(Sound.ATTACK_DARK);
+			Point rest = This;
+			move_to(rest + (This.reach * This.side, 0px), 16f, Easing.OUT, wait=true);
+			Rivet.fire_fan(5 | 7 | 9 | 11, This.side > 0 ? 0deg : 180deg, spread=140deg, speed=1.6px, at=This + (75px * This.side, 0px));
+			wait(50f);
+			move_to(rest, 40f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+
+	void on_draw() {
+		draw_box(This - (75px, 14px), This + (75px, 14px), color=Color.ORANGE);
+		draw_box(This - (75px, 14px), This + (75px, 14px), width=2px, color=Color.WHITE);
+	}
+}
+
+class NonSpell1 : NonSpell {
+	hp = 1500;
+	time = 30s;
+
+	void main() {
+		int stroke = 0;
+		every 1beats {
+			play_sound(Sound.ATTACK_MID);
+			Bolt.fire_ring(14 | 18 | 22 | 28, stroke * 5deg, speed=1.8px);
+			stroke++;
+			if (stroke % 4 == 0) {
+				Rivet.fire_layers(8 | 10 | 12 | 14, 3, angle_to_player + 15deg, slowest=1.2px, fastest=2.2px);
+			}
+		}
+	}
+}
+
+class PistonsCard : SpellCard {
+	name = "Pistons";
+	hp = 2300;
+	time = 45s;
+	position = (192px, 80px);
+
+	void main() {
+		summon_row(Piston(side=1), 3, from=(-75px, 190px), to=(-75px, 350px));
+		summon_row(Piston(side=-1), 3, from=(Field.width + 75px, 190px), to=(Field.width + 75px, 350px));
+		start(This.leak());
+		forever {
+			wait(1s);
+			send("push");
+			wait(150f | 140f | 130f | 120f);
+		}
+	}
+
+	void leak() {
+		Angle turn = 0deg;
+		every 26f | 22f | 18f | 15f {
+			play_sound(Sound.TWINKLE_SHORT);
+			mirrored { Bolt.fire_ring(5 | 6 | 7 | 8, turn, speed=1.6px); }
+			turn += 11deg;
+		}
+	}
+}
+
+// Everything turns: the gears, the hands of steam, and the screen
+class GearsCard : SpellCard {
+	name = "Gears";
+	hp = 4200;
+	time = 70s;
+	position = (192px, 90px);
+
+	void main() {
+		Background.show_spell(Backdrop.SIGIL, over=1s);
+		Background.set_contrast(1.2x, over=1s);
+		on_hp(50%) {
+			play_sound(Sound.CAUTION);
+			This.assemble(-1);
+			start(This.sway());
+			This.work(3);
+		}
+		This.assemble(1);
+		This.work(2);
+	}
+
+	// Two gears whose teeth meet, and a small one between them
+	void assemble(int way) {
+		Tooth.all.clear(fade=Speed.NORMAL);
+		This.build_gear(82px, 230px, 74px, way * 0.7deg);
+		This.build_gear(302px, 230px, 74px, way * -0.7deg);
+		This.build_gear(192px, 300px, 30px, way * 1.7deg);
+		wait(40f);
+	}
+
+	void build_gear(Length x, Length y, Length radius, Angle spin) {
+		int teeth = radius / 6px;
+		Tooth.fire_ring(teeth * 2, speed=0px, start_distance=radius, orbit_spin=spin, at=(x, y));
+		Tooth.fire_ring(teeth, speed=0px, start_distance=radius + 10px, orbit_spin=spin, at=(x, y), color=Color.ORANGE);
+		Tooth.fire_ring(teeth / 2, speed=0px, start_distance=radius / 3, orbit_spin=spin, at=(x, y), color=Color.RED);
+	}
+
+	void work(int gear) {
+		int stroke = 0;
+		every beat {
+			play_sound(Sound.ATTACK_MID);
+			Bolt.fire_ring(8 | 10 | 12 | 15, stroke * 7deg, speed=1.2px + 0.4px * gear);
+			stroke++;
+			if (stroke % 8 == 0) {
+				play_sound(Sound.LASER_SHORT);
+				Steam.fire_beam(angle_to_player, length=460px, width=14px, warning=45f, duration=24f);
+			}
+		}
+	}
+
+	void sway() {
+		forever {
+			Screen.rotate(12deg, over=4beats);
+			wait(4beats);
+			Screen.rotate(-12deg, over=4beats);
+			wait(4beats);
+		}
+	}
+
+	void on_end() {
+		Background.hide_spell(over=1s);
+		Background.set_contrast(1x, over=1s);
+		Screen.rotate(0deg, over=40f);
+	}
+}
+
+class Machine : Boss {
+	name = "Boss";
+	look = Look.FAIRY_BIG;
+	bars = [[NonSpell1, PistonsCard], [GearsCard]];
+
+	void on_start() {
+		play_sound(Sound.HORN);
+		move_to((192px, 100px), 60f, Easing.OUT_BACK, wait=true);
+	}
+
+	void on_defeat() {
+		play_sound(Sound.DEFEATED);
+		Screen.shake(8px, 2s);
+		Screen.pixelate(10px, over=2s);
+		wait(2s);
+		Screen.pixelate(0px);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Outside, in the morning (the last Stage class of a file is the one that
+// starts: this one goes before it)
+// ---------------------------------------------------------------------------
+
+class Morning : Stage {
+	int cogs = 0;
+	int lamps = 0;
+
+	void main() {
+		This.cogs = get_kept_value("cogs", 0);
+		This.lamps = get_kept_value("lamps", 0);
+		Background.show_image(Image.DAWN_PEAKS, over=2s);
+		wait(9s);
+	}
+
+	void on_draw() {
+		draw_text("It stopped.", (140px, 180px), size=1.5x, on_top=true);
+		draw_text("Cogs found: {}", (130px, 220px), value=This.cogs, color=Color.YELLOW, on_top=true);
+		draw_text("Lamps lit: {}", (130px, 240px), value=This.lamps, color=Color.YELLOW, on_top=true);
+		draw_text("Score: {}", (130px, 260px), value=Player.score, on_top=true);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The stage
+// ---------------------------------------------------------------------------
+
+const int COGS = 4;
+const int LAMPS = 9;
+
+class TheMachine : Stage {
+	int cogs = 0;
+	int lit = 0;
+	Text hint = "Stress Test Stage"; // shown at the top left
+
+	void main() {
+		set_beat(150);
+		Rules.death_power_loss = 50;             // half of what it costs elsewhere
+		Background.set_texture(Side.FLOOR, Surface.WOOD_FLOOR);
+		Background.set_texture(Side.WALLS, Surface.BRICK_WALL);
+		Background.set_texture(Side.CEILING, Surface.BEAM_CEILING);
+		Background.set_fog(200px, 1000px);
+
+		This.shaft();
+		This.table();
+		This.flood();
+
+		section("core");
+		This.hint = "The core";
+		Background.show_corridor(over=1s);
+		Background.set_speed(6px, over=2s);
+		Background.set_view_angle(85deg, over=2s, ease=Easing.OUT);
+		Background.set_glow(1x, over=1s);
+		Background.set_glow_level(0.5x);
+		Background.set_glow_size(14px);
+		Background.add_object_row(Prop.PILLAR, at=(-160px, -40px), spacing=200px);
+		Background.add_object_row(Prop.PILLAR, at=(160px, -40px), spacing=200px);
+		spawn(Machine);
+		wait(2f);
+		wait_until(!This.boss.is_alive);
+		wait(1s);
+		keep_value("cogs", This.cogs);
+		keep_value("lamps", This.lit);
+		go_to(Morning);
+	}
+
+	// The map goes by on its own: don't get caught between a wall and the edge
+	void shaft() {
+		section("shaft");
+		This.hint = "UP and DOWN turn gravity over";
+		Background.set_speed(1px);
+		Background.turn_camera(-10deg, yaw=25deg, over=2s, ease=Easing.OUT);
+		Screen.blur(2px, Layer.BACKGROUND, over=1s);
+		Panel.show("Cogs", 0, out_of=COGS);
+
+		Rules.can_focus = false;                 // no time to be careful
+		load_map(Shaft, start=(0px, 0px));
+		TwoWayGravity gravity = spawn(TwoWayGravity, at=Field.center);
+		wait(1s);
+		Camera.scroll(Direction.RIGHT, 2px);
+		wait_until(Camera.x >= Map.width - Field.width - 80px);
+		Camera.move_to((Map.width - Field.width, Map.height - Field.height), 80f, Easing.OUT);   // the end, gently
+		wait(100f);
+		Camera.stop();
+
+		gravity.disappear();
+		for (Gunner one in find_all(Gunner)) { one.disappear(); }
+		for (Crab one in find_all(Crab)) { one.disappear(); }
+		Rules.can_focus = true;
+		clear_map();
+		Panel.hide("Cogs");
+		Screen.blur(0px, Layer.BACKGROUND, over=1s);
+		clear_bullets(fade=Speed.FAST);
+		wait(1s);
+	}
+
+	// Light every lamp, or hold on for 30 seconds
+	void table() {
+		section("table");
+		This.hint = "You are the ball. FOCUS floats";
+		Background.turn_camera(-70deg, over=2s, ease=Easing.IN_OUT_SINE);
+		Background.move_camera((0px, 160px), over=2s, ease=Easing.IN_OUT_SINE);
+		Background.set_vignette_color(60, 0, 80);
+		Background.set_vignette_size(0.7x);
+		Background.set_vignette(0.8x, over=1s);
+		Panel.show("Lamps", 0, out_of=LAMPS);
+		Rules.can_shoot = false;
+		Rules.can_bomb = false;
+
+		// Two slopes made of steps, on the sides of the drain, down to the bottom
+		for (int i = 0; i < 4; i++) {
+			place_wall((0px, 356px + 18px * i), (24px + 26px * i, Field.height), surface=Surface.WOOD_FLOOR);
+			place_wall((Field.width - 24px - 26px * i, 356px + 18px * i), (Field.width, Field.height), surface=Surface.WOOD_FLOOR);
+		}
+		spawn_ring(Lamp, 6, radius=96px, at=(192px, 180px), every=6f);
+		spawn_row(Lamp, 3, from=(120px, 180px), to=(264px, 180px), every=6f);
+		Table table = spawn(Table, at=Field.center);
+
+		Frames left = 30s;
+		int turn = 0;
+		while (left > 0f && This.lit < LAMPS) {
+			// Something to dodge, for a ball that can hardly steer: few, and slow
+			if (turn % 3 == 0) { Rivet.fire_ring(5 | 6 | 8 | 10, turn * 9deg, speed=1px, at=(192px, 20px)); }
+			turn++;
+			wait(30f);
+			left -= 30f;
+		}
+		if (This.lit == LAMPS) {
+			play_sound(Sound.ONE_UP);
+			spawn_row(Cog, 5, from=(100px, 60px), to=(284px, 60px));
+		}
+
+		table.disappear();
+		Player.stop_moving();
+		Player.clear_effects();
+		for (Entity one in find_all(Lamp)) { one.disappear(); }
+		clear_walls();
+		Panel.hide("Lamps");
+		Rules.can_shoot = true;
+		Rules.can_bomb = true;
+		Background.set_vignette(0x, over=1s);
+		Background.move_camera((0px, 120px), over=1s);
+		clear_bullets(fade=Speed.FAST);
+		wait(2s);
+	}
+
+	// Curtains from the top and from both sides, through each other
+	void flood() {
+		section("flood");
+		This.hint = "Stay in the bubble!";
+		Background.turn_camera(-40deg, over=2s);
+		Background.show_image(Image.CITY_NIGHT, over=1s);
+		Background.set_blur(4px, over=1s);
+		Background.set_wobble(6px, over=1s);
+		Background.set_wobble_speed(6);
+		Background.set_glow_area(Field.center, 200px, over=1s);
+		Rules.can_shoot = false;
+		Rules.can_bomb = false;
+
+		AirBubble bubble = spawn(AirBubble, at=(192px, 370px));
+		bubble.start(breathe());
+		Player.move_to(bubble, 40f, Easing.IN_OUT_SINE);
+		wait_until(!Player.is_moving);
+		play_sound(Sound.HORN);
+		int line = 0;
+		repeat 260 {
+			// 16 to 32 per line: 4000 or more on the screen at once
+			Drop.fire_wall(28 | 32 | 36 | 40, Direction.DOWN, speed=1.2px, at=(192px + (line % 2) * 6px, -6px));
+			Drop.fire_wall(14 | 18 | 22 | 26, Direction.RIGHT, speed=1.2px, at=(-6px, 224px), color=Color.CYAN);
+			Drop.fire_wall(14 | 18 | 22 | 26, Direction.LEFT, speed=1.2px, at=(Field.width + 6px, 224px), color=Color.PURPLE);
+			line++;
+			wait(5f);
+		}
+		wait(1s);
+		clear_bullets(fade=Speed.SLOW);
+		clear_zones();
+		bubble.disappear();
+		Rules.can_shoot = true;
+		Rules.can_bomb = true;
+		Background.set_blur(0px, over=1s);
+		Background.set_wobble(0px, over=1s);
+		Background.set_glow_area(Field.center, 0px, over=1s);
+		wait(1s);
+	}
+
+	void on_draw() {
+		draw_text(This.hint, (24px, 20px), size=0.9x, color=Color.YELLOW, on_top=true);
+	}
+}

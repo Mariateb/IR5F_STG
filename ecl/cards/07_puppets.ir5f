@@ -1,0 +1,202 @@
+// 7. Puppets
+//    The boss holds four puppets by their strings. Shoot one down and its string
+//    is cut: it falls, bounces around the field, and the others get angrier.
+//    Shows: Enemy classes, abstract class and interface, fields that are
+//    public, private or protected, summon and summon_ring into a list, orbit_parent,
+//    find_all, is, random_from, remove, on_shot, on_death, health bars above
+//    enemies, set_hp, set_drops, on_hp, draw_line, enemies with gravity that
+//    bounce, a method that gives back a value
+
+class Thread : Bullet {
+	shape = Shape.RICE;
+	color = Color.WHITE;
+	spawn_time = Speed.FAST;
+}
+
+class Needle : Bullet {
+	shape = Shape.KUNAI;
+	color = Color.RED;
+}
+
+class Button : Bullet {
+	shape = Shape.COIN;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;
+}
+
+// What can be told to act. Each class says how
+interface Performer {
+	void perform();
+}
+
+// What every puppet does. It's not one itself: only the classes below are
+abstract class Puppet : Enemy, Performer {
+	hp = 260;
+	health_bar = HealthBar.ABOVE;            // a small bar that follows it
+	point_items = 3;
+	Angle place = 0deg;                      // given when it's summoned
+	protected int anger = 0;                 // only this class and the ones below can use it
+
+	abstract void attack();                  // each kind writes its own
+
+	void main() {
+		orbit_parent(74px, This.place, 0.8deg);
+	}
+
+	public void perform() {
+		play_sound(Sound.ATTACK_MID);
+		// Quicker when who holds it is nearly down
+		if (This.is_summoned && This.parent.hp < 800) { Needle.fire(angle_to_player, speed=2.6px); }
+		repeat 1 + min(This.anger, 2) {
+			This.attack();
+			wait(12f);
+		}
+	}
+
+	// The string is cut
+	void on_death() {
+		play_sound(Sound.TWINKLE_SHORT);
+		spawn(LooseDoll, at=This);
+	}
+
+	void get_angry() {
+		This.anger++;
+		set_look(Look.FAIRY_RED);
+	}
+}
+
+class Weaver : Puppet {
+	look = Look.FAIRY_BLUE;
+
+	void attack() {
+		Thread.fire_ring(9 | 11 | 13 | 16, random_angle(), speed=1.4px);
+	}
+}
+
+class Tailor : Puppet {
+	look = Look.FAIRY_BLUE;
+
+	void attack() {
+		Needle.fire_fan(3 | 3 | 5 | 5, angle_to_player, spread=36deg, speed=2.1px);
+	}
+}
+
+// What's left of a puppet: nobody holds it, and it can't be shot anymore
+class LooseDoll : Enemy {
+	look = Look.FAIRY_RED;
+	hp = 60;
+	radius = 8px;
+	gravity = 0.06px;
+	max_speed = 4px;
+	bounces = 4;
+	walls = Wall.ALL;
+
+	void main() {
+		move(random(200deg, 340deg), speed=2px);
+		wait(7s);
+		disappear();
+	}
+
+	void on_bounce() {
+		play_sound(Sound.ATTACK_DARK);
+		Thread.fire_ring(7 | 9 | 11 | 14, random_angle(), speed=1.2px, color=Color.PURPLE);
+	}
+}
+
+// Not a puppet, but it performs too: it opens, and drops what it had
+class SewingBox : Enemy, Performer {
+	look = Look.FAIRY_BIG;
+	hp = 90;
+	private int hits = 0;                    // only this class can use it
+
+	void main() {
+		set_drops(3, 5);
+		move(Direction.DOWN, speed=0.4px);
+	}
+
+	void on_shot(int damage) {
+		This.hits += 1;
+		if (This.hits % 12 == 0) { Button.fire(random_angle(), speed=1px); }
+	}
+
+	void perform() {
+		play_sound(Sound.TWINKLE_SHORT);
+		Button.fire_ring(8 | 10 | 12 | 14, random_angle(), speed=1.1px);
+		die();
+	}
+}
+
+class Puppets : SpellCard {
+	name = "Puppets";
+	hp = 3000;
+	time = 60s;
+	position = (Field.center.x, 125px);
+
+	Puppet[] troupe;
+
+	void main() {
+		// Under 45%, whoever is left is mended, and the show goes faster
+		on_hp(45%) {
+			play_sound(Sound.CAUTION);
+			for (Puppet one in find_all(Puppet)) { one.set_hp(260); }
+			summon_ring(SewingBox, 3, radius=70px, start_angle=30deg, at=This);
+			This.direct(50f);
+		}
+		for (int i = 0; i < 2; i++) {
+			This.troupe.add(summon(Weaver(place=i * 180deg), at=This));
+			This.troupe.add(summon(Tailor(place=90deg + i * 180deg), at=This));
+		}
+		wait(40f);
+		This.direct(76f);
+	}
+
+	// The strings
+	void on_draw() {
+		for (Puppet one in find_all(Puppet)) {
+			draw_line(This, one, width=1px, color=Color.WHITE, opacity=0.6x);
+		}
+	}
+
+	// One puppet at a time, then everybody
+	void direct(Frames pause) {
+		int act = 0;
+		forever {
+			This.check_troupe();
+			if (This.troupe.length > 0) {
+				Puppet star = random_from(This.troupe);
+				star.start(perform());
+			}
+			Button.fire_ring(This.crowd_size(), random_angle(), speed=1.2px);
+			wait(pause);
+			act++;
+			if (act % 5 == 0) {
+				spawn(SewingBox, at=(random(70px, 314px), 20px));
+			}
+			if (act % 5 == 3) {
+				play_sound(Sound.CHARGE);
+				for (Performer one in find_all(Performer)) {
+					if (one is SewingBox) { one.start(perform()); }
+				}
+			}
+		}
+	}
+
+	// Takes the ones that fell out of the list; the others get angrier for each
+	void check_troupe() {
+		int i = 0;
+		while (i < This.troupe.length) {
+			Puppet one = This.troupe[i];
+			if (one.is_alive) {
+				i++;
+				continue;                    // the next one
+			}
+			This.troupe.remove_at(i);
+			for (Puppet left in find_all(Puppet)) { left.start(get_angry()); }
+		}
+	}
+
+	// More bullets when fewer puppets are left
+	int crowd_size() {
+		return (9 | 11 | 13 | 15) + (4 - This.troupe.length) * 3;
+	}
+}
