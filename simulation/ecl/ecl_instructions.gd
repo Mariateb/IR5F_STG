@@ -28,13 +28,14 @@ class_name ECLInstructions
 # Same order as FAMILIES (checked at startup).
 enum Opcodes {
 	MOV, MRN, MBD, MVS, MVT, MVC, MVP, MBZ, MCR,
+	MSO, MSP, MAN, MTU, MAC, MCV, MHO, MAI, MST, MGR, MWL, MHW, MBE,
 	JMP, CAL, CAK, RET, REP, END,
 	TGO, TEN, TKA, TKI,
 	BST, BHB, BOF, BDL, BAC, BCV, BGR, BWL, BRN, BSQ, BRS, BGP, BEV, BWE, BNP, BVL, BVS, BTR, BHP, BDE, BTC, BVA, BTA, BSS, BFL, BFZ, BOR, BSZ, BAL, BRC, BSP, BEZ, CRV,
 	SPA, SPR, SPF, SPL, SPC, SPG, SPS, SPW, SFR, MIR,
 	LFX, LSH, LCV, LSQ, LTU, LTT, LAM, LMV, LSP, LFZ, LEN,
 	XCL, XFZ, XSQ, XAT, XZN, XAR, WAR, WLN,
-	ENM, EDL, ELK, EDT, EHP, EIT, ETH, EHS, EOR, ETG, EPL, EMS, MSG, EKI, ERO, ETC, ESH, EDW, EWA, EAN,
+	ENM, EDL, ELK, EDT, EHP, EIT, ETH, EHS, EOR, ETG, EPL, EMS, MSG, EKI, ERO, ETC, ESH, EDW, EWA, EAN, ECN,
 	CRD, CTY, CGO, CGD, CFL, CEN, TMR, ETT, ENA, ECR,
 	SET, ARA, ARR, ARD, ARS, ARC, ARP,
 	PPU, PPL, PSP, PAR, PCT, PCL, PMB, PHI, PIN, PRL,
@@ -63,6 +64,19 @@ const MEANINGS := {
 	"MVP": "MoVe around the Parent",
 	"MBZ": "Move on a BeZier curve",
 	"MCR": "Move along the CuRve",
+	"MSO": "Movement StOp",
+	"MSP": "Movement SPeed",
+	"MAN": "Movement ANgle",
+	"MTU": "Movement TUrn",
+	"MAC": "Movement ACceleration",
+	"MCV": "Movement CurVe",
+	"MHO": "Movement HOming",
+	"MAI": "Movement AIm",
+	"MST": "Movement SeTtings",
+	"MGR": "Movement GRavity",
+	"MWL": "Movement WaLls",
+	"MHW": "Movement Hits Walls",
+	"MBE": "Movement Bounce Event",
 	"JMP": "JuMP",
 	"CAL": "CALl",
 	"CAK": "CAll and Keep",
@@ -163,6 +177,7 @@ const MEANINGS := {
 	"EDW": "Enemy DraWs",
 	"EWA": "Enemy WAll",
 	"EAN": "Enemy ANchored",
+	"ECN": "Enemy Class Number",
 	"ENA": "Enemy NAme",
 	"ECR": "Enemy CaRds left",
 	"SET": "SET a variable",
@@ -276,6 +291,19 @@ const FAMILIES := [
 		["MVP RADIUS ANGLE SPIN [RSPEED]", "orbit the parent"],
 		["MBZ X1 Y1 X2 Y2 X3 Y3 FRAMES [EASE]", "move along a cubic Bezier curve from here to X3 Y3, pulled toward X1 Y1 and X2 Y2 (absolute, like MOV), over FRAMES with EASE"],
 		["MCR FRAMES [EASE]", "move along this thread's CRV curve, shifted to start from here, over FRAMES with EASE"],
+		["MSO", "stop, gravity too, until the next M instruction"],
+		["MSP SPEED", "change the speed only. On a path: leaves it, going on in the same direction (the same for MAN, MTU, MHO and MAI)"],
+		["MAN ANGLE", "change the direction only"],
+		["MTU ANGLE", "turn by ANGLE, once"],
+		["MAC ACCEL [FRAMES]", "accelerate every frame, for FRAMES (0: forever)"],
+		["MCV TURN [FRAMES]", "turn every frame, for FRAMES (0: forever)"],
+		["MHO TURN [FRAMES]", "turn toward the player every frame, by TURN at most, for FRAMES (0: forever)"],
+		["MAI [SPEED]", "aim at the player, at SPEED (0: the same)"],
+		["MST ACCEL FRAMES TURN FRAMES MAX", "what each MVS starts with: acceleration and turn, and for how long (0: forever). MAX: acceleration stops at this speed (0: never)"],
+		["MGR STRENGTH ANGLE", "constant pull (gravity), like BGR. It waits during a path"],
+		["MWL MODE WALLS COUNT", "BOUNCE or WRAP on the edges of the field, like BWL. With MHW, it bounces on walls too"],
+		["MHW ON", "1: what's solid (TWA, maps, EWA) stops it, or makes it bounce"],
+		["MBE LABEL", "LABEL runs as one more thread each time it bounces"],
 	], "enemy"],
 	["J: JUMPS, SUBROUTINES AND LOOPS", [
 		["JMP LABEL [CONDITION]", "jump (only if CONDITION isn't 0)", { 1: 1 }],
@@ -371,9 +399,9 @@ const FAMILIES := [
 		["EIT POWER POINTS [PIECES]", "items dropped each time its HP hits 0 or a threshold (default 1 1, bosses 6 10; life pieces 0)", { 2: 0 }],
 		["ETH HP LABEL [QUIET]", "HP threshold: when HP falls to HP, LABEL runs alone (like EDT, but it lives on); up to 6 per bar, set after EHP. QUIET 1: no items dropped, the slaves stay, the HP bar shows no new part, and it never runs once the next (not quiet) one is reached"],
 		["EHS HP", "set HP only, the bar keeps its length (0: die now)"],
-		["EOR ENEMY", "order: the next instruction acts on ENEMY ($NEW after ENM / ESP / EBS) instead of this one; nothing happens if it's gone. For M instructions, ELK EIT EHP EHS EDL and SET"],
+		["EOR ENEMY", "order: the next instruction acts on ENEMY ($NEW after ENM / ESP / EBS) instead of this one; nothing happens if it's gone. For M instructions, ELK EIT EHP EHS EDL and SET. -2: the player (M instructions, but MBD MVP MHO MAI MHW), until this enemy is gone, PCL, or its death"],
 		["ETG ENEMY LABEL [P0 P1 P2 P3]", "start a thread of ENEMY at LABEL (params into its $32-$35); it has to run the same file as this one"],
-		["EPL WHAT LABEL", "LABEL runs as one more thread each time it happens: PLAYER_HIT (a life lost: not saved by a bomb), PLAYER_BOMB, PLAYER_GRAZE (once a frame at most). Not again while it's still running. Forgotten at the next ETH (not QUIET) or EDT"],
+		["EPL WHAT LABEL", "LABEL runs as one more thread each time it happens: PLAYER_HIT (a life lost: not saved by a bomb), PLAYER_BOMB, PLAYER_GRAZE (once a frame at most), PLAYER_BOUNCE (EOR -2, MWL). Not again while it's still running. Forgotten at the next ETH (not QUIET) or EDT"],
 		["EMS MESSAGE LABEL", "LABEL runs as one more thread each time MESSAGE (a number) is sent (MSG); up to 8 per enemy. Forgotten at the next ETH (not QUIET) or EDT"],
 		["MSG MESSAGE", "send a message (a number) to everyone, themselves included: heard in the next frame by EMS and got_message()"],
 		["EKI KINDS", "which kinds of enemy it is, one bit each, for nearest_enemy(), next_enemy() and count_enemies()"],
@@ -383,6 +411,7 @@ const FAMILIES := [
 		["EDW LABEL", "LABEL runs at the end of every frame, to draw (DRL DRC DRB DRS DRT): it can't wait"],
 		["EWA WIDTH HEIGHT", "it's a wall this big (see TWA); 0 0: not anymore"],
 		["EAN ON", "1: it belongs to the level, the camera carries it (what comes from a map already does). 0: it stays where it is on the screen"],
+		["ECN CLASS", "which class of the script it is (a number), for enemy_class()"],
 	], "enemy"],
 	["SPELL CARDS", [
 		["CRD FRAMES NAME", "name (rest of the line) and timer ($TIME)"],
@@ -546,6 +575,8 @@ const GUIDE := """# Full documentation: ecl/ecl_reference.html (open it in a bro
 #   nearest_enemy(kinds, x, y) the number of the nearest other enemy of one of these kinds (EKI; 0 = any), 0 if none
 #   next_enemy(kinds, e) to go over them: the first one for e = 0, then the one after e; 0 at the end
 #   count_enemies(kinds) how many there are
+#   enemy_class(e) its class (ECN), 0 if it's gone
+#   entity_angle(e) entity_speed(e) on_ground(e) is_moving(e) how one moves: e a number, -1 this one, -2 the player (EOR -2)
 #   count_bullets(x, y, radius) how many bullets are there (slow with a lot of them: not every frame)
 #   beat_time(beats) how long some beats last, in frames; beats in 256ths (256 = one)
 #   to_beat(beats) frames until the next beat (256), half beat (128), group of 4 (1024)...; 1 or more

@@ -43,7 +43,7 @@ class Waver : Bullet {
 	color = Color.CYAN;
 
 	void main() {
-		follow(Wave(), 120f);
+		move_along(Wave(), 120f);
 	}
 }
 
@@ -53,7 +53,7 @@ class Looper : Bullet {
 	color = Color.YELLOW;
 
 	void main() {
-		follow(Bezier((0px, 0px), (100px, 0px), (40px, 90px), (20px, 10px)), 70f);
+		move_along(Bezier((0px, 0px), (100px, 0px), (40px, 90px), (20px, 10px)), 70f);
 		aim_at_player(speed=1px);
 	}
 }

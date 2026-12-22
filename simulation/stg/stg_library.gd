@@ -41,6 +41,7 @@ const UNIT_HINTS := {
 	"Group": "a group of bullets, like Group left; then group=left",
 	"Sprite": "a sprite of the character, like Sprite.NEEDLE",
 	"Enemy": "an enemy, like summon(Puppet, at=This)",
+	"Entity": "an entity, like summon(Door, at=This)",
 	"null": "null",
 	"Task": "a running method, like start(spiral())",
 	"Laser": "a laser, like Light.fire_beam(...)",
@@ -53,13 +54,17 @@ const UNIT_HINTS := {
 # ---------------------------------------------------------------------------
 
 # Settings of each kind of class: "type name=default" (the default in ECL)
-const ENEMY_SETTINGS := "Look look=0, Length radius=-1, Portrait portrait=-1, int hp=10, int power_items=1, int point_items=1, int life_pieces=0"
-const BOSS_SETTINGS := "text name=, Look look=0, Length radius=-1, Portrait portrait=-1, Point position=$CX 28160"
-const ATTACK_SETTINGS := "Point position=, int power_items=6, int point_items=10, int life_pieces=0"
+# How it moves, for everything that isn't fired (bullets have most of them in
+# BULLET_SETTINGS, shots in SHOT_SETTINGS). See StgCompiler.write_movement
+const MOVEMENT := "Length acceleration=0, Frames acceleration_time=0, Length max_speed=0, Angle turn=0, Frames turn_time=0, " \
+	+ "Length gravity=0, Angle gravity_angle=1024, int bounces=0, int wraps=0, Wall walls=ALL, bool hits_walls=0"
+const ENEMY_SETTINGS := "Look look=0, Length radius=-1, Portrait portrait=-1, int hp=10, Point solid_size=0 0, int power_items=1, int point_items=1, int life_pieces=0, " + MOVEMENT
+const BOSS_SETTINGS := "text name=, Look look=0, Length radius=-1, Portrait portrait=-1, Point solid_size=0 0, Point position=$CX 28160, " + MOVEMENT
+const ATTACK_SETTINGS := "Point position=, int power_items=6, int point_items=10, int life_pieces=0, " + MOVEMENT
 const CLASSES := {
 	"Enemy": ENEMY_SETTINGS,
-	"Object": "Look look=-1, Length radius=4096, Point solid_size=0 0, int hp=0, int power_items=0, int point_items=0, int life_pieces=0",
-	"Item": "Look look=0, Length radius=4096",
+	"Entity": "Look look=-1, Length radius=4096, Point solid_size=0 0, int hp=0, int power_items=0, int point_items=0, int life_pieces=0, " + MOVEMENT,
+	"Item": "Look look=0, Length radius=4096, " + MOVEMENT,
 	"Map": "Length tile=8192, Surface wall=-1, WallEffect bullets=0",   # and rows = ["#..F", ...], F = Fairy
 	"Boss": BOSS_SETTINGS,   # and bars = [[...], ...]
 	"NonSpell": "int hp=2000, Frames time=1800, " + ATTACK_SETTINGS,
@@ -75,24 +80,32 @@ const CLASSES := {
 	"ShotType": "text name=",   # and bomb = a Bomb class
 	"Bomb": "text name=, Frames duration=150, Frames invincibility=210",
 }
+# Names that changed: old -> new
+const RENAMED := { "curve_path": "curve", "follow": "move_along" }
 const ATTACKS := ["NonSpell", "SpellCard", "TimeoutCard", "LastWord"]
-const ENEMY_SIDE := ["Enemy", "Object", "Item", "Boss", "NonSpell", "SpellCard", "TimeoutCard", "LastWord", "Stage"]
+const ENEMY_SIDE := ["Enemy", "Entity", "Item", "Boss", "NonSpell", "SpellCard", "TimeoutCard", "LastWord", "Stage"]
 const PATTERNS := ["Pattern", "Dialogue"]   # what run() takes
 const PLAYER_SIDE := ["ShotType", "Bomb"]
-const THINGS := ["Enemy", "Object", "Item"]   # what stands on the field, besides bosses
-const ENEMY_KINDS := ["Enemy", "Object", "Item", "Boss"]   # what spawn() takes, with the attacks
+const THINGS := ["Enemy", "Entity", "Item"]   # what stands on the field, besides bosses
+const ENEMY_KINDS := ["Enemy", "Entity", "Item", "Boss"]   # what spawn() takes, with the attacks
+# In the tree, but no class can extend them: name -> why
+const CLOSED_CLASSES := {
+	"Object": "write class {class} : Entity (an Object is what bullets, lasers, shots and entities all are)",
+	"Laser": "a laser is fired from a Bullet class: class {class} : Bullet, then {class}.fire_laser(...)",
+	"Player": "the player's character is a file of its own (assets/player)",
+}
 
 # What an enemy, an attack or a stage does when something happens to the player:
 # in the order of ECLParser.PlayerEvents (EPL)
-const COMMON_METHODS := ["on_player_hit", "on_player_bomb", "on_graze", "on_player_move", "on_draw"]   # then MOVE_HOOK and DRAW_HOOK
+const COMMON_METHODS := ["on_player_hit", "on_player_bomb", "on_graze", "on_player_bounce", "on_player_move", "on_draw"]   # then MOVE_HOOK and DRAW_HOOK
 
 # Methods the engine calls by itself: none of them takes parameters (but get_point
 # and the ones of ENGINE_PARAMS)
 const ENGINE_METHODS := {
-	"Enemy": ["main", "on_death", "on_shot"] + COMMON_METHODS,
-	"Object": ["main", "on_death", "on_shot", "on_touch"] + COMMON_METHODS,
-	"Item": ["main", "on_collect"] + COMMON_METHODS, "Map": [],
-	"Boss": ["on_start", "on_defeat"],
+	"Enemy": ["main", "on_death", "on_shot", "on_touch", "on_bounce"] + COMMON_METHODS,
+	"Entity": ["main", "on_death", "on_shot", "on_touch", "on_bounce"] + COMMON_METHODS,
+	"Item": ["main", "on_collect", "on_bounce"] + COMMON_METHODS, "Map": [],
+	"Boss": ["on_start", "on_defeat", "on_touch", "on_bounce"],
 	"NonSpell": ["main", "on_end"] + COMMON_METHODS, "SpellCard": ["main", "on_end"] + COMMON_METHODS,
 	"TimeoutCard": ["main", "on_end"] + COMMON_METHODS, "LastWord": ["main", "on_end"] + COMMON_METHODS,
 	"Stage": ["main"] + COMMON_METHODS, "Pattern": ["main"], "Dialogue": ["main"], "Curve": ["get_point"], "Bullet": ["main", "on_burst", "on_bounce", "on_death", "on_touch"], "PlayerShot": [],
@@ -154,6 +167,7 @@ const VALUES := {
 	"this.x": ["Length", "$SELFX"], "this.y": ["Length", "$SELFY"],
 	"this.hp": ["int", "$HP"], "this.age": ["Frames", "$T"],
 	"this.is_summoned": ["int", "$SLAVE"], "this.is_moving": ["int", "$MOVING"],
+	"this.angle": ["Angle", "entity_angle(-1)"], "this.speed": ["Length", "entity_speed(-1)"], "this.is_on_ground": ["int", "on_ground(-1)"],
 	"parent": ["Point", "$PARX", "$PARY"],
 	"parent.x": ["Length", "$PARX"], "parent.y": ["Length", "$PARY"], "parent.hp": ["int", "$PHP"],
 	"boss": ["Point", "$BOSSX", "$BOSSY"],
@@ -171,7 +185,7 @@ const VALUES := {
 	"Player.score": ["int", "$SCORE"],
 	"Player.power": ["int", "$POWER"], "Player.graze": ["int", "$GRAZE"],
 	"Player.input_x": ["int", "$INX"], "Player.input_y": ["int", "$INY"], "Player.speed": ["Length", "$PSPEED"],
-	"Player.is_on_ground": ["int", "$GROUND"],
+	"Player.is_on_ground": ["int", "$GROUND"], "Player.is_moving": ["int", "is_moving(-2)"],
 	"Rules.can_bomb": ["int", "rule(0)"], "Rules.can_shoot": ["int", "rule(1)"], "Rules.can_focus": ["int", "rule(2)"],
 	"Rules.graze_points": ["int", "rule(3)"], "Rules.collect_line": ["Length", "rule(4)"], "Rules.death_power_loss": ["int", "rule(5)"],
 	"Player.is_focused": ["int", "$FOCUS"], "Player.is_bombing": ["int", "$BOMBING"],
@@ -180,6 +194,7 @@ const VALUES := {
 	"enemy_count": ["int", "$ENEMIES"],
 	"true": ["int", "1"], "false": ["int", "0"],
 	"null": ["null", "0"],
+	"FOREVER": ["int", "1000000000"],   # bounces = FOREVER
 }
 
 # What can be read from an enemy kept in a variable: Enemy left = summon(...);
@@ -189,10 +204,16 @@ const ENEMY_VALUES := {
 	"x": ["Length", "enemy_x({e})"], "y": ["Length", "enemy_y({e})"],
 	"hp": ["int", "enemy_hp({e})"], "is_alive": ["int", "enemy_alive({e})"],
 	"is_moving": ["int", "enemy_moving({e})"], "age": ["Frames", "enemy_age({e})"],
+	"angle": ["Angle", "entity_angle({e})"], "speed": ["Length", "entity_speed({e})"], "is_on_ground": ["int", "on_ground({e})"],
 }
 # The FUNCTIONS it can be told to do: left.move_to(...). And left.start(method)
-const ENEMY_ORDERS := ["move_to", "move_along", "move", "curve_path", "move_randomly", "set_move_area", "set_solid", "set_anchored",
+const ENEMY_ORDERS := ["move_to", "move_along", "move", "curve", "accelerate", "turn", "set_speed", "set_angle", "aim_at_player", "home",
+	"set_gravity", "set_bounces", "move_randomly", "set_move_area", "set_solid", "set_anchored",
 	"orbit", "orbit_parent", "stop_moving", "set_look", "set_drops", "set_hp", "die", "disappear"]
+
+# What the player can be told to do: Player.move_to(...)
+const PLAYER_ORDERS := ["move_to", "move_along", "move", "curve", "accelerate", "turn", "set_angle", "set_gravity", "set_bounces",
+	"move_randomly", "orbit", "stop_moving"]
 
 # In a bullet's on_burst, on_bounce and on_death: `this` is the bullet
 const BULLET_VALUES := {   # $32...: what the event says (EnemyManager.run_events). The fields of its class come after
@@ -282,13 +303,21 @@ const FUNCTIONS := {
 	# Movement
 	"move_to": ["Point to, Frames over, Easing ease=LINEAR, bool wait=0", "MOV {to} {over} {ease}"],
 	"move_along": ["Curve curve, Frames over, Easing ease=LINEAR, bool wait=0", "MBZ {curve} {over} {ease}", "MCR {over} {ease}"],
-	"move": ["Angle angle, Length speed, Angle turn=0, Length acceleration=0", "MVS {angle} {speed}\n?turn|acceleration MVT {turn} {acceleration}"],
-	"curve_path": ["Angle turn, Length acceleration=0", "MVT {turn} {acceleration}"],
+	"move": ["Angle angle, Length speed, Angle turn=0, Length acceleration=0", "MVS {angle} {speed}\n?turn MCV {turn}\n?acceleration MAC {acceleration}"],
+	"curve": ["Angle turn, Frames time=0, bool wait=0", "MCV {turn} {time}"],
+	"accelerate": ["Length by, Frames time=0, bool wait=0", "MAC {by} {time}"],
+	"turn": ["Angle by", "MTU {by}"],
+	"set_speed": ["Length speed", "MSP {speed}"],
+	"set_angle": ["Angle angle", "MAN {angle}"],
+	"aim_at_player": ["Length speed=0", "MAI {speed}"],
+	"home": ["Angle turn, Frames time=0, bool wait=0", "MHO {turn} {time}"],
+	"set_gravity": ["Length strength, Angle angle=1024", "MGR {strength} {angle}"],
+	"set_bounces": ["int bounces, Wall walls=ALL", "MWL BOUNCE {walls} {bounces}"],
 	"move_randomly": ["Length x, Length y, Frames over, Easing ease=LINEAR, bool wait=0", "MRN {x} {y} {over} {ease}"],
 	"set_move_area": ["Point from, Point to", "MBD {from} {to}"],
 	"orbit": ["Point center, Length radius, Angle angle, Angle spin, Length grow=0", "MVC {center} {radius} {angle} {spin} {grow}"],
 	"orbit_parent": ["Length radius, Angle angle, Angle spin, Length grow=0", "MVP {radius} {angle} {spin} {grow}"],
-	"stop_moving": ["", "MVS 0 0"],
+	"stop_moving": ["", "MSO"],
 	# Waiting and threads (wait_until, wait_for_move, run, start, stop_other_tasks: StgCompiler)
 	"wait": ["Frames time", "PAU {time}"],
 	# This enemy
@@ -463,6 +492,9 @@ const ENEMY_MATH := ["Player.is_pressed", "Player.is_held", "get_kept_value", "s
 # ---------------------------------------------------------------------------
 
 const LASERS := ["fire_beam", "fire_laser", "fire_curved_laser"]   # of SHOTS
+const NOT_FOR_LASERS := {   # the movement settings each kind can't have
+	"fire_beam": ["acceleration", "turn", "gravity", "bounces", "wraps"], "fire_laser": ["gravity", "wraps"], "fire_curved_laser": [],
+}
 
 # Settings of a Bullet class
 const BULLET_SETTINGS := "Shape shape, Color color, " \
@@ -525,7 +557,7 @@ const STEPS := {
 	"home": ["Angle turn, Frames time", "HOME {time} {turn} 0"],
 	"resize": ["Scale size, Frames time", "SIZE {time} {size} 0"],
 	"fade": ["Scale opacity, Frames time", "FADE {time} ({opacity} * 255 / 256) 0"],
-	"follow": ["Curve curve, Frames time", ""],   # StgCompiler.follow_ecl
+	"move_along": ["Curve curve, Frames time", ""],   # StgCompiler.follow_ecl
 }
 
 # Methods of Knife.all and of a Group, besides the steps. {group}: its number in ECL
@@ -584,14 +616,18 @@ const LASER_VALUES := {
 # homing_ramp_time frames the ease falls by 1, and the turn grows by homing_growth a frame
 const SHOT_SETTINGS := "Sprite sprite, int damage=1, Length hitbox=0, Scale size=256, " \
 	+ "Frames homing_delay=-1, int homing_ease=6, Angle homing_turn=64, Angle homing_growth=16, Frames homing_ramp_time=6, " \
-	+ "Length acceleration=0, Length max_speed=0, Frames pierce_interval=0, " \
+	+ "Length acceleration=0, Frames acceleration_time=0, Length max_speed=0, Angle turn=0, Frames turn_time=0, " \
+	+ "Length gravity=0, Angle gravity_angle=1024, int bounces=0, int wraps=0, Wall walls=ALL, Frames pierce_interval=0, " \
 	+ "Length clear_radius=0, Length explosion_radius=0, Length explosion_distance=2048"
 
 # As STYLE_KEPT: written as soon as one shot of the script sets one of them
 const SHOT_TOOLS := [
 	[["size"], "SSZ {size}"],
 	[["homing_delay"], "HOM {homing_delay} {homing_ease} {homing_turn} {homing_growth} {homing_ramp_time}"],
-	[["acceleration"], "ACC {acceleration} {max_speed}"],
+	[["acceleration"], "ACC {acceleration} {max_speed} {acceleration_time}"],
+	[["turn"], "TRN {turn} {turn_time}"],
+	[["gravity"], "GRV {gravity} {gravity_angle}"],
+	[["bounces", "wraps"], "WLL {walls} {bounces} {wraps}"],
 	[["pierce_interval"], "PRC {pierce_interval}"],
 	[["clear_radius"], "SCL {clear_radius}"],
 	[["explosion_radius"], "EXP {explosion_radius} {explosion_distance}"],

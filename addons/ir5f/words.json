@@ -49,7 +49,7 @@
 	],
 	"classes": [
 		"Enemy",
-		"Object",
+		"Entity",
 		"Item",
 		"Map",
 		"Boss",

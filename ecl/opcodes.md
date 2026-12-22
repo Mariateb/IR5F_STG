@@ -52,6 +52,8 @@
 #   nearest_enemy(kinds, x, y) the number of the nearest other enemy of one of these kinds (EKI; 0 = any), 0 if none
 #   next_enemy(kinds, e) to go over them: the first one for e = 0, then the one after e; 0 at the end
 #   count_enemies(kinds) how many there are
+#   enemy_class(e) its class (ECN), 0 if it's gone
+#   entity_angle(e) entity_speed(e) on_ground(e) is_moving(e) how one moves: e a number, -1 this one, -2 the player (EOR -2)
 #   count_bullets(x, y, radius) how many bullets are there (slow with a lot of them: not every frame)
 #   beat_time(beats) how long some beats last, in frames; beats in 256ths (256 = one)
 #   to_beat(beats) frames until the next beat (256), half beat (128), group of 4 (1024)...; 1 or more
@@ -157,6 +159,19 @@ MVC CX CY RADIUS ANGLE SPIN [RSPEED] # (MoVe in a Circle) orbit a point
 MVP RADIUS ANGLE SPIN [RSPEED]   # (MoVe around the Parent) orbit the parent
 MBZ X1 Y1 X2 Y2 X3 Y3 FRAMES [EASE] # (Move on a BeZier curve) move along a cubic Bezier curve from here to X3 Y3, pulled toward X1 Y1 and X2 Y2 (absolute, like MOV), over FRAMES with EASE
 MCR FRAMES [EASE]                # (Move along the CuRve) move along this thread's CRV curve, shifted to start from here, over FRAMES with EASE
+MSO                              # (Movement StOp) stop, gravity too, until the next M instruction
+MSP SPEED                        # (Movement SPeed) change the speed only. On a path: leaves it, going on in the same direction (the same for MAN, MTU, MHO and MAI)
+MAN ANGLE                        # (Movement ANgle) change the direction only
+MTU ANGLE                        # (Movement TUrn) turn by ANGLE, once
+MAC ACCEL [FRAMES]               # (Movement ACceleration) accelerate every frame, for FRAMES (0: forever)
+MCV TURN [FRAMES]                # (Movement CurVe) turn every frame, for FRAMES (0: forever)
+MHO TURN [FRAMES]                # (Movement HOming) turn toward the player every frame, by TURN at most, for FRAMES (0: forever)
+MAI [SPEED]                      # (Movement AIm) aim at the player, at SPEED (0: the same)
+MST ACCEL FRAMES TURN FRAMES MAX # (Movement SeTtings) what each MVS starts with: acceleration and turn, and for how long (0: forever). MAX: acceleration stops at this speed (0: never)
+MGR STRENGTH ANGLE               # (Movement GRavity) constant pull (gravity), like BGR. It waits during a path
+MWL MODE WALLS COUNT             # (Movement WaLls) BOUNCE or WRAP on the edges of the field, like BWL. With MHW, it bounces on walls too
+MHW ON                           # (Movement Hits Walls) 1: what's solid (TWA, maps, EWA) stops it, or makes it bounce
+MBE LABEL                        # (Movement Bounce Event) LABEL runs as one more thread each time it bounces
 
 # ----- B: BULLET SETUP (applies to the next shots and lasers of this thread) -----
 BST TYPE COLOR [ROTATION VALUE]  # (Bullet STyle) look (rotation defaults to AIMED); also resets BHB to the type's hitbox
@@ -237,9 +252,9 @@ EHP HP                           # (Enemy HP) set HP (> 0: alive again, next bos
 EIT POWER POINTS [PIECES]        # (Enemy ITems) items dropped each time its HP hits 0 or a threshold (default 1 1, bosses 6 10; life pieces 0)
 ETH HP LABEL [QUIET]             # (Enemy THreshold) HP threshold: when HP falls to HP, LABEL runs alone (like EDT, but it lives on); up to 6 per bar, set after EHP. QUIET 1: no items dropped, the slaves stay, the HP bar shows no new part, and it never runs once the next (not quiet) one is reached
 EHS HP                           # (Enemy Hp Set) set HP only, the bar keeps its length (0: die now)
-EOR ENEMY                        # (Enemy ORder) order: the next instruction acts on ENEMY ($NEW after ENM / ESP / EBS) instead of this one; nothing happens if it's gone. For M instructions, ELK EIT EHP EHS EDL and SET
+EOR ENEMY                        # (Enemy ORder) order: the next instruction acts on ENEMY ($NEW after ENM / ESP / EBS) instead of this one; nothing happens if it's gone. For M instructions, ELK EIT EHP EHS EDL and SET. -2: the player (M instructions, but MBD MVP MHO MAI MHW), until this enemy is gone, PCL, or its death
 ETG ENEMY LABEL [P0 P1 P2 P3]    # (Enemy Thread Go) start a thread of ENEMY at LABEL (params into its $32-$35); it has to run the same file as this one
-EPL WHAT LABEL                   # (Enemy PLayer code) LABEL runs as one more thread each time it happens: PLAYER_HIT (a life lost: not saved by a bomb), PLAYER_BOMB, PLAYER_GRAZE (once a frame at most). Not again while it's still running. Forgotten at the next ETH (not QUIET) or EDT
+EPL WHAT LABEL                   # (Enemy PLayer code) LABEL runs as one more thread each time it happens: PLAYER_HIT (a life lost: not saved by a bomb), PLAYER_BOMB, PLAYER_GRAZE (once a frame at most), PLAYER_BOUNCE (EOR -2, MWL). Not again while it's still running. Forgotten at the next ETH (not QUIET) or EDT
 EMS MESSAGE LABEL                # (Enemy MeSsage code) LABEL runs as one more thread each time MESSAGE (a number) is sent (MSG); up to 8 per enemy. Forgotten at the next ETH (not QUIET) or EDT
 MSG MESSAGE                      # (MeSsaGe) send a message (a number) to everyone, themselves included: heard in the next frame by EMS and got_message()
 EKI KINDS                        # (Enemy KInd) which kinds of enemy it is, one bit each, for nearest_enemy(), next_enemy() and count_enemies()
@@ -249,6 +264,7 @@ ESH LABEL                        # (Enemy SHot code) LABEL runs as one more thre
 EDW LABEL                        # (Enemy DraWs) LABEL runs at the end of every frame, to draw (DRL DRC DRB DRS DRT): it can't wait
 EWA WIDTH HEIGHT                 # (Enemy WAll) it's a wall this big (see TWA); 0 0: not anymore
 EAN ON                           # (Enemy ANchored) 1: it belongs to the level, the camera carries it (what comes from a map already does). 0: it stays where it is on the screen
+ECN CLASS                        # (Enemy Class Number) which class of the script it is (a number), for enemy_class()
 
 # ----- SPELL CARDS -----
 CRD FRAMES Name of the card      # (spell CaRD) name (rest of the line) and timer ($TIME)

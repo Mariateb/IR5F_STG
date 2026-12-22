@@ -22,7 +22,7 @@
 			"more": [
 				[
 					"code",
-					"class Fairy : Enemy {\n    look = Look.FAIRY_BLUE;      // a setting: every Enemy has it\n    hp = 20;\n    Angle turn = 0deg;           // a field: this class's own\n\n    void main() {\n        move(Direction.DOWN, speed=2px, turn=This.turn);\n    }\n}\n\nclass BigFairy : Fairy {         // a Fairy, with changes\n    look = Look.FAIRY_BIG;\n    hp = 200;\n}"
+					"class Fairy : Enemy {\n    look = Look.FAIRY_BLUE;      // a setting: every Enemy has it\n    hp = 20;\n    Length start_speed = 2px;    // a field: this class's own\n\n    void main() {\n        move(Direction.DOWN, This.start_speed);\n    }\n}\n\nclass BigFairy : Fairy {         // a Fairy, with changes\n    look = Look.FAIRY_BIG;\n    hp = 200;\n}"
 				]
 			],
 			"notes": [
@@ -1229,7 +1229,7 @@
 			"more": [
 				[
 					"code",
-					"class Door : Object {\n    solid_size = (64px, 16px);\n    void main() {\n        on_message(\"open\") { move_to(This + (0px, -64px), 60f); }\n    }\n}\n\nclass Lever : Object {\n    void on_touch() { send(\"open\"); }\n}"
+					"class Door : Entity {\n    solid_size = (64px, 16px);\n    void main() {\n        on_message(\"open\") { move_to(This + (0px, -64px), 60f); }\n    }\n}\n\nclass Lever : Entity {\n    void on_touch() { send(\"open\"); }\n}"
 				]
 			],
 			"notes": [
@@ -1366,7 +1366,7 @@
 			"intro": [
 				[
 					"text",
-					"Runs each time the bullet bounces off a wall, and the bullet goes on. `This` is the bullet, and `This.value` is how many bounces it has left. The class needs `bounces`."
+					"Runs each time a bullet, an enemy or another entity bounces, and it goes on. In a bullet or a laser, `This` is the bullet, and `This.value` is how many bounces it has left. A bullet's class needs `bounces`."
 				]
 			],
 			"params": [],
@@ -1388,14 +1388,14 @@
 			"intro": [
 				[
 					"text",
-					"In an `Object`, it runs when the player starts touching it: once each time, not every frame."
+					"In an `Entity`, an `Enemy` or a `Boss`, it runs when the player starts touching it: once each time, not every frame. Touching an enemy still hurts."
 				]
 			],
 			"params": [],
 			"more": [
 				[
 					"code",
-					"class Plate : Object {\n    bool is_down = false;\n\n    void on_touch() {\n        if (!This.is_down) { This.is_down = true; play_sound(Sound.BONUS); }\n    }\n}"
+					"class Plate : Entity {\n    bool is_down = false;\n\n    void on_touch() {\n        if (!This.is_down) { This.is_down = true; play_sound(Sound.BONUS); }\n    }\n}"
 				],
 				[
 					"text",
@@ -1410,7 +1410,7 @@
 				"Both bullets can react: each class runs its own `on_touch`. If one makes the other disappear, the other one's still runs.",
 				"It runs once per contact, for one bullet at a time, and only on the field."
 			],
-			"see": "Object, This.disappear, This.set_angle, touch (setting)"
+			"see": "Entity, This.disappear, This.set_angle, touch (setting)"
 		}
 	],
 	"on_shot": [
@@ -1421,18 +1421,18 @@
 			"intro": [
 				[
 					"text",
-					"Runs after each frame the player's shots hit this enemy or object, with the damage they did. An `Object` with it can be shot even if it has no `hp`."
+					"Runs after each frame the player's shots hit this enemy or entity, with the damage they did. An `Entity` with it can be shot even if it has no `hp`."
 				]
 			],
 			"params": [],
 			"more": [
 				[
 					"code",
-					"class Bell : Object {\n    look = Look.FAIRY_RED;\n    void on_shot(int damage) {\n        if (damage > 5) { play_sound(Sound.TWINKLE); }\n    }\n}"
+					"class Bell : Entity {\n    look = Look.FAIRY_RED;\n    void on_shot(int damage) {\n        if (damage > 5) { play_sound(Sound.TWINKLE); }\n    }\n}"
 				]
 			],
 			"notes": [],
-			"see": "on_death, on_touch, Object"
+			"see": "on_death, on_touch, Entity"
 		}
 	],
 	"on_collect": [
@@ -1474,6 +1474,28 @@
 				"It can't wait: it runs again on the next frame."
 			],
 			"see": "Player.move_by, Player.input_x, Player.take_control"
+		}
+	],
+	"on_player_bounce": [
+		{
+			"sig": "void on_player_bounce() { }",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Runs when the player bounces, after `Player.set_bounces`, at the same time as the rest of what the enemy, the attack or the stage is doing."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class Pinball : Enemy {\n    void main() {\n        Player.set_bounces(FOREVER);\n        Player.move(-60deg, speed=5px);\n    }\n\n    void on_player_bounce() { play_sound(Sound.BONUS); }\n}"
+				]
+			],
+			"notes": [],
+			"see": "Player, set_bounces, on_bounce"
 		}
 	],
 	"on_draw": [
@@ -1708,7 +1730,7 @@
 				],
 				[
 					"text",
-					"As the type of a variable, it's any enemy: `Enemy left = spawn(...)`. With the enemy's own class (`Fairy left`), its fields and methods can be used too."
+					"As the type of a variable, it's any enemy or boss: `Enemy left = spawn(...)`. With the enemy's own class (`Fairy left`), its fields and methods can be used too."
 				]
 			],
 			"params": [],
@@ -1722,9 +1744,9 @@
 			"see": "spawn, summon, on_death, Boss"
 		}
 	],
-	"Object": [
+	"Entity": [
 		{
-			"sig": "class Name : Object { }",
+			"sig": "class Name : Entity { }  or  Entity name = null;",
 			"in": "",
 			"for": "",
 			"intro": [
@@ -1734,18 +1756,24 @@
 				],
 				[
 					"text",
-					"Give it a `solid_size` and the player can't walk through it. `on_touch` runs when the player touches it, `on_shot` when they shoot it. Everything an enemy does, it can do: move, fire, wait for a message."
+					"Give it a `solid_size` and the player can't walk through it. `on_touch` runs when the player touches it, `on_shot` when they shoot it. Everything an enemy does, it can do: move, fall, bounce, fire, wait for a message."
+				],
+				[
+					"text",
+					"As the type of a variable, it holds anything that stands on the field: an entity, an enemy, a boss or an item. `Enemy` only holds enemies and bosses."
 				]
 			],
 			"params": [],
 			"more": [
 				[
 					"code",
-					"class Platform : Object {\n    look = Look.FAIRY_BIG;\n    solid_size = (80px, 12px);\n\n    void main() {\n        forever {\n            move_to(This + (100px, 0px), 90f, Easing.IN_OUT_SINE, wait=true);\n            move_to(This - (100px, 0px), 90f, Easing.IN_OUT_SINE, wait=true);\n        }\n    }\n}"
+					"class Platform : Entity {\n    look = Look.FAIRY_BIG;\n    solid_size = (80px, 12px);\n\n    void main() {\n        forever {\n            move_to(This + (100px, 0px), 90f, Easing.IN_OUT_SINE, wait=true);\n            move_to(This - (100px, 0px), 90f, Easing.IN_OUT_SINE, wait=true);\n        }\n    }\n}"
 				]
 			],
-			"notes": [],
-			"see": "Item, on_touch, on_shot, solid_size (setting), Map"
+			"notes": [
+				"How the classes of the engine are related: an `Object` is a `Bullet`, a `Laser`, a `PlayerShot` or an `Entity`; an `Entity` is an `Enemy` (and a `Boss` is an `Enemy`), an `Item` or the `Player`. They all move with the same settings (`acceleration`, `turn`, `gravity`, `bounces`...). `Object`, `Laser` and `Player` can't be extended."
+			],
+			"see": "Item, Enemy, on_touch, on_shot, solid_size (setting), Map"
 		}
 	],
 	"Item": [
@@ -1767,7 +1795,7 @@
 				]
 			],
 			"notes": [],
-			"see": "on_collect, Object, set_drops"
+			"see": "on_collect, Entity, set_drops"
 		}
 	],
 	"Map": [
@@ -1778,7 +1806,7 @@
 			"intro": [
 				[
 					"text",
-					"A level drawn as text: each letter of `rows` is a square of the level, `tile` wide. `#` is a wall, `.` is empty. Any other letter needs a line that says what it is: a class that extends `Enemy`, `Object` or `Item`, with values if it needs some, or a `Surface`, for a wall that looks different."
+					"A level drawn as text: each letter of `rows` is a square of the level, `tile` wide. `#` is a wall, `.` is empty. Any other letter needs a line that says what it is: a class that extends `Enemy`, `Entity` or `Item`, with values if it needs some, or a `Surface`, for a wall that looks different."
 				],
 				[
 					"text",
@@ -2057,9 +2085,21 @@
 				[
 					"code",
 					"Rice.fire_ring(12, speed=1px, at=Player + (0px, -100px));\nOrb.fire(angle_to(Player), speed=2px);"
+				],
+				[
+					"text",
+					"It takes the orders of an enemy: `move`, `move_to`, `move_along`, `move_randomly`, `orbit`, `curve`, `accelerate`, `turn`, `set_angle`, `set_gravity`, `set_bounces` and `stop_moving`."
+				],
+				[
+					"code",
+					"Player.set_gravity(0.15px);                     // falls, and can still move\nwait(5s);\nPlayer.move_to(Field.center, 60f);              // the keys wait until the end\nwait_until(!Player.is_moving);"
 				]
 			],
-			"notes": [],
+			"notes": [
+				"The keys work on top of the order, except on a path. `Player.take_control()` takes them away altogether.",
+				"The player stays where they can go, and walls stop them. `set_bounces` bounces off both.",
+				"It stops when the enemy that asked for it is gone, and when the player loses a life."
+			],
 			"see": "angle_to_player, distance_to_player"
 		}
 	],
@@ -2605,6 +2645,41 @@
 			],
 			"notes": [],
 			"see": "Curve, Bezier, move_to"
+		},
+		{
+			"sig": "move_along(Curve curve, Frames time)",
+			"in": "In a bullet's main",
+			"for": "steps",
+			"intro": [
+				[
+					"text",
+					"Flies along a curve, from where the bullet is, then goes on straight as before. The curve is turned with the bullet: what goes right in the curve goes ahead of the bullet."
+				]
+			],
+			"params": [
+				[
+					"Curve curve",
+					"A `Curve` class with its values, or a `Bezier`."
+				],
+				[
+					"Frames time",
+					"How long it takes to go through all of it, at an even speed."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"move_along(Rose(), 2s);\nwait(20f);\nmove_along(Bezier((0px, 0px), (40px, 60px), (80px, 60px), (120px, 0px)), 60f);"
+				]
+			],
+			"notes": [
+				"Only the form of the curve counts, not where it starts: the bullet never jumps.",
+				"For a path that moves ahead, like a wave, let `get_point` go right as `t` grows: `return (t / 1deg * 0.5px, sin(t * 2, 20px));`.",
+				"Its direction and speed don't change during the curve. They're used again after it.",
+				"In `mirrored`, the curve is flipped too.",
+				"Bullets can follow 64 different curves at the same time, and lasers can't follow one."
+			],
+			"see": "Curve, Bezier, Rice.fire_along, move_to"
 		}
 	],
 	"move": [
@@ -2643,40 +2718,491 @@
 				]
 			],
 			"notes": [
+				"It starts again with the `acceleration` and the `turn` of its class. The ones given here come on top.",
 				"It never arrives, so there's nothing to wait for. It disappears once it's well off the field."
 			],
-			"see": "curve_path, stop_moving, move_to"
+			"see": "curve, accelerate, stop_moving, move_to"
 		}
 	],
-	"curve_path": [
+	"curve": [
 		{
-			"sig": "curve_path(Angle turn, Length acceleration = 0px)",
+			"sig": "curve(Angle turn, Frames time = 0f, bool wait = false)",
 			"in": "",
 			"for": "",
 			"intro": [
 				[
 					"text",
-					"Bends the way of an enemy that's already flying with `move`: it keeps its speed and direction, but changes a little every frame."
+					"Turns the enemy a little every frame, on top of what it's doing with `move`."
 				]
 			],
 			"params": [
 				[
 					"Angle turn",
-					"How much it turns every frame."
+					"How much it turns every frame. 0deg goes straight again."
 				],
 				[
-					"Length acceleration = 0px",
-					"How much speed it gains every frame."
+					"Frames time = 0f",
+					"For how long. Without it, until the next order."
+				],
+				[
+					"bool wait = false",
+					"With `true`, the script waits until the end of `time`."
 				]
 			],
 			"more": [
 				[
 					"code",
-					"move(Direction.DOWN, speed=2px);\nwait(40f);\ncurve_path(1.5deg);          // starts turning\nwait(60f);\ncurve_path(0deg);            // and goes straight again"
+					"move(Direction.DOWN, speed=2px);\nwait(40f);\ncurve(1.5deg, 60f, wait=true);      // 90deg in all\nRice.fire_ring(12, speed=2px);"
+				]
+			],
+			"notes": [
+				"In a bullet's `main`, it's a step: it needs its time."
+			],
+			"see": "move, turn, accelerate, turn (setting)"
+		},
+		{
+			"sig": "curve(Angle turn, Frames time)",
+			"in": "In a bullet's main",
+			"for": "steps",
+			"intro": [
+				[
+					"text",
+					"Turns the bullet a little every frame, for a while. It flies an arc."
+				]
+			],
+			"params": [
+				[
+					"Angle turn",
+					"How much it turns every frame. Positive is clockwise."
+				],
+				[
+					"Frames time",
+					"How long."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"curve(2deg, 90f);        // a half circle\ncurve(-2deg, 90f);       // and one the other way"
 				]
 			],
 			"notes": [],
-			"see": "move"
+			"see": "turn (in a bullet's main), turn (setting)"
+		}
+	],
+	"accelerate": [
+		{
+			"sig": "accelerate(Length by, Frames time = 0f, bool wait = false)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Adds speed every frame."
+				]
+			],
+			"params": [
+				[
+					"Length by",
+					"How much. Negative slows down, to a stop."
+				],
+				[
+					"Frames time = 0f",
+					"For how long. Without it, until the next order."
+				],
+				[
+					"bool wait = false",
+					"With `true`, the script waits until the end of `time`."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"move(Direction.DOWN, speed=4px);\naccelerate(-0.1px, 40f);"
+				]
+			],
+			"notes": [],
+			"see": "curve, set_speed, acceleration (setting), max_speed (setting)"
+		},
+		{
+			"sig": "accelerate(Length by, Frames time)",
+			"in": "In a bullet's main",
+			"for": "steps",
+			"intro": [
+				[
+					"text",
+					"Changes the bullet's speed a little every frame, for a while. The next step starts when it's done."
+				]
+			],
+			"params": [
+				[
+					"Length by",
+					"How much speed it gains every frame. Negative slows it down."
+				],
+				[
+					"Frames time",
+					"How long."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"accelerate(-0.05px, 40f);      // loses 2px of speed\naccelerate(0.1px, 30f);        // then gains 3px"
+				]
+			],
+			"notes": [
+				"The speed never goes under 0: the bullet stops."
+			],
+			"see": "set_speed (in a bullet's main), acceleration (setting)"
+		}
+	],
+	"turn": [
+		{
+			"sig": "turn(Angle by)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Turns the enemy at once, by an angle. It keeps its speed."
+				]
+			],
+			"params": [
+				[
+					"Angle by",
+					"How much."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"move(Direction.DOWN, speed=2px);\nrepeat 4 { wait(30f); turn(-90deg); }      // a square"
+				]
+			],
+			"notes": [],
+			"see": "curve, set_angle"
+		},
+		{
+			"sig": "turn(Angle by, Frames wait = 0f)",
+			"in": "In a bullet's main",
+			"for": "steps",
+			"intro": [
+				[
+					"text",
+					"Turns the bullet at once."
+				]
+			],
+			"params": [
+				[
+					"Angle by",
+					"How much. Positive is clockwise."
+				],
+				[
+					"Frames wait = 0f",
+					"How long to fly like this before the next step."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"repeat 4 {\n    turn(90deg, wait=20f);      // a square\n}"
+				]
+			],
+			"notes": [],
+			"see": "set_angle (in a bullet's main), curve (in a bullet's main)"
+		}
+	],
+	"set_speed": [
+		{
+			"sig": "set_speed(Length speed)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Changes the speed, and keeps the direction."
+				]
+			],
+			"params": [
+				[
+					"Length speed",
+					"The new one."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"move(angle_to_player, speed=1px);\nwait(40f);\nset_speed(5px);"
+				]
+			],
+			"notes": [
+				"On a path (`move_to`, `move_along`, `orbit`), the enemy leaves it, and goes on the way it was going. `set_angle`, `turn`, `aim_at_player` and `home` do the same."
+			],
+			"see": "accelerate, move, This.speed"
+		},
+		{
+			"sig": "set_speed(Length speed, Frames wait = 0f)",
+			"in": "In a bullet's main",
+			"for": "steps",
+			"intro": [
+				[
+					"text",
+					"Changes the bullet's speed at once."
+				]
+			],
+			"params": [
+				[
+					"Length speed",
+					"The new speed."
+				],
+				[
+					"Frames wait = 0f",
+					"How long to fly like this before the next step."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"set_speed(0px, wait=30f);      // stops for half a second\nset_speed(4px);                // and leaves"
+				]
+			],
+			"notes": [],
+			"see": "accelerate (in a bullet's main)"
+		}
+	],
+	"set_angle": [
+		{
+			"sig": "set_angle(Angle angle)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Changes the direction, and keeps the speed."
+				]
+			],
+			"params": [
+				[
+					"Angle angle",
+					"The new one."
+				]
+			],
+			"more": [],
+			"notes": [],
+			"see": "turn, aim_at_player, This.angle"
+		},
+		{
+			"sig": "set_angle(Angle angle, Frames wait = 0f)",
+			"in": "In a bullet's main",
+			"for": "steps",
+			"intro": [
+				[
+					"text",
+					"Points the bullet in this direction at once, wherever it was going."
+				]
+			],
+			"params": [
+				[
+					"Angle angle",
+					"The new direction."
+				],
+				[
+					"Frames wait = 0f",
+					"How long to fly like this before the next step."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"set_angle(Direction.DOWN, wait=20f);      // they all fall"
+				]
+			],
+			"notes": [],
+			"see": "turn (in a bullet's main), aim_at_player (in a bullet's main)"
+		}
+	],
+	"aim_at_player": [
+		{
+			"sig": "aim_at_player(Length speed = 0px)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Turns the enemy toward the player at once, where they are now."
+				]
+			],
+			"params": [
+				[
+					"Length speed = 0px",
+					"Its new speed. Without it, it keeps the one it has."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"move(Direction.DOWN, speed=1px);\nwait(60f);\naim_at_player(speed=4px);           // charges"
+				]
+			],
+			"notes": [],
+			"see": "home, set_angle"
+		},
+		{
+			"sig": "aim_at_player(Length speed = 0px, Frames wait = 0f)",
+			"in": "In a bullet's main",
+			"for": "steps",
+			"intro": [
+				[
+					"text",
+					"Points the bullet at the player at once. It's aimed at where the player is now, and doesn't follow them after that."
+				]
+			],
+			"params": [
+				[
+					"Length speed = 0px",
+					"Its new speed. 0px keeps the one it has."
+				],
+				[
+					"Frames wait = 0f",
+					"How long to fly like this before the next step."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"wait(30f);\nset_speed(0px, wait=20f);\naim_at_player(speed=4px);"
+				]
+			],
+			"notes": [],
+			"see": "home (in a bullet's main), angle_to_player"
+		}
+	],
+	"home": [
+		{
+			"sig": "home(Angle turn, Frames time = 0f, bool wait = false)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Follows the player: the enemy turns toward them a little every frame."
+				]
+			],
+			"params": [
+				[
+					"Angle turn",
+					"How much it can turn every frame."
+				],
+				[
+					"Frames time = 0f",
+					"For how long. Without it, until the next order."
+				],
+				[
+					"bool wait = false",
+					"With `true`, the script waits until the end of `time`."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"move(Direction.DOWN, speed=2px);\nhome(1.5deg, 2s);"
+				]
+			],
+			"notes": [],
+			"see": "aim_at_player, curve"
+		},
+		{
+			"sig": "home(Angle turn, Frames time)",
+			"in": "In a bullet's main",
+			"for": "steps",
+			"intro": [
+				[
+					"text",
+					"Turns the bullet toward the player every frame, for a while."
+				]
+			],
+			"params": [
+				[
+					"Angle turn",
+					"The most it can turn in a frame. Small values make wide turns that can be dodged."
+				],
+				[
+					"Frames time",
+					"How long it follows."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"home(1.5deg, 90f);"
+				]
+			],
+			"notes": [],
+			"see": "aim_at_player (in a bullet's main)"
+		}
+	],
+	"set_gravity": [
+		{
+			"sig": "set_gravity(Length strength, Angle angle = 90deg)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Pulls the enemy every frame, like the setting `gravity`."
+				]
+			],
+			"params": [
+				[
+					"Length strength",
+					"How much. 0px, and it stops falling faster."
+				],
+				[
+					"Angle angle = 90deg",
+					"Where to. It's down if it's not given."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"move(-60deg, speed=4px);\nset_gravity(0.1px);                 // a jump"
+				]
+			],
+			"notes": [
+				"It waits while the enemy is on a path (`move_to`, `move_along`, `orbit`), and starts again from nothing after it. `stop_moving` stops it."
+			],
+			"see": "gravity (setting), hits_walls (setting), This.is_on_ground"
+		}
+	],
+	"set_bounces": [
+		{
+			"sig": "set_bounces(int bounces, Wall walls = Wall.ALL)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Makes the enemy bounce off the sides of the field, like the setting `bounces`."
+				]
+			],
+			"params": [
+				[
+					"int bounces",
+					"How many times. `FOREVER` for no end, 0 for no more."
+				],
+				[
+					"Wall walls = Wall.ALL",
+					"Which sides, one of `Wall`. All of them if it's not given."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"set_bounces(FOREVER, Wall.SIDES);\nmove(30deg, speed=3px);"
+				]
+			],
+			"notes": [],
+			"see": "bounces (setting), on_bounce"
 		}
 	],
 	"move_randomly": [
@@ -2853,7 +3379,7 @@
 			"intro": [
 				[
 					"text",
-					"Stops the enemy where it is, whatever movement it was doing."
+					"Stops the enemy where it is, whatever movement it was doing. Gravity stops too, until it's told to move again."
 				]
 			],
 			"params": [],
@@ -6389,7 +6915,7 @@
 			],
 			"notes": [
 				"A player caught between a wall and the edge of the field is crushed: it's a hit.",
-				"64 walls at the same time at most. For a wall that moves, use an enemy or an `Object` with `set_solid`."
+				"64 walls at the same time at most. For a wall that moves, use an enemy or an `Entity` with `set_solid`."
 			],
 			"see": "clear_walls, set_solid, solid_size (setting), WallEffect"
 		}
@@ -6551,7 +7077,7 @@
 				]
 			],
 			"notes": [],
-			"see": "solid_size (setting), place_wall, Object"
+			"see": "solid_size (setting), place_wall, Entity"
 		}
 	],
 	"set_anchored": [
@@ -8018,6 +8544,7 @@
 			],
 			"notes": [
 				"It comes out of the enemy little by little, as long as it isn't all out.",
+				"Its class can give it `acceleration`, `turn` and `bounces`. It folds where it bounces.",
 				"It also takes `at=`."
 			],
 			"see": "Laser, Rice.fire_beam, Rice.fire_curved_laser"
@@ -8063,7 +8590,8 @@
 				]
 			],
 			"notes": [
-				"It also takes `at=`, and the steps of its class: `curve` and `turn` in its `main` make waves."
+				"It also takes `at=`, and the steps of its class: `curve` and `turn` in its `main` make waves.",
+				"Its class can give it `acceleration`, `turn`, `gravity`, and `bounces` or `wraps`."
 			],
 			"see": "Laser, Rice.fire_laser, curve (in a bullet's main)"
 		}
@@ -8274,194 +8802,6 @@
 			"see": "freeze_bullets"
 		}
 	],
-	"accelerate": [
-		{
-			"sig": "accelerate(Length by, Frames time)",
-			"in": "In a bullet's main",
-			"for": "steps",
-			"intro": [
-				[
-					"text",
-					"Changes the bullet's speed a little every frame, for a while. The next step starts when it's done."
-				]
-			],
-			"params": [
-				[
-					"Length by",
-					"How much speed it gains every frame. Negative slows it down."
-				],
-				[
-					"Frames time",
-					"How long."
-				]
-			],
-			"more": [
-				[
-					"code",
-					"accelerate(-0.05px, 40f);      // loses 2px of speed\naccelerate(0.1px, 30f);        // then gains 3px"
-				]
-			],
-			"notes": [
-				"The speed never goes under 0: the bullet stops."
-			],
-			"see": "set_speed (in a bullet's main), acceleration (setting)"
-		}
-	],
-	"curve": [
-		{
-			"sig": "curve(Angle turn, Frames time)",
-			"in": "In a bullet's main",
-			"for": "steps",
-			"intro": [
-				[
-					"text",
-					"Turns the bullet a little every frame, for a while. It flies an arc."
-				]
-			],
-			"params": [
-				[
-					"Angle turn",
-					"How much it turns every frame. Positive is clockwise."
-				],
-				[
-					"Frames time",
-					"How long."
-				]
-			],
-			"more": [
-				[
-					"code",
-					"curve(2deg, 90f);        // a half circle\ncurve(-2deg, 90f);       // and one the other way"
-				]
-			],
-			"notes": [],
-			"see": "turn (in a bullet's main), turn (setting)"
-		}
-	],
-	"set_speed": [
-		{
-			"sig": "set_speed(Length speed, Frames wait = 0f)",
-			"in": "In a bullet's main",
-			"for": "steps",
-			"intro": [
-				[
-					"text",
-					"Changes the bullet's speed at once."
-				]
-			],
-			"params": [
-				[
-					"Length speed",
-					"The new speed."
-				],
-				[
-					"Frames wait = 0f",
-					"How long to fly like this before the next step."
-				]
-			],
-			"more": [
-				[
-					"code",
-					"set_speed(0px, wait=30f);      // stops for half a second\nset_speed(4px);                // and leaves"
-				]
-			],
-			"notes": [],
-			"see": "accelerate (in a bullet's main)"
-		}
-	],
-	"turn": [
-		{
-			"sig": "turn(Angle by, Frames wait = 0f)",
-			"in": "In a bullet's main",
-			"for": "steps",
-			"intro": [
-				[
-					"text",
-					"Turns the bullet at once."
-				]
-			],
-			"params": [
-				[
-					"Angle by",
-					"How much. Positive is clockwise."
-				],
-				[
-					"Frames wait = 0f",
-					"How long to fly like this before the next step."
-				]
-			],
-			"more": [
-				[
-					"code",
-					"repeat 4 {\n    turn(90deg, wait=20f);      // a square\n}"
-				]
-			],
-			"notes": [],
-			"see": "set_angle (in a bullet's main), curve (in a bullet's main)"
-		}
-	],
-	"set_angle": [
-		{
-			"sig": "set_angle(Angle angle, Frames wait = 0f)",
-			"in": "In a bullet's main",
-			"for": "steps",
-			"intro": [
-				[
-					"text",
-					"Points the bullet in this direction at once, wherever it was going."
-				]
-			],
-			"params": [
-				[
-					"Angle angle",
-					"The new direction."
-				],
-				[
-					"Frames wait = 0f",
-					"How long to fly like this before the next step."
-				]
-			],
-			"more": [
-				[
-					"code",
-					"set_angle(Direction.DOWN, wait=20f);      // they all fall"
-				]
-			],
-			"notes": [],
-			"see": "turn (in a bullet's main), aim_at_player (in a bullet's main)"
-		}
-	],
-	"aim_at_player": [
-		{
-			"sig": "aim_at_player(Length speed = 0px, Frames wait = 0f)",
-			"in": "In a bullet's main",
-			"for": "steps",
-			"intro": [
-				[
-					"text",
-					"Points the bullet at the player at once. It's aimed at where the player is now, and doesn't follow them after that."
-				]
-			],
-			"params": [
-				[
-					"Length speed = 0px",
-					"Its new speed. 0px keeps the one it has."
-				],
-				[
-					"Frames wait = 0f",
-					"How long to fly like this before the next step."
-				]
-			],
-			"more": [
-				[
-					"code",
-					"wait(30f);\nset_speed(0px, wait=20f);\naim_at_player(speed=4px);"
-				]
-			],
-			"notes": [],
-			"see": "home (in a bullet's main), angle_to_player"
-		}
-	],
 	"burst": [
 		{
 			"sig": "burst(int value = 0)",
@@ -8552,37 +8892,6 @@
 			"see": "burst (in a bullet's main), on_burst"
 		}
 	],
-	"home": [
-		{
-			"sig": "home(Angle turn, Frames time)",
-			"in": "In a bullet's main",
-			"for": "steps",
-			"intro": [
-				[
-					"text",
-					"Turns the bullet toward the player every frame, for a while."
-				]
-			],
-			"params": [
-				[
-					"Angle turn",
-					"The most it can turn in a frame. Small values make wide turns that can be dodged."
-				],
-				[
-					"Frames time",
-					"How long it follows."
-				]
-			],
-			"more": [
-				[
-					"code",
-					"home(1.5deg, 90f);"
-				]
-			],
-			"notes": [],
-			"see": "aim_at_player (in a bullet's main)"
-		}
-	],
 	"resize": [
 		{
 			"sig": "resize(Scale size, Frames time)",
@@ -8645,43 +8954,6 @@
 				"An invisible bullet still hits. Bring it back before it matters."
 			],
 			"see": "opacity (setting)"
-		}
-	],
-	"follow": [
-		{
-			"sig": "follow(Curve curve, Frames time)",
-			"in": "In a bullet's main",
-			"for": "steps",
-			"intro": [
-				[
-					"text",
-					"Flies along a curve, from where the bullet is, then goes on straight as before. The curve is turned with the bullet: what goes right in the curve goes ahead of the bullet."
-				]
-			],
-			"params": [
-				[
-					"Curve curve",
-					"A `Curve` class with its values, or a `Bezier`."
-				],
-				[
-					"Frames time",
-					"How long it takes to go through all of it, at an even speed."
-				]
-			],
-			"more": [
-				[
-					"code",
-					"follow(Rose(), 2s);\nwait(20f);\nfollow(Bezier((0px, 0px), (40px, 60px), (80px, 60px), (120px, 0px)), 60f);"
-				]
-			],
-			"notes": [
-				"Only the form of the curve counts, not where it starts: the bullet never jumps.",
-				"For a path that moves ahead, like a wave, let `get_point` go right as `t` grows: `return (t / 1deg * 0.5px, sin(t * 2, 20px));`.",
-				"Its direction and speed don't change during the curve. They're used again after it.",
-				"In `mirrored`, the curve is flipped too.",
-				"Bullets can follow 64 different curves at the same time, and lasers can't follow one."
-			],
-			"see": "Curve, Bezier, Rice.fire_along, move_along"
 		}
 	],
 	".disappear": [
@@ -8936,7 +9208,8 @@
 				]
 			],
 			"notes": [
-				"The variable needs the enemy's class as its type: with `Enemy`, its methods aren't known."
+				"The variable needs the enemy's class as its type: with `Enemy`, its methods aren't known.",
+				"The variable of a class holds the classes that extend it too, and each runs its own version of the method."
 			],
 			"see": "start, Enemy"
 		}
@@ -9089,6 +9362,77 @@
 			],
 			"notes": [],
 			"see": "wait_for_move"
+		}
+	],
+	".angle": [
+		{
+			"sig": "Angle angle",
+			"in": "On an enemy kept in a variable",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"The direction the enemy is going, without its gravity."
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "left.speed, This.angle"
+		},
+		{
+			"sig": "Angle angle",
+			"in": "On a laser kept in a variable",
+			"for": "laser",
+			"intro": [
+				[
+					"text",
+					"The direction it points right now."
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "beam.set_angle"
+		}
+	],
+	".speed": [
+		{
+			"sig": "Length speed",
+			"in": "On an enemy kept in a variable",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"How far the enemy goes every frame, without its gravity."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"Enemy left = summon(Fairy, at=This);\nleft.move(Direction.LEFT, speed=1px);\nwait(30f);\nleft.set_speed(left.speed * 3);"
+				]
+			],
+			"notes": [],
+			"see": "left.angle, set_speed"
+		}
+	],
+	".is_on_ground": [
+		{
+			"sig": "bool is_on_ground",
+			"in": "On an enemy kept in a variable",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Whether the enemy stands on something solid."
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "This.is_on_ground, hits_walls (setting)"
 		}
 	],
 	".age": [
@@ -9445,23 +9789,6 @@
 			"see": "beam.x"
 		}
 	],
-	".angle": [
-		{
-			"sig": "Angle angle",
-			"in": "On a laser kept in a variable",
-			"for": "laser",
-			"intro": [
-				[
-					"text",
-					"The direction it points right now."
-				]
-			],
-			"params": [],
-			"more": [],
-			"notes": [],
-			"see": "beam.set_angle"
-		}
-	],
 	".is_on": [
 		{
 			"sig": "bool is_on",
@@ -9776,6 +10103,102 @@
 			],
 			"notes": [],
 			"see": "wait_for_move"
+		}
+	],
+	"This.angle": [
+		{
+			"sig": "Angle This.angle",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"The direction the enemy is going, without its gravity."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"Rice.fire(This.angle + 180deg, speed=1px);      // behind it"
+				]
+			],
+			"notes": [],
+			"see": "This.speed, set_angle"
+		},
+		{
+			"sig": "Angle This.angle",
+			"in": "In a bullet's on_burst, on_bounce, on_death and on_touch",
+			"for": "event",
+			"intro": [
+				[
+					"text",
+					"The direction the bullet was flying in. After a bounce, it's the new one."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class Splitter : Bullet {\n    shape = Shape.ORB;\n    color = Color.RED;\n    void main() { wait(30f); burst(); }\n    void on_burst() { Rice.fire_fan(3, This.angle, spread=40deg, speed=This.speed); }\n}"
+				]
+			],
+			"notes": [],
+			"see": "on_burst, This.speed (in on_burst)"
+		}
+	],
+	"This.speed": [
+		{
+			"sig": "Length This.speed",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"How far the enemy goes every frame, without its gravity."
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "This.angle, set_speed"
+		},
+		{
+			"sig": "Length This.speed",
+			"in": "In a bullet's on_burst, on_bounce, on_death and on_touch",
+			"for": "event",
+			"intro": [
+				[
+					"text",
+					"The speed the bullet had."
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "on_burst, This.angle (in on_burst)"
+		}
+	],
+	"This.is_on_ground": [
+		{
+			"sig": "bool This.is_on_ground",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Whether it stands on something solid. It needs `hits_walls` to stay there."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"wait_until(This.is_on_ground);\nmove(-90deg, speed=4px);                        // jumps"
+				]
+			],
+			"notes": [],
+			"see": "hits_walls (setting), gravity (setting)"
 		}
 	],
 	"This.parent": [
@@ -10355,6 +10778,28 @@
 			"see": "on_player_move, place_wall"
 		}
 	],
+	"Player.is_moving": [
+		{
+			"sig": "bool Player.is_moving",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Whether a script is taking the player somewhere, with `Player.move_to`, `Player.move_along` or `Player.move_randomly`."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"Player.move_to(Field.center, 60f);\nwait_until(!Player.is_moving);"
+				]
+			],
+			"notes": [],
+			"see": "Player, Player.take_control"
+		}
+	],
 	"Player.score": [
 		{
 			"sig": "int Player.score",
@@ -10650,6 +11095,28 @@
 			],
 			"notes": [],
 			"see": "Option, for"
+		}
+	],
+	"FOREVER": [
+		{
+			"sig": "int FOREVER",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"For `bounces`, `wraps` and `set_bounces`: as many times as it takes."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"set_bounces(FOREVER);"
+				]
+			],
+			"notes": [],
+			"see": "bounces (setting), wraps (setting)"
 		}
 	],
 	"Shape": [
@@ -11204,45 +11671,6 @@
 			"see": "place_wall, bullets (setting)"
 		}
 	],
-	"This.angle": [
-		{
-			"sig": "Angle This.angle",
-			"in": "In a bullet's on_burst, on_bounce, on_death and on_touch",
-			"for": "event",
-			"intro": [
-				[
-					"text",
-					"The direction the bullet was flying in. After a bounce, it's the new one."
-				]
-			],
-			"params": [],
-			"more": [
-				[
-					"code",
-					"class Splitter : Bullet {\n    shape = Shape.ORB;\n    color = Color.RED;\n    void main() { wait(30f); burst(); }\n    void on_burst() { Rice.fire_fan(3, This.angle, spread=40deg, speed=This.speed); }\n}"
-				]
-			],
-			"notes": [],
-			"see": "on_burst, This.speed (in on_burst)"
-		}
-	],
-	"This.speed": [
-		{
-			"sig": "Length This.speed",
-			"in": "In a bullet's on_burst, on_bounce, on_death and on_touch",
-			"for": "event",
-			"intro": [
-				[
-					"text",
-					"The speed the bullet had."
-				]
-			],
-			"params": [],
-			"more": [],
-			"notes": [],
-			"see": "on_burst, This.angle (in on_burst)"
-		}
-	],
 	"This.value": [
 		{
 			"sig": "int This.value",
@@ -11482,7 +11910,7 @@
 			"intro": [
 				[
 					"text",
-					"Speed added every frame, from the start. Negative slows the bullet down."
+					"Speed added every frame, from the start. Negative slows down, to a stop. For an enemy or another entity, it starts with `move`."
 				]
 			],
 			"params": [],
@@ -11546,7 +11974,7 @@
 			"intro": [
 				[
 					"text",
-					"How much the bullet turns every frame, from the start: it flies in a curve."
+					"How much it turns every frame, from the start: it flies in a curve. For an enemy or another entity, it starts with `move`."
 				]
 			],
 			"params": [],
@@ -11585,7 +12013,7 @@
 			"intro": [
 				[
 					"text",
-					"Pulls the bullet every frame, toward `gravity_angle`. A bullet fired up slows down, stops, and falls."
+					"Pulls a bullet, a player's shot, an enemy or another entity every frame, toward `gravity_angle`. What was fired up slows down, stops, and falls."
 				]
 			],
 			"params": [],
@@ -11596,7 +12024,9 @@
 				]
 			],
 			"notes": [
-				"Usual values are small, from 0.02px to 0.1px: it adds up every frame."
+				"Usual values are small, from 0.02px to 0.1px: it adds up every frame.",
+				"A straight laser (`fire_laser`) and a beam can't fall. A curved one can.",
+				"An enemy on a path (`move_to`, `orbit`) doesn't fall until the end of it."
 			],
 			"see": "gravity_angle (setting)"
 		}
@@ -11631,7 +12061,7 @@
 			"intro": [
 				[
 					"text",
-					"How many times the bullet bounces off the sides of the field given in `walls`. After that it leaves the field as usual."
+					"How many times it bounces off the sides of the field given in `walls`, `FOREVER` for no end. After that it leaves the field as usual."
 				]
 			],
 			"params": [],
@@ -11642,7 +12072,9 @@
 				]
 			],
 			"notes": [
-				"`on_bounce` runs each time."
+				"`on_bounce` runs each time.",
+				"A straight laser (`fire_laser`) folds at the side: its head leaves in the new direction, and its body follows through the corner. A beam can't bounce.",
+				"A bullet bounces with its middle, an enemy or another entity with its edge (its `radius`). With `hits_walls`, those bounce off walls too."
 			],
 			"see": "walls (setting), on_bounce, wraps (setting)"
 		}
@@ -11655,7 +12087,7 @@
 			"intro": [
 				[
 					"text",
-					"How many times the bullet, when it leaves by one side of the field, comes back from the opposite one. `walls` says which sides."
+					"How many times it, when it leaves by one side of the field, comes back from the opposite one. `walls` says which sides."
 				]
 			],
 			"params": [],
@@ -11686,6 +12118,30 @@
 			"more": [],
 			"notes": [],
 			"see": "Wall, bounces (setting)"
+		}
+	],
+	"=hits_walls": [
+		{
+			"sig": "bool hits_walls = false",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Whether walls, maps and solid entities stop this enemy or entity. With `gravity`, it lands on them; with `bounces`, it bounces off them. Without it, it goes through."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"gravity = 0.15px;\nhits_walls = true;"
+				]
+			],
+			"notes": [
+				"On a path (`move_to`, `move_along`, `orbit`), it goes through all the same."
+			],
+			"see": "place_wall, This.is_on_ground, solid_size (setting), bounces (setting)"
 		}
 	],
 	"=random_turn": [
@@ -12418,13 +12874,15 @@
 			"intro": [
 				[
 					"text",
-					"The width and height of an object the player can't walk through, around its middle. Without it, it isn't solid."
+					"The width and height of an entity or an enemy the player can't walk through, around its middle. Without it, it isn't solid."
 				]
 			],
 			"params": [],
 			"more": [],
-			"notes": [],
-			"see": "set_solid, Object"
+			"notes": [
+				"It isn't what the entity itself bumps into: that's `hits_walls`."
+			],
+			"see": "set_solid, hits_walls (setting), Entity"
 		}
 	],
 	"=tile": [
@@ -12676,7 +13134,7 @@
 			"intro": [
 				[
 					"text",
-					"Where `acceleration` stops. 0px, if it's not given, is no limit."
+					"Where `acceleration` stops, for a player's shot, an enemy or another entity. 0px, if it's not given, is no limit."
 				]
 			],
 			"params": [],

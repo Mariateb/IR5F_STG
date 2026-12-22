@@ -84,7 +84,7 @@ footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; col
 <li><a href="#bullets">3. Bullets</a><ol>
 <li><a href="#settings">3.1 Settings</a></li><li><a href="#shots">3.2 Firing</a></li><li><a href="#steps">3.3 What a bullet does</a></li><li><a href="#bursting">3.4 Bursting</a></li><li><a href="#all">3.5 Bullets already fired</a></li><li><a href="#lasers">3.6 Lasers in variables</a></li><li><a href="#curves">3.7 Curves</a></li><li><a href="#touching">3.8 Bullets touching bullets</a></li></ol></li>
 <li><a href="#enemies">4. Enemies</a><ol>
-<li><a href="#enemy">4.1 The Enemy class</a></li><li><a href="#movement">4.2 Movement</a></li><li><a href="#spawning">4.3 Spawning</a></li><li><a href="#handles">4.4 Enemies in variables</a></li><li><a href="#reactions">4.5 Reacting to the player</a></li><li><a href="#objects">4.6 Objects and items</a></li><li><a href="#together">4.7 Finding and telling each other</a></li><li><a href="#drawing">4.8 Drawing</a></li></ol></li>
+<li><a href="#enemy">4.1 The Enemy class</a></li><li><a href="#movement">4.2 Movement</a></li><li><a href="#spawning">4.3 Spawning</a></li><li><a href="#handles">4.4 Enemies in variables</a></li><li><a href="#reactions">4.5 Reacting to the player</a></li><li><a href="#objects">4.6 Entities and items</a></li><li><a href="#together">4.7 Finding and telling each other</a></li><li><a href="#drawing">4.8 Drawing</a></li></ol></li>
 <li><a href="#bosses">5. Bosses</a><ol>
 <li><a href="#attacks">5.1 Attacks</a></li><li><a href="#boss">5.2 The Boss class</a></li><li><a href="#dialogue">5.3 Dialogue</a></li></ol></li>
 <li><a href="#time">6. Stopping time</a></li>
@@ -1068,14 +1068,14 @@ go_to(Petals.GardenStage);</pre>
 <tr><td><code>hitbox</code></td><td><var>Length</var></td><td>The radius of the part of the bullet that hurts. 0, if it's not given, is the shape's own, which is right most of the time. The player's hitbox is a circle of 2.3px. A bullet hits when the two circles touch. F11 in the card tester shows every hitbox.</td></tr>
 <tr><td><code>start_distance</code></td><td><var>Length</var></td><td>The bullet appears this far from where it's fired, in its direction. A ring then starts as a circle instead of a point. Useful to keep a big enemy from hiding the bullets as they appear.</td></tr>
 <tr><td><code>start_delay</code></td><td><var>Frames</var></td><td>How long the bullet stays still where it appears, before it starts flying and doing its <code>main</code>.</td></tr>
-<tr><td><code>acceleration</code></td><td><var>Length</var></td><td>Speed added every frame, from the start. Negative slows the bullet down.</td></tr>
+<tr><td><code>acceleration</code></td><td><var>Length</var></td><td>Speed added every frame, from the start. Negative slows down, to a stop. For an enemy or another entity, it starts with <code>move</code>.</td></tr>
 <tr><td><code>acceleration_time</code></td><td><var>Frames</var></td><td>How long <code>acceleration</code> lasts. 0, if it's not given, is forever.</td></tr>
-<tr><td><code>turn</code></td><td><var>Angle</var></td><td>How much the bullet turns every frame, from the start: it flies in a curve.</td></tr>
+<tr><td><code>turn</code></td><td><var>Angle</var></td><td>How much it turns every frame, from the start: it flies in a curve. For an enemy or another entity, it starts with <code>move</code>.</td></tr>
 <tr><td><code>turn_time</code></td><td><var>Frames</var></td><td>How long <code>turn</code> lasts. 0, if it's not given, is forever: the bullet flies in circles.</td></tr>
-<tr><td><code>gravity</code></td><td><var>Length</var></td><td>Pulls the bullet every frame, toward <code>gravity_angle</code>. A bullet fired up slows down, stops, and falls. Usual values are small, from 0.02px to 0.1px: it adds up every frame.</td></tr>
+<tr><td><code>gravity</code></td><td><var>Length</var></td><td>Pulls a bullet, a player's shot, an enemy or another entity every frame, toward <code>gravity_angle</code>. What was fired up slows down, stops, and falls. Usual values are small, from 0.02px to 0.1px: it adds up every frame. A straight laser (<code>fire_laser</code>) and a beam can't fall. A curved one can. An enemy on a path (<code>move_to</code>, <code>orbit</code>) doesn't fall until the end of it.</td></tr>
 <tr><td><code>gravity_angle</code></td><td><var>Angle</var></td><td>Where <code>gravity</code> pulls. It's down if it's not given.</td></tr>
-<tr><td><code>bounces</code></td><td><var>int</var></td><td>How many times the bullet bounces off the sides of the field given in <code>walls</code>. After that it leaves the field as usual. <code>on_bounce</code> runs each time.</td></tr>
-<tr><td><code>wraps</code></td><td><var>int</var></td><td>How many times the bullet, when it leaves by one side of the field, comes back from the opposite one. <code>walls</code> says which sides. It's this or <code>bounces</code>, not both.</td></tr>
+<tr><td><code>bounces</code></td><td><var>int</var></td><td>How many times it bounces off the sides of the field given in <code>walls</code>, <code>FOREVER</code> for no end. After that it leaves the field as usual. <code>on_bounce</code> runs each time. A straight laser (<code>fire_laser</code>) folds at the side: its head leaves in the new direction, and its body follows through the corner. A beam can't bounce. A bullet bounces with its middle, an enemy or another entity with its edge (its <code>radius</code>). With <code>hits_walls</code>, those bounce off walls too.</td></tr>
+<tr><td><code>wraps</code></td><td><var>int</var></td><td>How many times it, when it leaves by one side of the field, comes back from the opposite one. <code>walls</code> says which sides. It's this or <code>bounces</code>, not both.</td></tr>
 <tr><td><code>walls</code></td><td><var>Wall</var></td><td>The sides of the field that <code>bounces</code> and <code>wraps</code> are about, one of <code>Wall</code>. All of them if it's not given.</td></tr>
 <tr><td><code>random_turn</code></td><td><var>Angle</var></td><td>Each bullet leaves up to this much off its direction, on one side or the other, at random.</td></tr>
 <tr><td><code>random_speed</code></td><td><var>Length</var></td><td>Each bullet is up to this much slower or faster, at random. With <code>random_turn</code>, a ring becomes a cloud.</td></tr>
@@ -1442,6 +1442,7 @@ Ray.fire_beam(angle_to_player, length=<span class="nu">500px</span>, width=<span
 <p>(none)</p>
 <h5>Notes</h5>
 <p>It comes out of the enemy little by little, as long as it isn't all out.</p>
+<p>Its class can give it <code>acceleration</code>, <code>turn</code> and <code>bounces</code>. It folds where it bounces.</p>
 <p>It also takes <code>at=</code>.</p>
 <h5>Example</h5>
 <pre class="example">Ray.fire_laser(angle_to_player, speed=<span class="nu">5px</span>, length=<span class="nu">80px</span>, width=<span class="nu">8px</span>);</pre>
@@ -1476,6 +1477,7 @@ Ray.fire_beam(angle_to_player, length=<span class="nu">500px</span>, width=<span
 <p>(none)</p>
 <h5>Notes</h5>
 <p>It also takes <code>at=</code>, and the steps of its class: <code>curve</code> and <code>turn</code> in its <code>main</code> make waves.</p>
+<p>Its class can give it <code>acceleration</code>, <code>turn</code>, <code>gravity</code>, and <code>bounces</code> or <code>wraps</code>.</p>
 <h5>Example</h5>
 <pre class="example"><span class="kw">for</span> (<span class="ty">Angle</span> a <span class="kw">in</span> circle(<span class="nu">6</span>)) {
     Ray.fire_curved_laser(a, speed=<span class="nu">3px</span>, length=<span class="nu">40f</span>, curve=<span class="nu">0.8deg</span>);
@@ -1601,7 +1603,7 @@ curve(-<span class="nu">2deg</span>, <span class="nu">90f</span>);       <span c
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#steps_turn"><code>turn (in a bullet's main)</code></a></td><td>Turns the bullet at once.</td></tr>
-<tr><td><code>turn (setting)</code></td><td>How much the bullet turns every frame, from the start: it flies in a curve.</td></tr>
+<tr><td><code>turn (setting)</code></td><td>How much it turns every frame, from the start: it flies in a curve.</td></tr>
 </table>
 </div>
 <div class="entry" id="steps_set_speed">
@@ -1883,11 +1885,11 @@ fade(<span class="nu">1x</span>, <span class="nu">10f</span>);</pre>
 <tr><td><code>opacity (setting)</code></td><td>How solid the bullet looks when it's fired: 0 is invisible, 1x solid.</td></tr>
 </table>
 </div>
-<div class="entry" id="steps_follow">
-<h4 class="entry-title">follow</h4>
+<div class="entry" id="steps_move_along">
+<h4 class="entry-title">move_along</h4>
 <table class="dcl">
 <tr class="dcl-where"><td>Defined in <span>Bullet steps</span> &middot; In a bullet's main</td></tr>
-<tr><td><pre><span class="kw">void</span> follow(<span class="ty">Curve</span> curve, <span class="ty">Frames</span> time);</pre></td></tr>
+<tr><td><pre><span class="kw">void</span> move_along(<span class="ty">Curve</span> curve, <span class="ty">Frames</span> time);</pre></td></tr>
 </table>
 <p>Flies along a curve, from where the bullet is, then goes on straight as before. The curve is turned with the bullet: what goes right in the curve goes ahead of the bullet.</p>
 <h5>Parameters</h5>
@@ -1904,15 +1906,15 @@ fade(<span class="nu">1x</span>, <span class="nu">10f</span>);</pre>
 <p>In <code>mirrored</code>, the curve is flipped too.</p>
 <p>Bullets can follow 64 different curves at the same time, and lasers can't follow one.</p>
 <h5>Example</h5>
-<pre class="example">follow(Rose(), <span class="nu">2s</span>);
+<pre class="example">move_along(Rose(), <span class="nu">2s</span>);
 wait(<span class="nu">20f</span>);
-follow(Bezier((<span class="nu">0px</span>, <span class="nu">0px</span>), (<span class="nu">40px</span>, <span class="nu">60px</span>), (<span class="nu">80px</span>, <span class="nu">60px</span>), (<span class="nu">120px</span>, <span class="nu">0px</span>)), <span class="nu">60f</span>);</pre>
+move_along(Bezier((<span class="nu">0px</span>, <span class="nu">0px</span>), (<span class="nu">40px</span>, <span class="nu">60px</span>), (<span class="nu">80px</span>, <span class="nu">60px</span>), (<span class="nu">120px</span>, <span class="nu">0px</span>)), <span class="nu">60f</span>);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><code>Curve</code></td><td>A shape drawn by a formula: a rose, a heart, a spiral, a star.</td></tr>
 <tr><td><code>Bezier</code></td><td>A curve from the first point to the last, pulled toward the two in the middle without reaching them.</td></tr>
 <tr><td><a href="#fire_along"><code>Rice.fire_along</code></a></td><td>Fires bullets placed along a curve, evenly.</td></tr>
-<tr><td><a href="#move_along"><code>move_along</code></a></td><td>Moves the enemy along a curve, in a given time.</td></tr>
+<tr><td><a href="#move_to"><code>move_to</code></a></td><td>Moves the enemy to a place, in a given time.</td></tr>
 </table>
 </div>
 
@@ -2015,7 +2017,7 @@ Rice.all.attract(<span class="nu">0.04px</span>, time=<span class="nu">3s</span>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#attract_bullets"><code>attract_bullets</code></a></td><td>Bends the flight of every bullet on the field toward a point, like gravity, or away from it.</td></tr>
-<tr><td><code>gravity (setting)</code></td><td>Pulls the bullet every frame, toward <code>gravity_angle</code>.</td></tr>
+<tr><td><code>gravity (setting)</code></td><td>Pulls a bullet, a player's shot, an enemy or another entity every frame, toward <code>gravity_angle</code>.</td></tr>
 </table>
 </div>
 <div class="entry" id="groups_place_zone">
@@ -2226,7 +2228,7 @@ attract_bullets(-<span class="nu">0.1px</span>, radius=<span class="nu">80px</sp
 <table class="see">
 <tr><td><a href="#groups_attract"><code>Rice.all.attract</code></a></td><td>Bends the flight of every bullet of this class toward a point, like gravity, or away from it.</td></tr>
 <tr><td><a href="#place_zone"><code>place_zone</code></a></td><td>Makes a zone, a circle or a box, that changes the bullets in it: slower or faster, another color, or burst.</td></tr>
-<tr><td><code>gravity (setting)</code></td><td>Pulls the bullet every frame, toward <code>gravity_angle</code>.</td></tr>
+<tr><td><code>gravity (setting)</code></td><td>Pulls a bullet, a player's shot, an enemy or another entity every frame, toward <code>gravity_angle</code>.</td></tr>
 </table>
 </div>
 <div class="entry" id="place_zone">
@@ -2759,12 +2761,12 @@ move_along(Bezier(This, (This.x, <span class="nu">50px</span>), (<span class="nu
 <tr class="dcl-where"><td>Defined in <span>Methods the engine calls</span></td></tr>
 <tr><td><pre><span class="kw">void</span> on_touch() { }  or  <span class="kw">void</span> on_touch(Star other) { }</pre></td></tr>
 </table>
-<p>In an <code>Object</code>, it runs when the player starts touching it: once each time, not every frame.</p>
+<p>In an <code>Entity</code>, an <code>Enemy</code> or a <code>Boss</code>, it runs when the player starts touching it: once each time, not every frame. Touching an enemy still hurts.</p>
 <h5>Notes</h5>
 <p>Both bullets can react: each class runs its own <code>on_touch</code>. If one makes the other disappear, the other one's still runs.</p>
 <p>It runs once per contact, for one bullet at a time, and only on the field.</p>
 <h5>Example</h5>
-<pre class="example"><span class="kw">class</span> Plate : <span class="ty">Object</span> {
+<pre class="example"><span class="kw">class</span> Plate : <span class="ty">Entity</span> {
     <span class="ty">bool</span> is_down = <span class="kw">false</span>;
 
     <span class="kw">void</span> on_touch() {
@@ -2786,7 +2788,7 @@ move_along(Bezier(This, (This.x, <span class="nu">50px</span>), (<span class="nu
 }</pre>
 <h5>See also</h5>
 <table class="see">
-<tr><td><code>Object</code></td><td>A thing that isn't an enemy: a switch, a door, a platform.</td></tr>
+<tr><td><code>Entity</code></td><td>A thing that isn't an enemy: a switch, a door, a platform.</td></tr>
 <tr><td><a href="#event_orders_disappear"><code>This.disappear</code></a></td><td>Removes the bullet, which fades out.</td></tr>
 <tr><td><a href="#event_orders_set_angle"><code>This.set_angle</code></a></td><td>Gives the bullet another direction, from where it is.</td></tr>
 <tr><td><code>touch (setting)</code></td><td>What the bullet reacts to when it touches it, one of <code>Touch</code>: the enemies' lasers or their bullets.</td></tr>
@@ -2812,8 +2814,8 @@ move_along(Bezier(This, (This.x, <span class="nu">50px</span>), (<span class="nu
 }</pre>
 <h5>See also</h5>
 <table class="see">
-<tr><td><code>on_touch</code></td><td>In an <code>Object</code>, it runs when the player starts touching it: once each time, not every frame.</td></tr>
-<tr><td><code>on_bounce</code></td><td>Runs each time the bullet bounces off a wall, and the bullet goes on.</td></tr>
+<tr><td><code>on_touch</code></td><td>In an <code>Entity</code>, an <code>Enemy</code> or a <code>Boss</code>, it runs when the player starts touching it: once each time, not every frame.</td></tr>
+<tr><td><code>on_bounce</code></td><td>Runs each time a bullet, an enemy or another entity bounces, and it goes on.</td></tr>
 </table>
 </div>
 <div class="entry" id="event_orders_set_angle">
@@ -2836,7 +2838,7 @@ move_along(Bezier(This, (This.x, <span class="nu">50px</span>), (<span class="nu
 }</pre>
 <h5>See also</h5>
 <table class="see">
-<tr><td><code>on_touch</code></td><td>In an <code>Object</code>, it runs when the player starts touching it: once each time, not every frame.</td></tr>
+<tr><td><code>on_touch</code></td><td>In an <code>Entity</code>, an <code>Enemy</code> or a <code>Boss</code>, it runs when the player starts touching it: once each time, not every frame.</td></tr>
 <tr><td><a href="#event_orders_set_speed"><code>This.set_speed</code></a></td><td>Gives the bullet another speed.</td></tr>
 </table>
 </div>
@@ -2865,7 +2867,7 @@ move_along(Bezier(This, (This.x, <span class="nu">50px</span>), (<span class="nu
 }</pre>
 <h5>See also</h5>
 <table class="see">
-<tr><td><code>on_touch</code></td><td>In an <code>Object</code>, it runs when the player starts touching it: once each time, not every frame.</td></tr>
+<tr><td><code>on_touch</code></td><td>In an <code>Entity</code>, an <code>Enemy</code> or a <code>Boss</code>, it runs when the player starts touching it: once each time, not every frame.</td></tr>
 <tr><td><a href="#event_orders_set_angle"><code>This.set_angle</code></a></td><td>Gives the bullet another direction, from where it is.</td></tr>
 </table>
 </div>
@@ -2879,9 +2881,21 @@ move_along(Bezier(This, (This.x, <span class="nu">50px</span>), (<span class="nu
 <tr><td><code>radius</code></td><td><var>Length</var></td><td>The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's the look's. 0px can't be hit at all.</td></tr>
 <tr><td><code>portrait</code></td><td><var>Portrait</var></td><td>The portrait of this enemy or boss in a dialogue, one of <code>Portrait</code>.</td></tr>
 <tr><td><code>hp</code></td><td><var>int</var></td><td>How much damage it takes before it's beaten. A card's is its own, even when it shares a health bar. At full power a player does a few hundred damage a second: 2000 to 3000 is a usual card.</td></tr>
+<tr><td><code>solid_size</code></td><td><var>Point</var></td><td>The width and height of an entity or an enemy the player can't walk through, around its middle. Without it, it isn't solid. It isn't what the entity itself bumps into: that's <code>hits_walls</code>.</td></tr>
 <tr><td><code>power_items</code></td><td><var>int</var></td><td>How many power items it drops when it's beaten. Each makes the player's shots a little stronger.</td></tr>
 <tr><td><code>point_items</code></td><td><var>int</var></td><td>How many point items it drops when it's beaten. They're worth more when they're picked up high on the field.</td></tr>
 <tr><td><code>life_pieces</code></td><td><var>int</var></td><td>How many life pieces it drops when it's beaten. Two make a life, so keep them rare.</td></tr>
+<tr><td><code>acceleration</code></td><td><var>Length</var></td><td>Speed added every frame, from the start. Negative slows down, to a stop. For an enemy or another entity, it starts with <code>move</code>.</td></tr>
+<tr><td><code>acceleration_time</code></td><td><var>Frames</var></td><td>How long <code>acceleration</code> lasts. 0, if it's not given, is forever.</td></tr>
+<tr><td><code>max_speed</code></td><td><var>Length</var></td><td>Where <code>acceleration</code> stops, for a player's shot, an enemy or another entity. 0px, if it's not given, is no limit.</td></tr>
+<tr><td><code>turn</code></td><td><var>Angle</var></td><td>How much it turns every frame, from the start: it flies in a curve. For an enemy or another entity, it starts with <code>move</code>.</td></tr>
+<tr><td><code>turn_time</code></td><td><var>Frames</var></td><td>How long <code>turn</code> lasts. 0, if it's not given, is forever: the bullet flies in circles.</td></tr>
+<tr><td><code>gravity</code></td><td><var>Length</var></td><td>Pulls a bullet, a player's shot, an enemy or another entity every frame, toward <code>gravity_angle</code>. What was fired up slows down, stops, and falls. Usual values are small, from 0.02px to 0.1px: it adds up every frame. A straight laser (<code>fire_laser</code>) and a beam can't fall. A curved one can. An enemy on a path (<code>move_to</code>, <code>orbit</code>) doesn't fall until the end of it.</td></tr>
+<tr><td><code>gravity_angle</code></td><td><var>Angle</var></td><td>Where <code>gravity</code> pulls. It's down if it's not given.</td></tr>
+<tr><td><code>bounces</code></td><td><var>int</var></td><td>How many times it bounces off the sides of the field given in <code>walls</code>, <code>FOREVER</code> for no end. After that it leaves the field as usual. <code>on_bounce</code> runs each time. A straight laser (<code>fire_laser</code>) folds at the side: its head leaves in the new direction, and its body follows through the corner. A beam can't bounce. A bullet bounces with its middle, an enemy or another entity with its edge (its <code>radius</code>). With <code>hits_walls</code>, those bounce off walls too.</td></tr>
+<tr><td><code>wraps</code></td><td><var>int</var></td><td>How many times it, when it leaves by one side of the field, comes back from the opposite one. <code>walls</code> says which sides. It's this or <code>bounces</code>, not both.</td></tr>
+<tr><td><code>walls</code></td><td><var>Wall</var></td><td>The sides of the field that <code>bounces</code> and <code>wraps</code> are about, one of <code>Wall</code>. All of them if it's not given.</td></tr>
+<tr><td><code>hits_walls</code></td><td><var>bool</var></td><td>Whether walls, maps and solid entities stop this enemy or entity. With <code>gravity</code>, it lands on them; with <code>bounces</code>, it bounces off them. Without it, it goes through. On a path (<code>move_to</code>, <code>move_along</code>, <code>orbit</code>), it goes through all the same.</td></tr>
 </table>
 <p><code>on_death</code> runs when its HP reaches 0. Its other methods stop, and it disappears at the end of <code>on_death</code>. An enemy also leaves when it goes off the field.</p>
 <p id="on_hp">In an enemy's method, the block <code>on_hp(50) { }</code> runs when its HP falls to 50: everything else it was doing stops, and it goes on with the block. The block can't see the variables around it, only fields. 6 at most, and if one hit goes past several of them only the last one runs. It works in <a href="#attacks">a boss's attacks</a> too.</p>
@@ -3085,6 +3099,7 @@ move_along(Rose(size=<span class="nu">30px</span>), <span class="nu">2s</span>, 
 <h5>Return value</h5>
 <p>(none)</p>
 <h5>Notes</h5>
+<p>It starts again with the <code>acceleration</code> and the <code>turn</code> of its class. The ones given here come on top.</p>
 <p>It never arrives, so there's nothing to wait for. It disappears once it's well off the field.</p>
 <h5>Example</h5>
 <pre class="example">move(<span class="ty">Direction</span>.DOWN, speed=<span class="nu">2px</span>);
@@ -3092,34 +3107,230 @@ wait(<span class="nu">40f</span>);
 move(<span class="ty">Direction</span>.RIGHT, speed=<span class="nu">1px</span>, acceleration=<span class="nu">0.05px</span>);</pre>
 <h5>See also</h5>
 <table class="see">
-<tr><td><a href="#curve_path"><code>curve_path</code></a></td><td>Bends the way of an enemy that's already flying with <code>move</code>: it keeps its speed and direction, but changes a little every frame.</td></tr>
+<tr><td><a href="#curve"><code>curve</code></a></td><td>Turns the enemy a little every frame, on top of what it's doing with <code>move</code>.</td></tr>
+<tr><td><a href="#accelerate"><code>accelerate</code></a></td><td>Adds speed every frame.</td></tr>
 <tr><td><a href="#stop_moving"><code>stop_moving</code></a></td><td>Stops the enemy where it is, whatever movement it was doing.</td></tr>
 <tr><td><a href="#move_to"><code>move_to</code></a></td><td>Moves the enemy to a place, in a given time.</td></tr>
 </table>
 </div>
-<div class="entry" id="curve_path">
-<h4 class="entry-title">curve_path</h4>
+<div class="entry" id="curve">
+<h4 class="entry-title">curve</h4>
 <table class="dcl">
 <tr class="dcl-where"><td>Defined in <span>Enemies: movement</span></td></tr>
-<tr><td><pre><span class="kw">void</span> curve_path(<span class="ty">Angle</span> turn, <span class="ty">Length</span> acceleration = <span class="nu">0px</span>);</pre></td></tr>
+<tr><td><pre><span class="kw">void</span> curve(<span class="ty">Angle</span> turn, <span class="ty">Frames</span> time = <span class="nu">0f</span>, <span class="ty">bool</span> wait = <span class="kw">false</span>);</pre></td></tr>
 </table>
-<p>Bends the way of an enemy that's already flying with <code>move</code>: it keeps its speed and direction, but changes a little every frame.</p>
+<p>Turns the enemy a little every frame, on top of what it's doing with <code>move</code>.</p>
 <h5>Parameters</h5>
 <table class="par">
-<tr><td class="par-name">turn</td><td class="par-dash">-</td><td>How much it turns every frame.</td></tr>
-<tr><td class="par-name">acceleration</td><td class="par-dash">-</td><td>How much speed it gains every frame.</td></tr>
+<tr><td class="par-name">turn</td><td class="par-dash">-</td><td>How much it turns every frame. 0deg goes straight again.</td></tr>
+<tr><td class="par-name">time</td><td class="par-dash">-</td><td>For how long. Without it, until the next order.</td></tr>
+<tr><td class="par-name">wait</td><td class="par-dash">-</td><td>With <code>true</code>, the script waits until the end of <code>time</code>.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>In a bullet's <code>main</code>, it's a step: it needs its time.</p>
+<h5>Example</h5>
+<pre class="example">move(<span class="ty">Direction</span>.DOWN, speed=<span class="nu">2px</span>);
+wait(<span class="nu">40f</span>);
+curve(<span class="nu">1.5deg</span>, <span class="nu">60f</span>, wait=<span class="kw">true</span>);      <span class="co">// 90deg in all</span>
+Rice.fire_ring(<span class="nu">12</span>, speed=<span class="nu">2px</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#move"><code>move</code></a></td><td>Makes the enemy fly on and on, straight or in a curve.</td></tr>
+<tr><td><a href="#turn"><code>turn</code></a></td><td>Turns the enemy at once, by an angle.</td></tr>
+<tr><td><a href="#accelerate"><code>accelerate</code></a></td><td>Adds speed every frame.</td></tr>
+<tr><td><code>turn (setting)</code></td><td>How much it turns every frame, from the start: it flies in a curve.</td></tr>
+</table>
+</div>
+<div class="entry" id="accelerate">
+<h4 class="entry-title">accelerate</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Enemies: movement</span></td></tr>
+<tr><td><pre><span class="kw">void</span> accelerate(<span class="ty">Length</span> by, <span class="ty">Frames</span> time = <span class="nu">0f</span>, <span class="ty">bool</span> wait = <span class="kw">false</span>);</pre></td></tr>
+</table>
+<p>Adds speed every frame.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">by</td><td class="par-dash">-</td><td>How much. Negative slows down, to a stop.</td></tr>
+<tr><td class="par-name">time</td><td class="par-dash">-</td><td>For how long. Without it, until the next order.</td></tr>
+<tr><td class="par-name">wait</td><td class="par-dash">-</td><td>With <code>true</code>, the script waits until the end of <code>time</code>.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">move(<span class="ty">Direction</span>.DOWN, speed=<span class="nu">4px</span>);
+accelerate(-<span class="nu">0.1px</span>, <span class="nu">40f</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#curve"><code>curve</code></a></td><td>Turns the enemy a little every frame, on top of what it's doing with <code>move</code>.</td></tr>
+<tr><td><a href="#set_speed"><code>set_speed</code></a></td><td>Changes the speed, and keeps the direction.</td></tr>
+<tr><td><code>acceleration (setting)</code></td><td>Speed added every frame, from the start.</td></tr>
+<tr><td><code>max_speed (setting)</code></td><td>Where <code>acceleration</code> stops, for a player's shot, an enemy or another entity.</td></tr>
+</table>
+</div>
+<div class="entry" id="turn">
+<h4 class="entry-title">turn</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Enemies: movement</span></td></tr>
+<tr><td><pre><span class="kw">void</span> turn(<span class="ty">Angle</span> by);</pre></td></tr>
+</table>
+<p>Turns the enemy at once, by an angle. It keeps its speed.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">by</td><td class="par-dash">-</td><td>How much.</td></tr>
 </table>
 <h5>Return value</h5>
 <p>(none)</p>
 <h5>Example</h5>
 <pre class="example">move(<span class="ty">Direction</span>.DOWN, speed=<span class="nu">2px</span>);
-wait(<span class="nu">40f</span>);
-curve_path(<span class="nu">1.5deg</span>);          <span class="co">// starts turning</span>
-wait(<span class="nu">60f</span>);
-curve_path(<span class="nu">0deg</span>);            <span class="co">// and goes straight again</span></pre>
+<span class="kw">repeat</span> <span class="nu">4</span> { wait(<span class="nu">30f</span>); turn(-<span class="nu">90deg</span>); }      <span class="co">// a square</span></pre>
 <h5>See also</h5>
 <table class="see">
+<tr><td><a href="#curve"><code>curve</code></a></td><td>Turns the enemy a little every frame, on top of what it's doing with <code>move</code>.</td></tr>
+<tr><td><a href="#set_angle"><code>set_angle</code></a></td><td>Changes the direction, and keeps the speed.</td></tr>
+</table>
+</div>
+<div class="entry" id="set_speed">
+<h4 class="entry-title">set_speed</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Enemies: movement</span></td></tr>
+<tr><td><pre><span class="kw">void</span> set_speed(<span class="ty">Length</span> speed);</pre></td></tr>
+</table>
+<p>Changes the speed, and keeps the direction.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">speed</td><td class="par-dash">-</td><td>The new one.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>On a path (<code>move_to</code>, <code>move_along</code>, <code>orbit</code>), the enemy leaves it, and goes on the way it was going. <code>set_angle</code>, <code>turn</code>, <code>aim_at_player</code> and <code>home</code> do the same.</p>
+<h5>Example</h5>
+<pre class="example">move(angle_to_player, speed=<span class="nu">1px</span>);
+wait(<span class="nu">40f</span>);
+set_speed(<span class="nu">5px</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#accelerate"><code>accelerate</code></a></td><td>Adds speed every frame.</td></tr>
 <tr><td><a href="#move"><code>move</code></a></td><td>Makes the enemy fly on and on, straight or in a curve.</td></tr>
+<tr><td><code>This.speed</code></td><td>How far the enemy goes every frame, without its gravity.</td></tr>
+</table>
+</div>
+<div class="entry" id="set_angle">
+<h4 class="entry-title">set_angle</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Enemies: movement</span></td></tr>
+<tr><td><pre><span class="kw">void</span> set_angle(<span class="ty">Angle</span> angle);</pre></td></tr>
+</table>
+<p>Changes the direction, and keeps the speed.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">angle</td><td class="par-dash">-</td><td>The new one.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#turn"><code>turn</code></a></td><td>Turns the enemy at once, by an angle.</td></tr>
+<tr><td><a href="#aim_at_player"><code>aim_at_player</code></a></td><td>Turns the enemy toward the player at once, where they are now.</td></tr>
+<tr><td><code>This.angle</code></td><td>The direction the enemy is going, without its gravity.</td></tr>
+</table>
+</div>
+<div class="entry" id="aim_at_player">
+<h4 class="entry-title">aim_at_player</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Enemies: movement</span></td></tr>
+<tr><td><pre><span class="kw">void</span> aim_at_player(<span class="ty">Length</span> speed = <span class="nu">0px</span>);</pre></td></tr>
+</table>
+<p>Turns the enemy toward the player at once, where they are now.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">speed</td><td class="par-dash">-</td><td>Its new speed. Without it, it keeps the one it has.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">move(<span class="ty">Direction</span>.DOWN, speed=<span class="nu">1px</span>);
+wait(<span class="nu">60f</span>);
+aim_at_player(speed=<span class="nu">4px</span>);           <span class="co">// charges</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#home"><code>home</code></a></td><td>Follows the player: the enemy turns toward them a little every frame.</td></tr>
+<tr><td><a href="#set_angle"><code>set_angle</code></a></td><td>Changes the direction, and keeps the speed.</td></tr>
+</table>
+</div>
+<div class="entry" id="home">
+<h4 class="entry-title">home</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Enemies: movement</span></td></tr>
+<tr><td><pre><span class="kw">void</span> home(<span class="ty">Angle</span> turn, <span class="ty">Frames</span> time = <span class="nu">0f</span>, <span class="ty">bool</span> wait = <span class="kw">false</span>);</pre></td></tr>
+</table>
+<p>Follows the player: the enemy turns toward them a little every frame.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">turn</td><td class="par-dash">-</td><td>How much it can turn every frame.</td></tr>
+<tr><td class="par-name">time</td><td class="par-dash">-</td><td>For how long. Without it, until the next order.</td></tr>
+<tr><td class="par-name">wait</td><td class="par-dash">-</td><td>With <code>true</code>, the script waits until the end of <code>time</code>.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">move(<span class="ty">Direction</span>.DOWN, speed=<span class="nu">2px</span>);
+home(<span class="nu">1.5deg</span>, <span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#aim_at_player"><code>aim_at_player</code></a></td><td>Turns the enemy toward the player at once, where they are now.</td></tr>
+<tr><td><a href="#curve"><code>curve</code></a></td><td>Turns the enemy a little every frame, on top of what it's doing with <code>move</code>.</td></tr>
+</table>
+</div>
+<div class="entry" id="set_gravity">
+<h4 class="entry-title">set_gravity</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Enemies: movement</span></td></tr>
+<tr><td><pre><span class="kw">void</span> set_gravity(<span class="ty">Length</span> strength, <span class="ty">Angle</span> angle = <span class="nu">90deg</span>);</pre></td></tr>
+</table>
+<p>Pulls the enemy every frame, like the setting <code>gravity</code>.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">strength</td><td class="par-dash">-</td><td>How much. 0px, and it stops falling faster.</td></tr>
+<tr><td class="par-name">angle</td><td class="par-dash">-</td><td>Where to. It's down if it's not given.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>It waits while the enemy is on a path (<code>move_to</code>, <code>move_along</code>, <code>orbit</code>), and starts again from nothing after it. <code>stop_moving</code> stops it.</p>
+<h5>Example</h5>
+<pre class="example">move(-<span class="nu">60deg</span>, speed=<span class="nu">4px</span>);
+set_gravity(<span class="nu">0.1px</span>);                 <span class="co">// a jump</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>gravity (setting)</code></td><td>Pulls a bullet, a player's shot, an enemy or another entity every frame, toward <code>gravity_angle</code>.</td></tr>
+<tr><td><code>hits_walls (setting)</code></td><td>Whether walls, maps and solid entities stop this enemy or entity.</td></tr>
+<tr><td><code>This.is_on_ground</code></td><td>Whether it stands on something solid.</td></tr>
+</table>
+</div>
+<div class="entry" id="set_bounces">
+<h4 class="entry-title">set_bounces</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Enemies: movement</span></td></tr>
+<tr><td><pre><span class="kw">void</span> set_bounces(<span class="ty">int</span> bounces, <span class="ty">Wall</span> walls = <span class="ty">Wall</span>.ALL);</pre></td></tr>
+</table>
+<p>Makes the enemy bounce off the sides of the field, like the setting <code>bounces</code>.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">bounces</td><td class="par-dash">-</td><td>How many times. <code>FOREVER</code> for no end, 0 for no more.</td></tr>
+<tr><td class="par-name">walls</td><td class="par-dash">-</td><td>Which sides, one of <code>Wall</code>. All of them if it's not given.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">set_bounces(FOREVER, <span class="ty">Wall</span>.SIDES);
+move(<span class="nu">30deg</span>, speed=<span class="nu">3px</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>bounces (setting)</code></td><td>How many times it bounces off the sides of the field given in <code>walls</code>, <code>FOREVER</code> for no end.</td></tr>
+<tr><td><code>on_bounce</code></td><td>Runs each time a bullet, an enemy or another entity bounces, and it goes on.</td></tr>
 </table>
 </div>
 <div class="entry" id="move_randomly">
@@ -3254,7 +3465,7 @@ curve_path(<span class="nu">0deg</span>);            <span class="co">// and goe
 <tr class="dcl-where"><td>Defined in <span>Enemies: movement</span></td></tr>
 <tr><td><pre><span class="kw">void</span> stop_moving();</pre></td></tr>
 </table>
-<p>Stops the enemy where it is, whatever movement it was doing.</p>
+<p>Stops the enemy where it is, whatever movement it was doing. Gravity stops too, until it's told to move again.</p>
 <h5>Return value</h5>
 <p>(none)</p>
 <h5>Example</h5>
@@ -3493,8 +3704,11 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <tr><td><code>left.is_alive</code></td><td><var>bool</var></td><td>Whether the enemy is still there. It's the safe way to know: once it's gone, everything else about it reads 0.</td></tr>
 <tr><td><code>left.is_moving</code></td><td><var>bool</var></td><td>Whether the enemy is still on its way, with <code>move_to</code>, <code>move_along</code> or <code>move_randomly</code>.</td></tr>
 <tr><td><code>left.age</code></td><td><var>Frames</var></td><td>How long the enemy has been there.</td></tr>
+<tr><td><code>left.angle</code></td><td><var>Angle</var></td><td>The direction the enemy is going, without its gravity.</td></tr>
+<tr><td><code>left.speed</code></td><td><var>Length</var></td><td>How far the enemy goes every frame, without its gravity.</td></tr>
+<tr><td><code>left.is_on_ground</code></td><td><var>bool</var></td><td>Whether the enemy stands on something solid.</td></tr>
 </table>
-<p>It's also a point: <code>angle_to(left)</code>, <code>at=left</code>, <code>left + (0px, 20px)</code>. It can be told to <code>move_to</code>, <code>move_along</code>, <code>move</code>, <code>curve_path</code>, <code>move_randomly</code>, <code>set_move_area</code>, <code>set_solid</code>, <code>set_anchored</code>, <code>orbit</code>, <code>orbit_parent</code>, <code>stop_moving</code>, <code>set_look</code>, <code>set_drops</code>, <code>set_hp</code>, <code>die</code>, <code>disappear</code>, and to <code>start</code> one of its methods.</p>
+<p>It's also a point: <code>angle_to(left)</code>, <code>at=left</code>, <code>left + (0px, 20px)</code>. It can be told to <code>move_to</code>, <code>move_along</code>, <code>move</code>, <code>curve</code>, <code>accelerate</code>, <code>turn</code>, <code>set_speed</code>, <code>set_angle</code>, <code>aim_at_player</code>, <code>home</code>, <code>set_gravity</code>, <code>set_bounces</code>, <code>move_randomly</code>, <code>set_move_area</code>, <code>set_solid</code>, <code>set_anchored</code>, <code>orbit</code>, <code>orbit_parent</code>, <code>stop_moving</code>, <code>set_look</code>, <code>set_drops</code>, <code>set_hp</code>, <code>die</code>, <code>disappear</code>, and to <code>start</code> one of its methods.</p>
 <p>When it's gone, nothing breaks: <code>is_alive</code> is false, orders do nothing, its numbers are 0, and as a point it's where the reader is. <code>==</code> and <code>!=</code> compare two enemies, and <code>null</code> is nobody. An enemy can be given to a method (<code>void guard(Puppet who)</code>) and given back by one. Several can be kept in a <a href="#lists">list</a>.</p>
 
 <h3 id="reactions"><span class="num">4.5</span>Reacting to the player</h3>
@@ -3581,18 +3795,45 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 </table>
 </div>
 
+<div class="entry" id="on_player_bounce">
+<h4 class="entry-title">on_player_bounce</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Methods the engine calls</span></td></tr>
+<tr><td><pre><span class="kw">void</span> on_player_bounce() { }</pre></td></tr>
+</table>
+<p>Runs when the player bounces, after <code>Player.set_bounces</code>, at the same time as the rest of what the enemy, the attack or the stage is doing.</p>
+<h5>Example</h5>
+<pre class="example"><span class="kw">class</span> Pinball : <span class="ty">Enemy</span> {
+    <span class="kw">void</span> main() {
+        Player.set_bounces(FOREVER);
+        Player.move(-<span class="nu">60deg</span>, speed=<span class="nu">5px</span>);
+    }
 
-<h3 id="objects"><span class="num">4.6</span>Objects and items</h3>
-<div class="entry" id="Object">
-<h4 class="entry-title">Object</h4>
+    <span class="kw">void</span> on_player_bounce() { play_sound(<span class="ty">Sound</span>.BONUS); }
+}</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>Player</code></td><td>The player, whoever the character is.</td></tr>
+<tr><td><a href="#set_bounces"><code>set_bounces</code></a></td><td>Makes the enemy bounce off the sides of the field, like the setting <code>bounces</code>.</td></tr>
+<tr><td><code>on_bounce</code></td><td>Runs each time a bullet, an enemy or another entity bounces, and it goes on.</td></tr>
+</table>
+</div>
+
+
+<h3 id="objects"><span class="num">4.6</span>Entities and items</h3>
+<div class="entry" id="Entity">
+<h4 class="entry-title">Entity</h4>
 <table class="dcl">
 <tr class="dcl-where"><td>Defined in <span>Classes</span></td></tr>
-<tr><td><pre><span class="kw">class</span> Name : <span class="ty">Object</span> { }</pre></td></tr>
+<tr><td><pre><span class="kw">class</span> Name : <span class="ty">Entity</span> { }  or  <span class="ty">Entity</span> name = <span class="kw">null</span>;</pre></td></tr>
 </table>
 <p>A thing that isn't an enemy: a switch, a door, a platform. It has no look, no HP and drops nothing unless you give it some; it doesn't hurt the player, and isn't counted in <code>enemy_count</code>. It appears with <code>spawn</code>, or from a letter of a map.</p>
-<p>Give it a <code>solid_size</code> and the player can't walk through it. <code>on_touch</code> runs when the player touches it, <code>on_shot</code> when they shoot it. Everything an enemy does, it can do: move, fire, wait for a message.</p>
+<p>Give it a <code>solid_size</code> and the player can't walk through it. <code>on_touch</code> runs when the player touches it, <code>on_shot</code> when they shoot it. Everything an enemy does, it can do: move, fall, bounce, fire, wait for a message.</p>
+<p>As the type of a variable, it holds anything that stands on the field: an entity, an enemy, a boss or an item. <code>Enemy</code> only holds enemies and bosses.</p>
+<h5>Notes</h5>
+<p>How the classes of the engine are related: an <code>Object</code> is a <code>Bullet</code>, a <code>Laser</code>, a <code>PlayerShot</code> or an <code>Entity</code>; an <code>Entity</code> is an <code>Enemy</code> (and a <code>Boss</code> is an <code>Enemy</code>), an <code>Item</code> or the <code>Player</code>. They all move with the same settings (<code>acceleration</code>, <code>turn</code>, <code>gravity</code>, <code>bounces</code>...). <code>Object</code>, <code>Laser</code> and <code>Player</code> can't be extended.</p>
 <h5>Example</h5>
-<pre class="example"><span class="kw">class</span> Platform : <span class="ty">Object</span> {
+<pre class="example"><span class="kw">class</span> Platform : <span class="ty">Entity</span> {
     look = <span class="ty">Look</span>.FAIRY_BIG;
     solid_size = (<span class="nu">80px</span>, <span class="nu">12px</span>);
 
@@ -3606,9 +3847,10 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <h5>See also</h5>
 <table class="see">
 <tr><td><code>Item</code></td><td>Something the player picks up by touching it.</td></tr>
-<tr><td><code>on_touch</code></td><td>In an <code>Object</code>, it runs when the player starts touching it: once each time, not every frame.</td></tr>
-<tr><td><code>on_shot</code></td><td>Runs after each frame the player's shots hit this enemy or object, with the damage they did.</td></tr>
-<tr><td><code>solid_size (setting)</code></td><td>The width and height of an object the player can't walk through, around its middle.</td></tr>
+<tr><td><code>Enemy</code></td><td>A fairy, a familiar, anything that can be shot and isn't a boss.</td></tr>
+<tr><td><code>on_touch</code></td><td>In an <code>Entity</code>, an <code>Enemy</code> or a <code>Boss</code>, it runs when the player starts touching it: once each time, not every frame.</td></tr>
+<tr><td><code>on_shot</code></td><td>Runs after each frame the player's shots hit this enemy or entity, with the damage they did.</td></tr>
+<tr><td><code>solid_size (setting)</code></td><td>The width and height of an entity or an enemy the player can't walk through, around its middle.</td></tr>
 <tr><td><code>Map</code></td><td>A level drawn as text: each letter of <code>rows</code> is a square of the level, <code>tile</code> wide.</td></tr>
 </table>
 </div>
@@ -3617,11 +3859,22 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <tr><th>Setting</th><th>Type</th><th></th></tr>
 <tr><td><code>look</code></td><td><var>Look</var></td><td>What the enemy looks like, one of <code>Look</code>. It also gives the size of its hitbox, unless <code>radius</code> does.</td></tr>
 <tr><td><code>radius</code></td><td><var>Length</var></td><td>The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's the look's. 0px can't be hit at all.</td></tr>
-<tr><td><code>solid_size</code></td><td><var>Point</var></td><td>The width and height of an object the player can't walk through, around its middle. Without it, it isn't solid.</td></tr>
+<tr><td><code>solid_size</code></td><td><var>Point</var></td><td>The width and height of an entity or an enemy the player can't walk through, around its middle. Without it, it isn't solid. It isn't what the entity itself bumps into: that's <code>hits_walls</code>.</td></tr>
 <tr><td><code>hp</code></td><td><var>int</var></td><td>How much damage it takes before it's beaten. A card's is its own, even when it shares a health bar. At full power a player does a few hundred damage a second: 2000 to 3000 is a usual card.</td></tr>
 <tr><td><code>power_items</code></td><td><var>int</var></td><td>How many power items it drops when it's beaten. Each makes the player's shots a little stronger.</td></tr>
 <tr><td><code>point_items</code></td><td><var>int</var></td><td>How many point items it drops when it's beaten. They're worth more when they're picked up high on the field.</td></tr>
 <tr><td><code>life_pieces</code></td><td><var>int</var></td><td>How many life pieces it drops when it's beaten. Two make a life, so keep them rare.</td></tr>
+<tr><td><code>acceleration</code></td><td><var>Length</var></td><td>Speed added every frame, from the start. Negative slows down, to a stop. For an enemy or another entity, it starts with <code>move</code>.</td></tr>
+<tr><td><code>acceleration_time</code></td><td><var>Frames</var></td><td>How long <code>acceleration</code> lasts. 0, if it's not given, is forever.</td></tr>
+<tr><td><code>max_speed</code></td><td><var>Length</var></td><td>Where <code>acceleration</code> stops, for a player's shot, an enemy or another entity. 0px, if it's not given, is no limit.</td></tr>
+<tr><td><code>turn</code></td><td><var>Angle</var></td><td>How much it turns every frame, from the start: it flies in a curve. For an enemy or another entity, it starts with <code>move</code>.</td></tr>
+<tr><td><code>turn_time</code></td><td><var>Frames</var></td><td>How long <code>turn</code> lasts. 0, if it's not given, is forever: the bullet flies in circles.</td></tr>
+<tr><td><code>gravity</code></td><td><var>Length</var></td><td>Pulls a bullet, a player's shot, an enemy or another entity every frame, toward <code>gravity_angle</code>. What was fired up slows down, stops, and falls. Usual values are small, from 0.02px to 0.1px: it adds up every frame. A straight laser (<code>fire_laser</code>) and a beam can't fall. A curved one can. An enemy on a path (<code>move_to</code>, <code>orbit</code>) doesn't fall until the end of it.</td></tr>
+<tr><td><code>gravity_angle</code></td><td><var>Angle</var></td><td>Where <code>gravity</code> pulls. It's down if it's not given.</td></tr>
+<tr><td><code>bounces</code></td><td><var>int</var></td><td>How many times it bounces off the sides of the field given in <code>walls</code>, <code>FOREVER</code> for no end. After that it leaves the field as usual. <code>on_bounce</code> runs each time. A straight laser (<code>fire_laser</code>) folds at the side: its head leaves in the new direction, and its body follows through the corner. A beam can't bounce. A bullet bounces with its middle, an enemy or another entity with its edge (its <code>radius</code>). With <code>hits_walls</code>, those bounce off walls too.</td></tr>
+<tr><td><code>wraps</code></td><td><var>int</var></td><td>How many times it, when it leaves by one side of the field, comes back from the opposite one. <code>walls</code> says which sides. It's this or <code>bounces</code>, not both.</td></tr>
+<tr><td><code>walls</code></td><td><var>Wall</var></td><td>The sides of the field that <code>bounces</code> and <code>wraps</code> are about, one of <code>Wall</code>. All of them if it's not given.</td></tr>
+<tr><td><code>hits_walls</code></td><td><var>bool</var></td><td>Whether walls, maps and solid entities stop this enemy or entity. With <code>gravity</code>, it lands on them; with <code>bounces</code>, it bounces off them. Without it, it goes through. On a path (<code>move_to</code>, <code>move_along</code>, <code>orbit</code>), it goes through all the same.</td></tr>
 </table>
 <div class="entry" id="on_shot">
 <h4 class="entry-title">on_shot</h4>
@@ -3629,9 +3882,9 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <tr class="dcl-where"><td>Defined in <span>Methods the engine calls</span></td></tr>
 <tr><td><pre><span class="kw">void</span> on_shot(<span class="ty">int</span> damage) { }</pre></td></tr>
 </table>
-<p>Runs after each frame the player's shots hit this enemy or object, with the damage they did. An <code>Object</code> with it can be shot even if it has no <code>hp</code>.</p>
+<p>Runs after each frame the player's shots hit this enemy or entity, with the damage they did. An <code>Entity</code> with it can be shot even if it has no <code>hp</code>.</p>
 <h5>Example</h5>
-<pre class="example"><span class="kw">class</span> Bell : <span class="ty">Object</span> {
+<pre class="example"><span class="kw">class</span> Bell : <span class="ty">Entity</span> {
     look = <span class="ty">Look</span>.FAIRY_RED;
     <span class="kw">void</span> on_shot(<span class="ty">int</span> damage) {
         <span class="kw">if</span> (damage &gt; <span class="nu">5</span>) { play_sound(<span class="ty">Sound</span>.TWINKLE); }
@@ -3640,8 +3893,8 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <h5>See also</h5>
 <table class="see">
 <tr><td><code>on_death</code></td><td>Runs when the enemy's HP reaches 0.</td></tr>
-<tr><td><code>on_touch</code></td><td>In an <code>Object</code>, it runs when the player starts touching it: once each time, not every frame.</td></tr>
-<tr><td><code>Object</code></td><td>A thing that isn't an enemy: a switch, a door, a platform.</td></tr>
+<tr><td><code>on_touch</code></td><td>In an <code>Entity</code>, an <code>Enemy</code> or a <code>Boss</code>, it runs when the player starts touching it: once each time, not every frame.</td></tr>
+<tr><td><code>Entity</code></td><td>A thing that isn't an enemy: a switch, a door, a platform.</td></tr>
 </table>
 </div>
 
@@ -3664,7 +3917,7 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <h5>See also</h5>
 <table class="see">
 <tr><td><code>on_collect</code></td><td>Runs when the player picks up this <code>Item</code>.</td></tr>
-<tr><td><code>Object</code></td><td>A thing that isn't an enemy: a switch, a door, a platform.</td></tr>
+<tr><td><code>Entity</code></td><td>A thing that isn't an enemy: a switch, a door, a platform.</td></tr>
 <tr><td><a href="#set_drops"><code>set_drops</code></a></td><td>Changes the items the enemy drops when it's beaten.</td></tr>
 </table>
 </div>
@@ -3724,14 +3977,14 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <h5>Notes</h5>
 <p>Write it first in <code>main</code>: it has to be reached to be ready.</p>
 <h5>Example</h5>
-<pre class="example"><span class="kw">class</span> Door : <span class="ty">Object</span> {
+<pre class="example"><span class="kw">class</span> Door : <span class="ty">Entity</span> {
     solid_size = (<span class="nu">64px</span>, <span class="nu">16px</span>);
     <span class="kw">void</span> main() {
         on_message(<span class="st">"open"</span>) { move_to(This + (<span class="nu">0px</span>, -<span class="nu">64px</span>), <span class="nu">60f</span>); }
     }
 }
 
-<span class="kw">class</span> Lever : <span class="ty">Object</span> {
+<span class="kw">class</span> Lever : <span class="ty">Entity</span> {
     <span class="kw">void</span> on_touch() { send(<span class="st">"open"</span>); }
 }</pre>
 <h5>See also</h5>
@@ -4073,6 +4326,17 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <tr><td><code>power_items</code></td><td><var>int</var></td><td>How many power items it drops when it's beaten. Each makes the player's shots a little stronger.</td></tr>
 <tr><td><code>point_items</code></td><td><var>int</var></td><td>How many point items it drops when it's beaten. They're worth more when they're picked up high on the field.</td></tr>
 <tr><td><code>life_pieces</code></td><td><var>int</var></td><td>How many life pieces it drops when it's beaten. Two make a life, so keep them rare.</td></tr>
+<tr><td><code>acceleration</code></td><td><var>Length</var></td><td>Speed added every frame, from the start. Negative slows down, to a stop. For an enemy or another entity, it starts with <code>move</code>.</td></tr>
+<tr><td><code>acceleration_time</code></td><td><var>Frames</var></td><td>How long <code>acceleration</code> lasts. 0, if it's not given, is forever.</td></tr>
+<tr><td><code>max_speed</code></td><td><var>Length</var></td><td>Where <code>acceleration</code> stops, for a player's shot, an enemy or another entity. 0px, if it's not given, is no limit.</td></tr>
+<tr><td><code>turn</code></td><td><var>Angle</var></td><td>How much it turns every frame, from the start: it flies in a curve. For an enemy or another entity, it starts with <code>move</code>.</td></tr>
+<tr><td><code>turn_time</code></td><td><var>Frames</var></td><td>How long <code>turn</code> lasts. 0, if it's not given, is forever: the bullet flies in circles.</td></tr>
+<tr><td><code>gravity</code></td><td><var>Length</var></td><td>Pulls a bullet, a player's shot, an enemy or another entity every frame, toward <code>gravity_angle</code>. What was fired up slows down, stops, and falls. Usual values are small, from 0.02px to 0.1px: it adds up every frame. A straight laser (<code>fire_laser</code>) and a beam can't fall. A curved one can. An enemy on a path (<code>move_to</code>, <code>orbit</code>) doesn't fall until the end of it.</td></tr>
+<tr><td><code>gravity_angle</code></td><td><var>Angle</var></td><td>Where <code>gravity</code> pulls. It's down if it's not given.</td></tr>
+<tr><td><code>bounces</code></td><td><var>int</var></td><td>How many times it bounces off the sides of the field given in <code>walls</code>, <code>FOREVER</code> for no end. After that it leaves the field as usual. <code>on_bounce</code> runs each time. A straight laser (<code>fire_laser</code>) folds at the side: its head leaves in the new direction, and its body follows through the corner. A beam can't bounce. A bullet bounces with its middle, an enemy or another entity with its edge (its <code>radius</code>). With <code>hits_walls</code>, those bounce off walls too.</td></tr>
+<tr><td><code>wraps</code></td><td><var>int</var></td><td>How many times it, when it leaves by one side of the field, comes back from the opposite one. <code>walls</code> says which sides. It's this or <code>bounces</code>, not both.</td></tr>
+<tr><td><code>walls</code></td><td><var>Wall</var></td><td>The sides of the field that <code>bounces</code> and <code>wraps</code> are about, one of <code>Wall</code>. All of them if it's not given.</td></tr>
+<tr><td><code>hits_walls</code></td><td><var>bool</var></td><td>Whether walls, maps and solid entities stop this enemy or entity. With <code>gravity</code>, it lands on them; with <code>bounces</code>, it bounces off them. Without it, it goes through. On a path (<code>move_to</code>, <code>move_along</code>, <code>orbit</code>), it goes through all the same.</td></tr>
 </table>
 <p>The attack starts with its timer, its name and its sound. The boss goes to its <code>position</code>, and <code>main</code> runs after one second. When the boss is shot down or the time is over, its methods stop, the bullets are cleared, and <code>on_end</code> runs.</p>
 <p><code>on_hp</code> makes a card change on the way, here at half health:</p>
@@ -4172,7 +4436,19 @@ end_attack();</pre>
 <tr><td><code>look</code></td><td><var>Look</var></td><td>What the enemy looks like, one of <code>Look</code>. It also gives the size of its hitbox, unless <code>radius</code> does.</td></tr>
 <tr><td><code>radius</code></td><td><var>Length</var></td><td>The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's the look's. 0px can't be hit at all.</td></tr>
 <tr><td><code>portrait</code></td><td><var>Portrait</var></td><td>The portrait of this enemy or boss in a dialogue, one of <code>Portrait</code>.</td></tr>
+<tr><td><code>solid_size</code></td><td><var>Point</var></td><td>The width and height of an entity or an enemy the player can't walk through, around its middle. Without it, it isn't solid. It isn't what the entity itself bumps into: that's <code>hits_walls</code>.</td></tr>
 <tr><td><code>position</code></td><td><var>Point</var></td><td>Where the boss stands. In an attack, the boss goes there before it starts. If an attack doesn't give one, it's the boss's own.</td></tr>
+<tr><td><code>acceleration</code></td><td><var>Length</var></td><td>Speed added every frame, from the start. Negative slows down, to a stop. For an enemy or another entity, it starts with <code>move</code>.</td></tr>
+<tr><td><code>acceleration_time</code></td><td><var>Frames</var></td><td>How long <code>acceleration</code> lasts. 0, if it's not given, is forever.</td></tr>
+<tr><td><code>max_speed</code></td><td><var>Length</var></td><td>Where <code>acceleration</code> stops, for a player's shot, an enemy or another entity. 0px, if it's not given, is no limit.</td></tr>
+<tr><td><code>turn</code></td><td><var>Angle</var></td><td>How much it turns every frame, from the start: it flies in a curve. For an enemy or another entity, it starts with <code>move</code>.</td></tr>
+<tr><td><code>turn_time</code></td><td><var>Frames</var></td><td>How long <code>turn</code> lasts. 0, if it's not given, is forever: the bullet flies in circles.</td></tr>
+<tr><td><code>gravity</code></td><td><var>Length</var></td><td>Pulls a bullet, a player's shot, an enemy or another entity every frame, toward <code>gravity_angle</code>. What was fired up slows down, stops, and falls. Usual values are small, from 0.02px to 0.1px: it adds up every frame. A straight laser (<code>fire_laser</code>) and a beam can't fall. A curved one can. An enemy on a path (<code>move_to</code>, <code>orbit</code>) doesn't fall until the end of it.</td></tr>
+<tr><td><code>gravity_angle</code></td><td><var>Angle</var></td><td>Where <code>gravity</code> pulls. It's down if it's not given.</td></tr>
+<tr><td><code>bounces</code></td><td><var>int</var></td><td>How many times it bounces off the sides of the field given in <code>walls</code>, <code>FOREVER</code> for no end. After that it leaves the field as usual. <code>on_bounce</code> runs each time. A straight laser (<code>fire_laser</code>) folds at the side: its head leaves in the new direction, and its body follows through the corner. A beam can't bounce. A bullet bounces with its middle, an enemy or another entity with its edge (its <code>radius</code>). With <code>hits_walls</code>, those bounce off walls too.</td></tr>
+<tr><td><code>wraps</code></td><td><var>int</var></td><td>How many times it, when it leaves by one side of the field, comes back from the opposite one. <code>walls</code> says which sides. It's this or <code>bounces</code>, not both.</td></tr>
+<tr><td><code>walls</code></td><td><var>Wall</var></td><td>The sides of the field that <code>bounces</code> and <code>wraps</code> are about, one of <code>Wall</code>. All of them if it's not given.</td></tr>
+<tr><td><code>hits_walls</code></td><td><var>bool</var></td><td>Whether walls, maps and solid entities stop this enemy or entity. With <code>gravity</code>, it lands on them; with <code>bounces</code>, it bounces off them. Without it, it goes through. On a path (<code>move_to</code>, <code>move_along</code>, <code>orbit</code>), it goes through all the same.</td></tr>
 </table>
 <p><code>bars</code> is the whole fight: a list of health bars, each with the attacks it holds (4 at most). The engine goes from one to the next by itself, and shows how many bars are left. <code>on_start</code> runs before the first attack, <code>on_defeat</code> after the last.</p>
 <p>A file with a card and no boss can be played too: a boss with only that card is made for it.</p>
@@ -5285,7 +5561,7 @@ Background.set_haze_color(<span class="nu">180</span>, <span class="nu">200</spa
 <tr class="dcl-where"><td>Defined in <span>Classes</span></td></tr>
 <tr><td><pre><span class="kw">class</span> Name : <span class="ty">Map</span> { }</pre></td></tr>
 </table>
-<p>A level drawn as text: each letter of <code>rows</code> is a square of the level, <code>tile</code> wide. <code>#</code> is a wall, <code>.</code> is empty. Any other letter needs a line that says what it is: a class that extends <code>Enemy</code>, <code>Object</code> or <code>Item</code>, with values if it needs some, or a <code>Surface</code>, for a wall that looks different.</p>
+<p>A level drawn as text: each letter of <code>rows</code> is a square of the level, <code>tile</code> wide. <code>#</code> is a wall, <code>.</code> is empty. Any other letter needs a line that says what it is: a class that extends <code>Enemy</code>, <code>Entity</code> or <code>Item</code>, with values if it needs some, or a <code>Surface</code>, for a wall that looks different.</p>
 <p><code>load_map</code> starts it. What its letters are comes in when the camera gets close.</p>
 <h5>Notes</h5>
 <p>The field shows 12 squares of <code>32px</code> across, and 14 down.</p>
@@ -5398,7 +5674,7 @@ Background.set_haze_color(<span class="nu">180</span>, <span class="nu">200</spa
 <p>(none)</p>
 <h5>Notes</h5>
 <p>A player caught between a wall and the edge of the field is crushed: it's a hit.</p>
-<p>64 walls at the same time at most. For a wall that moves, use an enemy or an <code>Object</code> with <code>set_solid</code>.</p>
+<p>64 walls at the same time at most. For a wall that moves, use an enemy or an <code>Entity</code> with <code>set_solid</code>.</p>
 <h5>Example</h5>
 <pre class="example">place_wall((<span class="nu">0px</span>, <span class="nu">200px</span>), (<span class="nu">120px</span>, <span class="nu">216px</span>), bullets=<span class="ty">WallEffect</span>.BOUNCE);
 place_wall((<span class="nu">264px</span>, <span class="nu">200px</span>), (<span class="nu">384px</span>, <span class="nu">216px</span>), <span class="nu">5s</span>, <span class="ty">Surface</span>.BRICK_WALL);</pre>
@@ -5406,7 +5682,7 @@ place_wall((<span class="nu">264px</span>, <span class="nu">200px</span>), (<spa
 <table class="see">
 <tr><td><a href="#clear_walls"><code>clear_walls</code></a></td><td>Removes every wall placed by <code>place_wall</code>.</td></tr>
 <tr><td><a href="#set_solid"><code>set_solid</code></a></td><td>Makes this enemy or object a wall, as it moves: the player can't go through it, and is pushed if it comes to them.</td></tr>
-<tr><td><code>solid_size (setting)</code></td><td>The width and height of an object the player can't walk through, around its middle.</td></tr>
+<tr><td><code>solid_size (setting)</code></td><td>The width and height of an entity or an enemy the player can't walk through, around its middle.</td></tr>
 <tr><td><a href="#WallEffect"><code>WallEffect</code></a></td><td>What a wall does to the enemies' bullets.</td></tr>
 </table>
 </div>
@@ -5536,9 +5812,9 @@ move_to(This + (<span class="nu">0px</span>, -<span class="nu">64px</span>), <sp
 set_solid((<span class="nu">0px</span>, <span class="nu">0px</span>));</pre>
 <h5>See also</h5>
 <table class="see">
-<tr><td><code>solid_size (setting)</code></td><td>The width and height of an object the player can't walk through, around its middle.</td></tr>
+<tr><td><code>solid_size (setting)</code></td><td>The width and height of an entity or an enemy the player can't walk through, around its middle.</td></tr>
 <tr><td><a href="#place_wall"><code>place_wall</code></a></td><td>Puts a wall on the field: the player can't walk through it.</td></tr>
-<tr><td><code>Object</code></td><td>A thing that isn't an enemy: a switch, a door, a platform.</td></tr>
+<tr><td><code>Entity</code></td><td>A thing that isn't an enemy: a switch, a door, a platform.</td></tr>
 </table>
 </div>
 <div class="entry" id="set_anchored">
@@ -5689,7 +5965,15 @@ Needle.fire(<span class="ty">Direction</span>.UP, speed=<span class="nu">20px</s
 <tr><td><code>homing_growth</code></td><td><var>Angle</var></td><td>How much <code>homing_turn</code> grows every frame, so the shot aims better and better.</td></tr>
 <tr><td><code>homing_ramp_time</code></td><td><var>Frames</var></td><td><code>homing_ease</code> falls by 1 every time this long goes by, so a shot that misses never circles its target.</td></tr>
 <tr><td><code>acceleration</code></td><td><var>Length</var></td><td>Speed added every frame. A homing shot only speeds up while it chases an enemy, and waits when there's none.</td></tr>
-<tr><td><code>max_speed</code></td><td><var>Length</var></td><td>Where <code>acceleration</code> stops. 0px, if it's not given, is no limit.</td></tr>
+<tr><td><code>acceleration_time</code></td><td><var>Frames</var></td><td>How long <code>acceleration</code> lasts. 0, if it's not given, is forever.</td></tr>
+<tr><td><code>max_speed</code></td><td><var>Length</var></td><td>Where <code>acceleration</code> stops, for a player's shot, an enemy or another entity. 0px, if it's not given, is no limit.</td></tr>
+<tr><td><code>turn</code></td><td><var>Angle</var></td><td>How much it turns every frame, from the start: it flies in a curve. For an enemy or another entity, it starts with <code>move</code>.</td></tr>
+<tr><td><code>turn_time</code></td><td><var>Frames</var></td><td>How long <code>turn</code> lasts. 0, if it's not given, is forever: the bullet flies in circles.</td></tr>
+<tr><td><code>gravity</code></td><td><var>Length</var></td><td>Pulls a bullet, a player's shot, an enemy or another entity every frame, toward <code>gravity_angle</code>. What was fired up slows down, stops, and falls. Usual values are small, from 0.02px to 0.1px: it adds up every frame. A straight laser (<code>fire_laser</code>) and a beam can't fall. A curved one can. An enemy on a path (<code>move_to</code>, <code>orbit</code>) doesn't fall until the end of it.</td></tr>
+<tr><td><code>gravity_angle</code></td><td><var>Angle</var></td><td>Where <code>gravity</code> pulls. It's down if it's not given.</td></tr>
+<tr><td><code>bounces</code></td><td><var>int</var></td><td>How many times it bounces off the sides of the field given in <code>walls</code>, <code>FOREVER</code> for no end. After that it leaves the field as usual. <code>on_bounce</code> runs each time. A straight laser (<code>fire_laser</code>) folds at the side: its head leaves in the new direction, and its body follows through the corner. A beam can't bounce. A bullet bounces with its middle, an enemy or another entity with its edge (its <code>radius</code>). With <code>hits_walls</code>, those bounce off walls too.</td></tr>
+<tr><td><code>wraps</code></td><td><var>int</var></td><td>How many times it, when it leaves by one side of the field, comes back from the opposite one. <code>walls</code> says which sides. It's this or <code>bounces</code>, not both.</td></tr>
+<tr><td><code>walls</code></td><td><var>Wall</var></td><td>The sides of the field that <code>bounces</code> and <code>wraps</code> are about, one of <code>Wall</code>. All of them if it's not given.</td></tr>
 <tr><td><code>pierce_interval</code></td><td><var>Frames</var></td><td>The shot goes through enemies instead of disappearing, and hits at most once every this long. 0, if it's not given: it's gone on its first hit.</td></tr>
 <tr><td><code>clear_radius</code></td><td><var>Length</var></td><td>For the shots of a bomb: they clear the enemies' bullets this close as they fly.</td></tr>
 <tr><td><code>explosion_radius</code></td><td><var>Length</var></td><td>For the shots of a bomb: the shot doesn't hurt what it touches, but explodes, and hurts every enemy this close.</td></tr>
@@ -6543,6 +6827,9 @@ Background.set_texture(<span class="ty">Side</span>.FLOOR, <span class="ty">Surf
 <tr><td><code>This.age</code></td><td><var>Frames</var></td><td>How long the enemy has been there. In a shot type or a bomb, how long its <code>main</code> has been running.</td></tr>
 <tr><td><code>This.is_summoned</code></td><td><var>bool</var></td><td>Whether another enemy made it appear with <code>summon</code>. If it's true, it has a <code>This.parent</code>.</td></tr>
 <tr><td><code>This.is_moving</code></td><td><var>bool</var></td><td>Whether it's still on its way, with <code>move_to</code>, <code>move_along</code> or <code>move_randomly</code>.</td></tr>
+<tr><td><code>This.angle</code></td><td><var>Angle</var></td><td>The direction the enemy is going, without its gravity.</td></tr>
+<tr><td><code>This.speed</code></td><td><var>Length</var></td><td>How far the enemy goes every frame, without its gravity.</td></tr>
+<tr><td><code>This.is_on_ground</code></td><td><var>bool</var></td><td>Whether it stands on something solid. It needs <code>hits_walls</code> to stay there.</td></tr>
 <tr><td><code>This.parent</code></td><td><var>Point</var></td><td>The enemy that summoned this one, as a point: where it is. <code>This.parent.hp</code> is its HP. For an enemy that wasn't summoned, it's itself.</td></tr>
 <tr><td><code>This.parent.x</code></td><td><var>Length</var></td><td>Where the enemy that summoned this one is, across the field.</td></tr>
 <tr><td><code>This.parent.y</code></td><td><var>Length</var></td><td>Where the enemy that summoned this one is, down the field.</td></tr>
@@ -6552,7 +6839,7 @@ Background.set_texture(<span class="ty">Side</span>.FLOOR, <span class="ty">Surf
 <tr><td><code>This.boss.y</code></td><td><var>Length</var></td><td>Where the boss is down the field.</td></tr>
 <tr><td><code>This.boss.hp</code></td><td><var>int</var></td><td>The HP the boss has left on its health bar.</td></tr>
 <tr><td><code>This.boss.is_alive</code></td><td><var>bool</var></td><td>Whether there's a boss. A stage waits for the end of a fight with it.</td></tr>
-<tr><td><code>Player</code></td><td><var>Point</var></td><td>The player. Written alone, it's the point where they are.</td></tr>
+<tr><td><code>Player</code></td><td><var>Point</var></td><td>The player. Written alone, it's the point where they are. The keys work on top of the order, except on a path. <code>Player.take_control()</code> takes them away altogether. The player stays where they can go, and walls stop them. <code>set_bounces</code> bounces off both. It stops when the enemy that asked for it is gone, and when the player loses a life.</td></tr>
 <tr><td><code>Player.x</code></td><td><var>Length</var></td><td>Where the player is across the field.</td></tr>
 <tr><td><code>Player.y</code></td><td><var>Length</var></td><td>Where the player is down the field.</td></tr>
 <tr><td><code>Camera</code></td><td><var>Point</var></td><td>The point of the level at the top left of the field.</td></tr>
@@ -6576,6 +6863,7 @@ Background.set_texture(<span class="ty">Side</span>.FLOOR, <span class="ty">Surf
 <tr><td><code>Player.input_y</code></td><td><var>int</var></td><td>Which way the player pushes: <code>-1</code> up, <code>1</code> down, <code>0</code> neither.</td></tr>
 <tr><td><code>Player.speed</code></td><td><var>Length</var></td><td>How far the player goes in a frame now: less when focused, and changed by <code>Player.set_speed</code>.</td></tr>
 <tr><td><code>Player.is_on_ground</code></td><td><var>bool</var></td><td>Whether the player stands on something solid: a wall, or the bottom of the field.</td></tr>
+<tr><td><code>Player.is_moving</code></td><td><var>bool</var></td><td>Whether a script is taking the player somewhere, with <code>Player.move_to</code>, <code>Player.move_along</code> or <code>Player.move_randomly</code>.</td></tr>
 <tr><td><code>Rules.can_bomb</code></td><td><var>int</var></td><td>Whether the player can bomb. The rules go back to normal with the next stage.</td></tr>
 <tr><td><code>Rules.can_shoot</code></td><td><var>int</var></td><td>Whether the player can shoot.</td></tr>
 <tr><td><code>Rules.can_focus</code></td><td><var>int</var></td><td>Whether the focus key slows the player down.</td></tr>
@@ -6587,8 +6875,7 @@ Background.set_texture(<span class="ty">Side</span>.FLOOR, <span class="ty">Surf
 <tr><td><code>time_left</code></td><td><var>Frames</var></td><td>How much time the attack has left. To change the attack at a precise moment, use <code>on_time_left</code>.</td></tr>
 <tr><td><code>difficulty</code></td><td><var>int</var></td><td>The difficulty of the game, from <code>Difficulty.EASY</code> to <code>Difficulty.LUNATIC</code>.</td></tr>
 <tr><td><code>enemy_count</code></td><td><var>int</var></td><td>How many other enemies there are, without counting this one.</td></tr>
-<tr><td><code>This.angle</code></td><td><var>Angle</var></td><td>The direction the bullet was flying in. After a bounce, it's the new one.</td></tr>
-<tr><td><code>This.speed</code></td><td><var>Length</var></td><td>The speed the bullet had.</td></tr>
+<tr><td><code>FOREVER</code></td><td><var>int</var></td><td>For <code>bounces</code>, <code>wraps</code> and <code>set_bounces</code>: as many times as it takes.</td></tr>
 <tr><td><code>This.value</code></td><td><var>int</var></td><td>In <code>on_burst</code>, the number given to <code>burst()</code> or <code>burst_repeatedly()</code>, or the class's <code>touch_value</code>. In <code>on_bounce</code>, how many bounces the bullet has left.</td></tr>
 <tr><td><code>This.color</code></td><td><var>Color</var></td><td>The bullet's color, to give it to the ones it makes: <code>color=This.color</code>.</td></tr>
 <tr><td><code>This.length</code></td><td><var>Frames</var></td><td>For a curved laser, how long its trail is, in frames.</td></tr>

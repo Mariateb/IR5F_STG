@@ -1,8 +1,8 @@
 // 6. Lasers
-//    Long beams the boss moves around, short laser shots, curved lasers, and
-//    bullets that react when a laser touches them.
+//    Long beams the boss moves around, short laser shots, curved lasers, lasers
+//    that fold on the sides, and bullets that react when a laser touches them.
 //    Shows: fire_beam, Laser variables and orders (turn, set_spin, aim_at,
-//    set_color, resize, fade, tip), fire_laser, fire_curved_laser,
+//    set_color, resize, fade, tip), fire_laser, fire_curved_laser, bounces,
 //    show_warning_line, bullets that touch lasers
 
 class Beam : Bullet {
@@ -20,6 +20,18 @@ class Bubble : Bullet {
 
 	void on_burst() {
 		Spark.fire_ring(6 | 8 | 10 | 12, random_angle(), speed=1.2px);
+	}
+}
+
+// Folds on the sides of the field, and its body follows
+class Ricochet : Bullet {
+	shape = Shape.LASER;
+	color = Color.PURPLE;
+	bounces = 2;
+	walls = Wall.SIDES;
+
+	void on_bounce() {
+		Spark.fire_fan(3, This.angle, spread=60deg, speed=1px);
 	}
 }
 
@@ -42,6 +54,7 @@ class Lasers : SpellCard {
 			This.sweep();
 			This.aim();
 			This.shots();
+			This.fold();
 		}
 	}
 
@@ -92,5 +105,17 @@ class Lasers : SpellCard {
 			Beam.fire_curved_laser(30deg, speed=2.4px, length=34f, curve=0.8deg, width=7px, color=Color.GREEN);
 		}
 		wait(80f);
+	}
+
+	// Long lasers that zigzag down between the two sides
+	void fold() {
+		repeat 3 {
+			play_sound(Sound.LASER_SHORT);
+			mirrored {
+				Ricochet.fire_laser(35deg, speed=4px, length=200px, width=8px);
+			}
+			wait(50f);
+		}
+		wait(60f);
 	}
 }

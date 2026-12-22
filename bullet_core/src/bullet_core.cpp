@@ -50,7 +50,7 @@ enum ConstantIndex {
 };
 
 // Version of this build
-static const int64_t CORE_VERSION = 7;
+static const int64_t CORE_VERSION = 8;
 
 // Spawn effect's place in a bullet setup row
 static inline i64 cfg_spawn_index(const int32_t *K) {
@@ -116,6 +116,15 @@ static inline void laser_end_point(const int32_t *K, const int32_t *sin_t, i64 k
 static inline i64 laser_point_index(const int32_t *K, i64 l, i64 head, i64 k) {
 	const i64 mp = K[C_L_MAX_POINTS];
 	return l * mp + (head - k + mp) % mp;
+}
+// A straight laser that bounced (LaserState.Kind.FOLDED, right after CURVE): its body is its points too
+static inline i64 folded_kind(const int32_t *K) { return (i64)K[C_LK_CURVE] + 1; }
+static inline bool laser_has_points(const int32_t *K, i64 kind) {
+	return kind == K[C_LK_CURVE] || kind == folded_kind(K);
+}
+// Test for a curvy laser that went around the field between two points (LaserState.is_gap)
+static inline bool laser_is_gap(const int32_t *K, i64 kind, i64 ax, i64 ay, i64 bx, i64 by) {
+	return kind == K[C_LK_CURVE] && (iabs(bx - ax) > K[C_FIELD_WIDTH] / 2 || iabs(by - ay) > K[C_FIELD_HEIGHT] / 2);
 }
 
 // Reads / writes a GDScript variable
@@ -604,7 +613,7 @@ struct Sim {
 	}
 	// Closest point of a laser
 	void laser_nearest(i64 l, i64 px, i64 py, i64 &nx, i64 &ny) const {
-		if (l_kind[l] != K[C_LK_CURVE]) {
+		if (!laser_has_points(K, l_kind[l])) {
 			i64 ex, ey;
 			laser_end(l, ex, ey);
 			closest_on_segment(l_x[l], l_y[l], ex, ey, px, py, nx, ny);
@@ -616,6 +625,9 @@ struct Sim {
 			i64 ax, ay, bx, by, cx, cy;
 			laser_point(l, k, ax, ay);
 			laser_point(l, k + 1, bx, by);
+			if (laser_is_gap(K, l_kind[l], ax, ay, bx, by)) {
+				continue;
+			}
 			closest_on_segment(ax, ay, bx, by, px, py, cx, cy);
 			i64 d2 = (cx - px) * (cx - px) + (cy - py) * (cy - py);
 			if (best_d2 == -1 || d2 < best_d2) {
@@ -954,12 +966,12 @@ struct Sim {
 				continue;
 			}
 			i64 reach = r + laser_width(l) / 2;
-			if (l_kind[l] == K[C_LK_CURVE]) {
+			if (laser_has_points(K, l_kind[l])) {
 				for (i64 k = 0; k < l_count[l] - 1; k++) {
 					i64 ax, ay, bx, by;
 					laser_point(l, k, ax, ay);
 					laser_point(l, k + 1, bx, by);
-					if (segment_hit(ax, ay, bx, by, px, py, reach)) {
+					if (!laser_is_gap(K, l_kind[l], ax, ay, bx, by) && segment_hit(ax, ay, bx, by, px, py, reach)) {
 						return true;
 					}
 				}
@@ -1561,6 +1573,7 @@ Vector2i BulletCore::fill_fades(Variant renderer, const Variant &fades, const Ve
 // ---------------------------------------------------------------------------
 // Every laser array
 // ---------------------------------------------------------------------------
+static const i64 FOLD_ANGLE = 64;   // LaserState.FOLD_ANGLE
 struct LaserSim {
 	const int32_t *K;
 	const int32_t *sin_t;
@@ -1574,6 +1587,8 @@ struct LaserSim {
 	int32_t *alpha; int32_t *alpha_target; int32_t *alpha_frames;
 	uint8_t *step_count; uint8_t *step_index; int32_t *step_timer; int32_t *steps;
 	int32_t *points_x; int32_t *points_y; int32_t *point_count; int32_t *point_head;
+	int32_t *accel; int32_t *accel_frames; int32_t *curve; int32_t *curve_frames; int32_t *gx; int32_t *gy; int32_t *gvx; int32_t *gvy; int32_t *wall_count; int32_t *bounce_event; int32_t *fold_angle;
+	uint8_t *wall_mode; uint8_t *walls;
 	PackedInt32Array *events;
 
 	bool has_player = false;
@@ -1609,18 +1624,150 @@ struct LaserSim {
 		points_y[i * mp + head] = y_pos[i];
 		point_count[i] = (int32_t)imin((i64)point_count[i] + 1, length[i]);
 	}
+	// Adds a corner to a FOLDED laser: its head goes on from here
+	void add_corner(i64 i, i64 x, i64 y) {
+		const i64 mp = K[C_L_MAX_POINTS];
+		const i64 head = ((i64)point_head[i] + 1) % mp;
+		point_head[i] = (int32_t)head;
+		points_x[i * mp + head] = (int32_t)x;
+		points_y[i * mp + head] = (int32_t)y;
+		point_count[i] = (int32_t)imin((i64)point_count[i] + 1, mp);
+	}
+	// Moves the first point of a FOLDED laser
+	void move_head(i64 i, i64 x, i64 y) {
+		const i64 index = i * K[C_L_MAX_POINTS] + point_head[i];
+		points_x[index] = (int32_t)x;
+		points_y[index] = (int32_t)y;
+	}
+	// Keeps a FOLDED laser as long as it should be, measured along its body
+	void cut_tail(i64 i) {
+		i64 left = imin(length[i], travelled[i]);
+		for (i64 k = 0; k < (i64)point_count[i] - 1; k++) {
+			const i64 a = laser_point_index(K, i, point_head[i], k);
+			const i64 b = laser_point_index(K, i, point_head[i], k + 1);
+			const i64 by_x = (i64)points_x[b] - points_x[a], by_y = (i64)points_y[b] - points_y[a];
+			const i64 d = Sim::isqrt(by_x * by_x + by_y * by_y);
+			if (d > 0 && d >= left) {
+				points_x[b] = (int32_t)(points_x[a] + by_x * left / d);
+				points_y[b] = (int32_t)(points_y[a] + by_y * left / d);
+				point_count[i] = (int32_t)(k + 2);
+				return;
+			}
+			left -= d;
+		}
+	}
+	// Bounces a laser's head on the edges of the field when it goes out: true
+	// if it did, and where it touched
+	bool bounce(i64 i, i64 from_x, i64 from_y, i64 &corner_x, i64 &corner_y) {
+		const i64 w = walls[i], width_ = K[C_FIELD_WIDTH], height_ = K[C_FIELD_HEIGHT];
+		const i64 by_x = x_pos[i] - from_x, by_y = y_pos[i] - from_y;
+		i64 edge_x = -1, edge_y = -1;
+		if ((w & K[C_WALL_LEFT]) && x_pos[i] < 0 && by_x < 0) {
+			edge_x = 0;
+		} else if ((w & K[C_WALL_RIGHT]) && x_pos[i] > width_ && by_x > 0) {
+			edge_x = width_;
+		}
+		if ((w & K[C_WALL_TOP]) && y_pos[i] < 0 && by_y < 0) {
+			edge_y = 0;
+		} else if ((w & K[C_WALL_BOTTOM]) && y_pos[i] > height_ && by_y > 0) {
+			edge_y = height_;
+		}
+		if (edge_x == -1 && edge_y == -1) {
+			return false;
+		}
+		corner_x = edge_x;
+		corner_y = edge_y;
+		if (edge_y == -1) {
+			corner_y = from_y + by_y * (edge_x - from_x) / by_x;
+		} else if (edge_x == -1) {
+			corner_x = from_x + by_x * (edge_y - from_y) / by_y;
+		}
+		if (edge_x != -1) {
+			x_pos[i] = (int32_t)(2 * edge_x - x_pos[i]);
+			angle[i] = (int32_t)((K[C_ANGLE_UNIT] / 2 - angle[i]) & K[C_ANGLE_MASK]);
+			gvx[i] = -gvx[i];
+		}
+		if (edge_y != -1) {
+			y_pos[i] = (int32_t)(2 * edge_y - y_pos[i]);
+			angle[i] = (int32_t)((-angle[i]) & K[C_ANGLE_MASK]);
+			gvy[i] = -gvy[i];
+		}
+		wall_count[i] -= 1;
+		queue_event_at(i, bounce_event[i], wall_count[i]);
+		return true;
+	}
+	// A curvy laser that left the field comes back on the other side
+	void wrap_around(i64 i) {
+		const i64 w = walls[i], width_ = K[C_FIELD_WIDTH], height_ = K[C_FIELD_HEIGHT];
+		const i64 r = laser_current_width(K, kind[i], width[i], scale[i], grow_frames[i], age[i], warn[i]) / 2;
+		bool moved = true;
+		if ((w & K[C_WALL_LEFT]) && x_pos[i] < -r) {
+			x_pos[i] = (int32_t)(x_pos[i] + width_ + 2 * r);
+		} else if ((w & K[C_WALL_RIGHT]) && x_pos[i] > width_ + r) {
+			x_pos[i] = (int32_t)(x_pos[i] - width_ - 2 * r);
+		} else {
+			moved = false;
+		}
+		if ((w & K[C_WALL_TOP]) && y_pos[i] < -r) {
+			y_pos[i] = (int32_t)(y_pos[i] + height_ + 2 * r);
+			moved = true;
+		} else if ((w & K[C_WALL_BOTTOM]) && y_pos[i] > height_ + r) {
+			y_pos[i] = (int32_t)(y_pos[i] - height_ - 2 * r);
+			moved = true;
+		}
+		if (moved) {
+			wall_count[i] -= 1;
+		}
+	}
+	// Moves a straight laser. Once it has bounced (FOLDED), its body follows
+	// its head around the corners
+	void fly_straight(i64 i) {
+		const i64 folded = folded_kind(K), mask = K[C_ANGLE_MASK];
+		const i64 from_x = x_pos[i], from_y = y_pos[i];
+		i64 tail_x, tail_y;
+		laser_end_point(K, sin_t, kind[i], x_pos[i], y_pos[i], angle[i], length[i], travelled[i], tail_x, tail_y);
+		if (kind[i] == folded) {
+			const i64 half = K[C_ANGLE_UNIT] / 2;
+			if (iabs((((i64)angle[i] - fold_angle[i] + half) & mask) - half) >= FOLD_ANGLE) {
+				add_corner(i, x_pos[i], y_pos[i]);
+				fold_angle[i] = angle[i];
+			}
+		}
+		x_pos[i] = (int32_t)(x_pos[i] + icos(angle[i]) * speed[i] / K[C_TRIG_SCALE]);
+		y_pos[i] = (int32_t)(y_pos[i] + isin(angle[i]) * speed[i] / K[C_TRIG_SCALE]);
+		travelled[i] = (int32_t)((i64)travelled[i] + speed[i]);
+		i64 corner_x, corner_y;
+		if (wall_count[i] > 0 && bounce(i, from_x, from_y, corner_x, corner_y)) {
+			if (kind[i] == K[C_LK_SHOT]) {
+				kind[i] = (uint8_t)folded;
+				point_count[i] = 0;
+				add_corner(i, tail_x, tail_y);
+				add_corner(i, corner_x, corner_y);
+			} else {
+				move_head(i, corner_x, corner_y);
+			}
+			add_corner(i, x_pos[i], y_pos[i]);
+			fold_angle[i] = angle[i];
+		}
+		if (kind[i] == folded) {
+			move_head(i, x_pos[i], y_pos[i]);
+			cut_tail(i);
+		}
+	}
 	// Queues a laser event
-	void queue_event(i64 i, i64 param) {
-		if (event_address[i] == 0 || owner[i] == -1) {
+	void queue_event(i64 i, i64 param) { queue_event_at(i, event_address[i], param); }
+	// Queues a laser event at a label (address + 1, 0 = none)
+	void queue_event_at(i64 i, i64 address, i64 param) {
+		if (address == 0 || owner[i] == -1) {
 			return;
 		}
 		i64 laser_length = length[i];
-		if (kind[i] == K[C_LK_SHOT]) {
+		if (kind[i] == K[C_LK_SHOT] || kind[i] == folded_kind(K)) {
 			laser_length = imin(length[i], travelled[i]);
 		} else if (kind[i] == K[C_LK_CURVE]) {
 			laser_length = ((i64)point_count[i] - 1) * speed[i];
 		}
-		const int32_t values[12] = { owner[i], owner_gen[i], event_address[i] - 1, x_pos[i], y_pos[i],
+		const int32_t values[12] = { owner[i], owner_gen[i], (int32_t)(address - 1), x_pos[i], y_pos[i],
 			angle[i], speed[i], (int32_t)param, color[i], -1, 0, (int32_t)laser_length };
 		for (int k = 0; k < 12; k++) {
 			events->push_back(values[k]);
@@ -1729,6 +1876,21 @@ struct LaserSim {
 				alpha[i] = (int32_t)(alpha[i] + ((i64)alpha_target[i] - alpha[i]) / alpha_frames[i]);
 				alpha_frames[i] -= 1;
 			}
+			if (accel_frames[i] != 0) {
+				speed[i] += accel[i];
+				if (accel[i] < 0 && speed[i] <= 0) {
+					speed[i] = 0;
+					accel_frames[i] = 0;
+				} else if (accel_frames[i] > 0) {
+					accel_frames[i] -= 1;
+				}
+			}
+			if (curve_frames[i] != 0) {
+				angle[i] = (int32_t)(((i64)angle[i] + curve[i]) & mask);
+				if (curve_frames[i] > 0) {
+					curve_frames[i] -= 1;
+				}
+			}
 			if (step_index[i] < step_count[i]) {
 				run_steps(i);
 				if (is_used[i] == 0) {
@@ -1747,19 +1909,34 @@ struct LaserSim {
 				if ((i64)age[i] >= (i64)warn[i] + active[i] + fade_frames[i]) {
 					is_used[i] = 0;
 				}
-			} else if (kind[i] == K[C_LK_SHOT]) {
-				x_pos[i] = (int32_t)(x_pos[i] + icos(angle[i]) * speed[i] / K[C_TRIG_SCALE]);
-				y_pos[i] = (int32_t)(y_pos[i] + isin(angle[i]) * speed[i] / K[C_TRIG_SCALE]);
-				travelled[i] = (int32_t)((i64)travelled[i] + speed[i]);
+			} else if (kind[i] == K[C_LK_SHOT] || kind[i] == folded_kind(K)) {
+				fly_straight(i);
 				i64 tx, ty;
-				laser_end_point(K, sin_t, kind[i], x_pos[i], y_pos[i], angle[i], length[i], travelled[i], tx, ty);
+				if (kind[i] == K[C_LK_SHOT]) {
+					laser_end_point(K, sin_t, kind[i], x_pos[i], y_pos[i], angle[i], length[i], travelled[i], tx, ty);
+				} else {
+					const i64 tail = laser_point_index(K, i, point_head[i], (i64)point_count[i] - 1);
+					tx = points_x[tail];
+					ty = points_y[tail];
+				}
 				if (outside(x_pos[i], y_pos[i]) && outside(tx, ty) && travelled[i] > length[i]) {
 					is_used[i] = 0;
 				}
 			} else if (kind[i] == K[C_LK_CURVE]) {
 				angle[i] = (int32_t)(((i64)angle[i] + spin[i]) & mask);
-				x_pos[i] = (int32_t)(x_pos[i] + icos(angle[i]) * speed[i] / K[C_TRIG_SCALE]);
-				y_pos[i] = (int32_t)(y_pos[i] + isin(angle[i]) * speed[i] / K[C_TRIG_SCALE]);
+				const i64 from_x = x_pos[i], from_y = y_pos[i];
+				gvx[i] += gx[i];
+				gvy[i] += gy[i];
+				x_pos[i] = (int32_t)(x_pos[i] + icos(angle[i]) * speed[i] / K[C_TRIG_SCALE] + gvx[i] / K[C_GRAVITY_SHIFT]);
+				y_pos[i] = (int32_t)(y_pos[i] + isin(angle[i]) * speed[i] / K[C_TRIG_SCALE] + gvy[i] / K[C_GRAVITY_SHIFT]);
+				if (wall_count[i] > 0) {
+					if (wall_mode[i] == K[C_WM_BOUNCE]) {
+						i64 corner_x, corner_y;
+						bounce(i, from_x, from_y, corner_x, corner_y);
+					} else {
+						wrap_around(i);
+					}
+				}
 				add_point(i);
 				const i64 tail = laser_point_index(K, i, point_head[i], (i64)point_count[i] - 1);
 				if (outside(x_pos[i], y_pos[i]) && outside(points_x[tail], points_y[tail])) {
@@ -1843,6 +2020,19 @@ TAKE_L(PackedInt32Array, points_x) \
 TAKE_L(PackedInt32Array, points_y) \
 TAKE_L(PackedInt32Array, point_count) \
 TAKE_L(PackedInt32Array, point_head) \
+TAKE_L(PackedInt32Array, accel) \
+TAKE_L(PackedInt32Array, accel_frames) \
+TAKE_L(PackedInt32Array, curve) \
+TAKE_L(PackedInt32Array, curve_frames) \
+TAKE_L(PackedInt32Array, gx) \
+TAKE_L(PackedInt32Array, gy) \
+TAKE_L(PackedInt32Array, gvx) \
+TAKE_L(PackedInt32Array, gvy) \
+TAKE_L(PackedInt32Array, wall_count) \
+TAKE_L(PackedInt32Array, bounce_event) \
+TAKE_L(PackedInt32Array, fold_angle) \
+TAKE_L(PackedByteArray, wall_mode) \
+TAKE_L(PackedByteArray, walls) \
 Taken<PackedInt32Array> tl_events(lasers, "events"); ls.events = &tl_events.array;
 
 // Sets up the laser simulation
@@ -1995,6 +2185,72 @@ static void laser_mesh_cap(LaserBatch &out, double sx, double sy, double sw, dou
 	}
 }
 
+// Test for a laser that went around the field between two points, in px (LaserRenderer.is_gap)
+static bool laser_mesh_gap(const int32_t *K, Vector2 a, Vector2 b) {
+	return std::fabs((double)b.x - a.x) > K[C_FIELD_WIDTH] / (2.0 * K[C_UNIT]) || std::fabs((double)b.y - a.y) > K[C_FIELD_HEIGHT] / (2.0 * K[C_UNIT]);
+}
+
+// Which way a segment's end is cut, next to a segment going along `other` (LaserRenderer.join_side)
+static Vector2 laser_mesh_join(Vector2 along, double length, Vector2 other, double half) {
+	const Vector2 side(-along.y, along.x);
+	const double other_length = other.length();
+	const Vector2 other_along = other / (real_t)other_length;
+	const double turn = 1.0 + along.dot(other_along);
+	if (turn < 0.25) {   // LaserRenderer.SHARPEST_JOIN
+		return side;
+	}
+	const Vector2 joined = (side + Vector2(-other_along.y, other_along.x)) / (real_t)turn;
+	if (std::fabs((double)joined.dot(along)) * half > std::min(length, other_length)) {
+		return side;
+	}
+	return joined;
+}
+
+// The body of a bounced laser: a band per segment, cut at the corners (LaserRenderer.add_folds)
+static void laser_mesh_folds(LaserBatch &out, std::vector<Vector2> &curve, double sx, double sw, double sh, double width, const Color &tint) {
+	size_t kept = 1;
+	for (size_t k = 1; k < curve.size(); k++) {
+		if (curve[k].distance_to(curve[kept - 1]) > 0.01) {
+			curve[kept] = curve[k];
+			kept++;
+		}
+	}
+	curve.resize(kept);
+	const double tile = std::max(width * sh / sw, 1.0);
+	const float u0 = (float)(sx * out.inv_w), u1 = (float)((sx + sw) * out.inv_w);
+	const double half = width / 2.0;
+	double v = 2.0;
+	for (i64 k = (i64)kept - 2; k >= 0; k--) {
+		const Vector2 tail = curve[k + 1], head = curve[k];
+		const double length = head.distance_to(tail);
+		const Vector2 along = (head - tail) / (real_t)length;
+		Vector2 tail_side(-along.y, along.x);
+		Vector2 head_side = tail_side;
+		if (k + 2 < (i64)kept) {
+			tail_side = laser_mesh_join(along, length, curve[k + 1] - curve[k + 2], half);
+		}
+		if (k > 0) {
+			head_side = laser_mesh_join(along, length, curve[k - 1] - curve[k], half);
+		}
+		const int32_t o = (int32_t)out.points.size();
+		const double tail_shift = tail_side.dot(along) * half / tile;
+		const double head_shift = head_side.dot(along) * half / tile;
+		const double end = v + length / tile;
+		out.points.push_back(tail + tail_side * (real_t)half);
+		out.points.push_back(tail - tail_side * (real_t)half);
+		out.points.push_back(head - head_side * (real_t)half);
+		out.points.push_back(head + head_side * (real_t)half);
+		out.uvs.push_back(Vector2(u0, (float)(v + tail_shift)));
+		out.uvs.push_back(Vector2(u1, (float)(v - tail_shift)));
+		out.uvs.push_back(Vector2(u1, (float)(end - head_shift)));
+		out.uvs.push_back(Vector2(u0, (float)(end + head_shift)));
+		out.colors.insert(out.colors.end(), 4, tint);
+		const int32_t q[6] = { o, o + 1, o + 2, o, o + 2, o + 3 };
+		out.indices.insert(out.indices.end(), q, q + 6);
+		v = end;
+	}
+}
+
 // Builds every laser's triangles. Returns 6 batches, [points, uvs, colors,
 // indices] each: index sheet * 2 (0 = 16, 1 = 32, 2 = 64 px sheet) for the
 // lasers, sheet * 2 + 1 for their warning lines (they have no core)
@@ -2080,7 +2336,7 @@ Array BulletCore::laser_mesh(const Variant &lasers, const PackedFloat32Array &pa
 		const double cw = cell - 1.0;
 		LaserBatch &out = batches[sheet * 2 + (warning ? 1 : 0)];
 
-		if (k_kind == K[C_LK_CURVE]) {
+		if (laser_has_points(K, k_kind)) {
 			const i64 n = imin(count[i], max_points);
 			if (n < 2) {
 				continue;
@@ -2090,6 +2346,15 @@ Array BulletCore::laser_mesh(const Variant &lasers, const PackedFloat32Array &pa
 			for (i64 k = 0; k < n; k++) {
 				const i64 index = laser_point_index(K, i, head[i], k);
 				curve.push_back(Vector2((real_t)(px[index] / unit), (real_t)(py[index] / unit)));
+			}
+			if (k_kind != K[C_LK_CURVE]) {
+				laser_mesh_folds(out, curve, x, cw, cell, w, tint);
+				const i64 last = (i64)curve.size() - 1;
+				if (last > 0) {   // (the caps as on a straight laser)
+					laser_mesh_cap(out, x, cell / 2.0, cw, cell / 2.0, false, curve[last], curve[last] - curve[last - 1], w, tint);
+					laser_mesh_cap(out, x, cell * 2.0, cw, cell / 2.0, true, curve[0], curve[0] - curve[1], w, tint);
+				}
+				continue;
 			}
 			// The body: one strip, two vertices per point. UV.y = 2 + the position
 			// along the body pattern (the shaders wrap it: SpriteShaders.LASER_WRAP)
@@ -2102,11 +2367,18 @@ Array BulletCore::laser_mesh(const Variant &lasers, const PackedFloat32Array &pa
 			double v = 2.0;
 			for (i64 k = n - 1; k >= 0; k--) {
 				const Vector2 p = curve[k];
-				if (k < n - 1) {
+				if (k < n - 1 && !laser_mesh_gap(K, p, curve[k + 1])) {
 					v += p.distance_to(curve[k + 1]) / tile;
 				}
 				// Toward the head, averaged over the point's two segments
-				const Vector2 d = curve[imax(k - 1, 0)] - curve[imin(k + 1, n - 1)];
+				i64 before = imax(k - 1, 0), after = imin(k + 1, n - 1);
+				if (laser_mesh_gap(K, curve[before], p)) {
+					before = k;
+				}
+				if (laser_mesh_gap(K, p, curve[after])) {
+					after = k;
+				}
+				const Vector2 d = curve[before] - curve[after];
 				if (!d.is_zero_approx()) {
 					along = d.normalized();
 				}
@@ -2118,6 +2390,9 @@ Array BulletCore::laser_mesh(const Variant &lasers, const PackedFloat32Array &pa
 			}
 			out.colors.insert(out.colors.end(), (size_t)(n * 2), tint);
 			for (i64 k = 0; k < n - 1; k++) {
+				if (laser_mesh_gap(K, curve[k], curve[k + 1])) {
+					continue;
+				}
 				const int32_t o = base + (int32_t)k * 2;
 				const int32_t q[6] = { o, o + 1, o + 3, o, o + 3, o + 2 };
 				out.indices.insert(out.indices.end(), q, q + 6);

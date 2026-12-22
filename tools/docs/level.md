@@ -50,7 +50,7 @@ place_wall((264px, 200px), (384px, 216px), 5s, Surface.BRICK_WALL);
 ```
 
 > A player caught between a wall and the edge of the field is crushed: it's a hit.
-> 64 walls at the same time at most. For a wall that moves, use an enemy or an `Object` with `set_solid`.
+> 64 walls at the same time at most. For a wall that moves, use an enemy or an `Entity` with `set_solid`.
 
 See: clear_walls, set_solid, setting.solid_size, WallEffect
 
@@ -116,7 +116,7 @@ move_to(This + (0px, -64px), 60f, wait=true);   // a door that slides up
 set_solid((0px, 0px));
 ```
 
-See: setting.solid_size, place_wall, Object
+See: setting.solid_size, place_wall, Entity
 
 ## set_anchored
 Says whether this enemy belongs to the level, so that the camera carries it. What comes from a map already does, what's spawned doesn't.

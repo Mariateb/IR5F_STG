@@ -84,7 +84,7 @@ footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; col
 <li><a href="#bullets">3. Bullets</a><ol>
 <li><a href="#settings">3.1 Settings</a></li><li><a href="#shots">3.2 Firing</a></li><li><a href="#steps">3.3 What a bullet does</a></li><li><a href="#bursting">3.4 Bursting</a></li><li><a href="#all">3.5 Bullets already fired</a></li><li><a href="#lasers">3.6 Lasers in variables</a></li><li><a href="#curves">3.7 Curves</a></li><li><a href="#touching">3.8 Bullets touching bullets</a></li></ol></li>
 <li><a href="#enemies">4. Enemies</a><ol>
-<li><a href="#enemy">4.1 The Enemy class</a></li><li><a href="#movement">4.2 Movement</a></li><li><a href="#spawning">4.3 Spawning</a></li><li><a href="#handles">4.4 Enemies in variables</a></li><li><a href="#reactions">4.5 Reacting to the player</a></li><li><a href="#objects">4.6 Objects and items</a></li><li><a href="#together">4.7 Finding and telling each other</a></li><li><a href="#drawing">4.8 Drawing</a></li></ol></li>
+<li><a href="#enemy">4.1 The Enemy class</a></li><li><a href="#movement">4.2 Movement</a></li><li><a href="#spawning">4.3 Spawning</a></li><li><a href="#handles">4.4 Enemies in variables</a></li><li><a href="#reactions">4.5 Reacting to the player</a></li><li><a href="#objects">4.6 Entities and items</a></li><li><a href="#together">4.7 Finding and telling each other</a></li><li><a href="#drawing">4.8 Drawing</a></li></ol></li>
 <li><a href="#bosses">5. Bosses</a><ol>
 <li><a href="#attacks">5.1 Attacks</a></li><li><a href="#boss">5.2 The Boss class</a></li><li><a href="#dialogue">5.3 Dialogue</a></li></ol></li>
 <li><a href="#time">6. Stopping time</a></li>
@@ -501,10 +501,11 @@ spawn(Fairy(turn=0.5deg, hp=40), at=(60px, -16px));   // its fields and settings
 {{entry:engine_methods/on_player_hit}}
 {{entry:engine_methods/on_player_bomb}}
 {{entry:engine_methods/on_graze}}
+{{entry:engine_methods/on_player_bounce}}
 
-<h3 id="objects"><span class="num">4.6</span>Objects and items</h3>
-{{entry:classes/Object}}
-{{settings:Object}}
+<h3 id="objects"><span class="num">4.6</span>Entities and items</h3>
+{{entry:classes/Entity}}
+{{settings:Entity}}
 {{entry:engine_methods/on_shot}}
 {{entry:classes/Item}}
 {{entry:engine_methods/on_collect}}

@@ -108,6 +108,7 @@ var effect_on := PackedByteArray([0, 0, 0, 0, 0])            # index: Effect
 var effect_time := PackedInt32Array([0, 0, 0, 0, 0])         # frames left, 0 = as long as its enemy is there
 var effect_owner := PackedInt32Array([0, 0, 0, 0, 0])        # the enemy that started it
 var effect_owner_gen := PackedInt32Array([0, 0, 0, 0, 0])
+var is_led := false                                       # a script moves it along a path: the keys wait (EnemyMovement.move_player)
 var push_angle := 0
 var push_speed := 0                                       # units per frame
 var pull_x := 0
@@ -138,7 +139,7 @@ func step(p_input: int) -> void:
 	var speed := speed_now()
 	var dx := input_x()
 	var dy := input_y()
-	if effect_on[Effect.CONTROL] == 1:
+	if effect_on[Effect.CONTROL] == 1 or is_led:
 		speed = 0
 
 	if dx != 0 and dy != 0:
@@ -242,6 +243,7 @@ func forget_stage() -> void:
 		stop_effect(effect)
 	rule = PackedInt32Array(RULES)
 	is_struck = false
+	is_led = false
 	bomb_timer = 0
 	collect_timer = 0
 	dissolve_timer = 0

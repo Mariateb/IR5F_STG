@@ -273,6 +273,8 @@ func carry(game: GameState, by: Vector2i) -> void:
 	if is_following:
 		game.player.x_pos -= by.x
 		game.player.y_pos -= by.y
+		if game.enemies.player_leader != -1:
+			game.enemies.carry(EnemyState.PLAYER_SLOT, by)
 		carry_pool(game.bullets, by, ["orbit_cx", "orbit_cy"])
 		carry_pool(game.shots, by)
 		carry_pool(game.items, by)
@@ -349,9 +351,10 @@ func has_solid(enemies: EnemyManager) -> bool:
 
 # What's solid around a box, as boxes: [x1 y1 x2 y2, sides it can't push
 # toward (the next cell is a wall too: 1 left 2 right 4 top 8 bottom), what it
-# does to bullets, stops shots]. A row is SOLID_SIZE ints
+# does to bullets, stops shots]. A row is SOLID_SIZE ints. but: the one who
+# asks, which isn't in its own way
 const SOLID_SIZE := 7
-func solid_near(ax: int, ay: int, bx: int, by: int, enemies: EnemyManager) -> PackedInt32Array:
+func solid_near(ax: int, ay: int, bx: int, by: int, enemies: EnemyManager, but := -1) -> PackedInt32Array:
 	var found := PackedInt32Array()
 	if map != -1:
 		var m := read_map(map)
@@ -371,7 +374,7 @@ func solid_near(ax: int, ay: int, bx: int, by: int, enemies: EnemyManager) -> Pa
 	if enemies.wall_count > 0:
 		var e := enemies.is_used.find(1)
 		while e != -1:
-			if enemies.wall_width[e] > 0 and enemies.dying[e] == 0:
+			if enemies.wall_width[e] > 0 and enemies.dying[e] == 0 and e != but:
 				@warning_ignore("integer_division")
 				var half := Vector2i(enemies.wall_width[e] / 2, enemies.wall_height[e] / 2)
 				var x := enemies.x_pos[e]
@@ -386,6 +389,7 @@ func solid_near(ax: int, ay: int, bx: int, by: int, enemies: EnemyManager) -> Pa
 func push_player(player: PlayerState, enemies: EnemyManager) -> void:
 	if not player.is_playing() or player.state == PlayerState.State.DEAD:
 		return
+	var from := Vector2i(player.x_pos, player.y_pos)
 	for turn in 3:
 		var found := solid_near(player.x_pos - PLAYER_SIZE, player.y_pos - PLAYER_SIZE, player.x_pos + PLAYER_SIZE, player.y_pos + PLAYER_SIZE, enemies)
 		var is_free := true
@@ -397,8 +401,49 @@ func push_player(player: PlayerState, enemies: EnemyManager) -> void:
 				player.y_pos += by.y
 		player.stay_in_area()
 		if is_free:
+			if enemies.player_leader != -1:
+				enemies.meet_wall(EnemyState.PLAYER_SLOT, Vector2i(player.x_pos, player.y_pos) - from)
 			return
 	is_crushed = true
+
+# Half the size of an entity, for the walls: its solid block, or its radius
+@warning_ignore("integer_division")
+func half_size(enemies: EnemyManager, e: int) -> Vector2i:
+	if enemies.wall_width[e] > 0:
+		return Vector2i(enemies.wall_width[e] / 2, enemies.wall_height[e] / 2)
+	return Vector2i(enemies.radius[e], enemies.radius[e])
+
+# Pushes an entity out of what's solid (hits_walls), the shortest way: it
+# bounces, lands or slides (EnemyMovement.meet_wall). Between two walls, it
+# stays where the last one put it
+func stop_entity(enemies: EnemyManager, e: int) -> void:
+	var half := half_size(enemies, e)
+	var pushed := Vector2i.ZERO
+	for turn in 3:
+		var x := enemies.x_pos[e]
+		var y := enemies.y_pos[e]
+		var found := solid_near(x - half.x, y - half.y, x + half.x, y + half.y, enemies, e)
+		var is_free := true
+		for k in range(0, found.size(), SOLID_SIZE):
+			var by := way_out(enemies.x_pos[e], enemies.y_pos[e], half.x, found, k, half.y)
+			if by != Vector2i.ZERO:
+				is_free = false
+				enemies.x_pos[e] += by.x
+				enemies.y_pos[e] += by.y
+				pushed += by
+		if is_free:
+			break
+	if pushed != Vector2i.ZERO:
+		enemies.meet_wall(e, pushed)
+
+# Test for an entity standing on something
+func holds_entity(enemies: EnemyManager, e: int) -> bool:
+	if not has_solid(enemies):
+		return false
+	var half := half_size(enemies, e)
+	var x := enemies.x_pos[e]
+	var feet := enemies.y_pos[e] + half.y
+	return not solid_near(x - half.x + 1, feet, x + half.x - 1, feet, enemies, e).is_empty()
 
 # Test for a player standing on something
 func is_on_ground(player: PlayerState, enemies: EnemyManager) -> bool:
@@ -407,12 +452,15 @@ func is_on_ground(player: PlayerState, enemies: EnemyManager) -> bool:
 	var feet := player.y_pos + PLAYER_SIZE
 	return has_solid(enemies) and not solid_near(player.x_pos - PLAYER_SIZE + 1, feet, player.x_pos + PLAYER_SIZE - 1, feet, enemies).is_empty()
 
-# The shortest way out of a solid box for a square, zero if it isn't in it
-func way_out(x: int, y: int, half: int, boxes: PackedInt32Array, k: int) -> Vector2i:
+# The shortest way out of a solid box for a square (or a box, with half_y),
+# zero if it isn't in it
+func way_out(x: int, y: int, half: int, boxes: PackedInt32Array, k: int, half_y := -1) -> Vector2i:
+	if half_y == -1:
+		half_y = half
 	var left := x + half - boxes[k]          # how far to go to leave by each side
 	var right := boxes[k + 2] - (x - half)
-	var up := y + half - boxes[k + 1]
-	var down := boxes[k + 3] - (y - half)
+	var up := y + half_y - boxes[k + 1]
+	var down := boxes[k + 3] - (y - half_y)
 	if left <= 0 or right <= 0 or up <= 0 or down <= 0:
 		return Vector2i.ZERO
 	var best := 0x7FFFFFFF

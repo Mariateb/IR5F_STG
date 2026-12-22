@@ -1,9 +1,9 @@
-extends EnemyState
+extends EnemyMovement
 class_name EnemyControl
 
 # ---------------------------------------------------------------------------
 # What happens to enemies, outside of their scripts' control flow: spawning
-# and deleting, movement, shooting, damage and death, stages, spell cards and
+# and deleting, shooting, damage and death, stages, spell cards and
 # screen effects, sound. The script instructions (EclActions) call these.
 # ---------------------------------------------------------------------------
 
@@ -40,6 +40,7 @@ func spawn(p_pos: Vector2i, p_hp: int, p_angle: int, p_radius: int, p_speed: int
 	sprite[slot] = 0
 	portrait[slot] = -1
 	kinds[slot] = 0
+	class_number[slot] = 0
 	role[slot] = Role.ENEMY
 	touch_label[slot] = -1
 	is_touched[slot] = 0
@@ -60,6 +61,7 @@ func spawn(p_pos: Vector2i, p_hp: int, p_angle: int, p_radius: int, p_speed: int
 	parent_gen[slot] = 0
 	generation[slot] += 1
 
+	reset_movement(slot)
 	set_velocity(slot, p_angle, p_speed)
 	dx[slot] = 0
 	dy[slot] = 0
@@ -258,7 +260,8 @@ func run_message_code() -> void:
 # Starts the code of what the player touches (once each time) and of what was
 # shot. An item is picked up
 func run_touch_code() -> void:
-	var can_touch := player.state == PlayerState.State.ALIVE
+	var is_alive := player.state == PlayerState.State.ALIVE
+	var is_hit := player.state == PlayerState.State.HIT   # an enemy's on_touch runs even if touching it hurts
 	var i := is_used.find(1)
 	while i != -1:
 		if shot_damage[i] > 0:
@@ -268,6 +271,7 @@ func run_touch_code() -> void:
 					t_vars[t * LOCAL_VARS] = shot_damage[i]
 			shot_damage[i] = 0
 		if (touch_label[i] >= 0 or role[i] == Role.ITEM) and dying[i] == 0:
+			var can_touch := is_alive or (is_hit and role[i] == Role.ENEMY)
 			var to_x := player.x_pos - x_pos[i]
 			var to_y := player.y_pos - y_pos[i]
 			var reach := radius[i] + player.hitbox_radius
@@ -306,40 +310,6 @@ func bring_in_from_map(packed: int, pos: Vector2i, p_hp: int) -> void:
 # Runs the start of its script right away (EclActions.run_setup)
 func prepare(_enemy: int) -> void:
 	pass
-
-# The camera moved: it's carried with everything it was going to
-func carry(enemy: int, by: Vector2i) -> void:
-	x_pos[enemy] -= by.x
-	y_pos[enemy] -= by.y
-	move_start_x[enemy] -= by.x
-	move_start_y[enemy] -= by.y
-	if move_mode[enemy] != Move.SHAPE:
-		move_c1x[enemy] -= by.x
-		move_c1y[enemy] -= by.y
-	move_c2x[enemy] -= by.x
-	move_c2y[enemy] -= by.y
-	move_target_x[enemy] -= by.x
-	move_target_y[enemy] -= by.y
-	orbit_cx[enemy] -= by.x
-	orbit_cy[enemy] -= by.y
-
-# An item pops up, falls, and flies to the player like the others (Items)
-@warning_ignore("integer_division")
-func move_item(i: int) -> void:
-	var to_x := player.x_pos - x_pos[i]
-	var to_y := player.y_pos - y_pos[i]
-	var reach: int = Items.ATTRACT_RADIUS_FOCUS if player.is_focus else Items.ATTRACT_RADIUS
-	var is_pulled := player.y_pos < player.rule[ECLParser.Rules.COLLECT_LINE] or player.collect_timer > 0 or to_x * to_x + to_y * to_y <= reach * reach
-	if player.state == PlayerState.State.ALIVE and is_pulled:
-		var distance := maxi(Math.isqrt(to_x * to_x + to_y * to_y), 1)
-		var flight := mini(Items.FLY_SPEED, distance)
-		dx[i] = to_x * flight / distance
-		dy[i] = to_y * flight / distance
-		speed[i] = 0
-		return
-	speed[i] = mini(speed[i] + Items.GRAVITY, Items.FALL_SPEED)
-	dx[i] = 0
-	dy[i] = speed[i]
 
 # Clears an enemy's thresholds
 func clear_thresholds(enemy: int) -> void:
@@ -420,137 +390,6 @@ func stage_finished() -> bool:
 	if stage_enemy == -1:
 		return false
 	return is_used[stage_enemy] == 0 or generation[stage_enemy] != stage_gen or not has_threads(stage_enemy)
-
-# ---------------------------------------------------------------------------
-# Movement
-# ---------------------------------------------------------------------------
-
-# Moves at an angle and speed
-func set_velocity(enemy: int, move_angle: int, move_speed: int) -> void:
-	move_mode[enemy] = Move.VELOCITY
-	angle[enemy] = move_angle & GameBoard.ANGLE_MASK
-	speed[enemy] = move_speed
-	turn[enemy] = 0
-	accel[enemy] = 0
-
-# Moves to a spot over some frames
-func start_move(enemy: int, target_x: int, target_y: int, frames: int, easing: int) -> void:
-	move_mode[enemy] = Move.EASE
-	move_start_x[enemy] = x_pos[enemy]
-	move_start_y[enemy] = y_pos[enemy]
-	move_target_x[enemy] = target_x
-	move_target_y[enemy] = target_y
-	move_total_frames[enemy] = maxi(frames, 1)
-	move_elapsed_frames[enemy] = 0
-	move_easing[enemy] = easing
-
-# Moves along a cubic Bezier curve from here to (x3, y3), pulled toward the
-# control points (x1, y1) and (x2, y2): MOV's easing, on a curve
-func start_curve_move(enemy: int, x1: int, y1: int, x2: int, y2: int, x3: int, y3: int, frames: int, easing: int) -> void:
-	start_move(enemy, x3, y3, frames, easing)
-	move_mode[enemy] = Move.CURVE
-	move_c1x[enemy] = x1
-	move_c1y[enemy] = y1
-	move_c2x[enemy] = x2
-	move_c2y[enemy] = y2
-
-# Moves along a CRV curve (see Shape), shifted to start where the enemy is
-func start_shape_move(enemy: int, shape: PackedInt32Array, frames: int, easing: int) -> void:
-	var ends := shape_points(enemy, shape, [shape[Shape.START], shape[Shape.END]])
-	start_move(enemy, x_pos[enemy] + ends[2] - ends[0], y_pos[enemy] + ends[3] - ends[1], frames, easing)
-	move_mode[enemy] = Move.SHAPE
-	move_c1x[enemy] = ends[0]
-	move_c1y[enemy] = ends[1]
-	for k in CURVE_SIZE:
-		move_shape[enemy * CURVE_SIZE + k] = shape[k]
-
-# The points of a CRV curve at some values of t: [x, y, x, y...] (EclVM)
-@warning_ignore("unused_parameter")
-func shape_points(enemy: int, shape: PackedInt32Array, times: PackedInt32Array) -> PackedInt32Array:
-	return PackedInt32Array()
-
-# A point of a cubic Bezier curve at progress t (0 to TRIG_SCALE; easings may
-# overshoot a little), by repeated in-betweens (de Casteljau): no big
-# products, so no overflow
-@warning_ignore("integer_division")
-static func bezier_point(a: int, b: int, c: int, d: int, t: int) -> int:
-	var s := GameBoard.TRIG_SCALE
-	var ab := a + (b - a) * t / s
-	var bc := b + (c - b) * t / s
-	var cd := c + (d - c) * t / s
-	var abc := ab + (bc - ab) * t / s
-	var bcd := bc + (cd - bc) * t / s
-	return abc + (bcd - abc) * t / s
-
-# Orbits a point or the parent
-func start_orbit(enemy: int, mode: int, cx: int, cy: int, orbit_r: int, start_angle: int, spin: int, radius_speed: int) -> void:
-	move_mode[enemy] = mode
-	orbit_cx[enemy] = cx
-	orbit_cy[enemy] = cy
-	orbit_radius[enemy] = orbit_r
-	orbit_angle[enemy] = start_angle & GameBoard.ANGLE_MASK
-	orbit_speed[enemy] = spin
-	orbit_radius_speed[enemy] = radius_speed
-
-@warning_ignore("integer_division")
-# Simulates one frame of an enemy's movement
-func update_movement(i: int) -> void:
-	match move_mode[i]:
-		Move.VELOCITY:
-			if turn[i] != 0 or accel[i] != 0:
-				angle[i] = (angle[i] + turn[i]) & GameBoard.ANGLE_MASK
-				speed[i] += accel[i]
-				if accel[i] < 0 and speed[i] < 0:
-					speed[i] = 0
-					accel[i] = 0
-			var velocity := Math.velocity(angle[i], speed[i])
-			dx[i] = velocity.x
-			dy[i] = velocity.y
-
-		Move.EASE:
-			move_elapsed_frames[i] += 1
-			var progress := Math.easing(move_elapsed_frames[i], move_total_frames[i], move_easing[i])
-			var target_x: int = move_start_x[i] + (move_target_x[i] - move_start_x[i]) * progress / GameBoard.TRIG_SCALE
-			var target_y: int = move_start_y[i] + (move_target_y[i] - move_start_y[i]) * progress / GameBoard.TRIG_SCALE
-			dx[i] = target_x - x_pos[i]
-			dy[i] = target_y - y_pos[i]
-			if move_elapsed_frames[i] >= move_total_frames[i]:
-				set_velocity(i, angle[i], 0)
-
-		Move.CURVE:
-			move_elapsed_frames[i] += 1
-			var t := Math.easing(move_elapsed_frames[i], move_total_frames[i], move_easing[i])
-			dx[i] = bezier_point(move_start_x[i], move_c1x[i], move_c2x[i], move_target_x[i], t) - x_pos[i]
-			dy[i] = bezier_point(move_start_y[i], move_c1y[i], move_c2y[i], move_target_y[i], t) - y_pos[i]
-			if move_elapsed_frames[i] >= move_total_frames[i]:
-				set_velocity(i, angle[i], 0)
-
-		Move.SHAPE:
-			move_elapsed_frames[i] += 1
-			var t := Math.easing(move_elapsed_frames[i], move_total_frames[i], move_easing[i])
-			var shape := move_shape.slice(i * CURVE_SIZE, (i + 1) * CURVE_SIZE)
-			var at := shape_points(i, shape, [shape[Shape.START] + (shape[Shape.END] - shape[Shape.START]) * t / GameBoard.TRIG_SCALE])
-			dx[i] = move_start_x[i] + at[0] - move_c1x[i] - x_pos[i]
-			dy[i] = move_start_y[i] + at[1] - move_c1y[i] - y_pos[i]
-			if move_elapsed_frames[i] >= move_total_frames[i]:
-				set_velocity(i, angle[i], 0)
-
-		Move.ORBIT, Move.ORBIT_PARENT:
-			if move_mode[i] == Move.ORBIT_PARENT and has_parent(i):
-				orbit_cx[i] = x_pos[parent[i]]
-				orbit_cy[i] = y_pos[parent[i]]
-			var target_x: int = orbit_cx[i] + Math.icos(orbit_angle[i]) * orbit_radius[i] / GameBoard.TRIG_SCALE
-			var target_y: int = orbit_cy[i] + Math.isin(orbit_angle[i]) * orbit_radius[i] / GameBoard.TRIG_SCALE
-			dx[i] = target_x - x_pos[i]
-			dy[i] = target_y - y_pos[i]
-			orbit_angle[i] = (orbit_angle[i] + orbit_speed[i]) & GameBoard.ANGLE_MASK
-			orbit_radius[i] = maxi(orbit_radius[i] + orbit_radius_speed[i], 0)
-
-		Move.ITEM:
-			move_item(i)
-
-	x_pos[i] += dx[i]
-	y_pos[i] += dy[i]
 
 # ---------------------------------------------------------------------------
 # Shots (all use the current thread's bullet settings)

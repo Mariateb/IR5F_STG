@@ -27,7 +27,7 @@ class Level : Stage {
 }""", ["2", "7"]],
 
 	["messages", 60, [], """
-class Door : Object { void main() { on_message("open") { print(This.x); } wait_for_message("close"); print(3); } }
+class Door : Entity { void main() { on_message("open") { print(This.x); } wait_for_message("close"); print(3); } }
 class Level : Stage { void main() {
 	spawn(Door, at=(10px, 10px)); spawn(Door, at=(20px, 10px)); wait(2f);
 	send("open"); wait(5f); send("open"); wait(5f); send("close"); wait(5f); print(9);
@@ -137,8 +137,8 @@ class Level : Stage { void main() {
 } }""", ["1 0 0 1"]],
 
 	["objects", 120, [[0, 0]], """
-class Plate : Object { radius = 10px; void on_touch() { print(1); } }
-class Block : Object { solid_size = (40px, 20px); void main() { wait(1000f); } }
+class Plate : Entity { radius = 10px; void on_touch() { print(1); } }
+class Block : Entity { solid_size = (40px, 20px); void main() { wait(1000f); } }
 class Level : Stage { void main() {
 	Player.take_control(); Player.move_by((200px, 400px) - Player); wait(2f);
 	spawn(Plate, at=(200px, 400px)); print(enemy_count); wait(10f);
@@ -146,8 +146,96 @@ class Level : Stage { void main() {
 	spawn(Block, at=(300px, 400px)); wait(2f); repeat 60 { Player.move_by((2px, 0px)); wait(1f); } print(Player.x);
 } }""", ["0", "1", "1", "276px"]],
 
+	["what a variable holds", 60, [], """
+class Puppet : Enemy { hp = 50; void main() { wait(1000f); } void attack() { print(1); } }
+class BigPuppet : Puppet { void attack() { print(2); } }
+class Door : Entity { void main() { wait(1000f); } }
+class Level : Stage { void main() {
+	Puppet left = spawn(BigPuppet, at=(50px, 50px)); Puppet right = spawn(Puppet, at=(90px, 50px));
+	Entity any = spawn(Door, at=(130px, 50px)); wait(2f);
+	left.start(attack()); right.start(attack()); wait(2f); print(any.x); any = left; print(any.x);
+} }""", ["2", "1", "130px", "50px"]],
+
+	["a solid enemy that's touched", 60, [[0, 0]], """
+class Guard : Enemy { hp = 50; solid_size = (40px, 40px); void main() { wait(1000f); } }
+class Ghost : Enemy { hp = 50; radius = 10px; void main() { wait(1000f); } void on_touch() { print(7); disappear(); } }
+class Level : Stage { void main() {
+	Player.take_control(); Player.move_by((200px, 400px) - Player); wait(2f);
+	spawn(Guard, at=(260px, 400px)); wait(2f); repeat 30 { Player.move_by((2px, 0px)); wait(1f); } print(Player.x);
+	spawn(Ghost, at=Player); wait(5f);
+} }""", ["236px", "7"]],
+
+	["settings of a movement", 80, [], """
+class Mover : Enemy { hp = 50; void main() { move(0deg, 1px); wait(20f); print(This.x, This.speed, This.angle); } }
+class Fast : Mover { acceleration = 0.5px; acceleration_time = 4f; }
+class Capped : Mover { acceleration = 0.5px; max_speed = 2px; }
+class Bent : Mover { turn = 9deg; turn_time = 10f; }
+class Level : Stage { void main() {
+	spawn(Fast, at=(50px, 50px)); wait(21f); spawn(Capped, at=(50px, 50px)); wait(21f); spawn(Bent, at=(50px, 50px)); wait(25f);
+} }""", ["107px 3px 0deg", "89.5px 2px 0deg", "55.9px 1px 89.6deg"]],
+
+	["falling and landing", 160, [], """
+class Ball : Entity { radius = 10px; gravity = 0.25px; hits_walls = true;
+	void main() { wait_until(This.is_on_ground); print(This.y); wait(20f); print(This.y); set_gravity(0.25px, Direction.UP); wait(8f); if (This.y < 285px) { print(1); } disappear(); } }
+class Level : Stage { void main() { place_wall((0px, 300px), (384px, 320px)); spawn(Ball, at=(100px, 100px)); wait(120f); clear_walls(); } }""", ["290px", "290px", "1"]],
+
+	["bouncing entities", 200, [], """
+class Ball : Entity { radius = 10px; bounces = 2; int n = 0;
+	void main() { move(180deg, 4px); wait(150f); print(count_enemies(Ball)); }
+	void on_bounce() { This.n += 1; print(This.n, This.angle); } }
+class Level : Stage { void main() { spawn(Ball, at=(50px, 100px)); wait(170f); } }""", ["1 0deg", "2 180deg", "1"]],
+
+	["bouncing on a wall", 100, [], """
+class Ball : Enemy { hp = 50; radius = 10px; hits_walls = true; bounces = FOREVER;
+	void main() { move(0deg, 2px); wait(40f); print(This.angle); }
+	void on_bounce() { print(5); } }
+class Level : Stage { void main() { place_wall((200px, 0px), (220px, 448px)); spawn(Ball, at=(150px, 100px)); wait(50f); clear_walls(); } }""", ["5", "180deg"]],
+
+	["wrapping entities", 120, [], """
+class Star : Entity { radius = 5px; wraps = 1; void main() { move(180deg, 4px); wait(20f); print(This.x); } }
+class Level : Stage { void main() { spawn(Star, at=(30px, 100px)); wait(30f); } }""", ["344px"]],
+
+	["a boss's movement and its attacks'", 260, [], """
+class Still : NonSpell { hp = 100; time = 20s; gravity = 0px; void main() { Length y = This.y; wait(20f); print(This.y - y); end_attack(); } }
+class Falls : NonSpell { hp = 100; time = 20s; void main() { Length y = This.y; wait(10f); if (This.y > y) { print(1); } stop_moving(); y = This.y; wait(10f); print(This.y - y); } }
+class Weight : Boss { name = 'Weight'; gravity = 0.1px; bars = [[Still], [Falls]]; }
+class Level : Stage { void main() { spawn(Weight); wait(250f); } }""", ["0px", "1", "0px"]],
+
+	["an item that's moved", 60, [], """
+class Coin : Item { void main() { move(0deg, 2px); wait(10f); print(This.x, This.y); } }
+class Level : Stage { void main() { spawn(Coin, at=(50px, 50px)); wait(30f); } }""", ["70px 50px"]],
+
+	["orders to another enemy", 120, [], """
+class Puppet : Enemy { hp = 50; void main() { wait(1000f); } }
+class Level : Stage { void main() {
+	Puppet p = spawn(Puppet, at=(100px, 100px)); wait(1f);
+	p.move(0deg, 2px); wait(5f); print(p.x, p.speed); p.set_speed(4px); wait(5f); print(p.x);
+	p.set_angle(180deg); wait(5f); print(p.x); p.turn(90deg); p.accelerate(1px, 2f); wait(2f); print(p.angle, p.speed);
+	p.stop_moving(); wait(5f); print(p.speed); p.curve(9deg, 10f); p.set_speed(1px); wait(10f); print(p.angle);
+} }""", ["110px 2px", "130px", "110px", "270deg 6px", "0px", "359.6deg"]],
+
+	["waiting for a turn", 60, [], """
+class Puppet : Enemy { hp = 50; void main() { move(0deg, 1px); curve(9deg, 10f, wait=true); print(This.angle); accelerate(1px, 5f, wait=true); print(This.speed); } }
+class Level : Stage { void main() { spawn(Puppet, at=(100px, 100px)); wait(30f); } }""", ["89.6deg", "6px"]],
+
+	["moving the player along a path", 100, [[0, RIGHT]], """
+class Hand : Enemy { hp = 50; void main() {
+	Player.move_to((100px, 300px), 30f); wait(15f); if (Player.is_moving) { print(1); } wait_until(!Player.is_moving); print(Player.x, Player.y);
+	wait(10f); if (Player.x > 110px) { print(2); } wait(20f); } }
+class Level : Stage { void main() { spawn(Hand, at=(100px, 100px)); wait(90f); } }""", ["1", "100px 300px", "2"]],
+
+	["gravity on the player", 200, [], """
+class Weight : Enemy { hp = 50; void main() {
+	place_wall((0px, 350px), (384px, 360px)); Player.move_to((100px, 200px), 5f); wait(6f);
+	Player.set_gravity(0.2px); wait_until(Player.is_on_ground); wait(5f); print(Player.is_on_ground); die(); } }
+class Level : Stage { void main() { spawn(Weight, at=(100px, 100px)); wait(100f); Point was = Player; wait(5f); clear_walls(); wait(10f); if (Player.y == was.y) { print(3); } } }""", ["1", "3"]],
+
+	["bouncing the player", 120, [], """
+class Pinball : Enemy { hp = 50; void main() { Player.set_bounces(2); Player.move(180deg, 8px); wait(100f); } void on_player_bounce() { print(4); } }
+class Level : Stage { void main() { spawn(Pinball, at=(100px, 100px)); wait(110f); } }""", ["4", "4"]],
+
 	["shooting an object", 60, [[0, SHOT]], """
-class Bell : Object { radius = 30px; int hits = 0; void on_shot(int damage) { if (damage > 0 && This.hits == 0) { This.hits = 1; print(1); } } }
+class Bell : Entity { radius = 30px; int hits = 0; void on_shot(int damage) { if (damage > 0 && This.hits == 0) { This.hits = 1; print(1); } } }
 class Level : Stage { void main() { spawn(Bell, at=(Player.x, 200px)); wait(50f); } }""", ["1"]],
 
 	["items of its own", 90, [], """

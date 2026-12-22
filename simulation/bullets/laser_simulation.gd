@@ -4,7 +4,7 @@ class_name LaserSimulation
 # ---------------------------------------------------------------------------
 # What lasers do every frame: aging, warning / beam / fade timing, movement,
 # step lists, events and size / opacity tweens.
-# With BulletCore (version 4), laser_step() in bullet_core.cpp runs this same
+# With BulletCore, laser_step() in bullet_core.cpp runs this same
 # logic, bit for bit; the GDScript below is the fallback and the reference the
 # `core` test compares it with.
 # ---------------------------------------------------------------------------
@@ -59,6 +59,17 @@ func simulate(enemies: EnemyManager) -> void:
 		if alpha_frames[i] > 0:
 			alpha[i] += (alpha_target[i] - alpha[i]) / alpha_frames[i]
 			alpha_frames[i] -= 1
+		if accel_frames[i] != 0:
+			speed[i] += accel[i]
+			if accel[i] < 0 and speed[i] <= 0:
+				speed[i] = 0
+				accel_frames[i] = 0
+			elif accel_frames[i] > 0:
+				accel_frames[i] -= 1
+		if curve_frames[i] != 0:
+			angle[i] = (angle[i] + curve[i]) & GameBoard.ANGLE_MASK
+			if curve_frames[i] > 0:
+				curve_frames[i] -= 1
 		if step_index[i] < step_count[i]:
 			run_steps(i)
 			if is_used[i] == 0:   # popped
@@ -73,23 +84,134 @@ func simulate(enemies: EnemyManager) -> void:
 				angle[i] = (angle[i] + spin[i]) & GameBoard.ANGLE_MASK
 				if age[i] >= warn[i] + active[i] + fade_frames[i]:
 					is_used[i] = 0
-			Kind.SHOT:
-				var v := Math.velocity(angle[i], speed[i])
-				x_pos[i] += v.x
-				y_pos[i] += v.y
-				travelled[i] += speed[i]
-				var tail := end_point(i)
+			Kind.SHOT, Kind.FOLDED:
+				fly_straight(i)
+				var tail := end_point(i) if kind[i] == Kind.SHOT else point(i, point_count[i] - 1)
 				if outside(x_pos[i], y_pos[i]) and outside(tail.x, tail.y) and travelled[i] > length[i]:
 					is_used[i] = 0
 			Kind.CURVE:
 				angle[i] = (angle[i] + spin[i]) & GameBoard.ANGLE_MASK
 				var v := Math.velocity(angle[i], speed[i])
-				x_pos[i] += v.x
-				y_pos[i] += v.y
+				var from := Vector2i(x_pos[i], y_pos[i])
+				gvx[i] += gx[i]
+				gvy[i] += gy[i]
+				x_pos[i] += v.x + gvx[i] / BulletManager.GRAVITY_SHIFT
+				y_pos[i] += v.y + gvy[i] / BulletManager.GRAVITY_SHIFT
+				if wall_count[i] > 0:
+					if wall_mode[i] == BulletState.WallMode.BOUNCE:
+						bounce(i, from)
+					else:
+						wrap_around(i)
 				add_point(i)
 				var tail := point(i, point_count[i] - 1)
 				if outside(x_pos[i], y_pos[i]) and outside(tail.x, tail.y):
 					is_used[i] = 0
+
+# Moves a straight laser. Once it has bounced (FOLDED), its body follows its
+# head around the corners
+func fly_straight(i: int) -> void:
+	var from := Vector2i(x_pos[i], y_pos[i])
+	var tail := end_point(i)
+	if kind[i] == Kind.FOLDED:
+		var half := GameBoard.ANGLE_UNIT / 2
+		if absi(((angle[i] - fold_angle[i] + half) & GameBoard.ANGLE_MASK) - half) >= FOLD_ANGLE:
+			add_corner(i, x_pos[i], y_pos[i])
+			fold_angle[i] = angle[i]
+	var v := Math.velocity(angle[i], speed[i])
+	x_pos[i] += v.x
+	y_pos[i] += v.y
+	travelled[i] += speed[i]
+	if wall_count[i] > 0:
+		var corner := bounce(i, from)
+		if corner != NO_CORNER:
+			if kind[i] == Kind.SHOT:
+				kind[i] = Kind.FOLDED
+				point_count[i] = 0
+				add_corner(i, tail.x, tail.y)
+				add_corner(i, corner.x, corner.y)
+			else:
+				move_head(i, corner.x, corner.y)
+			add_corner(i, x_pos[i], y_pos[i])
+			fold_angle[i] = angle[i]
+	if kind[i] == Kind.FOLDED:
+		move_head(i, x_pos[i], y_pos[i])
+		cut_tail(i)
+
+# Moves the first point of a FOLDED laser
+func move_head(i: int, x: int, y: int) -> void:
+	points_x[i * MAX_POINTS + point_head[i]] = x
+	points_y[i * MAX_POINTS + point_head[i]] = y
+
+# Keeps a FOLDED laser as long as it should be, measured along its body
+@warning_ignore("integer_division")
+func cut_tail(i: int) -> void:
+	var left := mini(length[i], travelled[i])
+	for k in point_count[i] - 1:
+		var a := point(i, k)
+		var b := point(i, k + 1)
+		var by := b - a
+		var d := Math.isqrt(by.x * by.x + by.y * by.y)
+		if d > 0 and d >= left:
+			var index := i * MAX_POINTS + (point_head[i] - k - 1 + MAX_POINTS) % MAX_POINTS
+			points_x[index] = a.x + by.x * left / d
+			points_y[index] = a.y + by.y * left / d
+			point_count[i] = k + 2
+			return
+		left -= d
+
+const NO_CORNER := Vector2i(-0x40000000, 0)   # bounce(): it didn't
+
+# Bounces a laser's head on the edges of the field when it goes out. Returns
+# where it touched (for the corner), or NO_CORNER
+@warning_ignore("integer_division")
+func bounce(i: int, from: Vector2i) -> Vector2i:
+	var w := walls[i]
+	var by := Vector2i(x_pos[i], y_pos[i]) - from
+	var edge_x := -1
+	var edge_y := -1
+	if w & BulletState.WALL_LEFT and x_pos[i] < 0 and by.x < 0:
+		edge_x = 0
+	elif w & BulletState.WALL_RIGHT and x_pos[i] > GameBoard.FIELD_WIDTH and by.x > 0:
+		edge_x = GameBoard.FIELD_WIDTH
+	if w & BulletState.WALL_TOP and y_pos[i] < 0 and by.y < 0:
+		edge_y = 0
+	elif w & BulletState.WALL_BOTTOM and y_pos[i] > GameBoard.FIELD_HEIGHT and by.y > 0:
+		edge_y = GameBoard.FIELD_HEIGHT
+	if edge_x == -1 and edge_y == -1:
+		return NO_CORNER
+	var corner := Vector2i(edge_x, edge_y)
+	if edge_y == -1:
+		corner.y = from.y + by.y * (edge_x - from.x) / by.x
+	elif edge_x == -1:
+		corner.x = from.x + by.x * (edge_y - from.y) / by.y
+	if edge_x != -1:
+		x_pos[i] = 2 * edge_x - x_pos[i]
+		angle[i] = (GameBoard.ANGLE_UNIT / 2 - angle[i]) & GameBoard.ANGLE_MASK
+		gvx[i] = -gvx[i]
+	if edge_y != -1:
+		y_pos[i] = 2 * edge_y - y_pos[i]
+		angle[i] = (-angle[i]) & GameBoard.ANGLE_MASK
+		gvy[i] = -gvy[i]
+	wall_count[i] -= 1
+	queue_event_at(i, bounce_event[i], wall_count[i])
+	return corner
+
+# A curvy laser that left the field comes back on the other side
+@warning_ignore("integer_division")
+func wrap_around(i: int) -> void:
+	var w := walls[i]
+	var r := current_width(i) / 2
+	var from := Vector2i(x_pos[i], y_pos[i])
+	if w & BulletState.WALL_LEFT and x_pos[i] < -r:
+		x_pos[i] += GameBoard.FIELD_WIDTH + 2 * r
+	elif w & BulletState.WALL_RIGHT and x_pos[i] > GameBoard.FIELD_WIDTH + r:
+		x_pos[i] -= GameBoard.FIELD_WIDTH + 2 * r
+	if w & BulletState.WALL_TOP and y_pos[i] < -r:
+		y_pos[i] += GameBoard.FIELD_HEIGHT + 2 * r
+	elif w & BulletState.WALL_BOTTOM and y_pos[i] > GameBoard.FIELD_HEIGHT + r:
+		y_pos[i] -= GameBoard.FIELD_HEIGHT + 2 * r
+	if from != Vector2i(x_pos[i], y_pos[i]):
+		wall_count[i] -= 1
 
 # Runs the laser's current step, like BulletManager.run_steps (same timing rules)
 @warning_ignore("integer_division")
@@ -144,14 +266,18 @@ func run_steps(i: int) -> void:
 
 # Queues a laser event
 func queue_event(i: int, param: int) -> void:
-	if event_address[i] == 0 or owner[i] == -1:
+	queue_event_at(i, event_address[i], param)
+
+# Queues a laser event at a label (address + 1, 0 = none)
+func queue_event_at(i: int, address: int, param: int) -> void:
+	if address == 0 or owner[i] == -1:
 		return
 	var laser_length := length[i]
-	if kind[i] == Kind.SHOT:
+	if kind[i] == Kind.SHOT or kind[i] == Kind.FOLDED:
 		laser_length = mini(length[i], travelled[i])
 	elif kind[i] == Kind.CURVE:
 		laser_length = (point_count[i] - 1) * speed[i]
-	events.append_array([owner[i], owner_gen[i], event_address[i] - 1, x_pos[i], y_pos[i], angle[i], speed[i], param, color[i], -1, 0, laser_length])
+	events.append_array([owner[i], owner_gen[i], address - 1, x_pos[i], y_pos[i], angle[i], speed[i], param, color[i], -1, 0, laser_length])
 
 # Changes the width over some frames
 # (one function each: packed arrays are copied when passed to a function)

@@ -27,7 +27,8 @@ class_name StgCompiler
 #   base  places only (player scripts): "" from the player, "$0" from option $0
 # Curves keep their "points" with the scope they were written in.
 # An enemy in a variable is its number (EnemyState.enemy_number); its type is
-# "Enemy", or "Enemy:Puppet" when its class is known. A laser is its number too
+# "Enemy", or "Enemy:Puppet" when its class is known ("Entity", "Entity:Door"
+# for what isn't an enemy; an Entity variable holds both). A laser is its number too
 # (LaserState.laser_number).
 #
 # An expression can need instructions of its own (calling a method that gives
@@ -70,6 +71,7 @@ const KEPT_AREAS := ["attract", "attract_bullets", "place_zone", "show_warning",
 const SPECIAL_MATH := ["offset", "angle_to", "distance_to", "random_from", "get_kept_value", "level_point", "find_nearest", "find_all", "count_enemies", "count_bullets"]
 const MAX_KINDS := 31                # classes that can be looked for, one bit each
 const MOVES_WITH_WAIT := ["move_to", "move_along", "move_randomly"]   # they take wait=true
+const TURNS_WITH_WAIT := ["curve", "accelerate", "home"]              # these too, when they have a time
 enum Side { ENEMY, SHOT, BOMB }      # what is being compiled
 
 static var shows_warnings := true    # false: the warnings stay in `warnings` (tests)
@@ -104,6 +106,7 @@ var list_count := 0          # lists that can change, so far (see declare_array)
 var uses_areas := false      # something of KEPT_AREAS is there
 var method_now := ""         # the method being written
 var uses_walls := false      # place_wall
+var starts_others := false   # left.start(...)
 var uses_player_effects := false   # Player.push...
 var bullets_have_hp := false # hp= is given to a Bullet class, or maybe to a shot
 var empty_groups := {}       # Groups told to do something, with no bullet fired into them so far -> line
@@ -628,7 +631,7 @@ func main_class(kinds: Array) -> String:
 	for cls in classes:
 		if classes[cls].line >= LINES_PER_FILE or not classes[cls].kind in kinds:
 			continue
-		var rank: int = { "Stage": 0, "Boss": 1, "Enemy": 3, "Pattern": 4, "Dialogue": 5, "Object": 6, "Item": 6 }.get(classes[cls].kind, 2)
+		var rank: int = { "Stage": 0, "Boss": 1, "Enemy": 3, "Pattern": 4, "Dialogue": 5, "Entity": 6, "Item": 6 }.get(classes[cls].kind, 2)
 		if rank <= best_rank:
 			best_rank = rank
 			best = cls
@@ -645,7 +648,9 @@ func scan_tokens(tokens: Array) -> void:
 			uses_areas = true
 		if tokens[i].t == "place_wall":
 			uses_walls = true
-		if tokens[i].t == StgLibrary.MOVE_HOOK or (tokens[i].t == "Player" and tokens[i + 1].t == "." and tokens[i + 2].t in StgLibrary.PLAYER_EFFECTS):
+		if tokens[i + 1].t == "." and tokens[i + 2].t == "start":
+			starts_others = true
+		if tokens[i].t == StgLibrary.MOVE_HOOK or (tokens[i].t == "Player" and tokens[i + 1].t == "." and tokens[i + 2].t in StgLibrary.PLAYER_EFFECTS + StgLibrary.PLAYER_ORDERS):
 			uses_player_effects = true
 		if tokens[i].t == "hp" and tokens[i + 1].t == "=" and i > 0 and tokens[i - 1].t in ["(", ","]:
 			bullets_have_hp = true
@@ -675,7 +680,7 @@ func scan_tokens(tokens: Array) -> void:
 # Test for a name the language already has
 static func is_taken(name: String) -> bool:
 	return StgLibrary.CLASSES.has(name) or StgLibrary.NAMES.has(name) or name in OBJECT_TYPES \
-			or name in StgLibrary.VALUE_TYPES + ["Point", "Player", "Field", "Background", "Screen", "Panel", "Camera", "Rules", "Sprite", "Option", "Task", "Laser", "Text"]
+			or name in StgLibrary.VALUE_TYPES + ["Point", "Player", "Field", "Background", "Screen", "Panel", "Camera", "Rules", "Sprite", "Option", "Task", "Laser", "Text", "Object"]
 
 # enum Phase { CALM, ANGRY }: a type, whose values are 0, 1, 2...
 func add_enum(node: Dictionary) -> void:
@@ -720,6 +725,9 @@ func find_kind(cls: String) -> String:
 			return "Enemy"
 		seen.append(at)
 		var parent: String = classes[at].parent
+		if StgLibrary.CLOSED_CLASSES.has(parent):
+			err(classes[at].line, "no class can extend %s: %s" % [parent, StgLibrary.CLOSED_CLASSES[parent].format({ "class": at })])
+			return "Entity"
 		if not classes.has(parent) and not StgLibrary.CLASSES.has(parent):
 			err(classes[at].line, "unknown class %s%s" % [parent, did_you_mean(parent, classes.keys() + StgLibrary.CLASSES.keys())])
 			return "Enemy"
@@ -857,6 +865,8 @@ func check_members(cls: String) -> void:
 			err(field_list[i].line, "%s has two fields called %s" % [cls, fields[i]])
 		elif StgVisibility.plain_name(fields[i]) in known:
 			err(field_list[i].line, "%s is a setting of every %s: give it a value without a type" % [fields[i], c.kind])
+	if not get_setting(cls, "bounces").is_empty() and not get_setting(cls, "wraps").is_empty():
+		err(c.line, "%s has bounces and wraps: it can only do one of them at the sides of the field" % cls)
 	if c.kind == "Bullet":
 		if fields.size() > BulletState.VALUE_COUNT:
 			err(field_list[BulletState.VALUE_COUNT].line, "a bullet carries %d values at most" % BulletState.VALUE_COUNT)
@@ -1013,9 +1023,9 @@ func var_type(type: String, line: int) -> String:
 		return type
 	if side == Side.ENEMY:
 		if type in StgLibrary.ENEMY_KINDS or is_enemy(type):
-			return "Enemy" if type in StgLibrary.ENEMY_KINDS else type
+			return { "Boss": "Enemy", "Item": "Entity" }.get(type, type)
 		if classes.has(type) and classes[type].kind in StgLibrary.ENEMY_KINDS:
-			return "Enemy:" + type
+			return enemy_type(type)
 		if type in ["Task", "Laser", "Text"]:
 			return type
 	if StgLibrary.NAMES.has(type) and StgLibrary.NAMES[type].size() == 2:
@@ -1036,7 +1046,11 @@ func var_type(type: String, line: int) -> String:
 
 # Test for the type of an enemy kept in a variable
 static func is_enemy(type: String) -> bool:
-	return type.begins_with("Enemy")
+	return type.get_slice(":", 0) in ["Enemy", "Entity"]
+
+# The type of a variable that holds one of a class
+func enemy_type(cls: String) -> String:
+	return ("Entity:" if classes.has(cls) and classes[cls].kind in ["Entity", "Item"] else "Enemy:") + cls
 
 # ---------------------------------------------------------------------------
 # Units: a class as the engine runs it
@@ -1355,25 +1369,23 @@ func write_entry(label: String, cls: String, given: Array, first: bool) -> void:
 		for name in ["look", "radius", "portrait"]:
 			if not values.has(name) and not get_setting(cls, name).is_empty():
 				values[name] = setting_value(cls, name).x
-		if kind == "Object" and not values.has("look"):
+		if kind == "Entity" and not values.has("look"):
 			values["look"] = "-1"   # nothing is drawn, unless it's solid
 		if values.has("look") or values.has("radius"):
 			emit("ELK %s %s" % [values.get("look", "0"), values.get("radius", "-1")], line)
 		if values.has("portrait"):
 			emit("EPO " + values.portrait, line)
+		write_movement([cls], values, line)
 	match kind:
 		"Item":
 			emit("ERO 2", line)
 			if not find_method(cls, "on_collect").is_empty():
 				emit("ETC " + thread_label(u, "on_collect"), line)
-		"Enemy", "Object":
-			if kind == "Object":
+			write_bounce(u, line)
+		"Enemy", "Entity":
+			if kind == "Entity":
 				emit("ERO 1", line)
-				if not find_method(cls, "on_touch").is_empty():
-					emit("ETC " + thread_label(u, "on_touch"), line)
-				if not get_setting(cls, "solid_size").is_empty():
-					var size := setting_value(cls, "solid_size")
-					emit("EWA %s %s" % [size.x, size.y], line)
+			write_body(u, line)
 			if not find_method(cls, "on_shot").is_empty():
 				emit("ESH " + thread_label(u, "on_shot"), line)
 			if first and setting_value(cls, "hp").x != "0":
@@ -1385,6 +1397,7 @@ func write_entry(label: String, cls: String, given: Array, first: bool) -> void:
 			var name: String = values.get("name", text_setting(cls, "name"))
 			if name != "":
 				emit("ENA " + name, line)
+			write_body(u, line)
 			write_engine_call(u, "on_start", line)
 			emit("JMP %s__bar1" % u.prefix, line)
 			if not u.done.has("bars"):
@@ -1402,6 +1415,12 @@ func write_kinds(cls: String, line: int) -> void:
 		bits |= searched.get(c, 0)
 	if bits != 0:
 		emit("EKI %d" % bits, line)
+	if starts_others:
+		emit("ECN %d" % class_number(cls), line)
+
+# A class as a number, to start its own version of a method (write_start_order)
+func class_number(cls: String) -> int:
+	return classes.keys().find(cls) + 1
 
 # Gives a unit's fields their first values
 func write_fields(u: Dictionary, values := {}) -> void:
@@ -1415,6 +1434,52 @@ func write_fields(u: Dictionary, values := {}) -> void:
 		free_temps(0)
 	for list in u.lists:
 		fill_array(list[0], list[1])
+
+# What touching it does: on_touch, and what's solid
+func write_body(u: Dictionary, line: int) -> void:
+	if not find_method(u.cls, "on_touch").is_empty():
+		emit("ETC " + thread_label(u, "on_touch"), line)
+	write_bounce(u, line)
+	if not get_setting(u.cls, "solid_size").is_empty():
+		var size := setting_value(u.cls, "solid_size")
+		emit("EWA %s %s" % [size.x, size.y], line)
+
+# on_bounce
+func write_bounce(u: Dictionary, line: int) -> void:
+	if not find_method(u.cls, "on_bounce").is_empty():
+		emit("MBE " + thread_label(u, "on_bounce"), line)
+
+# How it moves (StgLibrary.MOVEMENT): what the first of these classes says, or
+# else the next one (an attack, then its boss). values: given when it comes in.
+# always: also when nothing is said, to forget the last attack's
+func write_movement(from: Array, values: Dictionary, line: int, always := false) -> void:
+	var v := {}
+	var said := {}
+	for p in StgLibrary.signature(StgLibrary.MOVEMENT):
+		var name: String = p.name
+		v[name] = p.default
+		if values.has(name):
+			v[name] = values[name]
+			said[name] = true
+			continue
+		for cls in from:
+			if not get_setting(cls, name).is_empty():
+				v[name] = setting_value(cls, name).x
+				said[name] = true
+				break
+	var has := func(names: Array) -> bool: return always or names.any(func(n): return said.has(n))
+	if has.call(["acceleration", "acceleration_time", "turn", "turn_time", "max_speed"]):
+		emit("MST %s %s %s %s %s" % [v.acceleration, v.acceleration_time, v.turn, v.turn_time, v.max_speed], line)
+	if has.call(["gravity", "gravity_angle"]):
+		emit("MGR %s %s" % [v.gravity, v.gravity_angle], line)
+	if has.call(["bounces", "wraps"]):
+		emit("MWL %s %s %s" % ["WRAP" if said.has("wraps") else "BOUNCE", v.walls, v.wraps if said.has("wraps") else v.bounces], line)
+	if has.call(["hits_walls"]):
+		emit("MHW " + v.hits_walls, line)
+
+# Test for a setting of how things move, in a class
+func sets_movement(cls: String) -> bool:
+	return StgLibrary.signature(StgLibrary.MOVEMENT).any(func(p): return not get_setting(cls, p.name).is_empty())
 
 # What an enemy drops, if the class says it
 func write_drops(cls: String, values: Dictionary, line: int) -> void:
@@ -1472,6 +1537,16 @@ func read_bars(cls: String) -> Array:
 		elif not bar.is_empty():
 			bars.append(bar)
 	return bars
+
+# The attacks of a boss, without what's wrong with them (read_bars says it)
+func read_attacks(cls: String) -> Array:
+	var list := []
+	var given: Dictionary = get_setting(cls, "bars").get("value", {})
+	for item in given.get("items", []):
+		for a in (item.items if item.get("n") == "list" else [item]):
+			if classes.has(a.get("path", "")):
+				list.append(a.path)
+	return list
 
 # Writes every attack of a boss: a bar's HP is its attacks' together. An
 # attack starts when the HP falls to its part (ETH), or when the last bar is
@@ -1544,6 +1619,8 @@ func write_attack_start(u: Dictionary, boss: String, top: String, set_hp: bool) 
 		emit("SFX SPELL_CARD", line)
 	emit("EIT %s %s %s" % [setting_value(cls, "power_items").x, setting_value(cls, "point_items").x, setting_value(cls, "life_pieces").x], line)
 	var at := setting_value(boss if get_setting(cls, "position").is_empty() else cls, "position")
+	if read_attacks(boss).any(sets_movement):
+		write_movement([cls, boss], {}, line, true)
 	emit("MOV %s %s %d OUT_SINE\nPAU %d" % [at.x, at.y, StgLibrary.ATTACK_INTRO, StgLibrary.ATTACK_INTRO], line)
 	if set_hp:
 		emit("EHS %s" % top, line)   # shots during the pause don't count
@@ -1642,6 +1719,7 @@ func write_player_shot(cls: String, node: Dictionary) -> void:
 	var settings := class_settings(cls, split.settings, line)
 	if settings.values.sprite == "":
 		err(line, "%s needs a sprite: sprite = Sprite.NEEDLE;" % cls)
+	settings.values.walls = str(ECLParser.Walls.get(settings.values.walls, settings.values.walls))   # LEFT is an angle in a player script
 	var setup := PackedStringArray()
 	for rule in StgLibrary.SHOT_TOOLS:
 		var name: String = rule[0][0]
@@ -1649,7 +1727,7 @@ func write_player_shot(cls: String, node: Dictionary) -> void:
 			if settings.given.has(name):
 				err(line, "%s is for the shots of a bomb" % name)
 			continue
-		if setting_names.has(name):
+		if rule[0].any(func(n): return setting_names.has(n)):
 			setup.append(rule[1].format(settings.values))
 	var at := { "t": "place", "base": "", "x": "0", "y": "0" }
 	if not split.at.is_empty():
@@ -2105,7 +2183,7 @@ func write_each(node: Dictionary) -> void:
 			value = { "n": "binary", "op": "+", "line": line, "a": value, "b": given.start_angle }
 	elif over.get("n") == "call" and over.path == "find_all":   # from each enemy to the next
 		var cls := searched_class(over)
-		var type := "Enemy" if cls in ["", "Enemy"] else "Enemy:" + cls
+		var type := "Enemy" if cls in ["", "Enemy"] else enemy_type(cls)
 		var bits: int = searched.get(cls, 0)
 		need(var_type(node.type, line), { "t": type, "x": "0" }, line, node.name)
 		write_loop({ "n": "for", "line": line, "body": node.body,
@@ -2192,7 +2270,7 @@ func write_hook_start(node: Dictionary) -> void:
 		if side != Side.ENEMY or in_event or kind == "LastWord" or not kind in StgLibrary.ATTACKS:
 			err(node.line, "on_time_left is for the attacks of a boss that have a time")
 			return
-	elif side != Side.ENEMY or in_event or kind == "TimeoutCard" or not kind in ["Enemy", "Object"] + StgLibrary.ATTACKS:
+	elif side != Side.ENEMY or in_event or kind == "TimeoutCard" or not kind in ["Enemy", "Entity"] + StgLibrary.ATTACKS:
 		err(node.line, "%s is for enemies and the attacks of a boss that can be shot%s" % [node.path, " (a pattern leaves that to what runs it)" if kind in StgLibrary.PATTERNS else ""])
 		return
 	elif args.size() == 1 and args[0].value.get("unit", "") == "%":   # on_hp(50%)
@@ -2278,7 +2356,7 @@ func can_wait(body: Array, seen: Dictionary, in_loop: bool) -> bool:
 					return true
 				if node.path.begins_with("wait") or node.path.ends_with(".ask") or node.path in ["disappear", "end_attack", "ask", "restart_from", "go_to"]:
 					return true
-				if node.path in MOVES_WITH_WAIT and node.args.any(func(a): return a.name == "wait"):
+				if node.path in MOVES_WITH_WAIT + TURNS_WITH_WAIT and node.args.any(func(a): return a.name == "wait"):
 					return true
 				if StgLibrary.FORMATIONS.has(node.path) and node.args.any(func(a): return a.name == "every"):
 					return true
@@ -2411,6 +2489,12 @@ func write_call(node: Dictionary) -> void:
 			if not values.wait.is_valid_int():
 				err(line, "wait is true or false")
 			write_special({ "path": "wait_for_move", "args": [], "line": line })
+		elif values.get("wait", "0") != "0" and name in TURNS_WITH_WAIT:
+			if values.time == "0":
+				err(line, "%s goes on forever without a time: give it one to wait for its end" % name)
+			emit("PAU " + values.time, line)
+	elif object == "Player" and name.trim_prefix("Player.") in StgLibrary.PLAYER_ORDERS:
+		write_mover_order("-2", "$PX", name.trim_prefix("Player."), node)
 	else:
 		unknown_call(node, StgLibrary.FUNCTIONS.keys() + SPECIAL)
 
@@ -2511,26 +2595,53 @@ func write_order(other: Dictionary, node: Dictionary) -> void:
 		if found.is_empty():
 			err(line, "start needs a method of %s%s" % [cls, did_you_mean(name, method_names(cls))])
 			return
-		emit(ecl_call(["ETG", other.x, thread_label(unit_of(cls), member.name)], method_args(name, found, what.get("args", []), line)), line)
+		write_start_order(other.x, cls, member.name, method_args(name, found, what.get("args", []), line), line)
 	elif method in StgLibrary.ENEMY_ORDERS:
-		var rule: Array = StgLibrary.FUNCTIONS[method]
-		mover = "enemy_x(%s)" % other.x
-		var values := bind(rule[0], node.args, line, node.path)
-		mover = "$SELFX"
-		if values.get("wait", "0") != "0":
-			err(line, "wait=true is for this enemy's own moves: use wait_until(!%s.is_moving)" % node.path.trim_suffix("." + method))
-		write_template(template_of(rule, values), values, node.args, rule[0], line, "EOR %s\n" % other.x)
+		write_mover_order(other.x, "enemy_x(%s)" % other.x, method, node)
 	elif cls != "" and not find_method(cls, method).is_empty():
 		err(line, "another enemy runs its methods by itself: %s(%s(...))" % [node.path.trim_suffix(method) + "start", method])
 	elif cls != "" and visibility.find(cls, method, "methods", line).get("hidden", "") != "":
 		err(line, visibility.find(cls, method, "methods", line).hidden)
+	elif StgLibrary.RENAMED.has(method):
+		err(line, "%s is now called %s" % [method, StgLibrary.RENAMED[method]])
 	else:
 		err(line, "an enemy can't be told to %s()%s (it can: start, %s)" % [method, did_you_mean(method, ["start"] + StgLibrary.ENEMY_ORDERS), ", ".join(StgLibrary.ENEMY_ORDERS)])
+
+# An order to another enemy, or to the player. x: where it is
+func write_mover_order(who: String, x: String, method: String, node: Dictionary) -> void:
+	var rule: Array = StgLibrary.FUNCTIONS[method]
+	mover = x
+	var values := bind(rule[0], node.args, node.line, node.path)
+	mover = "$SELFX"
+	if values.get("wait", "0") != "0":
+		err(node.line, "wait=true is for this enemy's own moves: use %s" % ("wait(%s)" % "..." if method in TURNS_WITH_WAIT else "wait_until(!%s.is_moving)" % node.path.trim_suffix("." + method)))
+	write_template(template_of(rule, values), values, node.args, rule[0], node.line, "EOR %s\n" % who)
+
+# Another enemy starts a method: its own version, when a class that extends
+# the one the script knows replaces it
+func write_start_order(who: String, cls: String, name: String, args: Array, line: int) -> void:
+	var end := ""
+	for c in classes:
+		if c == cls or not cls in parents(c) or not classes[c].kind in StgLibrary.ENEMY_KINDS + ["Stage"] \
+				or find_method(c, name)[0] == find_method(cls, name)[0]:
+			continue
+		if end == "":
+			end = new_label("started")
+		var other := new_label("other")
+		emit("JMP %s (enemy_class(%s) != %d)" % [other, who, class_number(c)], line)
+		emit(ecl_call(["ETG", who, thread_label(unit_of(c), name)], args), line)
+		emit("JMP %s\n%s:" % [end, other], line)
+	emit(ecl_call(["ETG", who, thread_label(unit_of(cls), name)], args), line)
+	if end != "":
+		emit(end + ":", line)
 
 # Explains a call that means nothing
 func unknown_call(node: Dictionary, known: Array) -> void:
 	var name: String = node.path
-	if StgLibrary.SHOTS.has(name):
+	var short := name.get_slice(".", name.get_slice_count(".") - 1)
+	if StgLibrary.RENAMED.has(short):
+		err(node.line, "%s is now called %s" % [short, StgLibrary.RENAMED[short]])
+	elif StgLibrary.SHOTS.has(name):
 		err(node.line, "bullets are fired from their class: Rice.%s(...)" % name)
 	elif StgLibrary.MATH.has(name) or name in SPECIAL_MATH:
 		err(node.line, "%s() gives a value: use it in an expression" % name)
@@ -2680,6 +2791,16 @@ func write_template(template: String, values: Dictionary, args: Array, signature
 				continue
 		emit(before + text.format(values), line)
 
+# What a laser can't do, among the movement settings its class has or it's given
+func check_laser_moves(cls: String, method: String, node: Dictionary) -> void:
+	for name in StgLibrary.NOT_FOR_LASERS[method]:
+		if not get_setting(cls, name).is_empty() or node.args.any(func(a): return a.name == name):
+			var what: String = { "bounces": "bounce", "wraps": "wrap around the field", "gravity": "fall", "turn": "turn that way", "acceleration": "accelerate" }[name]
+			if method == "fire_beam":
+				err(node.line, "a beam can't %s: use fire_laser%s" % [what, ", or spin=" if name == "turn" else ""])
+			else:
+				err(node.line, "a straight laser can't %s: use fire_curved_laser" % what)
+
 # Rice.fire_ring(8, speed=2px, at=, color=): the bullet's setup first, if it
 # isn't already set
 func write_shot(cls: String, method: String, node: Dictionary) -> void:
@@ -2688,8 +2809,10 @@ func write_shot(cls: String, method: String, node: Dictionary) -> void:
 	var fields := given_fields(cls, line)
 	if method in StgLibrary.LASERS and not class_fields(cls).is_empty():
 		err(line, "a laser can't carry values: %s has fields" % cls)
-	if method in StgLibrary.LASERS and str(find_method(cls, "main")).contains('"path": "follow"'):
+	if method in StgLibrary.LASERS and str(find_method(cls, "main")).contains('"path": "move_along"'):
 		err(line, "a laser can't follow a curve: %s does" % cls)
+	if method in StgLibrary.LASERS:
+		check_laser_moves(cls, method, node)
 	if method in StgLibrary.LASERS and not get_setting(cls, "trail").is_empty():
 		err(line, "a laser leaves no trail: %s has one" % cls)
 	if method in StgLibrary.LASERS and not get_setting(cls, "hp").is_empty():
@@ -2884,7 +3007,7 @@ func write_spawn(node: Dictionary) -> String:
 		emit(ecl_call(["ENM", place, values.hp, label], values.params), line)
 	else:
 		emit(ecl_call(["EBS" if is_boss else "ESP", label, place, values.hp], values.params), line)
-	return "Enemy" if classes[cls].kind in StgLibrary.ATTACKS else "Enemy:" + cls
+	return "Enemy" if classes[cls].kind in StgLibrary.ATTACKS else enemy_type(cls)
 
 # The values given to a class that comes in, Fairy(turn=3deg): its settings by
 # name, its fields also in order (the ones that can be used here). { hp, given (see entry_label), params }
@@ -2987,8 +3110,8 @@ func write_map(node: Dictionary) -> void:
 func write_group_call(who: String, method: String, node: Dictionary) -> void:
 	var line: int = node.line
 	var rule: Array
-	if method == "follow":
-		err(line, "follow is for a bullet's main")
+	if method == "move_along":
+		err(line, "move_along is for a bullet's main")
 		return
 	if method == "vanish":
 		err(line, "to remove bullets already fired: %s" % node.path.trim_suffix("vanish") + "clear()")
@@ -3139,7 +3262,7 @@ func bullet_ecl(cls: String, changed: Dictionary, line: int) -> Dictionary:
 		if name == "vanish" and not find_method(cls, "on_burst").is_empty():
 			err(item.node.line, "%s has an on_burst: burst() runs it, or leave on_burst out to just vanish" % cls)
 		scope = { "names": fields, "up": class_scope(item.cls) }
-		if name == "follow":
+		if name == "move_along":
 			var path := follow_ecl(item.node)
 			constant = constant and not path.contains("$")
 			text.append(path)
@@ -3233,6 +3356,8 @@ func read_steps(cls: String, body: Array, list: Array) -> void:
 				read_steps(above[0], above[1].body, list)
 		elif node.n == "call" and StgLibrary.STEPS.has(path.trim_prefix("this.")):
 			list.append({ "node": { "path": path.trim_prefix("this."), "args": node.args, "line": node.line }, "cls": cls })
+		elif node.n == "call" and StgLibrary.RENAMED.has(path):
+			err(node.line, "%s is now called %s" % [path, StgLibrary.RENAMED[path]])
 		elif node.n == "call":
 			err(node.line, "a bullet has no %s()%s (it has %s)" % [path, did_you_mean(path, StgLibrary.STEPS.keys()), ", ".join(StgLibrary.STEPS.keys())])
 		else:
@@ -3281,7 +3406,7 @@ func curve_ecl(curve: Dictionary, moving: bool, line: int) -> String:
 		need("Point", v, line, "point %d of the curve" % (i + 1))
 		if moving and i == 0:
 			if v.t == "Point" and v.x != mover:
-				err(line, "move_along starts from where the enemy is: the curve's first point must be %s" % ("This" if mover == "$SELFX" else "that enemy"))
+				err(line, "move_along starts from where the enemy is: the curve's first point must be %s" % ({ "$SELFX": "This", "$PX": "Player" }.get(mover, "that enemy")))
 			continue
 		text.append("%s %s" % [v.x, v.get("y", "0")])
 	scope = here
@@ -3324,7 +3449,7 @@ func other_routine_message(name: String) -> String:
 	return "%s belongs to the method around this block, which runs later on its own: make it a field of the class" % name
 
 # Test for a value that fits a type
-static func fits(type: String, v: Dictionary) -> bool:
+func fits(type: String, v: Dictionary) -> bool:
 	if type == "?" or v.t == "?" or v.t == type:
 		return true
 	if type == "Look" and v.t == "int":
@@ -3337,8 +3462,10 @@ static func fits(type: String, v: Dictionary) -> bool:
 		return true
 	if type == "bool":
 		return v.t == "int"
-	if is_enemy(type) and (v.t == "null" or (type == "Enemy" and is_enemy(v.t))):
-		return true
+	if is_enemy(type):
+		if v.t == "null" or (type == "Entity" and is_enemy(v.t)) or (type == "Enemy" and v.t.begins_with("Enemy")):
+			return true
+		return type.contains(":") and v.t.contains(":") and type.get_slice(":", 1) in parents(v.t.get_slice(":", 1))   # a class that extends it
 	return v.get("zero", false) and type in StgLibrary.VALUE_TYPES
 
 # What a type looks like, for error messages
@@ -3841,7 +3968,7 @@ func eval_call(node: Dictionary) -> Dictionary:
 				to = eval_as("Point", nodes.to)
 				need("Point", to, line, "to")
 			var cls := searched_class(node)
-			return { "t": "Enemy" if cls in ["", "Enemy"] else "Enemy:" + cls, "c": false,
+			return { "t": "Enemy" if cls in ["", "Enemy"] else enemy_type(cls), "c": false,
 					"x": "nearest_enemy(%d, %s, %s)" % [searched.get(cls, 0), to.x, to.get("y", "0")] }
 		"count_enemies":
 			return { "t": "int", "x": "count_enemies(%d)" % searched.get(searched_class(node), 0), "c": false }
@@ -4292,7 +4419,7 @@ func write_formation(node: Dictionary) -> void:
 		if list.get("k") != "array" or not is_enemy(list.type):
 			err(line, "into needs a list of enemies, like Fairy[] fairies;")
 		else:
-			var new := { "n": "ecl", "v": { "t": "Enemy:" + given.who.get("path", ""), "x": "$NEW", "c": false }, "line": line }
+			var new := { "n": "ecl", "v": { "t": enemy_type(given.who.get("path", "")), "x": "$NEW", "c": false }, "line": line }
 			body.append({ "n": "call", "path": given.into.path + ".add", "args": [{ "name": "", "value": new }], "line": line })
 	var i := { "n": "name", "path": "(number)", "line": line }
 	var how_many := { "n": "ecl", "v": { "t": "int", "x": amount, "c": false }, "line": line }
@@ -4321,12 +4448,12 @@ func keep_ecl(x: String, constant: bool, type: String, name: String, line: int) 
 	emit("$%d = %s" % [slot, x], line)
 	return "$%d" % slot
 
-# follow(Rose(), 2s), in a bullet's main
+# move_along(Rose(), 2s), in a bullet's main
 func follow_ecl(node: Dictionary) -> String:
 	var line: int = node.line
-	var given := bind_nodes(StgLibrary.STEPS.follow[0], node.args, line, "follow")
+	var given := bind_nodes(StgLibrary.STEPS.move_along[0], node.args, line, "move_along")
 	if not given.has("curve") or not given.has("time"):
-		err(line, "follow needs a curve and a time, like follow(Rose(), 2s)")
+		err(line, "move_along needs a curve and a time, like move_along(Rose(), 2s)")
 		return "BRS"
 	var curve := eval(given.curve)
 	need("Curve", curve, line, "curve")

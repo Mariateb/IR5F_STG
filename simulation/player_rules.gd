@@ -207,7 +207,7 @@ func clear_around_shots() -> void:
 func laser_box(l: int) -> Rect2i:
 	var a := Vector2i(lasers.x_pos[l], lasers.y_pos[l])
 	var box := Rect2i(a, Vector2i.ZERO)
-	if lasers.kind[l] == LaserState.Kind.CURVE:
+	if lasers.has_points(l):
 		for k in lasers.point_count[l]:
 			box = box.expand(lasers.point(l, k))
 	else:

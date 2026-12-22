@@ -9,7 +9,7 @@ class ClockHall : Stage {
 		Background.set_speed(2px);
 
 		repeat 6 {
-			spawn(Fairy(turn=-0.5deg), at=(60px, -16px));
+			spawn(Fairy(bend=-0.5deg), at=(60px, -16px));
 			wait(18f);
 		}
 		spawn(Diver(speed=3px, shots=choose_by_difficulty(2, 3, 4, 5)), at=(Field.width - 60px, -16px));

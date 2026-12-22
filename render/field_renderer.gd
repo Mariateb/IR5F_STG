@@ -341,7 +341,7 @@ func draw_shots() -> void:
 			continue
 		var region: Rect2 = shot_sprites[shots.sprite[i]]
 		var spin := player.character.sprite_spin[shots.sprite[i]]
-		var turn := deg_to_rad(spin * shots.age[i]) if spin != 0.0 else shots.angle[i] * TAU / GameBoard.ANGLE_UNIT + PI / 2
+		var turn := deg_to_rad(spin * shots.age[i]) if spin != 0.0 else shots.flight_angle(i) * TAU / GameBoard.ANGLE_UNIT + PI / 2
 		shot_layer.draw_set_transform(pos, turn)
 		var drawn := region.size * (shots.size[i] / 256.0)   # SSZ
 		shot_layer.draw_texture_rect_region(sprite_sheets[shots.sprite[i]], Rect2(-drawn / 2, drawn), region, bomb_tint if shots.from_bomb[i] else tint)
@@ -479,7 +479,7 @@ func draw_laser_hitbox(k: int) -> void:
 	if hw <= 0.0:
 		return
 	var pts := PackedVector2Array()
-	if l.kind[k] == LaserState.Kind.CURVE:
+	if l.has_points(k):
 		for p in l.point_count[k]:
 			var at := l.point(k, p)
 			pts.append(to_pixels(at.x, at.y))

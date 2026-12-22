@@ -42,11 +42,22 @@ var hit_wait: PackedInt32Array    # piercing: frames until it can hit again
 var clears: PackedInt32Array      # radius of bullets it clears as it flies, 0 = none (SCL)
 var accel: PackedInt32Array       # units per frame, every frame (ACC)
 var top_speed: PackedInt32Array   # 0 = no limit
+var accel_frames: PackedInt32Array   # how long it lasts, -1 = forever
+var turn: PackedInt32Array        # angle per frame (TRN)
+var turn_frames: PackedInt32Array
+var gravity_x: PackedInt32Array   # as the bullets' (GRV): added to the fall, in GRAVITY_SHIFT ths of a unit
+var gravity_y: PackedInt32Array
+var fall_x: PackedInt32Array
+var fall_y: PackedInt32Array
+var walls: PackedInt32Array       # the edges it bounces on or wraps around (WLL)
+var bounces: PackedInt32Array     # how many more times
+var wraps: PackedInt32Array
 var blast: PackedInt32Array       # radius of its explosion, 0 = an ordinary shot (EXP)
 var blast_near: PackedInt32Array  # explodes this close to an enemy's center
 var from_bomb: PackedByteArray    # fired by the bomb script: gone when the bomb ends
 const PER_SHOT := ["is_used", "sprite", "x_pos", "y_pos", "angle", "speed", "damage", "radius", "age",
-		"home_delay", "home_ease", "home_turn", "home_growth", "home_ramp", "size", "pierce", "hit_wait", "clears", "accel", "top_speed", "blast", "blast_near", "from_bomb"]
+		"home_delay", "home_ease", "home_turn", "home_growth", "home_ramp", "size", "pierce", "hit_wait", "clears", "accel", "top_speed",
+		"accel_frames", "turn", "turn_frames", "gravity_x", "gravity_y", "fall_x", "fall_y", "walls", "bounces", "wraps", "blast", "blast_near", "from_bomb"]
 
 # --- The script threads (index: SHOT_THREAD, BOMB_THREAD) ---
 const SHOT_THREAD := 0
@@ -63,8 +74,10 @@ var script_loop_start := PackedInt32Array()        # LOOP_DEPTH open REP blocks 
 var script_loop_left := PackedInt32Array()         # and repetitions left (0 = forever)
 var script_loop_depth := PackedInt32Array([0, 0])
 var script_homing := PackedInt32Array()            # HOMING_SIZE per thread: HOM for the thread's next shots
-const LOOK_SIZE := 7               # SSZ size, PRC frames, SCL radius, ACC accel and max speed, EXP radius and near
-const LOOK_DEFAULT := [256, 0, 0, 0, 0, 0, 0]
+# SSZ size, PRC frames, SCL radius, ACC accel and max speed, EXP radius and near,
+# ACC frames, TRN turn and frames, GRV strength and angle, WLL walls, bounces and wraps
+const LOOK_SIZE := 15
+const LOOK_DEFAULT := [256, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1024, 0, 0, 0]
 var script_look := PackedInt32Array()              # LOOK_SIZE per thread: for the thread's next shots
 
 var fired := 0   # shots fired this frame (for the sound; per-frame output, NOT_STATE)
@@ -93,6 +106,7 @@ func _init() -> void:
 # Fires one shot, with thread t's homing, size, piercing and clearing;
 # returns its slot, -1 if the pool is full or the sprite doesn't exist.
 # p_radius 0 = the sprite's own (both grow with the size)
+@warning_ignore("integer_division")
 func spawn(c: Character, t: int, p_sprite: int, x: int, y: int, p_angle: int, p_speed: int, p_damage: int, p_radius: int) -> int:
 	if p_sprite < 0 or p_sprite >= c.sprites.size():
 		return -1
@@ -117,6 +131,16 @@ func spawn(c: Character, t: int, p_sprite: int, x: int, y: int, p_angle: int, p_
 	top_speed[slot] = maxi(script_look[look + 4], 0)
 	blast[slot] = maxi(script_look[look + 5], 0)
 	blast_near[slot] = maxi(script_look[look + 6], 0)
+	accel_frames[slot] = script_look[look + 7] if script_look[look + 7] > 0 else -1
+	turn[slot] = script_look[look + 8]
+	turn_frames[slot] = script_look[look + 9] if script_look[look + 9] > 0 else -1
+	gravity_x[slot] = Math.icos(script_look[look + 11]) * script_look[look + 10] / BulletManager.GRAVITY_SHIFT
+	gravity_y[slot] = Math.isin(script_look[look + 11]) * script_look[look + 10] / BulletManager.GRAVITY_SHIFT
+	fall_x[slot] = 0
+	fall_y[slot] = 0
+	walls[slot] = script_look[look + 12]
+	bounces[slot] = maxi(script_look[look + 13], 0)
+	wraps[slot] = maxi(script_look[look + 14], 0) if bounces[slot] == 0 else 0
 	from_bomb[slot] = int(t == BOMB_THREAD)
 	age[slot] = 0
 	var h := t * HOMING_SIZE
@@ -321,6 +345,16 @@ func execute(p: PlayerState, rules: PlayerRules, t: int, s: PlayerScript, loopin
 			PlayerScript.Op.ACC:
 				script_look[t * LOOK_SIZE + 3] = s.arg(pc, 0, vars)
 				script_look[t * LOOK_SIZE + 4] = s.arg(pc, 1, vars)
+				script_look[t * LOOK_SIZE + 7] = s.arg(pc, 2, vars)
+			PlayerScript.Op.TRN:
+				script_look[t * LOOK_SIZE + 8] = s.arg(pc, 0, vars)
+				script_look[t * LOOK_SIZE + 9] = s.arg(pc, 1, vars)
+			PlayerScript.Op.GRV:
+				script_look[t * LOOK_SIZE + 10] = s.arg(pc, 0, vars)
+				script_look[t * LOOK_SIZE + 11] = s.arg(pc, 1, vars)
+			PlayerScript.Op.WLL:
+				for k in 3:
+					script_look[t * LOOK_SIZE + 12 + k] = s.arg(pc, k, vars)
 			PlayerScript.Op.EXP:
 				script_look[t * LOOK_SIZE + 5] = s.arg(pc, 0, vars)
 				script_look[t * LOOK_SIZE + 6] = s.arg(pc, 1, vars)
@@ -355,7 +389,13 @@ func step(enemies: EnemyManager) -> int:
 		var chasing := false
 		if home_delay[i] >= 0 and age[i] > home_delay[i] and not targets.is_empty():
 			chasing = home(i, enemies, targets, ex, ey)
-		if accel[i] != 0:
+		if turn[i] != 0 and turn_frames[i] != 0 and not chasing:
+			angle[i] = (angle[i] + turn[i]) & GameBoard.ANGLE_MASK
+			if turn_frames[i] > 0:
+				turn_frames[i] -= 1
+		if accel[i] != 0 and accel_frames[i] != 0:
+			if accel_frames[i] > 0:
+				accel_frames[i] -= 1
 			if chasing or home_delay[i] < 0:
 				speed[i] = maxi(speed[i] + accel[i], 0)
 				if top_speed[i] > 0:
@@ -369,6 +409,16 @@ func step(enemies: EnemyManager) -> int:
 		var from_y := y_pos[i]
 		x_pos[i] += sines[(a + GameBoard.QUARTER_TURN) & GameBoard.ANGLE_MASK] * v / GameBoard.TRIG_SCALE
 		y_pos[i] += sines[a & GameBoard.ANGLE_MASK] * v / GameBoard.TRIG_SCALE
+		if gravity_x[i] != 0 or gravity_y[i] != 0:
+			fall_x[i] += gravity_x[i]
+			fall_y[i] += gravity_y[i]
+			x_pos[i] += fall_x[i] / BulletManager.GRAVITY_SHIFT
+			y_pos[i] += fall_y[i] / BulletManager.GRAVITY_SHIFT
+		if bounces[i] > 0:
+			bounce(i, x_pos[i] - from_x, y_pos[i] - from_y)
+		elif wraps[i] > 0 and wrap_around(i):
+			from_x = x_pos[i]   # it didn't cross the field
+			from_y = y_pos[i]
 		# The first enemy (lowest slot) touching it, like EnemyControl.enemy_at
 		# (a piercing shot waiting between hits touches nothing)
 		var r := radius[i]
@@ -419,6 +469,50 @@ func step(enemies: EnemyManager) -> int:
 			from_bomb[i] = 0
 		i = is_used.find(1, i + 1)
 	return dealt
+
+# Bounces a shot that goes out of the field by an edge it bounces on
+@warning_ignore("integer_division")
+func bounce(i: int, by_x: int, by_y: int) -> void:
+	var hit := false
+	var left: bool = walls[i] & BulletState.WALL_LEFT and x_pos[i] < 0 and by_x < 0
+	var top: bool = walls[i] & BulletState.WALL_TOP and y_pos[i] < 0 and by_y < 0
+	if left or (walls[i] & BulletState.WALL_RIGHT and x_pos[i] > GameBoard.FIELD_WIDTH and by_x > 0):
+		x_pos[i] = (0 if left else 2 * GameBoard.FIELD_WIDTH) - x_pos[i]
+		angle[i] = (GameBoard.ANGLE_UNIT / 2 - angle[i]) & GameBoard.ANGLE_MASK
+		fall_x[i] = -fall_x[i]
+		hit = true
+	if top or (walls[i] & BulletState.WALL_BOTTOM and y_pos[i] > GameBoard.FIELD_HEIGHT and by_y > 0):
+		y_pos[i] = (0 if top else 2 * GameBoard.FIELD_HEIGHT) - y_pos[i]
+		angle[i] = -angle[i] & GameBoard.ANGLE_MASK
+		fall_y[i] = -fall_y[i]
+		hit = true
+	if hit:
+		bounces[i] -= 1
+
+# Brings a shot that left the field back on the other side. True if it did
+func wrap_around(i: int) -> bool:
+	var r := mini(radius[i], MARGIN)
+	var from := Vector2i(x_pos[i], y_pos[i])
+	if walls[i] & BulletState.WALL_LEFT and x_pos[i] < -r:
+		x_pos[i] += GameBoard.FIELD_WIDTH + 2 * r
+	elif walls[i] & BulletState.WALL_RIGHT and x_pos[i] > GameBoard.FIELD_WIDTH + r:
+		x_pos[i] -= GameBoard.FIELD_WIDTH + 2 * r
+	if walls[i] & BulletState.WALL_TOP and y_pos[i] < -r:
+		y_pos[i] += GameBoard.FIELD_HEIGHT + 2 * r
+	elif walls[i] & BulletState.WALL_BOTTOM and y_pos[i] > GameBoard.FIELD_HEIGHT + r:
+		y_pos[i] -= GameBoard.FIELD_HEIGHT + 2 * r
+	if from == Vector2i(x_pos[i], y_pos[i]):
+		return false
+	wraps[i] -= 1
+	return true
+
+# Where a shot is going, with its fall (for drawing it)
+@warning_ignore("integer_division")
+func flight_angle(i: int) -> int:
+	if fall_x[i] == 0 and fall_y[i] == 0:
+		return angle[i]
+	var v := Math.velocity(angle[i], speed[i])
+	return Math.iatan2(v.x + fall_x[i] / BulletManager.GRAVITY_SHIFT, v.y + fall_y[i] / BulletManager.GRAVITY_SHIFT)
 
 # The bullets with HP, by the cells of the field they touch: cell -> bullets.
 # Empty if there are none

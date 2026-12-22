@@ -321,6 +321,28 @@ func call_enemy_function(enemy: int, fn: int, sp: int) -> int:
 	expr_stack[sp - 1] = value
 	return sp
 
+# An entity by its number, or SELF_NUMBER, or PLAYER_NUMBER (while a script
+# moves it). -1 if it isn't there
+func find_entity(enemy: int, number: int) -> int:
+	match number:
+		SELF_NUMBER:
+			return enemy
+		PLAYER_NUMBER:
+			return PLAYER_SLOT if player_leader != -1 else -1
+	return find_enemy(number)
+
+# How an entity moves. On a path: how it moved in the last frame. Gravity isn't counted
+func movement_value(who: int, fn: int) -> int:
+	var is_free := move_mode[who] == Move.VELOCITY
+	match fn:
+		46:
+			return angle[who] if is_free or (dx[who] == 0 and dy[who] == 0) else Math.iatan2(dx[who], dy[who])
+		47:
+			return speed[who] if is_free else Math.isqrt(dx[who] * dx[who] + dy[who] * dy[who])
+		48:
+			return int(terrain.holds_entity(self, who))
+	return int(is_moving(who))
+
 # More math, and the lists
 @warning_ignore("integer_division")
 func call_more_function(enemy: int, fn: int, sp: int) -> int:
@@ -397,6 +419,14 @@ func call_more_function(enemy: int, fn: int, sp: int) -> int:
 		44:  # other_bullet(n) in a BTC event, the bullet touched: 0 x, 1 y, 2 angle, 3 speed, 4 color, 5-8 its values (BVL)
 			var what := expr_stack[sp - 1]
 			expr_stack[sp - 1] = other_value(what)
+			return sp
+		45:  # enemy_class(e) its class (ECN), 0 if it's gone
+			var other := find_enemy(expr_stack[sp - 1])
+			expr_stack[sp - 1] = 0 if other == -1 else class_number[other]
+			return sp
+		46, 47, 48, 49:  # entity_angle(e) entity_speed(e) on_ground(e) is_moving(e)
+			var who := find_entity(enemy, expr_stack[sp - 1])
+			expr_stack[sp - 1] = 0 if who == -1 else movement_value(who, fn)
 			return sp
 	return sp - 1
 

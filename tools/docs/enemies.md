@@ -50,25 +50,131 @@ wait(40f);
 move(Direction.RIGHT, speed=1px, acceleration=0.05px);
 ```
 
+> It starts again with the `acceleration` and the `turn` of its class. The ones given here come on top.
 > It never arrives, so there's nothing to wait for. It disappears once it's well off the field.
 
-See: curve_path, stop_moving, move_to
+See: curve, accelerate, stop_moving, move_to
 
-## curve_path
-Bends the way of an enemy that's already flying with `move`: it keeps its speed and direction, but changes a little every frame.
+## curve
+Turns the enemy a little every frame, on top of what it's doing with `move`.
 
-- turn: how much it turns every frame.
-- acceleration: how much speed it gains every frame.
+- turn: how much it turns every frame. 0deg goes straight again.
+- time: for how long. Without it, until the next order.
+- wait: with `true`, the script waits until the end of `time`.
 
 ```
 move(Direction.DOWN, speed=2px);
 wait(40f);
-curve_path(1.5deg);          // starts turning
-wait(60f);
-curve_path(0deg);            // and goes straight again
+curve(1.5deg, 60f, wait=true);      // 90deg in all
+Rice.fire_ring(12, speed=2px);
 ```
 
-See: move
+> In a bullet's `main`, it's a step: it needs its time.
+
+See: move, turn, accelerate, setting.turn
+
+## accelerate
+Adds speed every frame.
+
+- by: how much. Negative slows down, to a stop.
+- time: for how long. Without it, until the next order.
+- wait: with `true`, the script waits until the end of `time`.
+
+```
+move(Direction.DOWN, speed=4px);
+accelerate(-0.1px, 40f);
+```
+
+See: curve, set_speed, setting.acceleration, setting.max_speed
+
+## turn
+Turns the enemy at once, by an angle. It keeps its speed.
+
+- by: how much.
+
+```
+move(Direction.DOWN, speed=2px);
+repeat 4 { wait(30f); turn(-90deg); }      // a square
+```
+
+See: curve, set_angle
+
+## set_speed
+Changes the speed, and keeps the direction.
+
+- speed: the new one.
+
+```
+move(angle_to_player, speed=1px);
+wait(40f);
+set_speed(5px);
+```
+
+> On a path (`move_to`, `move_along`, `orbit`), the enemy leaves it, and goes on the way it was going. `set_angle`, `turn`, `aim_at_player` and `home` do the same.
+
+See: accelerate, move, This.speed
+
+## set_angle
+Changes the direction, and keeps the speed.
+
+- angle: the new one.
+
+See: turn, aim_at_player, This.angle
+
+## aim_at_player
+Turns the enemy toward the player at once, where they are now.
+
+- speed: its new speed. Without it, it keeps the one it has.
+
+```
+move(Direction.DOWN, speed=1px);
+wait(60f);
+aim_at_player(speed=4px);           // charges
+```
+
+See: home, set_angle
+
+## home
+Follows the player: the enemy turns toward them a little every frame.
+
+- turn: how much it can turn every frame.
+- time: for how long. Without it, until the next order.
+- wait: with `true`, the script waits until the end of `time`.
+
+```
+move(Direction.DOWN, speed=2px);
+home(1.5deg, 2s);
+```
+
+See: aim_at_player, curve
+
+## set_gravity
+Pulls the enemy every frame, like the setting `gravity`.
+
+- strength: how much. 0px, and it stops falling faster.
+- angle: where to. It's down if it's not given.
+
+```
+move(-60deg, speed=4px);
+set_gravity(0.1px);                 // a jump
+```
+
+> It waits while the enemy is on a path (`move_to`, `move_along`, `orbit`), and starts again from nothing after it. `stop_moving` stops it.
+
+See: setting.gravity, setting.hits_walls, This.is_on_ground
+
+## set_bounces
+Makes the enemy bounce off the sides of the field, like the setting `bounces`.
+
+- bounces: how many times. `FOREVER` for no end, 0 for no more.
+- walls: which sides, one of `Wall`. All of them if it's not given.
+
+```
+set_bounces(FOREVER, Wall.SIDES);
+move(30deg, speed=3px);
+```
+
+See: setting.bounces, on_bounce
 
 ## move_randomly
 Moves the enemy to a random place nearby. Bosses do it between two volleys.
@@ -148,7 +254,7 @@ for (Angle a in circle(4)) {
 See: summon, orbit, This.parent
 
 ## stop_moving
-Stops the enemy where it is, whatever movement it was doing.
+Stops the enemy where it is, whatever movement it was doing. Gravity stops too, until it's told to move again.
 
 ```
 move(Direction.DOWN, speed=3px);
@@ -665,6 +771,7 @@ left.start(attack());
 ```
 
 > The variable needs the enemy's class as its type: with `Enemy`, its methods aren't known.
+> The variable of a class holds the classes that extend it too, and each runs its own version of the method.
 
 See: start, Enemy
 
@@ -716,6 +823,28 @@ wait_until(!left.is_moving);
 ```
 
 See: wait_for_move
+
+## angle
+The direction the enemy is going, without its gravity.
+
+See: enemy.speed, This.angle
+
+## speed
+How far the enemy goes every frame, without its gravity.
+
+```
+Enemy left = summon(Fairy, at=This);
+left.move(Direction.LEFT, speed=1px);
+wait(30f);
+left.set_speed(left.speed * 3);
+```
+
+See: enemy.angle, set_speed
+
+## is_on_ground
+Whether the enemy stands on something solid.
+
+See: This.is_on_ground, setting.hits_walls
 
 ## age
 How long the enemy has been there.

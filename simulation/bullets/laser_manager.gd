@@ -57,12 +57,26 @@ func _init() -> void:
 	points_y.resize(n * MAX_POINTS)
 	point_count.resize(n)
 	point_head.resize(n)
+	accel.resize(n)
+	accel_frames.resize(n)
+	curve.resize(n)
+	curve_frames.resize(n)
+	gx.resize(n)
+	gy.resize(n)
+	gvx.resize(n)
+	gvy.resize(n)
+	wall_mode.resize(n)
+	walls.resize(n)
+	wall_count.resize(n)
+	bounce_event.resize(n)
+	fold_angle.resize(n)
 
 # ---------------------------------------------------------------------------
 # Spawning
 # ---------------------------------------------------------------------------
 
 # Fires a laser of any kind with a bullet setup
+@warning_ignore("integer_division")
 func new_laser(p_kind: int, pos: Vector2i, p_angle: int, p_width: int, cfg: PackedInt32Array, row: int, p_owner: int, p_owner_gen: int) -> int:
 	var slot := is_used.find(0)
 	if slot == -1:
@@ -102,6 +116,24 @@ func new_laser(p_kind: int, pos: Vector2i, p_angle: int, p_width: int, cfg: Pack
 	alpha[slot] = cfg[row + BulletManager.CFG_ALPHA]
 	alpha_target[slot] = cfg[row + BulletManager.CFG_ALPHA_TARGET]
 	alpha_frames[slot] = cfg[row + BulletManager.CFG_ALPHA_FRAMES]
+	var flies := p_kind != Kind.FIXED
+	accel[slot] = cfg[row + BulletManager.CFG_ACCEL] if flies else 0
+	accel_frames[slot] = cfg[row + BulletManager.CFG_ACCEL_FRAMES] if flies else 0
+	curve[slot] = cfg[row + BulletManager.CFG_TURN] if flies else 0
+	curve_frames[slot] = cfg[row + BulletManager.CFG_TURN_FRAMES] if flies else 0
+	var g := cfg[row + BulletManager.CFG_GRAVITY] if p_kind == Kind.CURVE else 0
+	var ga := cfg[row + BulletManager.CFG_GRAVITY_ANGLE]
+	gx[slot] = Math.icos(ga) * g / BulletManager.GRAVITY_SHIFT
+	gy[slot] = Math.isin(ga) * g / BulletManager.GRAVITY_SHIFT
+	gvx[slot] = 0
+	gvy[slot] = 0
+	wall_mode[slot] = cfg[row + BulletManager.CFG_WALL_MODE]
+	if not flies or (p_kind == Kind.SHOT and wall_mode[slot] == BulletState.WallMode.WRAP):
+		wall_mode[slot] = BulletState.WallMode.NONE
+	walls[slot] = cfg[row + BulletManager.CFG_WALLS]
+	wall_count[slot] = cfg[row + BulletManager.CFG_WALL_COUNT] if wall_mode[slot] != BulletState.WallMode.NONE else 0
+	bounce_event[slot] = cfg[row + BulletManager.CFG_BOUNCE_EVENT]
+	fold_angle[slot] = 0
 	point_count[slot] = 0
 	point_head[slot] = 0
 	var count := clampi(cfg[row + BulletManager.CFG_STEP_COUNT], 0, BulletManager.MAX_STEPS)
@@ -155,9 +187,9 @@ func hits(px: int, py: int, r: int) -> bool:
 		if is_used[i] == 0 or not is_harmful(i):
 			continue
 		var reach := r + current_width(i) / 2
-		if kind[i] == Kind.CURVE:
+		if has_points(i):
 			for k in point_count[i] - 1:
-				if segment_hit(point(i, k), point(i, k + 1), px, py, reach):
+				if not is_gap(i, k) and segment_hit(point(i, k), point(i, k + 1), px, py, reach):
 					return true
 		elif segment_hit(Vector2i(x_pos[i], y_pos[i]), end_point(i), px, py, reach):
 			return true
@@ -165,11 +197,13 @@ func hits(px: int, py: int, r: int) -> bool:
 
 # Closest point of a laser
 func nearest_point(i: int, px: int, py: int) -> Vector2i:
-	if kind[i] != Kind.CURVE:
+	if not has_points(i):
 		return closest_on_segment(Vector2i(x_pos[i], y_pos[i]), end_point(i), px, py)
 	var best := point(i, 0)
 	var best_d2 := -1
 	for k in point_count[i] - 1:
+		if is_gap(i, k):
+			continue
 		var c := closest_on_segment(point(i, k), point(i, k + 1), px, py)
 		var d2 := (c.x - px) * (c.x - px) + (c.y - py) * (c.y - py)
 		if best_d2 == -1 or d2 < best_d2:

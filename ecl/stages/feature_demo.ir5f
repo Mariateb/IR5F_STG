@@ -58,12 +58,12 @@ struct Wave {
 class Fairy : Enemy {
 	look = Look.FAIRY_BLUE;
 	hp = 12;
-	Angle turn = 0deg;   // every frame, after the first half second
+	Angle bend = 0deg;   // every frame, after the first half second
 
 	void main() {
 		move(Direction.DOWN, 1.6px);
 		wait(30f);
-		curve_path(This.turn);   // turns a little every frame
+		curve(This.bend);        // turns a little every frame
 		every 50f { Rice.fire(angle_to(Player), 2px); }
 	}
 }
@@ -128,7 +128,7 @@ class Sentry : Enemy {
 }
 
 // Touch it, or shoot it, and the door opens
-class Switch : Object {
+class Switch : Entity {
 	look = Look.FAIRY_BIG;
 	radius = 12px;
 	bool is_on = false;
@@ -146,7 +146,7 @@ class Switch : Object {
 }
 
 // A solid block in the gap of the wall; it slides into the wall when it hears "open"
-class Door : Object {
+class Door : Entity {
 	solid_size = (64px, 32px);
 
 	void main() {
@@ -172,7 +172,7 @@ class Coin : Item {
 }
 
 // The end of the cellar
-class Goal : Object {
+class Goal : Entity {
 	radius = 16px;
 	void on_touch() { This.stage.is_out = true; }
 	void on_draw() { draw_circle(This, 14px + sin(This.age * 6deg, 3px), width=2px, color=Color.GREEN); }
@@ -183,7 +183,7 @@ class Goal : Object {
 // ---------------------------------------------------------------------------
 
 // While it's there, the player falls and jumps (UP)
-class Gravity : Object {
+class Gravity : Entity {
 	Length fall = 0px;
 
 	void main() { wait(1000s); }
@@ -199,7 +199,7 @@ class Gravity : Object {
 	}
 }
 
-class Platform : Object {
+class Platform : Entity {
 	solid_size = (72px, 12px);
 	Length reach = 90px;
 
@@ -379,7 +379,7 @@ class FeatureDemo : Stage {
 	void send_wave(Wave w) {
 		This.part = w.name;
 		repeat w.count {
-			spawn(Fairy(turn=w.turn), at=(w.x, -16px));
+			spawn(Fairy(bend=w.turn), at=(w.x, -16px));
 			wait(18f);
 		}
 	}
@@ -434,7 +434,7 @@ class FeatureDemo : Stage {
 		wait(13s);
 		gravity.disappear();
 		clear_walls();
-		for (Enemy one in find_all(Platform)) { one.disappear(); }
+		for (Entity one in find_all(Platform)) { one.disappear(); }
 		wait(1s);
 	}
 

@@ -20,11 +20,15 @@ func run_action(enemy: int, opcode: int, mask: int) -> bool:
 	return actions[opcode].call(enemy, opcode, mask)
 
 # What EOR can order another enemy to do
-static var ORDERS: Array = ["MOV", "MRN", "MBD", "MVS", "MVT", "MVC", "MVP", "MBZ", "MCR", "ELK", "EIT", "EHP", "EHS", "EDL", "SET", "EWA", "EAN"].map(
+static var ORDERS: Array = ["MOV", "MRN", "MBD", "MVS", "MVT", "MVC", "MVP", "MBZ", "MCR", "MSO", "MSP", "MAN", "MTU", "MAC", "MCV", "MHO", "MAI", "MGR", "MWL", "MHW", "ELK", "EIT", "EHP", "EHS", "EDL", "SET", "EWA", "EAN"].map(
+		func(name): return ECLInstructions.Opcodes[name])
+
+# The ones the player takes too (EOR -2)
+static var PLAYER_ORDERS: Array = ["MOV", "MRN", "MVS", "MVT", "MVC", "MBZ", "MCR", "MSO", "MSP", "MAN", "MTU", "MAC", "MCV", "MGR", "MWL"].map(
 		func(name): return ECLInstructions.Opcodes[name])
 
 # What describes an enemy at the start of its script (run_setup)
-static var SETUP: Array = ["SET", "EKI", "ERO", "ETC", "ESH", "EWA", "EAN", "ELK", "EPO", "EIT", "EDT", "EHP"].map(
+static var SETUP: Array = ["SET", "EKI", "ECN", "MST", "MGR", "MWL", "MHW", "MBE", "ERO", "ETC", "ESH", "EWA", "EAN", "ELK", "EPO", "EIT", "EDT", "EHP"].map(
 		func(name): return ECLInstructions.Opcodes[name])
 
 const PRINT_VALUES := 4   # in one PRT
@@ -187,6 +191,20 @@ func build_actions() -> void:
 	actions[O.EDW] = op_edw
 	actions[O.EWA] = op_ewa
 	actions[O.EAN] = op_ean
+	actions[O.ECN] = op_ecn
+	actions[O.MSO] = op_mso
+	actions[O.MSP] = op_msp
+	actions[O.MAN] = op_man
+	actions[O.MTU] = op_mtu
+	actions[O.MAC] = op_mac
+	actions[O.MCV] = op_mcv
+	actions[O.MHO] = op_mho
+	actions[O.MAI] = op_mai
+	actions[O.MST] = op_mst
+	actions[O.MGR] = op_mgr
+	actions[O.MWL] = op_mwl
+	actions[O.MHW] = op_mhw
+	actions[O.MBE] = op_mbe
 	actions[O.SCR] = op_scr
 	actions[O.SLE] = op_sle
 	actions[O.SFX] = op_sfx
@@ -263,6 +281,7 @@ func op_mvs(enemy: int, opcode: int, mask: int) -> bool:
 	var move_angle := arg(enemy, mask, 0)
 	var move_speed := arg(enemy, mask, 1)
 	set_velocity(target(enemy), move_angle, move_speed)
+	start_from_settings(target(enemy))
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
@@ -271,6 +290,111 @@ func op_mvt(enemy: int, opcode: int, mask: int) -> bool:
 	var who := target(enemy)
 	turn[who] = arg(enemy, mask, 0)
 	accel[who] = arg(enemy, mask, 1)
+	turn_frames[who] = -1
+	accel_frames[who] = -1
+	return true
+
+# A time given by a script: 0 = forever, which is -1 in the arrays
+func frames_or_forever(frames: int) -> int:
+	return frames if frames > 0 else -1
+
+@warning_ignore("unused_parameter")
+# MSO: stops, gravity too
+func op_mso(enemy: int, opcode: int, mask: int) -> bool:
+	stop_moving(target(enemy))
+	return true
+
+@warning_ignore("unused_parameter")
+# MSP: changes the speed
+func op_msp(enemy: int, opcode: int, mask: int) -> bool:
+	back_to_free_flight(target(enemy))
+	speed[target(enemy)] = maxi(arg(enemy, mask, 0), 0)
+	return true
+
+@warning_ignore("unused_parameter")
+# MAN: changes the direction
+func op_man(enemy: int, opcode: int, mask: int) -> bool:
+	back_to_free_flight(target(enemy))
+	angle[target(enemy)] = arg(enemy, mask, 0) & GameBoard.ANGLE_MASK
+	return true
+
+@warning_ignore("unused_parameter")
+# MTU: turns at once
+func op_mtu(enemy: int, opcode: int, mask: int) -> bool:
+	back_to_free_flight(target(enemy))
+	angle[target(enemy)] = (angle[target(enemy)] + arg(enemy, mask, 0)) & GameBoard.ANGLE_MASK
+	return true
+
+@warning_ignore("unused_parameter")
+# MAC: accelerates every frame
+func op_mac(enemy: int, opcode: int, mask: int) -> bool:
+	var who := target(enemy)
+	has_gravity[who] = 1
+	accel[who] = arg(enemy, mask, 0)
+	accel_frames[who] = frames_or_forever(arg(enemy, mask, 1))
+	return true
+
+@warning_ignore("unused_parameter")
+# MCV: turns every frame
+func op_mcv(enemy: int, opcode: int, mask: int) -> bool:
+	var who := target(enemy)
+	has_gravity[who] = 1
+	turn[who] = arg(enemy, mask, 0)
+	turn_frames[who] = frames_or_forever(arg(enemy, mask, 1))
+	return true
+
+@warning_ignore("unused_parameter")
+# MHO: turns toward the player every frame
+func op_mho(enemy: int, opcode: int, mask: int) -> bool:
+	var who := target(enemy)
+	back_to_free_flight(who)
+	home_turn[who] = absi(arg(enemy, mask, 0))
+	home_frames[who] = frames_or_forever(arg(enemy, mask, 1))
+	return true
+
+@warning_ignore("unused_parameter")
+# MAI: goes toward the player
+func op_mai(enemy: int, opcode: int, mask: int) -> bool:
+	var who := target(enemy)
+	back_to_free_flight(who)
+	angle[who] = Math.iatan2(player.x_pos - x_pos[who], player.y_pos - y_pos[who])
+	var new_speed := arg(enemy, mask, 0)   # (arg moves on to the next one: once each)
+	if new_speed > 0:
+		speed[who] = new_speed
+	return true
+
+@warning_ignore("unused_parameter")
+# MST: what its class says about its movement
+func op_mst(enemy: int, opcode: int, mask: int) -> bool:
+	own_accel[enemy] = arg(enemy, mask, 0)
+	own_accel_frames[enemy] = frames_or_forever(arg(enemy, mask, 1))
+	own_turn[enemy] = arg(enemy, mask, 2)
+	own_turn_frames[enemy] = frames_or_forever(arg(enemy, mask, 3))
+	top_speed[enemy] = maxi(arg(enemy, mask, 4), 0)
+	return true
+
+@warning_ignore("unused_parameter")
+# MGR: gravity
+func op_mgr(enemy: int, opcode: int, mask: int) -> bool:
+	set_gravity(target(enemy), arg(enemy, mask, 0), arg(enemy, mask, 1))
+	return true
+
+@warning_ignore("unused_parameter")
+# MWL: bounces or wraps on the edges of the field
+func op_mwl(enemy: int, opcode: int, mask: int) -> bool:
+	set_edges(target(enemy), arg(enemy, mask, 0), arg(enemy, mask, 1), arg(enemy, mask, 2))
+	return true
+
+@warning_ignore("unused_parameter")
+# MHW: walls stop it
+func op_mhw(enemy: int, opcode: int, mask: int) -> bool:
+	hits_walls[target(enemy)] = int(arg(enemy, mask, 0) != 0)
+	return true
+
+@warning_ignore("unused_parameter")
+# MBE: what runs when it bounces
+func op_mbe(enemy: int, opcode: int, mask: int) -> bool:
+	bounce_label[enemy] = next_value(enemy)
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
@@ -970,7 +1094,8 @@ func target(enemy: int) -> int:
 @warning_ignore("unused_parameter")
 # EOR: the next instruction acts on another enemy (skipped if it's gone)
 func op_eor(enemy: int, opcode: int, mask: int) -> bool:
-	var other := find_enemy(arg(enemy, mask, 0))
+	var number := arg(enemy, mask, 0)
+	var other := PLAYER_SLOT if number == PLAYER_NUMBER else find_enemy(number)
 	t_pointer[cur] += 1
 	var word := cur_code[t_pointer[cur]]
 	var next := word & 0xFF
@@ -978,12 +1103,20 @@ func op_eor(enemy: int, opcode: int, mask: int) -> bool:
 		push_error("ECL: EOR only works with %s" % " ".join(ORDERS.map(func(o): return OPCODE_NAMES[o])))
 		t_active[cur] = 0
 		return false
-	if other == -1 or dying[other] != 0:
+	if other == PLAYER_SLOT:
+		if not next in PLAYER_ORDERS:
+			push_error("ECL: the player only takes %s" % " ".join(PLAYER_ORDERS.map(func(o): return OPCODE_NAMES[o])))
+			t_active[cur] = 0
+			return false
+		lead_player(enemy)
+	if other == -1 or (other != PLAYER_SLOT and dying[other] != 0):
 		t_pointer[cur] += ECLInstructions.ARG_COUNT[OPCODE_NAMES[next]][1]   # over its arguments
 		return true
 	ordered = other
 	var goes_on := run_action(enemy, next, word >> 8)
 	ordered = -1
+	if other == PLAYER_SLOT:
+		player.is_led = move_mode[PLAYER_SLOT] != Move.VELOCITY
 	return goes_on
 
 @warning_ignore("unused_parameter")
@@ -1143,6 +1276,7 @@ func op_par(enemy: int, opcode: int, mask: int) -> bool:
 func op_pcl(enemy: int, opcode: int, mask: int) -> bool:
 	for effect in PlayerState.Effect.size():
 		player.stop_effect(effect)
+	release_player()
 	return true
 
 # ---------------- Dialogue ----------------
@@ -1496,6 +1630,12 @@ func op_msg(enemy: int, opcode: int, mask: int) -> bool:
 # EKI: what kinds of enemy it is
 func op_eki(enemy: int, opcode: int, mask: int) -> bool:
 	kinds[enemy] = arg(enemy, mask, 0)
+	return true
+
+@warning_ignore("unused_parameter")
+# ECN: its class in the script
+func op_ecn(enemy: int, opcode: int, mask: int) -> bool:
+	class_number[enemy] = arg(enemy, mask, 0)
 	return true
 
 @warning_ignore("unused_parameter")

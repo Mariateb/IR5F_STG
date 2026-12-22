@@ -18,14 +18,15 @@ class_name BulletManager
 # Without the extension, the GDScript version (BulletSimulation.simulate) runs.
 # ---------------------------------------------------------------------------
 
-# Is BulletCore (C++) loaded, and which version
-static var HAS_CORE: bool = ClassDB.class_exists("BulletCore")
+# Is BulletCore (C++) loaded, and recent enough? An older build doesn't know
+# every laser: everything runs in GDScript then, slower but the same
+static var HAS_CORE: bool = find_core()
 var use_core := HAS_CORE   # set to false to run the GDScript version (e.g. to compare)
 # Which BulletCore is loaded: 1 = before BulletCore.version() existed,
 # 2 = knows the spawn effect (BSP). With version 1, volleys with a spawn
 # effect are fired in GDScript, and BulletRenderer draws in GDScript once
 # one was fired. Rebuild the .dll to get it all in C++ again.
-static var CORE_VERSION: int = (ClassDB.class_call_static(&"BulletCore", &"version") if ClassDB.class_has_method(&"BulletCore", &"version") else 1) if HAS_CORE else 0
+static var CORE_VERSION: int = core_version() if HAS_CORE else 0
 const CORE_SPAWN_EFFECT := 2   # the first version with the spawn effect
 # Version 3: the group commands (group_clear / freeze / step / cancel), the
 # cancel fades' drawing and the player check (graze, bullet and laser hits)
@@ -39,6 +40,21 @@ const CORE_LASER_MESH := 5
 const CORE_TRIGGERS := 6
 # Version 7: paths (FOLLOW steps) and areas
 const CORE_PATHS := 7
+# Version 8: lasers that accelerate, turn, fall, bounce and wrap. The oldest one the game uses
+const CORE_LASER_MOVES := 8
+
+# The version of the BulletCore that's there, 0 = none
+static func core_version() -> int:
+	if not ClassDB.class_exists("BulletCore"):
+		return 0
+	return ClassDB.class_call_static(&"BulletCore", &"version") if ClassDB.class_has_method(&"BulletCore", &"version") else 1
+
+# Test for a BulletCore the game can use
+static func find_core() -> bool:
+	var found := core_version()
+	if found > 0 and found < CORE_LASER_MOVES:
+		push_warning("BulletCore is version %d, the game needs %d: rebuild it (bullet_core/). Until then, bullets run in GDScript" % [found, CORE_LASER_MOVES])
+	return found >= CORE_LASER_MOVES
 
 # Constants passed to C++ (same order as bullet_core.cpp)
 static var CORE_CONSTANTS := PackedInt32Array([

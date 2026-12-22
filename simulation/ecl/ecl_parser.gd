@@ -59,7 +59,7 @@ enum Layers { LAYER_BACKGROUND, LAYER_LASERS, LAYER_SHOTS, LAYER_ENEMIES, LAYER_
 enum LayerFx { FX_BLUR, FX_PIXELATE, FX_WAVE, FX_HUE, FX_SATURATION, FX_BRIGHTNESS, FX_OPACITY }
 # What PRL changes: the rules (PlayerState.rule), then what the player has
 enum Rules { CAN_BOMB, CAN_SHOOT, CAN_FOCUS, GRAZE_POINTS, COLLECT_LINE, DEATH_POWER_LOSS, SET_LIVES, SET_BOMBS, SET_POWER, SET_SCORE }
-enum PlayerEvents { PLAYER_HIT, PLAYER_BOMB, PLAYER_GRAZE }   # EPL
+enum PlayerEvents { PLAYER_HIT, PLAYER_BOMB, PLAYER_GRAZE, PLAYER_BOUNCE }   # EPL
 # Spawn effect lengths for BSP, in frames (any number works too)
 enum SpawnEffects { FAST = 8, NORMAL = 16, SLOW = 32 }
 # Sound effects (SFX): their files are listed in SoundPlayer.FILES, same order
@@ -234,6 +234,7 @@ const FUNCTIONS := {
 	"rule": [42, 1],
 	"kept": [43, 2],
 	"other_bullet": [44, 1],
+	"enemy_class": [45, 1], "entity_angle": [46, 1], "entity_speed": [47, 1], "on_ground": [48, 1], "is_moving": [49, 1],
 }
 const FN_RAND := 4
 const FN_ENEMY := 12   # from here on: only for enemies

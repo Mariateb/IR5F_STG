@@ -10,6 +10,8 @@ class_name LaserState
 #   SHOT   (LSH) a straight segment that flies like a long bullet.
 #   CURVE  (LCV) a head that moves and turns like a bullet, with a body
 #                 made of its last positions (a snake).
+#   FOLDED         a SHOT that bounced: its body goes around the corners. Its
+#                 points are its head, its corners and its tail.
 # Like bullets, every laser has a group (X instructions), can be frozen, and
 # takes from the thread's bullet setup: its color (BST), group (BGP), width
 # scale (BSZ), opacity (BAL) and step list (BSQ). Steps steer the laser:
@@ -19,6 +21,8 @@ class_name LaserState
 #   CURVE   same as SHOT, applied to the head: the body follows
 #   all     SIZE (width), FADE (opacity), HOLD
 # Other steps are ignored by lasers.
+# The ones that move also take the setup's acceleration (BAC), turn (BCV) and
+# bounces (BWL BOUNCE, BWE); a CURVE its gravity (BGR) and wraps too (BWL WRAP).
 #
 # LaserManager is built in layers, like bullets:
 #   LaserState        this file: what a laser is, and its geometry
@@ -26,13 +30,15 @@ class_name LaserState
 #   LaserManager      spawning, hit checks, group commands
 # ---------------------------------------------------------------------------
 
-# FIXED = beam, SHOT = moving segment, CURVE = snake
-enum Kind { FIXED, SHOT, CURVE }
+# FIXED = beam, SHOT = moving segment, CURVE = snake, FOLDED = a SHOT that bounced
+# (BulletCore: FOLDED is right after CURVE)
+enum Kind { FIXED, SHOT, CURVE, FOLDED }
 
 const MAX_LASERS := 64
 const MAX_POINTS := 48          # body length limit of curvy lasers, in frames
 const GROW_FRAMES := 8          # FIXED: default frames to widen from the warning line to full width
 const FADE_FRAMES := 8          # FIXED: default frames to thin out and vanish
+const FOLD_ANGLE := 64          # FOLDED: a new corner once it has turned this much (5.6 degrees)
 const DEFAULT_WIDTH := 6 * GameBoard.UNIT
 
 var is_used: PackedByteArray
@@ -74,20 +80,34 @@ var move_x: PackedInt32Array      # FIXED: where its origin goes
 var move_y: PackedInt32Array
 var move_frames: PackedInt32Array
 
+# From the bullet setup, as for bullets (not for FIXED)
+var accel: PackedInt32Array
+var accel_frames: PackedInt32Array  # -1 = forever
+var curve: PackedInt32Array         # turn per frame (BCV), on top of a CURVE's spin
+var curve_frames: PackedInt32Array
+var gx: PackedInt32Array            # CURVE: gravity, and the fall so far (in GRAVITY_SHIFT ths)
+var gy: PackedInt32Array
+var gvx: PackedInt32Array
+var gvy: PackedInt32Array
+var wall_mode: PackedByteArray      # a BulletState.WallMode
+var walls: PackedByteArray
+var wall_count: PackedInt32Array
+var bounce_event: PackedInt32Array  # BWE: address + 1, 0 = none
+var fold_angle: PackedInt32Array    # FOLDED: its angle at its last corner
+
 # Step list (copied from BSQ)
 var step_count: PackedByteArray
 var step_index: PackedByteArray
 var step_timer: PackedInt32Array
 var steps: PackedInt32Array
 
-# Body points of curvy lasers (ring buffer)
+# Body points of CURVE and FOLDED lasers (ring buffer)
 var points_x: PackedInt32Array
 var points_y: PackedInt32Array
 var point_count: PackedInt32Array
 var point_head: PackedInt32Array
 
-# Run the lasers in BulletCore (C++) when a version 4 build is loaded; false =
-# the GDScript version (same results). Not game state (NOT_STATE).
+# Run the lasers in BulletCore (C++) when it's loaded; false = the GDScript version (same results). Not game state (NOT_STATE).
 var use_core := BulletManager.HAS_CORE
 
 var enemies_ref: WeakRef          # the EnemyManager, for owners' positions (weak: no reference cycle)
@@ -122,6 +142,26 @@ func add_point(i: int) -> void:
 	points_x[i * MAX_POINTS + head] = x_pos[i]
 	points_y[i * MAX_POINTS + head] = y_pos[i]
 	point_count[i] = mini(point_count[i] + 1, length[i])
+
+# Adds a corner to a FOLDED laser: its head goes on from here
+func add_corner(i: int, x: int, y: int) -> void:
+	var head := (point_head[i] + 1) % MAX_POINTS
+	point_head[i] = head
+	points_x[i * MAX_POINTS + head] = x
+	points_y[i * MAX_POINTS + head] = y
+	point_count[i] = mini(point_count[i] + 1, MAX_POINTS)
+
+# Test for a laser whose body is its points
+func has_points(i: int) -> bool:
+	return kind[i] == Kind.CURVE or kind[i] == Kind.FOLDED
+
+# Test for nothing between points k and k + 1: the laser went around the field there (wraps)
+@warning_ignore("integer_division")
+func is_gap(i: int, k: int) -> bool:
+	if kind[i] != Kind.CURVE:
+		return false
+	var by := point(i, k + 1) - point(i, k)
+	return absi(by.x) > GameBoard.FIELD_WIDTH / 2 or absi(by.y) > GameBoard.FIELD_HEIGHT / 2
 
 # Point k of a curvy laser's body (0 = head)
 func point(i: int, k: int) -> Vector2i:

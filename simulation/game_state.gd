@@ -65,6 +65,7 @@ func step(input: int) -> void:
 		shots.fired = 0
 	else:
 		player.step(input)
+		enemies.move_player()
 		enemies.terrain.step(self)
 		rules.before()
 	advance()

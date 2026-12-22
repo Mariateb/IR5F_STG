@@ -12,7 +12,8 @@ class_name EnemyState
 # EnemyManager is built in layers, each using the ones before it:
 #   EnemyState     this file: the data, and small helpers on it (threads,
 #                  bullet setup rows, random numbers)
-#   EnemyControl   what happens to enemies: spawn, move, shoot, damage, death,
+#   EnemyMovement  how they move, and the player when a script moves it
+#   EnemyControl   what happens to enemies: spawn, shoot, damage, death,
 #                  stages, screen effects
 #   EclVM          the script machine: variables, expressions, threads, and
 #                  control flow (jumps, calls, loops, waiting)
@@ -147,6 +148,7 @@ var wall_width: PackedInt32Array   # it's a wall of this size (EWA), 0 = not one
 var wall_height: PackedInt32Array
 var wall_count := 0                # how many are
 var is_anchored: PackedByteArray   # 1: carried by the camera (EAN, TerrainState)
+var class_number: PackedInt32Array # its class in the script, for enemy_class() (ECN), 0 = none
 var kinds: PackedInt32Array        # the classes it is, among the ones the scripts look for: one bit each (EKI)
 var bar_cards: PackedInt32Array        # spell cards declared (CRD) since the last EHP: the bar's colors
 var sprite: PackedInt32Array       # ELK: look for the renderer, -1 = invisible
@@ -162,7 +164,11 @@ var parent: PackedInt32Array
 var parent_gen: PackedInt32Array
 var generation: PackedInt32Array
 
-# Movement: every mode only computes dx/dy, applied in update_movement()
+# Movement (EnemyMovement): every mode only computes dx/dy, applied in
+# update_movement(). These arrays have one more slot, for the player when a
+# script moves it (so do x_pos, y_pos, radius, parent and generation)
+const PLAYER_SLOT := GameBoard.MAX_ENEMIES
+const MOVERS := GameBoard.MAX_ENEMIES + 1
 var move_mode: PackedByteArray
 var dx: PackedInt32Array
 var dy: PackedInt32Array
@@ -170,6 +176,27 @@ var angle: PackedInt32Array
 var speed: PackedInt32Array
 var turn: PackedInt32Array
 var accel: PackedInt32Array
+var turn_frames: PackedInt32Array   # how long they last, -1 = forever
+var accel_frames: PackedInt32Array
+var top_speed: PackedInt32Array     # where acceleration stops, 0 = nowhere
+var home_turn: PackedInt32Array     # how much it can turn toward the player each frame
+var home_frames: PackedInt32Array   # for how long, 0 = it doesn't, -1 = forever
+var gravity_x: PackedInt32Array     # added to the fall every frame, in BulletManager.GRAVITY_SHIFT ths of a unit
+var gravity_y: PackedInt32Array
+var has_gravity: PackedByteArray    # 0 after stop_moving(), until the next order
+var fall_x: PackedInt32Array
+var fall_y: PackedInt32Array
+var edge_mode: PackedByteArray      # at the edges of the field: a BulletState.WallMode
+var edge_sides: PackedByteArray     # which ones (BulletState.WALL_*)
+var edge_count: PackedInt32Array    # how many more times
+var hits_walls: PackedByteArray     # 1: what's solid stops it (TerrainState.stop_entity)
+var bounce_label: PackedInt32Array  # its on_bounce (MBE), -1 = none
+var own_accel: PackedInt32Array     # its class's settings: move() starts from them (MST)
+var own_accel_frames: PackedInt32Array
+var own_turn: PackedInt32Array
+var own_turn_frames: PackedInt32Array
+var player_leader := -1             # the enemy whose script moves the player, -1 = nobody
+var player_leader_gen := 0
 var move_start_x: PackedInt32Array
 var move_start_y: PackedInt32Array
 var move_target_x: PackedInt32Array

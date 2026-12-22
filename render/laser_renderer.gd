@@ -228,7 +228,7 @@ func build_gd() -> void:
 		var bottom_cap := Rect2(x, cell * 2.0, w, cell / 2.0)
 		var out := batches[s * 2 + (1 if warning else 0)]
 
-		if l.kind[i] == LaserManager.Kind.CURVE:
+		if l.has_points(i):
 			var count := mini(l.point_count[i], LaserState.MAX_POINTS)
 			if count < 2:
 				continue
@@ -239,6 +239,13 @@ func build_gd() -> void:
 			for k in count:
 				var index := base + (head - k + LaserState.MAX_POINTS) % LaserState.MAX_POINTS
 				curve[k] = Vector2(l.points_x[index], l.points_y[index]) / unit
+			if l.kind[i] == LaserManager.Kind.FOLDED:
+				add_folds(out, body, width, tint)
+				var last := curve.size() - 1
+				if last > 0:   # (the caps as on a straight laser)
+					add_cap(out, top_cap, false, curve[last], curve[last] - curve[last - 1], width, tint)
+					add_cap(out, bottom_cap, true, curve[0], curve[0] - curve[1], width, tint)
+				continue
 			add_strip(out, body, width, tint)
 			# Caps: past the head (point 0) and past the tail
 			add_cap(out, top_cap, false, curve[0], curve[0] - curve[1], width, tint)
@@ -273,10 +280,16 @@ func add_strip(out: Batch, src: Rect2, width: float, tint: Color) -> void:
 	var k := count - 1
 	while k >= 0:
 		var p := curve[k]
-		if k < count - 1:
+		if k < count - 1 and not is_gap(p, curve[k + 1]):
 			v += p.distance_to(curve[k + 1]) / tile
 		# Toward the head, averaged over the point's two segments
-		var d := curve[maxi(k - 1, 0)] - curve[mini(k + 1, count - 1)]
+		var before := maxi(k - 1, 0)
+		var after := mini(k + 1, count - 1)
+		if is_gap(curve[before], p):
+			before = k
+		if is_gap(p, curve[after]):
+			after = k
+		var d := curve[before] - curve[after]
 		if not d.is_zero_approx():
 			along = d.normalized()
 		var across := Vector2(-along.y, along.x) * half
@@ -288,8 +301,73 @@ func add_strip(out: Batch, src: Rect2, width: float, tint: Color) -> void:
 	for n in count * 2:
 		out.colors.append(tint)
 	for n in count - 1:
+		if is_gap(curve[n], curve[n + 1]):
+			continue
 		var o := base + n * 2
 		out.indices.append_array([o, o + 1, o + 3, o, o + 3, o + 2])
+
+# Test for a laser that went around the field between two points (LaserState.is_gap)
+static func is_gap(a: Vector2, b: Vector2) -> bool:
+	return absf(b.x - a.x) > GameBoard.FIELD_WIDTH / (2.0 * GameBoard.UNIT) or absf(b.y - a.y) > GameBoard.FIELD_HEIGHT / (2.0 * GameBoard.UNIT)
+
+const SHARPEST_JOIN := 0.25   # 1 + cos of the turn: under this, a corner is too sharp to join its two sides
+
+# Adds the body of the bounced laser in `curve`: a band per segment, cut at
+# the corners so that they join with the same width all along
+func add_folds(out: Batch, src: Rect2, width: float, tint: Color) -> void:
+	# Points on top of each other have no direction
+	var kept := 1
+	for k in range(1, curve.size()):
+		if curve[k].distance_to(curve[kept - 1]) > 0.01:
+			curve[kept] = curve[k]
+			kept += 1
+	curve.resize(kept)
+	var tile := maxf(width * src.size.y / src.size.x, 1.0)
+	var u0 := src.position.x * out.inv_size.x
+	var u1 := src.end.x * out.inv_size.x
+	var half := width / 2.0
+	var v := 2.0
+	for k in range(kept - 2, -1, -1):
+		var tail := curve[k + 1]
+		var head := curve[k]
+		var length := head.distance_to(tail)
+		var along := (head - tail) / length
+		var tail_side := Vector2(-along.y, along.x)
+		var head_side := tail_side
+		if k + 2 < kept:
+			tail_side = join_side(along, length, curve[k + 1] - curve[k + 2], half)
+		if k > 0:
+			head_side = join_side(along, length, curve[k - 1] - curve[k], half)
+		var o := out.points.size()
+		var tail_shift := tail_side.dot(along) * half / tile
+		var head_shift := head_side.dot(along) * half / tile
+		var end := v + length / tile
+		out.points.append(tail + tail_side * half)
+		out.points.append(tail - tail_side * half)
+		out.points.append(head - head_side * half)
+		out.points.append(head + head_side * half)
+		out.uvs.append(Vector2(u0, v + tail_shift))
+		out.uvs.append(Vector2(u1, v - tail_shift))
+		out.uvs.append(Vector2(u1, end - head_shift))
+		out.uvs.append(Vector2(u0, end + head_shift))
+		for n in 4:
+			out.colors.append(tint)
+		out.indices.append_array([o, o + 1, o + 2, o, o + 2, o + 3])
+		v = end
+
+# Which way a segment's end is cut (its left side, for half a width of 1), next
+# to a segment going along `other`. Straight across if they can't join
+static func join_side(along: Vector2, length: float, other: Vector2, half: float) -> Vector2:
+	var side := Vector2(-along.y, along.x)
+	var other_length := other.length()
+	var other_along := other / other_length
+	var turn := 1.0 + along.dot(other_along)
+	if turn < SHARPEST_JOIN:
+		return side
+	var joined := (side + Vector2(-other_along.y, other_along.x)) / turn
+	if absf(joined.dot(along)) * half > minf(length, other_length):
+		return side
+	return joined
 
 # Adds a straight laser's body from a to b: the body texels repeated along it
 static func add_body(out: Batch, src: Rect2, a: Vector2, b: Vector2, width: float, tint: Color) -> void:

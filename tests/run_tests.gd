@@ -192,17 +192,19 @@ func test_core(cards: PackedStringArray) -> void:
 # frame, on a test card that uses every laser kind, step and X instruction on
 # lasers. (The cards with lasers go through them in `core` too.) Its only
 # bullets come from the lasers' events (EMIT / POP), so it checks they fired.
-const LASER_CARD := "res://tests/cards/laser_core.txt"
+const LASER_CARDS := {   # card: how many kinds of lasers it must make
+	"res://tests/cards/laser_core.txt": 3,
+	"res://tests/stg/laser_moves.ir5f": 3,
+}
 
 # C++ and GDScript give the same lasers
 func test_lasers(_cards: PackedStringArray) -> void:
 	if BulletManager.CORE_VERSION < BulletManager.CORE_LASERS:
 		print("  skipped: BulletCore older than version %d (no lasers)" % BulletManager.CORE_LASERS)
 		return
-	var pairs := { "laser_core.txt": [Scenario.create(LASER_CARD, true), Scenario.create(LASER_CARD, false)] }
-	for name in pairs:
-		var a: GameState = pairs[name][0]
-		var b: GameState = pairs[name][1]
+	for name in LASER_CARDS:
+		var a: GameState = Scenario.create(name, true)
+		var b: GameState = Scenario.create(name, false)
 		if a == null:
 			fail("lasers: %s does not compile" % name)
 			continue
@@ -210,9 +212,14 @@ func test_lasers(_cards: PackedStringArray) -> void:
 		var most := 0
 		var event_bullets := 0
 		var ok := true
+		var drawn: LaserRenderer = LaserRenderer.new(a.lasers)
 		for f in frames(2400):
 			a.play()
 			b.play()
+			if f % 23 == 0 and not is_same_mesh(drawn):
+				fail("lasers: %s: C++ and GDScript draw them differently at frame %d" % [name, f + 1])
+				ok = false
+				break
 			var live := 0
 			for i in LaserManager.MAX_LASERS:
 				if a.lasers.is_used[i]:
@@ -220,16 +227,46 @@ func test_lasers(_cards: PackedStringArray) -> void:
 					live += 1
 			most = maxi(most, live)
 			event_bullets = maxi(event_bullets, a.bullets.is_used.count(1))
+			for i in LaserManager.MAX_LASERS:
+				if f % 11 == 0 and a.lasers.is_used[i] and a.lasers.kind[i] == LaserState.Kind.FOLDED and not is_well_folded(a.lasers, i):
+					fail("lasers: %s: a bounced laser has the wrong shape at frame %d" % [name, f + 1])
 			if a.state_hash() != b.state_hash():
 				var what := "the lasers" if GameState.object_values(a.lasers) != GameState.object_values(b.lasers) else "the state (not the lasers)"
 				fail("lasers: %s: C++ and GDScript differ at frame %d, in %s" % [name, f + 1, what])
 				ok = false
 				break
-		if ok and (kinds_seen.size() < 3 or event_bullets == 0):
-			fail("lasers: %s made %d laser kinds of 3, %d bullets from events" % [name, kinds_seen.size(), event_bullets])
+		drawn.free()
+		if ok and (kinds_seen.size() < LASER_CARDS[name] or event_bullets == 0):
+			fail("lasers: %s made %d laser kinds of %d, %d bullets from events" % [name, kinds_seen.size(), LASER_CARDS[name], event_bullets])
 			ok = false
 		if ok:
 			print("  ok %s   up to %d lasers and %d event bullets at once, %d kinds" % [name, most, event_bullets, kinds_seen.size()])
+
+# Test for a bounced laser that's as long as it should be, along its corners,
+# with its corners inside the field (it loses a unit or two to rounding at each)
+func is_well_folded(l: LaserManager, i: int) -> bool:
+	var along := 0.0
+	var count: int = l.point_count[i]
+	for k in count - 1:
+		along += Vector2(l.point(i, k)).distance_to(Vector2(l.point(i, k + 1)))
+		if k > 0 and l.outside(l.point(i, k).x, l.point(i, k).y):
+			return false
+	var expected := mini(l.length[i], l.travelled[i])
+	return along <= expected + 4 * count and (along >= expected * 0.98 - 300 or count == LaserState.MAX_POINTS)
+
+# Test for the same laser triangles from C++ and GDScript
+func is_same_mesh(r: LaserRenderer) -> bool:
+	r.build_gd()
+	var twin := r.batches.map(func(b): return [b.points, b.uvs, b.colors, b.indices])
+	r.build()
+	for k in twin.size():
+		var b := r.batches[k]
+		if b.indices != twin[k][3] or b.points.size() != twin[k][0].size() or b.colors.size() != twin[k][2].size():
+			return false
+		for n in b.points.size():
+			if not b.points[n].is_equal_approx(twin[k][0][n]) or b.uvs[n].distance_to(twin[k][1][n]) > 0.001 or not b.colors[n].is_equal_approx(twin[k][2][n]):
+				return false
+	return true
 
 # C++ and GDScript draw the same
 func test_draw(cards: PackedStringArray) -> void:
@@ -837,6 +874,18 @@ const STG_CLASS_MISTAKES := [
 	["class R : Bullet { shape = Shape.RICE; color = Color.RED;\n\nvoid on_bounce() { } }\nclass A : SpellCard { name = 'A'; void main() { R.fire(0deg, 1px); } }", "bounces = 1"],
 	["class A : Enemy {\n\n\tpseed = 3px;\n}", "Enemy has no setting pseed"],
 	["\n\nclass A : Enmy { }", "did you mean Enemy"],
+	["\n\nclass A : Object { }", "write class A : Entity"],
+	["\n\nclass A : Laser { }", "Laser"],
+	["\n\nclass A : Player { }", "no class can extend Player"],
+	["class E : Entity { }\nclass A : Enemy { void main() {\nEnemy e = summon(E, at=This); } }", "e needs an enemy"],
+	["class E : Enemy { void main() {\n\ncurve_path(1deg); } }", "now called curve"],
+	["class B : Bullet { shape = Shape.RICE; color = Color.RED; void main() {\n\nfollow(Bezier(This, This, This, This), 2s); } }\nclass A : Enemy { void main() { B.fire(0deg, 1px); } }", "now called move_along"],
+	["\n\nclass E : Enemy { bounces = 1; wraps = 1; void main() { } }", "bounces and wraps"],
+	["class B : Bullet { shape = Shape.ORB; color = Color.RED; bounces = 1; }\nclass E : Enemy { void main() {\nB.fire_beam(0deg, 300px, 8px); } }", "a beam can't bounce: use fire_laser"],
+	["class B : Bullet { shape = Shape.ORB; color = Color.RED; gravity = 1px; }\nclass E : Enemy { void main() {\nB.fire_laser(0deg, 2px, 80px, 8px); } }", "a straight laser can't fall"],
+	["class E : Enemy { void main() {\n\nPlayer.home(1deg); } }", "home"],
+	["class E : Enemy { void main() {\n\nPlayer.move_to(This, 20f, wait=true); } }", "wait_until(!Player.is_moving)"],
+	["class E : Enemy { void main() {\n\ncurve(1deg, wait=true); } }", "without a time"],
 	["\n\nclass A { }", "needs a parent"],
 	["\n\nenum Phase { }", "an enum needs values"],
 	["\n\nenum Phase { CALM, CALM }", "two values called CALM"],
@@ -892,8 +941,8 @@ const STG_CLASS_MISTAKES := [
 	["class B : Bullet { shape = Shape.RICE; color = Color.RED;\n\nint[] list; }\nclass A : Enemy { }", "can't have a list that changes"],
 	["class A : Enemy { void main() {\n\nsummon_row(A, 3, from=This); } }", "needs to"],
 	["class A : Enemy { void main() { int[] list;\n\nsummon_ring(A, 3, radius=3px, into=list); } }", "a list of enemies"],
-	["class B : Bullet { shape = Shape.RICE; color = Color.RED; void main() {\n\nfollow(3, 2s); } }\nclass A : Enemy { void main() { B.fire(0deg, 1px); } }", "curve needs"],
-	["class B : Bullet { shape = Shape.RICE; color = Color.RED; }\nclass A : Enemy { void main() {\nB.all.follow(Bezier(This, This, This, This), 2s); } }", "for a bullet's main"],
+	["class B : Bullet { shape = Shape.RICE; color = Color.RED; void main() {\n\nmove_along(3, 2s); } }\nclass A : Enemy { void main() { B.fire(0deg, 1px); } }", "curve needs"],
+	["class B : Bullet { shape = Shape.RICE; color = Color.RED; }\nclass A : Enemy { void main() {\nB.all.move_along(Bezier(This, This, This, This), 2s); } }", "for a bullet's main"],
 	["struct Wave { int count; Length speed = 2px; }\nclass L : Stage { void main() {\nWave w = Wave(); } }", "Wave needs count"],
 	["struct Wave { int count; Length speed = 2px; }\nclass L : Stage { void main() {\nWave w = 3; } }", "a Wave is needed here"],
 	["struct Wave { int count; Length speed = 2px; }\nclass L : Stage { void main() {\nWave w = Wave(1, 2px, 3); } }", "Wave has 2 value(s)"],
@@ -980,6 +1029,8 @@ func test_stg(_cards: PackedStringArray) -> void:
 
 	test_stg_flow()
 	test_stg_logic()
+	test_shot_moves()
+	test_same_movement()
 	test_stg_library()
 	test_stg_triggers()
 	test_stg_carried()
@@ -1052,7 +1103,7 @@ int deep(int n) { if (n == 0) { return 0; } return n + This.deep(n - 1); }
 }
 const Point[] SPOTS = [(10px, 20px), (30px, 40px)];
 Bullet rice = Bullet(Shape.RICE, Color.RED);
-class Fairy : Enemy { Angle turn = 0deg; int charges = 2; hp = 50; void grow(int by) { This.charges += by; } }
+class Fairy : Enemy { int charges = 2; hp = 50; void grow(int by) { This.charges += by; } }
 class Other : Enemy { }
 int doubled(int n) { return n * 2; }
 enum Mood { CALM, ANGRY }
@@ -1112,7 +1163,7 @@ func stg_sample_call(name: String, signature: String, extra := "") -> String:
 func stg_sample_settings(cls: String, without := []) -> String:
 	var text := ""
 	for p in StgLibrary.signature(StgLibrary.CLASSES[cls]):
-		if not p.name in without:
+		if not p.name in without and (p.name != "wraps" or cls == "Bullet"):   # it's this or bounces
 			text += "%s = %s;\n" % [p.name, stg_sample(p.type).replace("This", "Field.center")]
 	return text
 
@@ -1130,21 +1181,21 @@ func test_stg_library() -> void:
 	for f in StgLibrary.FUNCTIONS:
 		(drawing if f in StgLibrary.DRAWING else lines).append(stg_sample_call(f, StgLibrary.FUNCTIONS[f][0]) + ";")
 	for f in StgLibrary.SHOTS:
-		lines.append(stg_sample_call("B." + f, StgLibrary.SHOTS[f][0], "at=Player, size=2x") + ";")
+		lines.append(stg_sample_call(("Ray." if f in StgLibrary.LASERS else "B.") + f, StgLibrary.SHOTS[f][0], "at=Player, size=2x") + ";")
 	lines.append("C.fire(0deg, 2px, group=some_bullets);")
 	for f in StgLibrary.GROUP_METHODS:
 		lines.append(stg_sample_call("some_bullets." + f, StgLibrary.GROUP_METHODS[f][0]) + ";")
 		lines.append(stg_sample_call("B.all." + f, StgLibrary.GROUP_METHODS[f][0]) + ";")
 	var steps := PackedStringArray()
 	for f in StgLibrary.STEPS:
-		if f in ["vanish", "follow"]:   # for a bullet without an on_burst; only in a main
+		if f in ["vanish", "move_along"]:   # for a bullet without an on_burst; only in a main
 			continue
 		steps.append(stg_sample_call(f, StgLibrary.STEPS[f][0]) + ";")
 		lines.append("B.all." + steps[-1])
 	for f in StgLibrary.LASER_METHODS:
 		lines.append("{ Laser l = null; %s; }" % stg_sample_call("l." + f, StgLibrary.LASER_METHODS[f][0]))
 	for v in StgLibrary.LASER_VALUES:
-		lines.append("{ Laser l = B.fire_beam(0deg, 9px, 9px, 9f, 9f); %s v = l.%s; }" % [StgLibrary.LASER_VALUES[v][0], v])
+		lines.append("{ Laser l = Ray.fire_beam(0deg, 9px, 9px, 9f, 9f); %s v = l.%s; }" % [StgLibrary.LASER_VALUES[v][0], v])
 	for f in StgLibrary.MATH:
 		lines.append("{ %s v = %s; }" % [StgLibrary.MATH[f][1].replace("T", "int"), stg_sample_call(f, StgLibrary.MATH[f][0])])
 	lines.append("{ Angle v = angle_to(Player); Length d = distance_to(Player + offset(90deg, 3px)); }")
@@ -1167,7 +1218,9 @@ func test_stg_library() -> void:
 	for v in StgLibrary.BULLET_VALUES:
 		var rule: Array = StgLibrary.BULLET_VALUES[v]
 		event.append("B.fire(0deg, 2px, at=%s);" % StgLibrary.written(v) if rule[0] == "Point" else "{ %s v = %s; }" % [rule[0], StgLibrary.written(v)])
-	var text := "Group some_bullets;\n"
+	for f in StgLibrary.PLAYER_ORDERS:
+		lines.append(stg_sample_call("Player." + f, StgLibrary.FUNCTIONS[f][0].replace(", bool wait=0", "")).replace("Bezier(This", "Bezier(Player") + ";")
+	var text := "Group some_bullets;\nclass Ray : Bullet { shape = Shape.ORB; color = Color.RED; }\n"
 	text += "class B : Bullet {\n%s\nvoid on_burst() {\n%s\n}\nvoid on_bounce() {\n%s\n}\n}\n" % [stg_sample_settings("Bullet", ["wraps", "group", "trail", "hp"]), "\n".join(event), "\n".join(event)]
 	text += "class C : B { void main() {\n%s\n} }\n" % "\n".join(steps)
 	text += "class E : Enemy {\n%s\nvoid main() {\n%s\n}\nvoid on_death() { }\nvoid on_draw() {\n%s\n}\n}\n" % [stg_sample_settings("Enemy"), "\n".join(lines), "\n".join(drawing)]
@@ -1443,8 +1496,8 @@ func test_stg_paths_and_areas() -> void:
 	for core in [true, false]:
 		var game = stg_game("""class Hook : Curve { Point get_point(Angle t) { return (10px + t / 36deg * 8px, sin(t / 2, 30px)); } }
 			class Dot : Bullet { shape = Shape.ORB; color = Color.RED; }
-			class Fish : Dot { void main() { wait(5f); follow(Hook(), 40f); } }
-			class Bent : Dot { color = Color.BLUE; void main() { follow(Bezier((0px, 0px), (0px, 30px), (0px, 60px), (30px, 90px)), 30f); } }
+			class Fish : Dot { void main() { wait(5f); move_along(Hook(), 40f); } }
+			class Bent : Dot { color = Color.BLUE; void main() { move_along(Bezier((0px, 0px), (0px, 30px), (0px, 60px), (30px, 90px)), 30f); } }
 			class Falling : Dot { color = Color.GREEN; }
 			class Slow : Dot { color = Color.YELLOW; }
 			class Bomb1 : Dot { color = Color.PINK; void on_burst() { Dot.fire_ring(4, speed=0px, color=Color.WHITE); } }
@@ -2071,7 +2124,7 @@ const HOVERS := [[2, "Puppet", "Goes around"], [2, "Enemy", "fairy"], [3, "anger
 const EXAMPLE_CLASSES := {
 	"Rice": "Bullet Rice = Bullet(Shape.RICE, Color.RED);", "Orb": "Bullet Orb = Bullet(Shape.ORB, Color.RED);", "Knife": "Bullet Knife = Bullet(Shape.KNIFE, Color.RED);",
 	"Ray": "Bullet Ray = Bullet(Shape.LASER, Color.RED);",
-	"Fairy": "class Fairy : Enemy { Angle turn = 0deg; void attack() { } }", "Spinner": "class Spinner : Enemy { Angle place = 0deg; }",
+	"Fairy": "class Fairy : Enemy { void attack() { } }", "Spinner": "class Spinner : Enemy { Angle place = 0deg; }",
 	"Flower": "class Flower : Pattern { int petals = 5; Length speed = 2px; void main() { Rice.fire(0deg, This.speed); wait(1f); } }",
 	"Rose": "class Rose : Curve { int petals = 5; Length size = 60px; Point get_point(Angle t) { return (cos(t, This.size), sin(t, This.size)); } }",
 	"Opening": "class Opening : NonSpell { }", "SilverClockwork": "class SilverClockwork : SpellCard { name = 'S'; }", "LastBell": "class LastBell : SpellCard { name = 'L'; }",
@@ -2571,3 +2624,107 @@ func test_bomb(_cards: PackedStringArray) -> void:
 			fail("bomb: boss %s: %d explosions from frame %d, %d damage, top speed %d, hurt only by explosions: %s" % [boss_there, exploded, first, lost, fastest, ok])
 		else:
 			print("  ok %s: 8 explosions from frame %d, %d damage, top speed %.1f px" % ["a boss" if boss_there else "nobody", first, lost, fastest / float(GameBoard.UNIT)])
+
+# How the player's shots move: acceleration, turn, gravity, bounces, wraps
+func test_shot_moves() -> void:
+	var game: GameState = stg_game("class E : Enemy { hp = 9; void main() { disappear(); } }")
+	var shots: PlayerShots = game.shots
+	var enemies: EnemyManager = game.enemies
+	var px := GameBoard.UNIT
+	# What the shot's settings are, where it goes (angle, speed), how long, then where it must be
+	var cases := [
+		["acceleration for a time", { 3: px, 7: 4 }, 0, px, 10, Vector2i(100 + 2 + 3 + 4 + 5 * 7, 100)],
+		["max speed", { 3: px, 4: 3 * px }, 0, px, 10, Vector2i(100 + 2 + 3 * 9, 100)],
+		["a quarter turn", { 8: 1024, 9: 1 }, 0, px, 10, Vector2i(100, 110)],
+		["gravity", { 10: px, 11: 1024 }, 0, px, 4, Vector2i(104, 100 + 1 + 2 + 3 + 4)],
+		["one bounce", { 12: 15, 13: 1 }, 2048, 10 * px, 15, Vector2i(50, 100)],
+		["one wrap", { 12: 15, 14: 1 }, 2048, 10 * px, 11, Vector2i(-1, 100)],
+	]
+	var bad := 0
+	for c in cases:
+		shots.is_used.fill(0)
+		for k in PlayerShots.LOOK_SIZE:
+			shots.script_look[k] = c[1].get(k, PlayerShots.LOOK_DEFAULT[k])
+		var i := shots.spawn(game.player.character, 0, 0, 100 * px, 100 * px, c[2], c[3], 1, 0)
+		for f in c[4]:
+			shots.step(enemies)
+		var goal: Vector2i = c[5] * px
+		if c[0] == "one wrap":
+			goal.x = -10 * px + GameBoard.FIELD_WIDTH + 2 * mini(shots.radius[i], PlayerShots.MARGIN)
+		if shots.is_used[i] == 0 or Vector2i(shots.x_pos[i], shots.y_pos[i]) != goal:
+			fail("stg: a shot with %s is at %s, not %s" % [c[0], Vector2i(shots.x_pos[i], shots.y_pos[i]), goal])
+			bad += 1
+	shots.is_used.fill(0)
+	if bad == 0:
+		print("  ok %d ways a shot moves" % cases.size())
+
+# A bullet (C++ and GDScript), an entity, the player and a shot with the same
+# acceleration, turn, gravity and bounces go through the same places
+func test_same_movement() -> void:
+	const FRAMES := 200
+	var px := GameBoard.UNIT
+	var paths := {}
+	for use_core in [true, false]:
+		var game: GameState = stg_game("""class B : Bullet { shape = Shape.RICE; color = Color.RED; acceleration = 0.1px; acceleration_time = 20f; turn = 1deg; turn_time = 50f; gravity = 0.02px; bounces = 9; }
+			class E : Enemy { hp = 9; void main() { wait(5f); B.fire(200deg, 2px, at=(100px, 100px)); wait(1000f); } }""")
+		game.bullets.use_core = use_core and BulletManager.HAS_CORE
+		var path := []
+		for f in FRAMES + 20:
+			game.play()
+			var b := game.bullets.is_used.find(1)
+			if b != -1:
+				path.append(Vector2i(game.bullets.x_pos[b], game.bullets.y_pos[b]))
+		paths["a bullet in C++" if use_core else "a bullet"] = path
+
+	# (as the compiler: angles are cut down, lengths rounded)
+	var turn := roundi(GameBoard.ANGLE_UNIT / 360.0)
+	var from: int = 200 * GameBoard.ANGLE_UNIT / 360
+	var world: GameState = stg_game("class E : Enemy { hp = 9; void main() { wait(1000f); } }")
+	var e: EnemyManager = world.enemies
+	world.player.area = PackedInt32Array([0, 0, GameBoard.FIELD_WIDTH, GameBoard.FIELD_HEIGHT])
+	for who in { "an entity": 7, "the player": EnemyState.PLAYER_SLOT }:
+		var i: int = { "an entity": 7, "the player": EnemyState.PLAYER_SLOT }[who]
+		e.reset_movement(i)
+		e.radius[i] = 0
+		e.x_pos[i] = 100 * px
+		e.y_pos[i] = 100 * px
+		e.set_velocity(i, from, 2 * px)
+		e.accel[i] = roundi(px * 0.1)
+		e.accel_frames[i] = 20
+		e.turn[i] = turn
+		e.turn_frames[i] = 50
+		e.set_gravity(i, roundi(px * 0.02), GameBoard.QUARTER_TURN)
+		e.set_edges(i, BulletState.WallMode.BOUNCE, ECLParser.Walls.ALL, 9)
+		var path := [Vector2i(100 * px, 100 * px)]
+		for f in FRAMES:
+			e.update_movement(i)
+			path.append(Vector2i(e.x_pos[i], e.y_pos[i]))
+		paths[who] = path
+
+	var shots: PlayerShots = world.shots
+	for k in PlayerShots.LOOK_SIZE:
+		shots.script_look[k] = { 3: roundi(px * 0.1), 7: 20, 8: turn, 9: 50, 10: roundi(px * 0.02), 11: GameBoard.QUARTER_TURN, 12: 15, 13: 9 }.get(k, PlayerShots.LOOK_DEFAULT[k])
+	e.is_used.fill(0)
+	var s := shots.spawn(world.player.character, 0, 0, 100 * px, 100 * px, from, 2 * px, 1, 0)
+	var shot_path := [Vector2i(100 * px, 100 * px)]
+	for f in FRAMES:
+		shots.step(e)
+		shot_path.append(Vector2i(shots.x_pos[s], shots.y_pos[s]))
+	paths["a shot"] = shot_path
+
+	# From the first move on (a bullet may be seen before it)
+	var expected := []
+	for who in paths:
+		var path: Array = paths[who]
+		while path.size() > 1 and path[0] == Vector2i(100 * px, 100 * px):
+			path.pop_front()
+		path = path.slice(0, FRAMES - 5)
+		if expected.is_empty():
+			expected = path
+		elif path != expected:
+			var at := 0
+			while at < mini(path.size(), expected.size()) and path[at] == expected[at]:
+				at += 1
+			fail("stg: %s doesn't move like a bullet: %s after %d frames, not %s" % [who, path[at] if at < path.size() else "gone", at + 1, expected[at] if at < expected.size() else "gone"])
+			return
+	print("  ok a bullet, an entity, the player and a shot move the same")

@@ -13,10 +13,10 @@ Its methods use its fields and its other methods with `This.`: `This.phase`, `Th
 class Fairy : Enemy {
 	look = Look.FAIRY_BLUE;      // a setting: every Enemy has it
 	hp = 20;
-	Angle turn = 0deg;           // a field: this class's own
+	Length start_speed = 2px;    // a field: this class's own
 
 	void main() {
-		move(Direction.DOWN, speed=2px, turn=This.turn);
+		move(Direction.DOWN, This.start_speed);
 	}
 }
 
@@ -897,14 +897,14 @@ Runs the block each time somebody sends this message, at the same time as the re
 - message: the same text as in `send`.
 
 ```
-class Door : Object {
+class Door : Entity {
 	solid_size = (64px, 16px);
 	void main() {
 		on_message("open") { move_to(This + (0px, -64px), 60f); }
 	}
 }
 
-class Lever : Object {
+class Lever : Entity {
 	void on_touch() { send("open"); }
 }
 ```
@@ -1013,7 +1013,7 @@ See: step.burst, step.burst_repeatedly, setting.burst_near_player, on_bounce
 ## on_bounce
 `void on_bounce() { }`
 
-Runs each time the bullet bounces off a wall, and the bullet goes on. `This` is the bullet, and `This.value` is how many bounces it has left. The class needs `bounces`.
+Runs each time a bullet, an enemy or another entity bounces, and it goes on. In a bullet or a laser, `This` is the bullet, and `This.value` is how many bounces it has left. A bullet's class needs `bounces`.
 
 ```
 class Marble : Bullet {
@@ -1032,10 +1032,10 @@ See: setting.bounces, on_burst
 ## on_touch
 `void on_touch() { }  or  void on_touch(Star other) { }`
 
-In an `Object`, it runs when the player starts touching it: once each time, not every frame.
+In an `Entity`, an `Enemy` or a `Boss`, it runs when the player starts touching it: once each time, not every frame. Touching an enemy still hurts.
 
 ```
-class Plate : Object {
+class Plate : Entity {
 	bool is_down = false;
 
 	void on_touch() {
@@ -1064,15 +1064,15 @@ class Comet : Bullet {
 > Both bullets can react: each class runs its own `on_touch`. If one makes the other disappear, the other one's still runs.
 > It runs once per contact, for one bullet at a time, and only on the field.
 
-See: Object, do.disappear, do.set_angle, setting.touch
+See: Entity, do.disappear, do.set_angle, setting.touch
 
 ## on_shot
 `void on_shot(int damage) { }`
 
-Runs after each frame the player's shots hit this enemy or object, with the damage they did. An `Object` with it can be shot even if it has no `hp`.
+Runs after each frame the player's shots hit this enemy or entity, with the damage they did. An `Entity` with it can be shot even if it has no `hp`.
 
 ```
-class Bell : Object {
+class Bell : Entity {
 	look = Look.FAIRY_RED;
 	void on_shot(int damage) {
 		if (damage > 5) { play_sound(Sound.TWINKLE); }
@@ -1080,7 +1080,7 @@ class Bell : Object {
 }
 ```
 
-See: on_death, on_touch, Object
+See: on_death, on_touch, Entity
 
 ## on_collect
 `void on_collect() { }`
@@ -1113,6 +1113,24 @@ class Cliffs : Stage {
 > It can't wait: it runs again on the next frame.
 
 See: Player.move_by, Player.input_x, Player.take_control
+
+## on_player_bounce
+`void on_player_bounce() { }`
+
+Runs when the player bounces, after `Player.set_bounces`, at the same time as the rest of what the enemy, the attack or the stage is doing.
+
+```
+class Pinball : Enemy {
+	void main() {
+		Player.set_bounces(FOREVER);
+		Player.move(-60deg, speed=5px);
+	}
+
+	void on_player_bounce() { play_sound(Sound.BONUS); }
+}
+```
+
+See: Player, set_bounces, on_bounce
 
 ## on_draw
 `void on_draw() { }`
@@ -1363,7 +1381,7 @@ A fairy, a familiar, anything that can be shot and isn't a boss. Give it a `look
 
 It leaves when its HP reaches 0 (after its `on_death`), or when it goes well off the field.
 
-As the type of a variable, it's any enemy: `Enemy left = spawn(...)`. With the enemy's own class (`Fairy left`), its fields and methods can be used too.
+As the type of a variable, it's any enemy or boss: `Enemy left = spawn(...)`. With the enemy's own class (`Fairy left`), its fields and methods can be used too.
 
 ```
 class Fairy : Enemy {
@@ -1380,15 +1398,17 @@ class Fairy : Enemy {
 
 See: spawn, summon, on_death, Boss
 
-## Object
-`class Name : Object { }`
+## Entity
+`class Name : Entity { }  or  Entity name = null;`
 
 A thing that isn't an enemy: a switch, a door, a platform. It has no look, no HP and drops nothing unless you give it some; it doesn't hurt the player, and isn't counted in `enemy_count`. It appears with `spawn`, or from a letter of a map.
 
-Give it a `solid_size` and the player can't walk through it. `on_touch` runs when the player touches it, `on_shot` when they shoot it. Everything an enemy does, it can do: move, fire, wait for a message.
+Give it a `solid_size` and the player can't walk through it. `on_touch` runs when the player touches it, `on_shot` when they shoot it. Everything an enemy does, it can do: move, fall, bounce, fire, wait for a message.
+
+As the type of a variable, it holds anything that stands on the field: an entity, an enemy, a boss or an item. `Enemy` only holds enemies and bosses.
 
 ```
-class Platform : Object {
+class Platform : Entity {
 	look = Look.FAIRY_BIG;
 	solid_size = (80px, 12px);
 
@@ -1401,7 +1421,9 @@ class Platform : Object {
 }
 ```
 
-See: Item, on_touch, on_shot, setting.solid_size, Map
+> How the classes of the engine are related: an `Object` is a `Bullet`, a `Laser`, a `PlayerShot` or an `Entity`; an `Entity` is an `Enemy` (and a `Boss` is an `Enemy`), an `Item` or the `Player`. They all move with the same settings (`acceleration`, `turn`, `gravity`, `bounces`...). `Object`, `Laser` and `Player` can't be extended.
+
+See: Item, Enemy, on_touch, on_shot, setting.solid_size, Map
 
 ## Item
 `class Name : Item { }`
@@ -1419,12 +1441,12 @@ class Coin : Item {
 }
 ```
 
-See: on_collect, Object, set_drops
+See: on_collect, Entity, set_drops
 
 ## Map
 `class Name : Map { }`
 
-A level drawn as text: each letter of `rows` is a square of the level, `tile` wide. `#` is a wall, `.` is empty. Any other letter needs a line that says what it is: a class that extends `Enemy`, `Object` or `Item`, with values if it needs some, or a `Surface`, for a wall that looks different.
+A level drawn as text: each letter of `rows` is a square of the level, `tile` wide. `#` is a wall, `.` is empty. Any other letter needs a line that says what it is: a class that extends `Enemy`, `Entity` or `Item`, with values if it needs some, or a `Surface`, for a wall that looks different.
 
 `load_map` starts it. What its letters are comes in when the camera gets close.
 

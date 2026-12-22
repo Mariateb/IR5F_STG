@@ -71,7 +71,10 @@ const INSTRUCTIONS := [
 	["SSZ SIZE", "the next shots' size, 256 = normal (512 = twice as big); their hitbox grows with them"],
 	["PRC FRAMES", "the next shots pierce: they go through enemies, hitting at most once every FRAMES frames (0 = off: gone on their first hit)"],
 	["SCL RADIUS", "bomb: the next shots clear the bullets and lasers within RADIUS of them as they fly (0 = off)"],
-	["ACC ACCEL [MAX_SPEED]", "the next shots speed up by ACCEL every frame, up to MAX_SPEED (0 = no limit); homing shots only while they chase an enemy; without one, they slow down and wait. ACC 0 = off"],
+	["ACC ACCEL [MAX_SPEED FRAMES]", "the next shots speed up by ACCEL every frame, up to MAX_SPEED (0 = no limit), for FRAMES (0 = as long as they fly); homing shots only while they chase an enemy; without one, they slow down and wait. ACC 0 = off"],
+	["TRN TURN [FRAMES]", "the next shots turn by TURN every frame, for FRAMES (0 = as long as they fly); homing shots only while they don't chase an enemy. TRN 0 = off"],
+	["GRV STRENGTH [ANGLE]", "the next shots fall: a constant pull toward ANGLE (default DOWN), like BGR for bullets. GRV 0 = off", { 1: 1024 }],
+	["WLL WALLS BOUNCES WRAPS", "the next shots bounce off the edges of the field BOUNCES times, or come back on the other side WRAPS times. WALLS: which edges, LEFT 1 + RIGHT 2 + TOP 4 + BOTTOM 8 (ALL_WALLS). WLL 0 0 0 = off"],
 	["EXP RADIUS [NEAR]", "bomb: the next shots don't hit what they touch: they explode NEAR the center of an enemy (default px(8)), or when the bomb ends. The explosion does the shot's DAMAGE to every enemy within RADIUS, and clears the bullets there. EXP 0 = off", { 1: 2048 }],
 ]
 # What each name stands for (its capitals spell it, as ECLInstructions.MEANINGS)
@@ -81,6 +84,7 @@ const MEANINGS := {
 	"DMG": "DaMaGe", "INV": "INVincible", "COL": "COLlect items", "SFX": "Sound FX",
 	"SSZ": "Shot SiZe", "PRC": "PieRCe", "SCL": "Shots CLear",
 	"ACC": "ACCelerate", "EXP": "EXPlode",
+	"TRN": "TuRN", "GRV": "GRaVity", "WLL": "WaLLs",
 }
 
 # Where the end of a bomb starts (its on_end)
@@ -97,7 +101,7 @@ enum Kind { SHOT, BOMB }
 # orbits its target.
 
 # Opcodes: SET (assignments) then INSTRUCTIONS' order
-enum Op { SET, SHT, SHO, HOM, PAU, JMP, REP, END, CLR, DMG, INV, COL, SFX, SSZ, PRC, SCL, ACC, EXP }
+enum Op { SET, SHT, SHO, HOM, PAU, JMP, REP, END, CLR, DMG, INV, COL, SFX, SSZ, PRC, SCL, ACC, EXP, TRN, GRV, WLL }
 
 # Variables, by slot
 const LOCAL_VARS := 32
@@ -160,7 +164,7 @@ static func _static_init() -> void:
 static func compile(p_path: String, text: String, names: Dictionary, kind: int) -> PlayerScript:
 	var s := PlayerScript.new()
 	s.path = p_path
-	var all_names := { "UP": Math.UP, "DOWN": GameBoard.QUARTER_TURN, "LEFT": GameBoard.QUARTER_TURN * 2, "RIGHT": 0 }
+	var all_names := { "UP": Math.UP, "DOWN": GameBoard.QUARTER_TURN, "LEFT": GameBoard.QUARTER_TURN * 2, "RIGHT": 0, "ALL_WALLS": ECLParser.Walls.ALL }
 	all_names.merge(AssetList.sounds)
 	all_names.merge(names)
 	var labels := {}

@@ -87,6 +87,30 @@ while (This.is_moving) {
 
 See: wait_for_move
 
+## This.angle
+The direction the enemy is going, without its gravity.
+
+```
+Rice.fire(This.angle + 180deg, speed=1px);      // behind it
+```
+
+See: This.speed, set_angle
+
+## This.speed
+How far the enemy goes every frame, without its gravity.
+
+See: This.angle, set_speed
+
+## This.is_on_ground
+Whether it stands on something solid. It needs `hits_walls` to stay there.
+
+```
+wait_until(This.is_on_ground);
+move(-90deg, speed=4px);                        // jumps
+```
+
+See: setting.hits_walls, setting.gravity
+
 ## This.parent
 The enemy that summoned this one, as a point: where it is. `This.parent.hp` is its HP. For an enemy that wasn't summoned, it's itself.
 
@@ -159,6 +183,19 @@ The player. Written alone, it's the point where they are.
 Rice.fire_ring(12, speed=1px, at=Player + (0px, -100px));
 Orb.fire(angle_to(Player), speed=2px);
 ```
+
+It takes the orders of an enemy: `move`, `move_to`, `move_along`, `move_randomly`, `orbit`, `curve`, `accelerate`, `turn`, `set_angle`, `set_gravity`, `set_bounces` and `stop_moving`.
+
+```
+Player.set_gravity(0.15px);                     // falls, and can still move
+wait(5s);
+Player.move_to(Field.center, 60f);              // the keys wait until the end
+wait_until(!Player.is_moving);
+```
+
+> The keys work on top of the order, except on a path. `Player.take_control()` takes them away altogether.
+> The player stays where they can go, and walls stop them. `set_bounces` bounces off both.
+> It stops when the enemy that asked for it is gone, and when the player loses a life.
 
 See: angle_to_player, distance_to_player
 
@@ -316,6 +353,16 @@ Whether the player stands on something solid: a wall, or the bottom of the field
 
 See: on_player_move, place_wall
 
+## Player.is_moving
+Whether a script is taking the player somewhere, with `Player.move_to`, `Player.move_along` or `Player.move_randomly`.
+
+```
+Player.move_to(Field.center, 60f);
+wait_until(!Player.is_moving);
+```
+
+See: Player, Player.take_control
+
 ## Player.score
 The score. It can be changed.
 
@@ -418,6 +465,15 @@ for (Option option in Player.options) {
 ```
 
 See: Option, for
+
+## FOREVER
+For `bounces`, `wraps` and `set_bounces`: as many times as it takes.
+
+```
+set_bounces(FOREVER);
+```
+
+See: setting.bounces, setting.wraps
 
 # event_values
 

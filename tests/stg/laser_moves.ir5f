@@ -1,0 +1,35 @@
+// (FOR TESTING) Every way a laser moves, for the `lasers` test: C++ and
+// GDScript must give the same ones, frame by frame
+
+class Bar : Bullet {              // straight: folds at the walls
+	shape = Shape.ORB;
+	color = Color.BLUE;
+	bounces = 5;
+	acceleration = 0.02px;
+	acceleration_time = 60f;
+	void on_bounce() { Spark.fire(This.angle, 1px); }
+}
+class Bent : Bar { turn = 0.4deg; turn_time = 200f; }
+class Snake : Bullet {            // curved: falls, bounces
+	shape = Shape.ORB;
+	color = Color.GREEN;
+	gravity = 0.03px;
+	bounces = FOREVER;
+	walls = Wall.SIDES;
+	void on_bounce() { Spark.fire(This.angle + 180deg, 2px); }
+}
+class Loop : Bullet { shape = Shape.ORB; color = Color.RED; wraps = 3; }
+class Spark : Bullet { shape = Shape.RICE; color = Color.YELLOW; void main() { wait(20f); vanish(); } }
+
+class Lasers : SpellCard {
+	name = "Every Laser";
+	void main() {
+		every 40f {
+			Bar.fire_laser(random_angle(), 4px, length=160px, width=8px);
+			Bar.fire_laser(90deg, 5px, length=90px, width=6px);
+			Bent.fire_laser(random_angle(), 3px, length=200px, width=8px);
+			Snake.fire_curved_laser(random_angle(), 4px, length=40f, curve=0.5deg, width=8px);
+			Loop.fire_curved_laser(random_angle(), 5px, length=30f, curve=0deg, width=8px);
+		}
+	}
+}

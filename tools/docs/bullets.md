@@ -189,6 +189,7 @@ Ray.fire_laser(angle_to_player, speed=5px, length=80px, width=8px);
 ```
 
 > It comes out of the enemy little by little, as long as it isn't all out.
+> Its class can give it `acceleration`, `turn` and `bounces`. It folds where it bounces.
 > It also takes `at=`.
 
 See: Laser, fire_beam, fire_curved_laser
@@ -210,6 +211,7 @@ for (Angle a in circle(6)) {
 ```
 
 > It also takes `at=`, and the steps of its class: `curve` and `turn` in its `main` make waves.
+> Its class can give it `acceleration`, `turn`, `gravity`, and `bounces` or `wraps`.
 
 See: Laser, fire_laser, step.curve
 
@@ -433,16 +435,16 @@ fade(1x, 10f);
 
 See: setting.opacity
 
-## follow
+## move_along
 Flies along a curve, from where the bullet is, then goes on straight as before. The curve is turned with the bullet: what goes right in the curve goes ahead of the bullet.
 
 - curve: a `Curve` class with its values, or a `Bezier`.
 - time: how long it takes to go through all of it, at an even speed.
 
 ```
-follow(Rose(), 2s);
+move_along(Rose(), 2s);
 wait(20f);
-follow(Bezier((0px, 0px), (40px, 60px), (80px, 60px), (120px, 0px)), 60f);
+move_along(Bezier((0px, 0px), (40px, 60px), (80px, 60px), (120px, 0px)), 60f);
 ```
 
 > Only the form of the curve counts, not where it starts: the bullet never jumps.
@@ -451,7 +453,7 @@ follow(Bezier((0px, 0px), (40px, 60px), (80px, 60px), (120px, 0px)), 60f);
 > In `mirrored`, the curve is flipped too.
 > Bullets can follow 64 different curves at the same time, and lasers can't follow one.
 
-See: Curve, Bezier, fire_along, move_along
+See: Curve, Bezier, fire_along, move_to
 
 # groups
 
@@ -995,7 +997,7 @@ start_delay = 30f;
 See: setting.spawn_time
 
 ## acceleration
-Speed added every frame, from the start. Negative slows the bullet down.
+Speed added every frame, from the start. Negative slows down, to a stop. For an enemy or another entity, it starts with `move`.
 
 ```
 acceleration = 0.03px;      // leaves slowly, arrives fast
@@ -1014,7 +1016,7 @@ acceleration_time = 40f;       // loses 2px of speed, then keeps what's left
 See: setting.acceleration
 
 ## turn
-How much the bullet turns every frame, from the start: it flies in a curve.
+How much it turns every frame, from the start: it flies in a curve. For an enemy or another entity, it starts with `move`.
 
 ```
 turn = 0.5deg;
@@ -1029,13 +1031,15 @@ How long `turn` lasts. 0, if it's not given, is forever: the bullet flies in cir
 See: setting.turn
 
 ## gravity
-Pulls the bullet every frame, toward `gravity_angle`. A bullet fired up slows down, stops, and falls.
+Pulls a bullet, a player's shot, an enemy or another entity every frame, toward `gravity_angle`. What was fired up slows down, stops, and falls.
 
 ```
 gravity = 0.05px;
 ```
 
 > Usual values are small, from 0.02px to 0.1px: it adds up every frame.
+> A straight laser (`fire_laser`) and a beam can't fall. A curved one can.
+> An enemy on a path (`move_to`, `orbit`) doesn't fall until the end of it.
 
 See: setting.gravity_angle
 
@@ -1050,7 +1054,7 @@ gravity_angle = Direction.LEFT;      // wind
 See: setting.gravity
 
 ## bounces
-How many times the bullet bounces off the sides of the field given in `walls`. After that it leaves the field as usual.
+How many times it bounces off the sides of the field given in `walls`, `FOREVER` for no end. After that it leaves the field as usual.
 
 ```
 bounces = 1;
@@ -1058,11 +1062,13 @@ walls = Wall.SIDES;
 ```
 
 > `on_bounce` runs each time.
+> A straight laser (`fire_laser`) folds at the side: its head leaves in the new direction, and its body follows through the corner. A beam can't bounce.
+> A bullet bounces with its middle, an enemy or another entity with its edge (its `radius`). With `hits_walls`, those bounce off walls too.
 
 See: setting.walls, on_bounce, setting.wraps
 
 ## wraps
-How many times the bullet, when it leaves by one side of the field, comes back from the opposite one. `walls` says which sides.
+How many times it, when it leaves by one side of the field, comes back from the opposite one. `walls` says which sides.
 
 ```
 wraps = 1;
@@ -1077,6 +1083,18 @@ See: setting.bounces, setting.walls
 The sides of the field that `bounces` and `wraps` are about, one of `Wall`. All of them if it's not given.
 
 See: Wall, setting.bounces
+
+## hits_walls
+Whether walls, maps and solid entities stop this enemy or entity. With `gravity`, it lands on them; with `bounces`, it bounces off them. Without it, it goes through.
+
+```
+gravity = 0.15px;
+hits_walls = true;
+```
+
+> On a path (`move_to`, `move_along`, `orbit`), it goes through all the same.
+
+See: place_wall, This.is_on_ground, setting.solid_size, setting.bounces
 
 ## random_turn
 Each bullet leaves up to this much off its direction, on one side or the other, at random.
@@ -1423,9 +1441,11 @@ What has to be done during the card to win its bonus, shown under its name. The 
 See: complete_goal, fail_bonus
 
 ## solid_size
-The width and height of an object the player can't walk through, around its middle. Without it, it isn't solid.
+The width and height of an entity or an enemy the player can't walk through, around its middle. Without it, it isn't solid.
 
-See: set_solid, Object
+> It isn't what the entity itself bumps into: that's `hits_walls`.
+
+See: set_solid, setting.hits_walls, Entity
 
 ## tile
 How wide and high a letter of the map is.
@@ -1509,7 +1529,7 @@ See: setting.homing_turn
 See: setting.homing_ease
 
 ## max_speed
-Where `acceleration` stops. 0px, if it's not given, is no limit.
+Where `acceleration` stops, for a player's shot, an enemy or another entity. 0px, if it's not given, is no limit.
 
 See: setting.acceleration
 
