@@ -76,6 +76,7 @@
 		"Speed",
 		"Along",
 		"Wall",
+		"BounceFrom",
 		"Touch",
 		"Reaction",
 		"Sound",

@@ -24,39 +24,40 @@ const CELL_16 := 16
 const CELL_32 := 32
 const CELL_64 := 64
 
-# Every bullet type: sheet, row, hitbox radius (px)
+# Every bullet type: sheet, row, hitbox radius (px), and how far its picture goes
+# from its middle (px; the tests measure it on the sheets), to bounce with its edge
 const TYPES := [
-	[16, 0, 2.4],    # CRYSTAL
-	[16, 1, 2.4],    # GEMSTONE
-	[16, 2, 4.0],    # LASER
-	[16, 3, 2.4],    # ARROWHEAD
-	[16, 4, 4.0],    # RING
-	[16, 5, 4.0],    # ORB
-	[16, 6, 2.4],    # RICE
-	[16, 7, 2.4],    # INVERTED_RICE
-	[16, 8, 2.4],    # SMALL_ORB
-	[16, 9, 2.8],    # OFUDA
-	[16, 10, 2.4],   # KUNAI
-	[16, 11, 2.4],   # BULLET
-	[16, 12, 4.0],   # STAR
-	[16, 13, 2.4],   # DART
-	[16, 14, 4.0],   # COIN
-	[16, 15, 2.4],   # FLASH
-	[32, 0, 8.5],    # BIG_ORB
-	[32, 1, 7.0],    # BUTTERFLY
-	[32, 2, 2.4],    # KNIFE        (its blade is 6 px wide)
-	[32, 3, 10.0],   # YIN_YANG
-	[32, 4, 2.4],    # ARROW        (thin like the kunai)
-	[32, 5, 7.0],    # HEART
-	[32, 6, 4.0],    # BIG_RICE
-	[32, 7, 4.0],    # QUAVER
-	[32, 8, 3.0],    # REST
-	[32, 9, 7.0],    # BIG_STAR
-	[32, 10, 4.0],   # BIG_FLASH
-	[64, 0, 20.0],   # HUGE_ORB
-	[64, 1, 8.0],    # HUGE_FLASH   (36 px wide in its cell)
-	[64, 2, 20.0],   # HUGE_YIN_YANG
-	[64, 3, 20.0],   # HUGE_INVERTED_ORB
+	[16, 0, 2.4, 8.0],    # CRYSTAL
+	[16, 1, 2.4, 8.0],    # GEMSTONE
+	[16, 2, 4.0, 8.0],    # LASER
+	[16, 3, 2.4, 8.0],    # ARROWHEAD
+	[16, 4, 4.0, 8.0],    # RING
+	[16, 5, 4.0, 8.0],    # ORB
+	[16, 6, 2.4, 7.0],    # RICE
+	[16, 7, 2.4, 8.0],    # INVERTED_RICE
+	[16, 8, 2.4, 4.0],    # SMALL_ORB
+	[16, 9, 2.8, 7.0],    # OFUDA
+	[16, 10, 2.4, 8.0],   # KUNAI
+	[16, 11, 2.4, 8.0],   # BULLET
+	[16, 12, 4.0, 7.0],   # STAR
+	[16, 13, 2.4, 7.0],   # DART
+	[16, 14, 4.0, 8.0],   # COIN
+	[16, 15, 2.4, 6.0],   # FLASH
+	[32, 0, 8.5, 16.0],    # BIG_ORB
+	[32, 1, 7.0, 14.0],    # BUTTERFLY
+	[32, 2, 2.4, 16.0],    # KNIFE        (its blade is 6 px wide)
+	[32, 3, 10.0, 16.0],   # YIN_YANG
+	[32, 4, 2.4, 15.0],    # ARROW        (thin like the kunai)
+	[32, 5, 7.0, 15.0],    # HEART
+	[32, 6, 4.0, 14.0],    # BIG_RICE
+	[32, 7, 4.0, 15.0],    # QUAVER
+	[32, 8, 3.0, 14.0],    # REST
+	[32, 9, 7.0, 14.0],    # BIG_STAR
+	[32, 10, 4.0, 11.0],   # BIG_FLASH
+	[64, 0, 20.0, 32.0],   # HUGE_ORB
+	[64, 1, 8.0, 18.0],    # HUGE_FLASH   (36 px wide in its cell)
+	[64, 2, 20.0, 32.0],   # HUGE_YIN_YANG
+	[64, 3, 20.0, 31.0],   # HUGE_INVERTED_ORB
 ]
 
 # The first types drawn from the 32x32 and the 64x64 sheets
@@ -64,7 +65,9 @@ const FIRST_32 := ECLParser.BulletTypes.BIG_ORB
 const FIRST_64 := ECLParser.BulletTypes.HUGE_ORB
 
 # Default hitbox radius of every type, in units (for BulletManager.spawn and BulletCore)
-static var HITBOX: PackedInt32Array = make_hitboxes()
+static var HITBOX: PackedInt32Array = make_radii(2)
+# How far the picture of every type goes from its middle, in units (BWL BOUNCE_EDGE)
+static var EDGE: PackedInt32Array = make_radii(3)
 
 # --- Lasers ------------------------------------------------------------------
 # Laser sheets (16, 32 and 64 px wide): one column per color, the capsule
@@ -78,11 +81,11 @@ const LASER_64_FROM := 48.0     # px: lasers this wide or wider use the 64 sheet
 
 # ---------------------------------------------------------------------------
 
-# Hitbox radii in units
-static func make_hitboxes() -> PackedInt32Array:
+# A column of TYPES in units
+static func make_radii(column: int) -> PackedInt32Array:
 	var radii := PackedInt32Array()
 	for t in TYPES:
-		radii.append(roundi(t[2] * GameBoard.UNIT))   # 2.4 px = 614 units
+		radii.append(roundi(t[column] * GameBoard.UNIT))   # 2.4 px = 614 units
 	return radii
 
 # Checks that TYPES matches the bullet types, and the sheets fit them

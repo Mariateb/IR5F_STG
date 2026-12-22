@@ -1063,9 +1063,24 @@ walls = Wall.SIDES;
 
 > `on_bounce` runs each time.
 > A straight laser (`fire_laser`) folds at the side: its head leaves in the new direction, and its body follows through the corner. A beam can't bounce.
-> A bullet bounces with its middle, an enemy or another entity with its edge (its `radius`). With `hits_walls`, those bounce off walls too.
+> A bullet bounces with its middle, or with the edge of its picture (`bounce_from`); an enemy or another entity with its edge (its `radius`). With `hits_walls`, those bounce off walls too.
 
-See: setting.walls, on_bounce, setting.wraps
+See: setting.bounce_from, setting.walls, on_bounce, setting.wraps
+
+## bounce_from
+What part of a bullet bounces off the sides of the field. With `BounceFrom.CENTER`, which it has without it, it turns when its middle gets there: half of it goes out. With `BounceFrom.EDGE` it turns when the edge of its picture does, and stays inside.
+
+```
+shape = Shape.HUGE_ORB;
+bounces = 3;
+bounce_from = BounceFrom.EDGE;
+```
+
+> It follows `size`. A long bullet, like a knife, counts half of its length on every side: it turns a little early when it isn't straight at the wall.
+> One fired nearer to a side than its edge bounces only if it goes toward it.
+> A laser always bounces with its tip.
+
+See: setting.bounces, BounceFrom
 
 ## wraps
 How many times it, when it leaves by one side of the field, comes back from the opposite one. `walls` says which sides.

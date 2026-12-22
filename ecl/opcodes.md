@@ -182,7 +182,7 @@ BDL FRAMES                       # (Bullet DeLay) stay still before moving
 BAC ACCEL [FRAMES]               # (Bullet ACceleration) speed change per frame (0 frames = forever)
 BCV TURN [FRAMES]                # (Bullet CurVe) direction change per frame (0 frames = forever)
 BGR STRENGTH ANGLE               # (Bullet GRavity) constant pull (gravity)
-BWL MODE WALLS COUNT             # (Bullet WaLls) BOUNCE or WRAP on walls
+BWL MODE WALLS COUNT             # (Bullet WaLls) BOUNCE or WRAP on walls. BOUNCE turns when the middle of the bullet is there, BOUNCE_EDGE when the edge of its picture is
 BRN ANGLE SPEED                  # (Bullet RaNdomness) random +/- angle and speed per bullet
 BSQ STEP FRAMES [A] [B]          # (Bullet SeQuence of steps) add a step: HOLD ACCEL CURVE SPEED TURN ANGLE AIM LOOK EMIT POP HOME SIZE FADE
 BRS                              # (Bullet ReSet) reset behaviors and steps (keeps look, hitbox, group, size, opacity, spawn effect)

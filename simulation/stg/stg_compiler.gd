@@ -3308,6 +3308,8 @@ func bullet_ecl(cls: String, changed: Dictionary, line: int) -> Dictionary:
 		return { "text": "BST 0 0", "c": true }
 	if given.has("bounces") and given.has("wraps"):
 		err(line, "a bullet can bounce or wrap, not both")
+	if given.has("bounce_from") and not given.has("bounces"):
+		err(line, "bounce_from needs bounces: give %s bounces = 1; (or more)" % cls)
 
 	var text := PackedStringArray()
 	var resets := classes.values().any(func(c): return c.kind == "Bullet" and not c.methods.is_empty())

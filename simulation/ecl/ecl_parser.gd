@@ -47,7 +47,7 @@ enum Easing {
 }
 enum Rotation { NONE, FIXED, AIMED, SPIN, SPIN_R }
 enum Walls { LEFT = 1, RIGHT = 2, SIDES = 3, TOP = 4, BOTTOM = 8, TOP_BOTTOM = 12, ALL = 15 }
-enum WallModes { BOUNCE = 1, WRAP = 2 }
+enum WallModes { BOUNCE = 1, WRAP = 2, BOUNCE_EDGE = 3 }   # (BulletState.WallMode)
 enum Steps { HOLD, ACCEL, CURVE, SPEED, TURN, ANGLE, AIM, LOOK, EMIT, POP, HOME, SIZE, FADE, FOLLOW }
 enum Targets { LASERS, BULLETS }
 # Where bullets spawned on a curve fly (SPC), ANGLE added to it

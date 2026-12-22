@@ -139,6 +139,7 @@ static var NAMES := {
 	"Speed": [ECLParser.SpawnEffects, {}, "Frames"],
 	"Along": [ECLParser.CurveDirections, {}],
 	"Wall": [ECLParser.Walls, {}],
+	"BounceFrom": [{ "BOUNCE": ECLParser.WallModes.BOUNCE, "BOUNCE_EDGE": ECLParser.WallModes.BOUNCE_EDGE }, { "CENTER": "BOUNCE", "EDGE": "BOUNCE_EDGE" }],
 	"Touch": [ECLParser.Targets, {}],
 	"Reaction": [ECLParser.Reactions, {}],
 	"Sound": [AssetList.sounds, {}],
@@ -506,7 +507,7 @@ const BULLET_SETTINGS := "Shape shape, Color color, " \
 	+ "Length start_distance=0, Frames start_delay=0, " \
 	+ "Length acceleration=0, Frames acceleration_time=0, Angle turn=0, Frames turn_time=0, " \
 	+ "Length gravity=0, Angle gravity_angle=1024, " \
-	+ "int bounces=0, int wraps=0, Wall walls=ALL, " \
+	+ "int bounces=0, BounceFrom bounce_from=BOUNCE, int wraps=0, Wall walls=ALL, " \
 	+ "Angle random_turn=0, Length random_speed=0, " \
 	+ "Angle orbit_spin=0, Around orbit_around=0, " \
 	+ "Touch touch=0, class touch_class=0, Reaction reaction=0, int touch_value=0, " \
@@ -526,7 +527,7 @@ const STYLE_BEHAVIORS := [
 	[["acceleration", "acceleration_time"], "BAC {acceleration} {acceleration_time}"],
 	[["turn", "turn_time"], "BCV {turn} {turn_time}"],
 	[["gravity", "gravity_angle"], "BGR {gravity} {gravity_angle}"],
-	[["bounces"], "BWL BOUNCE {walls} {bounces}"],
+	[["bounces"], "BWL {bounce_from} {walls} {bounces}"],
 	[["wraps"], "BWL WRAP {walls} {wraps}"],
 	[["random_turn", "random_speed"], "BRN {random_turn} {random_speed}"],
 	[["burst_near_player"], "BNP {burst_near_player}"],

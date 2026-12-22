@@ -46,11 +46,17 @@ enum ConstantIndex {
 	C_CFG_REACT_KIND, C_CFG_REACT_TARGET, C_CFG_REACT_GROUP, C_CFG_REACT_VALUE,
 	C_CFG_STEP_COUNT, C_CFG_STEPS,
 	C_T_BULLETS, C_OM_FIXED, C_DEFAULT_RADIUS,
-	C_COUNT
+	C_WM_BOUNCE_EDGE, C_TYPE_COUNT,
+	C_EDGES   // the last ones: BulletCatalog.EDGE, one per bullet type
 };
 
+// Test for a list of constants with everything in it
+static inline bool has_all_constants(const PackedInt32Array &constants) {
+	return constants.size() > C_EDGES && constants.size() == (int64_t)C_EDGES + constants[C_TYPE_COUNT];
+}
+
 // Version of this build
-static const int64_t CORE_VERSION = 9;
+static const int64_t CORE_VERSION = 10;
 
 // Spawn effect's place in a bullet setup row
 static inline i64 cfg_spawn_index(const int32_t *K) {
@@ -491,6 +497,37 @@ struct Sim {
 		return changed;
 	}
 
+	// Where a bullet is after bouncing at `limit` (BulletSimulation.mirror_edge)
+	static i64 mirror_edge(i64 at, i64 move, i64 limit) {
+		const bool was_past = move < 0 ? at - move < limit : at - move > limit;
+		return was_past ? at : 2 * limit - at;
+	}
+
+	// Bounces when the edge of its picture reaches a wall, on its way out: true if it did
+	bool bounce_with_edge(i64 i) {
+		const i64 w = walls[i], mask = K[C_ANGLE_MASK];
+		const i64 r = (i64)K[C_EDGES + iclamp(type[i], 0, K[C_TYPE_COUNT] - 1)] * scale[i] / K[C_NORMAL_SCALE];
+		const i64 move_x = (i64)dx[i] + (i64)gvx[i] / K[C_GRAVITY_SHIFT];
+		const i64 move_y = (i64)dy[i] + (i64)gvy[i] / K[C_GRAVITY_SHIFT];
+		const i64 far_x = K[C_FIELD_WIDTH] - r, far_y = K[C_FIELD_HEIGHT] - r;
+		const bool hit_x = ((w & K[C_WALL_LEFT]) && move_x < 0 && x_pos[i] < r) || ((w & K[C_WALL_RIGHT]) && move_x > 0 && x_pos[i] > far_x);
+		const bool hit_y = ((w & K[C_WALL_TOP]) && move_y < 0 && y_pos[i] < r) || ((w & K[C_WALL_BOTTOM]) && move_y > 0 && y_pos[i] > far_y);
+		if (hit_x) {
+			x_pos[i] = (int32_t)mirror_edge(x_pos[i], move_x, move_x < 0 ? r : far_x);
+			angle[i] = (int32_t)((K[C_ANGLE_UNIT] / 2 - (i64)angle[i]) & mask);
+			gvx[i] = -gvx[i];
+		}
+		if (hit_y) {
+			y_pos[i] = (int32_t)mirror_edge(y_pos[i], move_y, move_y < 0 ? r : far_y);
+			angle[i] = (int32_t)((-(i64)angle[i]) & mask);
+			gvy[i] = -gvy[i];
+		}
+		if (hit_x || hit_y) {
+			calc_velocity(i);
+		}
+		return hit_x || hit_y;
+	}
+
 	// Bounces or wraps on walls
 	void handle_walls(i64 i) {
 		i64 w = walls[i];
@@ -522,6 +559,8 @@ struct Sim {
 			if (hit) {
 				calc_velocity(i);
 			}
+		} else if (wall_mode[i] == K[C_WM_BOUNCE_EDGE]) {
+			hit = bounce_with_edge(i);
 		} else if (wall_mode[i] == K[C_WM_WRAP]) {
 			i64 r = hit_radius(i);
 			if ((w & K[C_WALL_LEFT]) && x_pos[i] < -r) {
@@ -541,7 +580,7 @@ struct Sim {
 		}
 		if (hit) {
 			wall_count[i] -= 1;
-			if (wall_mode[i] == K[C_WM_BOUNCE]) {
+			if (wall_mode[i] != K[C_WM_WRAP]) {
 				queue_event_at(i, bounce_event[i], wall_count[i]);
 			}
 		}
@@ -1054,7 +1093,7 @@ void BulletCore::step(Variant bullets, const Variant &enemies, const Variant &la
 		const PackedInt32Array &sin_table, const PackedInt32Array &atan_table,
 		const PackedInt32Array &constants) {
 	ERR_FAIL_COND_MSG(bullets.get_type() != Variant::OBJECT, "BulletCore.step: bullets is null");
-	ERR_FAIL_COND_MSG(constants.size() != C_COUNT, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
+	ERR_FAIL_COND_MSG(!has_all_constants(constants), "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
 	Sim sim;
 	sim.K = constants.ptr();
 	sim.sin_t = sin_table.ptr();
@@ -1092,7 +1131,7 @@ int64_t BulletCore::spawn_many(Variant bullets, const Vector2i &from, const Pack
 		int64_t owner, int64_t owner_gen, int64_t source, int64_t source_gen,
 		const PackedInt32Array &hitbox, const PackedInt32Array &sin_table, const PackedInt32Array &constants) {
 	ERR_FAIL_COND_V_MSG(bullets.get_type() != Variant::OBJECT, 0, "BulletCore.spawn_many: bullets is null");
-	ERR_FAIL_COND_V_MSG(constants.size() != C_COUNT, 0, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
+	ERR_FAIL_COND_V_MSG(!has_all_constants(constants), 0, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
 	ERR_FAIL_COND_V(angles.size() != speeds.size(), 0);
 	ERR_FAIL_COND_V(row < 0 || row + cfg_near_index(constants.ptr()) >= cfg.size(), 0);
 	Sim sim;
@@ -1127,7 +1166,7 @@ Vector3i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
 		const PackedFloat32Array &cell_box, const PackedInt32Array &constants) {
 	ERR_FAIL_COND_V(renderer.get_type() != Variant::OBJECT, Vector3i());
 	ERR_FAIL_COND_V(bullets.get_type() != Variant::OBJECT, Vector3i());
-	ERR_FAIL_COND_V_MSG(constants.size() != C_COUNT, Vector3i(), "BulletCore: CORE_CONSTANTS has the wrong size");
+	ERR_FAIL_COND_V_MSG(!has_all_constants(constants), Vector3i(), "BulletCore: CORE_CONSTANTS has the wrong size");
 	ERR_FAIL_COND_V_MSG(cell_box.size() < cell_u.size() * 4, Vector3i(), "BulletCore: CELL_BOX is too small (old field_renderer.gd?)");
 	const int32_t *K = constants.ptr();
 
@@ -1265,10 +1304,10 @@ Vector3i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
 // ---------------------------------------------------------------------------
 #define CHECK_POOL_ARGS(ret) \
 	ERR_FAIL_COND_V_MSG(bullets.get_type() != Variant::OBJECT, ret, "BulletCore: bullets is null"); \
-	ERR_FAIL_COND_V_MSG(constants.size() != C_COUNT, ret, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
+	ERR_FAIL_COND_V_MSG(!has_all_constants(constants), ret, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
 #define CHECK_POOL_ARGS_VOID \
 	ERR_FAIL_COND_MSG(bullets.get_type() != Variant::OBJECT, "BulletCore: bullets is null"); \
-	ERR_FAIL_COND_MSG(constants.size() != C_COUNT, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
+	ERR_FAIL_COND_MSG(!has_all_constants(constants), "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
 
 // What the areas do to the bullets in one frame
 void BulletCore::apply_areas(Variant bullets, const PackedInt32Array &rows, const PackedInt32Array &constants) {
@@ -1494,7 +1533,7 @@ Vector3i BulletCore::fill_fades(Variant renderer, const Variant &fades, const Ve
 		const PackedFloat32Array &cell_box, const PackedInt32Array &constants) {
 	ERR_FAIL_COND_V(renderer.get_type() != Variant::OBJECT, counts);
 	ERR_FAIL_COND_V(fades.get_type() != Variant::OBJECT, counts);
-	ERR_FAIL_COND_V_MSG(constants.size() != C_COUNT, counts, "BulletCore: CORE_CONSTANTS has the wrong size");
+	ERR_FAIL_COND_V_MSG(!has_all_constants(constants), counts, "BulletCore: CORE_CONSTANTS has the wrong size");
 	const int32_t *K = constants.ptr();
 	const PackedByteArray used = vget(fades, "is_used");
 	const uint8_t *u = used.ptr();
@@ -2068,7 +2107,7 @@ static void laser_setup(LaserSim &ls, const Variant &player, const PackedInt32Ar
 void BulletCore::laser_step(Variant lasers, const Variant &enemies, const Variant &player,
 		const PackedInt32Array &sin_table, const PackedInt32Array &atan_table, const PackedInt32Array &constants) {
 	ERR_FAIL_COND_MSG(lasers.get_type() != Variant::OBJECT, "BulletCore.laser_step: lasers is null");
-	ERR_FAIL_COND_MSG(constants.size() != C_COUNT, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
+	ERR_FAIL_COND_MSG(!has_all_constants(constants), "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
 	LaserSim ls;
 	laser_setup(ls, player, sin_table, atan_table, constants);
 	if (enemies.get_type() == Variant::OBJECT) {
@@ -2087,7 +2126,7 @@ void BulletCore::laser_group_step(Variant lasers, const Variant &player, int64_t
 		int64_t a, int64_t b, const PackedInt32Array &sin_table, const PackedInt32Array &atan_table,
 		const PackedInt32Array &constants) {
 	ERR_FAIL_COND_MSG(lasers.get_type() != Variant::OBJECT, "BulletCore.laser_group_step: lasers is null");
-	ERR_FAIL_COND_MSG(constants.size() != C_COUNT, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
+	ERR_FAIL_COND_MSG(!has_all_constants(constants), "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
 	LaserSim ls;
 	laser_setup(ls, player, sin_table, atan_table, constants);
 	TAKE_LASERS
@@ -2274,7 +2313,7 @@ Array BulletCore::laser_mesh(const Variant &lasers, const PackedFloat32Array &pa
 		const PackedInt32Array &sin_table, const PackedInt32Array &constants) {
 	Array result;
 	ERR_FAIL_COND_V_MSG(lasers.get_type() != Variant::OBJECT, result, "BulletCore.laser_mesh: lasers is null");
-	ERR_FAIL_COND_V_MSG(constants.size() != C_COUNT, result, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
+	ERR_FAIL_COND_V_MSG(!has_all_constants(constants), result, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
 	ERR_FAIL_COND_V_MSG(params.size() != LM_COUNT, result, "BulletCore.laser_mesh: params has the wrong size (old laser_renderer.gd?)");
 	const int32_t *K = constants.ptr();
 	const int32_t *sin_t = sin_table.ptr();

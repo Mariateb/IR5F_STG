@@ -441,6 +441,36 @@ func start_tween_alpha(i: int, target: int, frames: int) -> void:
 		alpha_target[i] = target
 		alpha_frames[i] = frames
 
+# Bounces when the edge of its picture reaches a wall, and only on its way out:
+# one fired next to a wall can leave it. True if it did
+@warning_ignore("integer_division")
+func bounce_with_edge(i: int) -> bool:
+	var w := walls[i]
+	var r := BulletCatalog.EDGE[type[i]] * scale[i] / NORMAL_SCALE
+	var move_x := dx[i] + gvx[i] / GRAVITY_SHIFT
+	var move_y := dy[i] + gvy[i] / GRAVITY_SHIFT
+	var far_x := GameBoard.FIELD_WIDTH - r
+	var far_y := GameBoard.FIELD_HEIGHT - r
+	var hit_x := (w & WALL_LEFT and move_x < 0 and x_pos[i] < r) or (w & WALL_RIGHT and move_x > 0 and x_pos[i] > far_x)
+	var hit_y := (w & WALL_TOP and move_y < 0 and y_pos[i] < r) or (w & WALL_BOTTOM and move_y > 0 and y_pos[i] > far_y)
+	if hit_x:
+		x_pos[i] = mirror_edge(x_pos[i], move_x, r if move_x < 0 else far_x)
+		angle[i] = (GameBoard.ANGLE_UNIT / 2 - angle[i]) & GameBoard.ANGLE_MASK
+		gvx[i] = -gvx[i]
+	if hit_y:
+		y_pos[i] = mirror_edge(y_pos[i], move_y, r if move_y < 0 else far_y)
+		angle[i] = (-angle[i]) & GameBoard.ANGLE_MASK
+		gvy[i] = -gvy[i]
+	if hit_x or hit_y:
+		calc_velocity(i)
+	return hit_x or hit_y
+
+# Where it is after bouncing at `limit`. Already past it before this move (fired
+# there, or it grew): it stays where it is instead of jumping
+static func mirror_edge(at: int, move: int, limit: int) -> int:
+	var was_past := at - move < limit if move < 0 else at - move > limit
+	return at if was_past else 2 * limit - at
+
 @warning_ignore("integer_division")
 # Bounces or wraps on walls
 func handle_walls(i: int) -> void:
@@ -469,6 +499,8 @@ func handle_walls(i: int) -> void:
 			hit = true
 		if hit:
 			calc_velocity(i)
+	elif wall_mode[i] == WallMode.BOUNCE_EDGE:
+		hit = bounce_with_edge(i)
 	elif wall_mode[i] == WallMode.WRAP:
 		var r := hit_radius(i)
 		if w & WALL_LEFT and x_pos[i] < -r:
@@ -485,5 +517,5 @@ func handle_walls(i: int) -> void:
 			hit = true
 	if hit:
 		wall_count[i] -= 1
-		if wall_mode[i] == WallMode.BOUNCE:
+		if wall_mode[i] != WallMode.WRAP:
 			queue_event_at(i, bounce_event[i], wall_count[i])

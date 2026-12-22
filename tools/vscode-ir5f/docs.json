@@ -11292,6 +11292,27 @@
 			"see": "health_bar (setting)"
 		}
 	],
+	"BounceFrom": [
+		{
+			"sig": "BounceFrom.NAME",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"What part of a bullet bounces. `CENTER`: its middle. `EDGE`: the edge of its picture."
+				],
+				[
+					"text",
+					"Names: CENTER, EDGE"
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "bounce_from (setting)"
+		}
+	],
 	"NextAttack": [
 		{
 			"sig": "NextAttack.NAME",
@@ -12268,9 +12289,35 @@
 			"notes": [
 				"`on_bounce` runs each time.",
 				"A straight laser (`fire_laser`) folds at the side: its head leaves in the new direction, and its body follows through the corner. A beam can't bounce.",
-				"A bullet bounces with its middle, an enemy or another entity with its edge (its `radius`). With `hits_walls`, those bounce off walls too."
+				"A bullet bounces with its middle, or with the edge of its picture (`bounce_from`); an enemy or another entity with its edge (its `radius`). With `hits_walls`, those bounce off walls too."
 			],
-			"see": "walls (setting), on_bounce, wraps (setting)"
+			"see": "bounce_from (setting), walls (setting), on_bounce, wraps (setting)"
+		}
+	],
+	"=bounce_from": [
+		{
+			"sig": "BounceFrom bounce_from = BounceFrom.BOUNCE",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"What part of a bullet bounces off the sides of the field. With `BounceFrom.CENTER`, which it has without it, it turns when its middle gets there: half of it goes out. With `BounceFrom.EDGE` it turns when the edge of its picture does, and stays inside."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"shape = Shape.HUGE_ORB;\nbounces = 3;\nbounce_from = BounceFrom.EDGE;"
+				]
+			],
+			"notes": [
+				"It follows `size`. A long bullet, like a knife, counts half of its length on every side: it turns a little early when it isn't straight at the wall.",
+				"One fired nearer to a side than its edge bounces only if it goes toward it.",
+				"A laser always bounces with its tip."
+			],
+			"see": "bounces (setting), BounceFrom"
 		}
 	],
 	"=wraps": [

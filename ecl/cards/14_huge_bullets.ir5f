@@ -2,7 +2,7 @@
 //    Two huge yin yangs roll down the field and bounce off its sides, with
 //    rings of flashes between them.
 //    Shows: the 64x64 bullets (HUGE_ORB, HUGE_FLASH, HUGE_YIN_YANG,
-//    HUGE_INVERTED_ORB), FLASH and BIG_FLASH, bounces
+//    HUGE_INVERTED_ORB), FLASH and BIG_FLASH, bounces, bounce_from
 
 class Spark : Bullet {
 	shape = Shape.FLASH;
@@ -42,6 +42,7 @@ class Boulder : Bullet {
 	rotation_angle = 3deg;
 	spawn_time = Speed.SLOW;
 	bounces = 3;
+	bounce_from = BounceFrom.EDGE;                   // CENTER: half of it goes out before it turns
 	walls = Wall.SIDES;
 }
 

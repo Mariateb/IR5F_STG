@@ -334,7 +334,7 @@ const FAMILIES := [
 		["BAC ACCEL [FRAMES]", "speed change per frame (0 frames = forever)"],
 		["BCV TURN [FRAMES]", "direction change per frame (0 frames = forever)"],
 		["BGR STRENGTH ANGLE", "constant pull (gravity)"],
-		["BWL MODE WALLS COUNT", "BOUNCE or WRAP on walls"],
+		["BWL MODE WALLS COUNT", "BOUNCE or WRAP on walls. BOUNCE turns when the middle of the bullet is there, BOUNCE_EDGE when the edge of its picture is"],
 		["BRN ANGLE SPEED", "random +/- angle and speed per bullet"],
 		["BSQ STEP FRAMES [A] [B]", "add a step: HOLD ACCEL CURVE SPEED TURN ANGLE AIM LOOK EMIT POP HOME SIZE FADE"],
 		["BRS", "reset behaviors and steps (keeps look, hitbox, group, size, opacity, spawn effect)"],

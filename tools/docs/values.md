@@ -799,6 +799,11 @@ Where a health bar is. `TOP`: a bar over the field; several are one under the ot
 
 See: setting.health_bar
 
+## BounceFrom
+What part of a bullet bounces. `CENTER`: its middle. `EDGE`: the edge of its picture.
+
+See: setting.bounce_from
+
 ## NextAttack
 When the bosses of a team go to their next attacks. `ALL_DOWN`: once they are all down. `ONE_DOWN`: as soon as one is.
 

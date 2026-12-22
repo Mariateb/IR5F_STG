@@ -42,8 +42,9 @@ const CORE_TRIGGERS := 6
 const CORE_PATHS := 7
 # Version 8: lasers that accelerate, turn, fall, bounce and wrap
 const CORE_LASER_MOVES := 8
-# Version 9: the 64x64 bullets' drawing. The oldest one the game uses
-const CORE_HUGE_BULLETS := 9
+# Version 9: the 64x64 bullets' drawing
+# Version 10: bullets that bounce with their edge
+const CORE_OLDEST := 10   # the oldest one the game uses
 
 # The version of the BulletCore that's there, 0 = none
 static func core_version() -> int:
@@ -54,9 +55,9 @@ static func core_version() -> int:
 # Test for a BulletCore the game can use
 static func find_core() -> bool:
 	var found := core_version()
-	if found > 0 and found < CORE_HUGE_BULLETS:
-		push_warning("BulletCore is version %d, the game needs %d: rebuild it (bullet_core/). Until then, bullets run in GDScript" % [found, CORE_HUGE_BULLETS])
-	return found >= CORE_HUGE_BULLETS
+	if found > 0 and found < CORE_OLDEST:
+		push_warning("BulletCore is version %d, the game needs %d: rebuild it (bullet_core/). Until then, bullets run in GDScript" % [found, CORE_OLDEST])
+	return found >= CORE_OLDEST
 
 # Constants passed to C++ (same order as bullet_core.cpp)
 static var CORE_CONSTANTS := PackedInt32Array([
@@ -83,7 +84,9 @@ static var CORE_CONSTANTS := PackedInt32Array([
 	CFG_REACT_KIND, CFG_REACT_TARGET, CFG_REACT_GROUP, CFG_REACT_VALUE,
 	CFG_STEP_COUNT, CFG_STEPS,
 	ECLParser.Targets.BULLETS, OrbitMode.FIXED, DEFAULT_RADIUS,
-])
+	# Bounces with the edge: then a number per bullet type
+	WallMode.BOUNCE_EDGE, BulletCatalog.EDGE.size(),
+]) + BulletCatalog.EDGE
 
 # Bullets cancelled with the despawn effect, fading out (XCL FRAMES, spell end,
 # player death). Its own part of GameState (an object: not saved with this one).

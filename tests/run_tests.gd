@@ -429,6 +429,20 @@ func check(ok: bool, what: String) -> void:
 		fail("hitbox: " + what)
 
 # Hitboxes hit at the exact distance
+func measure_edge(type: int) -> float:
+	var sheet := BulletCatalog.get_texture(type).get_image()
+	if sheet.is_compressed():
+		sheet.decompress()
+	var cell := BulletCatalog.get_cell_size(type)
+	var far := 0.0
+	for color in ECLParser.BulletColors.size():
+		var at := Vector2i(BulletCatalog.get_region(type, color).position)
+		for y in cell:
+			for x in cell:
+				if sheet.get_pixel(at.x + x, at.y + y).a >= 0.25:
+					far = maxf(far, maxf(absf(x + 0.5 - cell / 2.0), absf(y + 0.5 - cell / 2.0)) + 0.5)
+	return far
+
 func test_hitbox(_cards: PackedStringArray) -> void:
 	var pr := PlayerState.new().hitbox_radius
 	check(pr == roundi(2.3 * GameBoard.UNIT), "player hitbox is %d units, not 2.3 px" % pr)
@@ -436,6 +450,7 @@ func test_hitbox(_cards: PackedStringArray) -> void:
 	var checked := 0
 	for t in types.size():
 		var r: int = BulletCatalog.HITBOX[t]
+		check(BulletCatalog.TYPES[t][3] == measure_edge(t), "%s: its picture goes %s px from its middle, TYPES says %s" % [types[t], measure_edge(t), BulletCatalog.TYPES[t][3]])
 		check(r == roundi(float(BulletCatalog.TYPES[t][2]) * GameBoard.UNIT), "%s: HITBOX %d doesn't match TYPES" % [types[t], r])
 		for size in [BulletState.NORMAL_SCALE, BulletState.NORMAL_SCALE * 2, BulletState.NORMAL_SCALE / 2]:
 			var reach: int = r * size / BulletState.NORMAL_SCALE + pr
@@ -1328,6 +1343,45 @@ func test_stg_triggers() -> void:
 		fail("stg: on_bounce / burst_near_player: C++ and GDScript differ")
 	else:
 		print("  ok bounce and near player events, the same in C++ and GDScript")
+
+	check_edge_bounces()
+
+# Bouncing with the edge of the picture: never out of the field, at the right
+# place, the same in C++ and GDScript
+func check_edge_bounces() -> void:
+	var states := [[], []]
+	var stays_in := true
+	var bounces := 0
+	for core in [true, false]:
+		var game = stg_game("""class Ball : Bullet { shape = Shape.HUGE_ORB; color = Color.RED; bounces = FOREVER; bounce_from = BounceFrom.EDGE; hitbox = 1px; }
+			class Falls : Ball { shape = Shape.KNIFE; size = 0.5x; gravity = 0.05px; void on_bounce() { This.hit = This.hit + 1; } int hit = 0; }
+			class Grows : Ball { shape = Shape.ORB; final_size = 3x; size_time = 200f; }
+			class C : SpellCard { name = 'C'; time = 90s; void main() { Ball.fire_ring(20, 7deg, speed=3.3px); Falls.fire_ring(20, 3deg, speed=2.1px); Grows.fire_ring(20, 5deg, speed=2.7px);
+				Ball.fire(Direction.RIGHT, 1px, at=(4px, 200px)); wait(2000f); } }""")
+		if game == null:
+			return
+		game.bullets.use_core = core
+		var b = game.bullets
+		for n in 700:
+			var turned: PackedInt32Array = b.wall_count.duplicate()
+			game.play()
+			for i in 60:
+				if b.is_used[i] == 0:
+					continue
+				var r: int = BulletCatalog.EDGE[b.type[i]] * b.scale[i] / 256
+				# (it grows: up to what it grew since it bounced)
+				if b.type[i] != ECLParser.BulletTypes.ORB and (b.x_pos[i] < r or b.x_pos[i] > GameBoard.FIELD_WIDTH - r or b.y_pos[i] < r or b.y_pos[i] > GameBoard.FIELD_HEIGHT - r):
+					stays_in = false
+				bounces += int(b.wall_count[i] < turned[i])
+			states[int(core)].append([b.x_pos.slice(0, 70), b.y_pos.slice(0, 70), b.angle.slice(0, 70), b.wall_count.slice(0, 70)])
+			if n == 80 and b.wall_count[60] != 1000000000:
+				fail("bounce_from: a bullet fired next to a wall, away from it, bounces")
+	if states[0] != states[1]:
+		fail("bounce_from: C++ and GDScript differ")
+	if not stays_in or bounces < 500:
+		fail("bounce_from: stays in the field: %s, %d bounces" % [stays_in, bounces])
+	else:
+		print("  ok bounces with the edge (%d), the same in C++ and GDScript" % bounces)
 
 # The fields of bullets and the Groups: the same in C++ and GDScript, through a
 # rollback too

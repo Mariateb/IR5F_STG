@@ -195,7 +195,7 @@ const OPAQUE := 255
 const DEFAULT_RADIUS := 2 * GameBoard.UNIT
 const GRAVITY_SHIFT := 256   # gravity velocity is stored with 8 extra bits of precision
 
-enum WallMode { NONE, BOUNCE, WRAP }
+enum WallMode { NONE, BOUNCE, WRAP, BOUNCE_EDGE }   # it bounces with its middle, or with the edge of its picture
 # A path: PATH_STEPS + 1 points x y, evenly spaced, from the first one (0 0)
 const PATH_STEPS := 64
 const PATH_SIZE := (PATH_STEPS + 1) * 2

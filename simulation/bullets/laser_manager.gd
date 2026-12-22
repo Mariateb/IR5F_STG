@@ -128,6 +128,8 @@ func new_laser(p_kind: int, pos: Vector2i, p_angle: int, p_width: int, cfg: Pack
 	gvx[slot] = 0
 	gvy[slot] = 0
 	wall_mode[slot] = cfg[row + BulletManager.CFG_WALL_MODE]
+	if wall_mode[slot] == BulletState.WallMode.BOUNCE_EDGE:   # a laser bounces with its tip
+		wall_mode[slot] = BulletState.WallMode.BOUNCE
 	if not flies or (p_kind == Kind.SHOT and wall_mode[slot] == BulletState.WallMode.WRAP):
 		wall_mode[slot] = BulletState.WallMode.NONE
 	walls[slot] = cfg[row + BulletManager.CFG_WALLS]

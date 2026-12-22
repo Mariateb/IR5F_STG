@@ -134,6 +134,8 @@ func set_gravity(enemy: int, strength: int, direction: int) -> void:
 
 # What it does at the edges of the field (a BulletState.WallMode), how many times
 func set_edges(enemy: int, mode: int, sides: int, count: int) -> void:
+	if mode == BulletState.WallMode.BOUNCE_EDGE:   # it always bounces with its edge
+		mode = BulletState.WallMode.BOUNCE
 	edge_mode[enemy] = mode if count > 0 else BulletState.WallMode.NONE
 	edge_sides[enemy] = sides
 	edge_count[enemy] = maxi(count, 0)
