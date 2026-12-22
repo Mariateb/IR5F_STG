@@ -34,6 +34,9 @@ class TestSign : SpellCard {
   attacks, bosses and stages; units (`2px`, `30f`, `90deg`, `1.5s`); waiting
   and doing several things at once; patterns, curves, lasers, dialogues,
   timelines, rhythm, maps bigger than the screen, and packs to share your own.
+  With abstract classes, interfaces, and warnings about likely mistakes.
+- **Boss fights**: spell cards, health bars, and teams of two or three bosses
+  who fight side by side or share one attack.
 - **A deterministic simulation**: whole numbers only, so the same inputs
   always give the same game, bit for bit. Ready for replays and rollback.
 - **Fast bullets**: thousands at once, simulated in C++ (BulletCore, a
