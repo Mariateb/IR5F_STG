@@ -67,6 +67,7 @@ const CLASSES := {
 	"Item": "Look look=0, Length radius=4096, " + MOVEMENT,
 	"Map": "Length tile=8192, Surface wall=-1, WallEffect bullets=0",   # and rows = ["#..F", ...], F = Fairy
 	"Boss": BOSS_SETTINGS,   # and bars = [[...], ...]
+	"BossTeam": "NextAttack next_attack=0",   # and bosses = [Moon, Sun]
 	"NonSpell": "int hp=2000, Frames time=1800, " + ATTACK_SETTINGS,
 	"SpellCard": "text name=, text goal=, int hp=2000, Frames time=2400, " + ATTACK_SETTINGS,
 	"TimeoutCard": "text name=, text goal=, Frames time=1800, " + ATTACK_SETTINGS,
@@ -83,11 +84,11 @@ const CLASSES := {
 # Names that changed: old -> new
 const RENAMED := { "curve_path": "curve", "follow": "move_along" }
 const ATTACKS := ["NonSpell", "SpellCard", "TimeoutCard", "LastWord"]
-const ENEMY_SIDE := ["Enemy", "Entity", "Item", "Boss", "NonSpell", "SpellCard", "TimeoutCard", "LastWord", "Stage"]
+const ENEMY_SIDE := ["Enemy", "Entity", "Item", "Boss", "BossTeam", "NonSpell", "SpellCard", "TimeoutCard", "LastWord", "Stage"]
 const PATTERNS := ["Pattern", "Dialogue"]   # what run() takes
 const PLAYER_SIDE := ["ShotType", "Bomb"]
 const THINGS := ["Enemy", "Entity", "Item"]   # what stands on the field, besides bosses
-const ENEMY_KINDS := ["Enemy", "Entity", "Item", "Boss"]   # what spawn() takes, with the attacks
+const ENEMY_KINDS := ["Enemy", "Entity", "Item", "Boss", "BossTeam"]   # what spawn() takes, with the attacks
 # In the tree, but no class can extend them: name -> why
 const CLOSED_CLASSES := {
 	"Object": "write class {class} : Entity (an Object is what bullets, lasers, shots and entities all are)",
@@ -105,7 +106,7 @@ const ENGINE_METHODS := {
 	"Enemy": ["main", "on_death", "on_shot", "on_touch", "on_bounce"] + COMMON_METHODS,
 	"Entity": ["main", "on_death", "on_shot", "on_touch", "on_bounce"] + COMMON_METHODS,
 	"Item": ["main", "on_collect", "on_bounce"] + COMMON_METHODS, "Map": [],
-	"Boss": ["on_start", "on_defeat", "on_touch", "on_bounce"],
+	"Boss": ["on_start", "on_defeat", "on_touch", "on_bounce"], "BossTeam": ["on_start", "on_defeat"],
 	"NonSpell": ["main", "on_end"] + COMMON_METHODS, "SpellCard": ["main", "on_end"] + COMMON_METHODS,
 	"TimeoutCard": ["main", "on_end"] + COMMON_METHODS, "LastWord": ["main", "on_end"] + COMMON_METHODS,
 	"Stage": ["main"] + COMMON_METHODS, "Pattern": ["main"], "Dialogue": ["main"], "Curve": ["get_point"], "Bullet": ["main", "on_burst", "on_bounce", "on_death", "on_touch"], "PlayerShot": [],
@@ -120,6 +121,7 @@ const ATTACK_INTRO := 60          # it goes to its place, then the attack's main
 const REST_SAME_BAR := 30         # after an attack, before the next one of its bar
 const REST_NEXT_BAR := 60         # before the next bar, and before it leaves
 const TIMEOUT_HP := 1000          # a timeout card's bar (it can't be shot)
+const TEAM_BOSSES := [2, 3]       # how many a BossTeam has, at least and at most (EnemyState.MAX_CARDS)
 const MAX_BAR_ATTACKS := 4        # on one bar (the rest of EnemyState.MAX_THRESHOLDS is for their on_hp)
 
 # ---------------------------------------------------------------------------
@@ -152,6 +154,7 @@ static var NAMES := {
 	"Around": [{ "FIRING_POINT": 0, "ENEMY": 1, "BULLET": 2 }, {}],
 	"Look": [AssetList.looks, {}],   # enemies (a plain number works too)
 	"Portrait": [AssetList.portraits, {}],   # in a dialogue
+	"NextAttack": [ECLParser.TeamRules, {}],
 	"HealthBar": [ECLParser.HealthBars, { "HIDDEN": "BAR_HIDDEN", "TOP": "BAR_TOP", "AROUND": "BAR_AROUND" }],
 	"Face": [AssetList.faces, {}],
 	"Layer": [ECLParser.Layers, { "BACKGROUND": "LAYER_BACKGROUND", "LASERS": "LAYER_LASERS", "SHOTS": "LAYER_SHOTS", "ENEMIES": "LAYER_ENEMIES", "PLAYER": "LAYER_PLAYER", "BULLETS": "LAYER_BULLETS", "EVERYTHING": "LAYER_EVERYTHING" }],

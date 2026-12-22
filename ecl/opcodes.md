@@ -11,6 +11,7 @@
 #                       $SAYING (1 while the bubble of a DSY of this thread is there)
 #                       $STAGE (the stage's number, 0 if none is running)
 #                       $SKIPPING (1 while the stage is played in fast forward, up to a section)
+#                       $TEAM (the bosses still in the team), $INTEAM (1 for a boss of the team), $WAITING (1 while it waits for the others)
 #                       $CAMX (where the camera is in the level)
 #                       $CAMY (and its Y)
 #                       $MAPW (the width of the level (TMP), the field's without a map)
@@ -278,6 +279,13 @@ TMR FRAMES                       # (TiMeR) timer without a spell card, for a non
 ETT TIME LABEL                   # (Enemy Time Threshold) when the timer ($TIME) falls to TIME, LABEL runs alone, like a quiet ETH; up to 4 at once, forgotten when the timer ends
 ENA Name of the boss             # (Enemy NAme) the boss's name (rest of the line), shown over the field while a boss is there
 ECR COUNT                        # (Enemy CaRds left) stars by the boss's name: the HP bars left after this one
+
+# ----- TEAMS OF BOSSES -----
+ETB RULE                         # (Enemy Team: Begin) this enemy leads a team of bosses, one at a time; it isn't on the field itself. RULE: their next attacks start together once ALL_DOWN are down, or as soon as ONE_DOWN is (which ends the others' attacks, without their bonus)
+ETJ ENEMY                        # (Enemy Team: Join) a boss ($NEW after EBS) joins the team, 3 at most: it gets its own card, timer and bonus, and waits for ETS
+ETS                              # (Enemy Team: Start) the leader is ready: the first attacks start when every boss is (ETW)
+ETD LAST                         # (Enemy Team: Down) a boss's attack is over: it waits where it is and can't be shot. Its bullets stay until every boss is down. LAST 1: it was its last attack. Nothing happens outside of a team ($INTEAM)
+ETW                              # (Enemy Team: Wait) a boss is ready for its next attack: it starts when they all are, and $WAITING is 1 until then
 
 #===============================================================================
 # PART 3 - STAGE COMMANDS: THE STAGE SCRIPT

@@ -37,6 +37,7 @@ enum Opcodes {
 	XCL, XFZ, XSQ, XAT, XZN, XAR, WAR, WLN,
 	ENM, EDL, ELK, EDT, EHP, EIT, ETH, EHS, EOR, ETG, EPL, EMS, MSG, EKI, ERO, ETC, ESH, EDW, EWA, EAN, ECN, EHB,
 	CRD, CTY, CGO, CGD, CFL, CEN, TMR, ETT, ENA, ECR,
+	ETB, ETJ, ETS, ETD, ETW,
 	SET, ARA, ARR, ARD, ARS, ARC, ARP,
 	PPU, PPL, PSP, PAR, PCT, PCL, PMB, PHI, PIN, PRL,
 	TMP, TLW, TLE, TEX, TWA, TWX, TCM, TCS, TCF,
@@ -181,6 +182,11 @@ const MEANINGS := {
 	"EHB": "Enemy Health Bar",
 	"ENA": "Enemy NAme",
 	"ECR": "Enemy CaRds left",
+	"ETB": "Enemy Team: Begin",
+	"ETJ": "Enemy Team: Join",
+	"ETS": "Enemy Team: Start",
+	"ETD": "Enemy Team: Down",
+	"ETW": "Enemy Team: Wait",
 	"SET": "SET a variable",
 	"ARA": "ARray: Add",
 	"ARR": "ARray: Remove",
@@ -427,6 +433,13 @@ const FAMILIES := [
 		["ENA NAME", "the boss's name (rest of the line), shown over the field while a boss is there"],
 		["ECR COUNT", "stars by the boss's name: the HP bars left after this one"],
 	], "enemy"],
+	["TEAMS OF BOSSES", [
+		["ETB RULE", "this enemy leads a team of bosses, one at a time; it isn't on the field itself. RULE: their next attacks start together once ALL_DOWN are down, or as soon as ONE_DOWN is (which ends the others' attacks, without their bonus)"],
+		["ETJ ENEMY", "a boss ($NEW after EBS) joins the team, 3 at most: it gets its own card, timer and bonus, and waits for ETS"],
+		["ETS", "the leader is ready: the first attacks start when every boss is (ETW)"],
+		["ETD LAST", "a boss's attack is over: it waits where it is and can't be shot. Its bullets stay until every boss is down. LAST 1: it was its last attack. Nothing happens outside of a team ($INTEAM)"],
+		["ETW", "a boss is ready for its next attack: it starts when they all are, and $WAITING is 1 until then"],
+	], "enemy"],
 	["V: VARIABLES", [
 		["SET $A VALUE", "same as $A = VALUE"],
 		["ARA LIST VALUE", "add a value at the end of list number LIST (64 values at most). 0-63: each thread has its own; 64-127: shared by the enemy's threads. Read with list_get(), list_size()"],
@@ -540,6 +553,7 @@ const GUIDE := """# Full documentation: ecl/ecl_reference.html (open it in a bro
 #                       $SAYING (1 while the bubble of a DSY of this thread is there)
 #                       $STAGE (the stage's number, 0 if none is running)
 #                       $SKIPPING (1 while the stage is played in fast forward, up to a section)
+#                       $TEAM (the bosses still in the team), $INTEAM (1 for a boss of the team), $WAITING (1 while it waits for the others)
 #                       $CAMX (where the camera is in the level)
 #                       $CAMY (and its Y)
 #                       $MAPW (the width of the level (TMP), the field's without a map)

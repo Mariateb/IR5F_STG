@@ -29,6 +29,9 @@ func spawn(p_pos: Vector2i, p_hp: int, p_angle: int, p_radius: int, p_speed: int
 	hp[slot] = p_hp
 	radius[slot] = p_radius
 	is_boss[slot] = int(p_is_boss)
+	card_slot[slot] = 0
+	in_team[slot] = 0
+	is_waiting[slot] = 0
 	age[slot] = 0
 	hp_max[slot] = p_hp
 	mortal[slot] = int(p_hp > 0)
@@ -86,8 +89,10 @@ func set_ecl_script(enemy: int, script_value: int, start: int = 0, source: int =
 # Deletes an enemy and its slaves
 func delete_enemy(enemy: int) -> void:
 	is_used[enemy] = 0
-	if is_boss[enemy] and spell_active:
-		end_spell()
+	if in_team[enemy]:
+		team_state[card_slot[enemy]] = TeamState.OUT
+	if is_boss[enemy] and spell_active[card_slot[enemy]]:
+		end_spell(card_slot[enemy])
 	delete_slaves(enemy)
 
 # Deletes an enemy's slaves
@@ -96,24 +101,30 @@ func delete_slaves(enemy: int) -> void:
 		if is_used[i] and parent[i] == enemy and parent_gen[i] == generation[enemy]:
 			delete_enemy(i)
 
-# Ends the spell card
-func end_spell() -> void:
-	spell_active = false
-	spell_name = ""
-	spell_type = ECLParser.CardTypes.REGULAR
-	spell_frames = 0
-	spell_timer = 0
-	clear_alarms()
+# Ends a spell card
+func end_spell(card: int) -> void:
+	spell_active[card] = 0
+	spell_name[card] = ""
+	spell_type[card] = ECLParser.CardTypes.REGULAR
+	spell_frames[card] = 0
+	spell_timer[card] = 0
+	clear_alarms(card)
 
-# Dissolve Spell: the card ends as if the boss had been shot down: its HP
-# falls to the end of this attack (the next threshold, or 0), so what comes
-# after the card runs (EDT / ETH, Card.on_end)
+# Dissolve Spell: a Last Word ends as if its boss had been shot down
 func dissolve_spell() -> void:
-	end_spell()
-	for i in GameBoard.MAX_ENEMIES:
-		if is_used[i] and is_boss[i] and not is_stage[i] and dying[i] == 0:
-			mortal[i] = 1   # also a boss that was never given HP
-			hp[i] = mini(hp[i], next_attack_hp(i))
+	for card in MAX_CARDS:
+		if spell_type[card] != ECLParser.CardTypes.LAST_WORD:
+			continue
+		end_spell(card)
+		for i in GameBoard.MAX_ENEMIES:
+			if is_used[i] and is_boss[i] and not is_stage[i] and dying[i] == 0 and card_slot[i] == card:
+				end_attack(i)
+
+# Ends a boss's attack: its HP falls to the end of it (the next threshold, or
+# 0), so what comes after runs (EDT / ETH, Card.on_end)
+func end_attack(enemy: int) -> void:
+	mortal[enemy] = 1   # also a boss that was never given HP
+	hp[enemy] = mini(hp[enemy], next_attack_hp(enemy))
 
 # Spawns an enemy running another script (ESP / EBS)
 func spawn_scripted(packed: int, pos: Vector2i, p_hp: int, params: Array[int], boss: bool) -> int:
@@ -135,20 +146,20 @@ func spawn_scripted(packed: int, pos: Vector2i, p_hp: int, params: Array[int], b
 
 # Test for an enemy that can be shot
 func is_hittable(enemy: int) -> bool:
-	return is_used[enemy] == 1 and (mortal[enemy] == 1 or shot_label[enemy] >= 0) and dying[enemy] == 0 and radius[enemy] > 0
+	return is_used[enemy] == 1 and (mortal[enemy] == 1 or shot_label[enemy] >= 0) and dying[enemy] == 0 and is_waiting[enemy] == 0 and radius[enemy] > 0
 
 # Test for an enemy that takes damage: a boss doesn't during a timeout card
 # (it still hurts to touch), and nobody does while they talk
 func can_be_shot(enemy: int) -> bool:
-	return is_hittable(enemy) and not dialogue.stops_game() and not (is_survival() and is_boss[enemy] == 1)
+	return is_hittable(enemy) and not dialogue.stops_game() and not (is_boss[enemy] == 1 and is_survival(card_slot[enemy]))
 
 # Test for a timeout card: captured by surviving it
-func is_survival() -> bool:
-	return spell_type == ECLParser.CardTypes.TIMEOUT
+func is_survival(card: int) -> bool:
+	return spell_type[card] == ECLParser.CardTypes.TIMEOUT
 
-# Test for a Last Word: no timer, no bombs, and a hit ends it
+# Test for a Last Word, by any of the bosses: no timer, no bombs, and a hit ends it
 func is_last_word() -> bool:
-	return spell_type == ECLParser.CardTypes.LAST_WORD
+	return spell_type.has(ECLParser.CardTypes.LAST_WORD)
 
 # First enemy touching a circle
 func enemy_at(x: int, y: int, r: int) -> int:
@@ -181,9 +192,79 @@ func kill(enemy: int) -> void:
 		delete_enemy(enemy)
 		return
 	dying[enemy] = 1
+	note_fall(enemy)
 	stop_threads(enemy)
 	clear_player_code(enemy)
 	start_thread(enemy, death_label[enemy])
+
+# ---------------------------------------------------------------------------
+# Teams of bosses (ETB)
+# ---------------------------------------------------------------------------
+
+# How many of the team's bosses are still on the field, the ones leaving too
+func count_team() -> int:
+	var count := 0
+	for i in GameBoard.MAX_ENEMIES:
+		count += int(is_used[i] == 1 and in_team[i] == 1)
+	return count
+
+# A boss's attack ends this frame: another one can't end it anymore
+func note_fall(enemy: int) -> void:
+	if in_team[enemy] and team_state[card_slot[enemy]] == TeamState.FIGHTING:
+		team_state[card_slot[enemy]] = TeamState.FALLING
+
+# A boss's attack stopped: it waits for the others, or it was its last one
+func put_down(enemy: int, was_last: bool) -> void:
+	team_state[card_slot[enemy]] = TeamState.OUT if was_last else TeamState.DOWN
+	stop_moving(enemy)
+	is_waiting[enemy] = int(not was_last)
+	if team_rule != ECLParser.TeamRules.ONE_DOWN:
+		return
+	for other in GameBoard.MAX_ENEMIES:
+		if is_used[other] and in_team[other] and team_state[card_slot[other]] == TeamState.FIGHTING \
+				and hp[other] > next_attack_hp(other):   # (or else it was shot down too)
+			cut_attack(other)
+
+# Ends a boss's attack because another one is down: no bonus, nothing dropped
+func cut_attack(enemy: int) -> void:
+	is_card_cut[card_slot[enemy]] = 1
+	end_spell(card_slot[enemy])
+	drop_power[enemy] = 0
+	drop_points[enemy] = 0
+	drop_pieces[enemy] = 0
+	end_attack(enemy)
+
+# When all the attacks are over, what they left goes; when every boss is
+# ready, the next ones start together
+func step_team() -> void:
+	if team_size == 0 or team_state.has(TeamState.FIGHTING) or team_state.has(TeamState.FALLING):
+		return
+	if is_round_on:
+		is_round_on = false
+		team_clears += 1
+		areas.clear()
+		terrain.clear_walls()
+		stop_all_player_effects()
+	if not team_state.has(TeamState.DOWN) and not team_state.has(TeamState.READY):
+		team_size = 0   # they're all out
+		team_state.fill(TeamState.NONE)
+		return
+	if team_state.has(TeamState.DOWN) or not (is_team_started or find_enemy(team_leader) == -1):
+		return
+	team_round += 1
+	is_round_on = true
+	for i in GameBoard.MAX_ENEMIES:
+		if is_used[i] and in_team[i] and team_state[card_slot[i]] == TeamState.READY:
+			team_state[card_slot[i]] = TeamState.FIGHTING
+			is_waiting[i] = 0
+
+# Stops every effect on the player (PCL)
+func stop_all_player_effects() -> void:
+	if player == null:
+		return
+	for effect in PlayerState.Effect.size():
+		player.stop_effect(effect)
+	release_player()
 
 # HP where the enemy's next attack starts: its next threshold that isn't quiet, or 0
 func next_attack_hp(enemy: int) -> int:
@@ -220,6 +301,7 @@ func cross_threshold(enemy: int, reached := 0) -> void:
 		return
 	kills.append_array([x_pos[enemy], y_pos[enemy], drop_power[enemy], drop_points[enemy], is_boss[enemy], drop_pieces[enemy]])
 	delete_slaves(enemy)
+	note_fall(enemy)
 	stop_threads(enemy)
 	clear_player_code(enemy)   # the next attack has its own
 	start_thread(enemy, label)
@@ -336,28 +418,40 @@ func add_threshold(enemy: int, at_hp: int, label: int, quiet := false) -> void:
 	threshold_label[base + k] = label
 	threshold_quiet[base + k] = int(quiet)
 
-# Forgets the code waiting for a time (ETT): a new timer, or its end
-func clear_alarms() -> void:
-	alarm_time.clear()
-	alarm_label.clear()
+# Forgets the code waiting for a time of this card (ETT): a new timer, or its end
+func clear_alarms(card: int) -> void:
+	for k in range(alarm_card.size() - 1, -1, -1):
+		if alarm_card[k] == card:
+			remove_alarm(k)
 
-# Adds code to run when the timer falls to a time, the most time left first
+func remove_alarm(k: int) -> void:
+	alarm_enemy.remove_at(k)
+	alarm_card.remove_at(k)
+	alarm_time.remove_at(k)
+	alarm_label.remove_at(k)
+
+# Adds code to run when its timer falls to a time, the most time left first
 func add_alarm(enemy: int, time: int, label: int) -> void:
-	if alarm_time.size() >= MAX_ALARMS:
+	if alarm_card.count(card_slot[enemy]) >= MAX_ALARMS:
 		push_error("ETT (on_time_left): more than %d at once" % MAX_ALARMS)
 		return
 	var k := 0
 	while k < alarm_time.size() and alarm_time[k] >= time:
 		k += 1
+	alarm_enemy.insert(k, enemy_number(enemy))
+	alarm_card.insert(k, card_slot[enemy])
 	alarm_time.insert(k, time)
 	alarm_label.insert(k, label)
-	alarm_enemy = enemy_number(enemy)
 
-# The timer fell to the first time: its code runs alone, like a quiet threshold
-func run_alarm(enemy: int) -> void:
-	var label := alarm_label[0]
-	alarm_time.remove_at(0)
-	alarm_label.remove_at(0)
+# The first of an enemy's alarms, if the timer fell to its time, or -1
+func due_alarm(enemy: int) -> int:
+	var k := alarm_enemy.find(enemy_number(enemy))
+	return k if k != -1 and spell_timer[alarm_card[k]] <= alarm_time[k] else -1
+
+# The timer fell to its time: its code runs alone, like a quiet threshold
+func run_alarm(enemy: int, k: int) -> void:
+	var label := alarm_label[k]
+	remove_alarm(k)
 	stop_threads(enemy)
 	start_thread(enemy, label)
 

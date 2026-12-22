@@ -88,6 +88,9 @@ const VAR_GRAZE := 135
 const VAR_FOCUS := 136    # 1 while the focus button is held
 const VAR_BOMBING := 137  # 1 during a bomb
 const VAR_SAYING := 139   # 1 while a line of a dialogue waits to be passed
+const VAR_TEAM := 152
+const VAR_IN_TEAM := 153
+const VAR_WAITING := 154
 const VAR_SCORE := 151
 const VAR_ANSWER := 150
 const VAR_GROUND := 149
@@ -272,13 +275,40 @@ var expr_stack := PackedInt32Array()  # for expressions
 var rng_state: int
 var level := 0                    # difficulty, read by scripts as $LVL
 
-# Spell card (CRD / CEN), for the game to display and react to
-var spell_active := false
-var spell_name := ""
-var spell_type := 0               # ECLParser.CardTypes (CTY)
-var spell_frames := 0             # total duration, 0 = no timer (also set by TMR without a card)
-var spell_timer := 0              # frames left, read by scripts as $TIME
-var spell_timed_out := false      # set when the timer reaches 0; the game decides what happens
+# Spell cards (CRD / CEN), for the game to display and react to: one per boss of
+# a fight. An enemy's is number card_slot: 0, but for the bosses of a team (ETJ),
+# and it's its helpers' too
+const MAX_CARDS := 3
+var card_slot: PackedByteArray           # (one entry per enemy)
+var spell_active: PackedByteArray
+var spell_name: PackedStringArray
+var spell_type: PackedInt32Array         # ECLParser.CardTypes (CTY)
+var spell_frames: PackedInt32Array       # total duration, 0 = no timer (also set by TMR without a card)
+var spell_timer: PackedInt32Array        # frames left, read by scripts as $TIME
+var spell_timed_out: PackedByteArray     # set when the timer reaches 0; the game decides what happens
+var spell_goal: PackedStringArray        # what has to be done for the bonus (CGO), "" = only surviving
+var goal_reached: PackedByteArray        # it's done (CGD)
+var is_bonus_lost: PackedByteArray       # the script took the bonus away (CFL)
+var is_card_cut: PackedByteArray         # another boss of the team ended it: no bonus
+var spell_serial: PackedInt32Array       # +1 at each CRD: a card handed straight to the next still ends
+# The bosses as shown over the field (ENA / ECR), as many
+var boss_name: PackedStringArray
+var boss_bars: PackedInt32Array          # stars: HP bars left after the current one
+
+# A team of bosses who fight together (ETB). FIGHTING -> FALLING when its attack
+# is shot down or out of time, DOWN once its attack stopped, READY for the next one
+enum TeamState { NONE, FIGHTING, FALLING, DOWN, READY, OUT }
+var in_team: PackedByteArray             # (one entry per enemy) it's a boss of the team
+var is_waiting: PackedByteArray          # (one entry per enemy) for the others: it can't be shot
+var team_state: PackedByteArray          # TeamState of the boss with each card
+var team_size := 0                       # 0: there's no team
+var team_rule := 0                       # ECLParser.TeamRules
+var team_leader := 0                     # who runs it (enemy_number)
+var is_team_started := false             # the leader is ready (ETS)
+var team_round := 0                      # how many times they started attacks
+var is_round_on := false                 # those attacks aren't all over
+var team_clears := 0                     # +1 when they are: PlayerRules clears the bullets
+
 # Stopped time (STP)
 enum TimeStop { OFF, WORLD, PLAYER_TOO }
 const TIME_STOP_SOUND := ECLParser.Sounds.TIME_STOP
@@ -287,18 +317,11 @@ var time_enemy := -1              # who stopped it: the only enemy that still ac
 var time_thread := -1             # its thread: time goes on if it ends
 # Code to run when the timer falls to a time (ETT), like a threshold: the
 # soonest (the most time left) first
-const MAX_ALARMS := 4
-var alarm_enemy := 0              # whose (enemy_number)
+const MAX_ALARMS := 4             # per card
+var alarm_enemy := PackedInt32Array()   # whose (enemy_number)
+var alarm_card := PackedInt32Array()    # which card's timer
 var alarm_time := PackedInt32Array()
 var alarm_label := PackedInt32Array()
-var spell_goal := ""              # what has to be done for the bonus (CGO), "" = only surviving
-var goal_reached := false         # it's done (CGD)
-var is_bonus_lost := false        # the script took the bonus away (CFL)
-var spell_serial := 0             # +1 at each CRD: a card handed straight to the next still ends
-
-# The boss as shown over the field (ENA / ECR)
-var boss_name := ""
-var boss_bars := 0                # stars: HP bars left after the current one
 
 # Rows a script adds to the info panel, under Graze (PNL: Panel.show). They
 # go away with the next stage

@@ -117,10 +117,10 @@ var cutin_age := -1
 # What was seen last frame
 var last_state := -1
 var last_graze := 0
-var last_serial := 0
+var last_serial := PackedInt32Array()          # one entry per card (EnemyState.MAX_CARDS), like the next two
 var last_dissolve := 0
-var last_boss := Vector2.ZERO
-var had_boss := false
+var last_boss := PackedVector2Array()
+var had_boss := PackedByteArray()
 var last_bomb_timer := 0
 var bomb_shots_seen: Array[Vector2] = []   # the bomb's shots last frame (they burst when the bomb ends)
 var bomb_age := 0                          # frames since the bomb started (drawing)
@@ -140,7 +140,9 @@ func _init(p_enemies: EnemyManager, p_player: PlayerState) -> void:
 	if player != null:
 		last_state = player.state
 		last_graze = player.graze
-	last_serial = enemies.spell_serial
+	last_serial = enemies.spell_serial.duplicate()
+	last_boss.resize(EnemyState.MAX_CARDS)
+	had_boss.resize(EnemyState.MAX_CARDS)
 
 # Updates the effects
 func update() -> void:
@@ -150,6 +152,24 @@ func update() -> void:
 	front.queue_redraw()
 
 # --- What happened this frame ---------------------------------------------------
+
+# The boss with this card: where it is, and whether it just left or began a card
+func look_at_boss(card: int) -> void:
+	var e := enemies
+	var boss := e.boss_with(card)
+	if boss != -1:
+		last_boss[card] = Vector2(e.x_pos[boss], e.y_pos[boss]) / float(GameBoard.UNIT)
+	elif had_boss[card]:
+		boss_gone(last_boss[card])
+	had_boss[card] = int(boss != -1)
+	# A new spell card: the cut-in, if the boss has real art
+	if e.spell_serial[card] != last_serial[card] and e.spell_active[card] and boss != -1:
+		var tex := FieldRenderer.enemy_image(e.sprite[boss])
+		if tex != null:
+			cutin_tex = tex
+			cutin_scale = AssetList.entry_of("looks", e.sprite[boss]).scale
+			cutin_age = 0
+	last_serial[card] = e.spell_serial[card]
 
 # Looks for what happened this frame
 func look_at_game() -> void:
@@ -163,25 +183,9 @@ func look_at_game() -> void:
 		else:
 			enemy_down(at)
 		k += EnemyManager.KILL_SIZE
-	# The boss: where it is, and whether it just left
-	var boss := -1
-	for i in GameBoard.MAX_ENEMIES:
-		if e.is_used[i] and e.is_boss[i] and e.is_stage[i] == 0:
-			boss = i
-			break
-	if boss != -1:
-		last_boss = Vector2(e.x_pos[boss], e.y_pos[boss]) / float(GameBoard.UNIT)
-	elif had_boss:
-		boss_gone(last_boss)
-	had_boss = boss != -1
-	# A new spell card: the cut-in, if the boss has real art
-	if e.spell_serial != last_serial and e.spell_active and boss != -1:
-		var tex := FieldRenderer.enemy_image(e.sprite[boss])
-		if tex != null:
-			cutin_tex = tex
-			cutin_scale = AssetList.entry_of("looks", e.sprite[boss]).scale
-			cutin_age = 0
-	last_serial = e.spell_serial
+	# The bosses: where they are, and whether one just left
+	for card in EnemyState.MAX_CARDS:
+		look_at_boss(card)
 	# The player
 	if player == null:
 		return

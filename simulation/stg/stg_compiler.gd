@@ -638,7 +638,7 @@ func main_class(kinds: Array) -> String:
 	for cls in classes:
 		if classes[cls].line >= LINES_PER_FILE or not classes[cls].kind in kinds or is_abstract(cls):
 			continue
-		var rank: int = { "Stage": 0, "Boss": 1, "Enemy": 3, "Pattern": 4, "Dialogue": 5, "Entity": 6, "Item": 6 }.get(classes[cls].kind, 2)
+		var rank: int = { "Stage": 0, "Boss": 1, "BossTeam": 1, "Enemy": 3, "Pattern": 4, "Dialogue": 5, "Entity": 6, "Item": 6 }.get(classes[cls].kind, 2)
 		if rank <= best_rank:
 			best_rank = rank
 			best = cls
@@ -866,6 +866,8 @@ func check_members(cls: String) -> void:
 	var known := StgLibrary.signature(StgLibrary.CLASSES[c.kind]).map(func(p): return p.name)
 	if c.kind == "Boss":
 		known.append("bars")
+	if c.kind == "BossTeam":
+		known.append("bosses")
 	if c.kind == "ShotType":
 		known.append("bomb")
 	var field_list := class_fields(cls)
@@ -1396,7 +1398,7 @@ func write_entry(label: String, cls: String, given: Array, first: bool) -> void:
 	write_kinds(cls, line)
 	var values := read_given(given, 0, line)
 	write_fields(u, values)
-	if kind != "Stage":
+	if not kind in ["Stage", "BossTeam"]:
 		for name in ["look", "radius", "portrait", "health_bar"]:
 			if not values.has(name) and not get_setting(cls, name).is_empty():
 				values[name] = setting_value(cls, name).x
@@ -1432,10 +1434,14 @@ func write_entry(label: String, cls: String, given: Array, first: bool) -> void:
 				emit("ENA " + name, line)
 			write_body(u, line)
 			write_engine_call(u, "on_start", line)
+			write_team_wait(line)
 			emit("JMP %s__bar1" % u.prefix, line)
 			if not u.done.has("bars"):
 				u.done["bars"] = true
 				queue.append(write_bars.bind(cls))
+			return
+		"BossTeam":
+			write_team(u, line)
 			return
 	write_player_reactions(u, line)
 	write_engine_call(u, "main", line)
@@ -1606,6 +1612,7 @@ func write_bars(cls: String) -> void:
 			emit("%s__%d_%d:" % [cls, b + 1, i + 1] if i > 0 else "%s__bar%d:" % [cls, b + 1], line)
 			if not previous.is_empty():
 				write_attack_end(previous)
+				write_team_wait(line)
 				emit("PAU %d" % (StgLibrary.REST_SAME_BAR if i > 0 else StgLibrary.REST_NEXT_BAR), line)
 			if i == 0:
 				emit("ECR %d\nEHP %s" % [bars.size() - 1 - b, tops[0]], line)
@@ -1618,7 +1625,7 @@ func write_bars(cls: String) -> void:
 				method_label(u, find_method(u.cls, name)[0], name)
 	line = classes[cls].line
 	emit("%s__bar%d:" % [cls, bars.size() + 1], line)
-	write_attack_end(previous)
+	write_attack_end(previous, true)
 	emit("SFX DEFEATED", line)
 	write_engine_call(boss, "on_defeat", line)
 	emit("PAU %d\nTEN" % StgLibrary.REST_NEXT_BAR, line)
@@ -1669,11 +1676,59 @@ func write_clock(line: int) -> void:
 		uses_clock = true
 		emit("TGO __clock %s" % unit.bottom, line)
 
-# Writes the end of an attack (a card's bullets: cleared by PlayerRules)
-func write_attack_end(u: Dictionary) -> void:
+# Whether the script has a team of bosses: any Boss can be fought in it, or alone
+func has_team() -> bool:
+	return classes.values().any(func(c): return c.kind == "BossTeam")
+
+# A boss of a team waits for the others before its next attack
+func write_team_wait(line: int) -> void:
+	if has_team():
+		var wait := new_label("team_wait")
+		var go := new_label("team_go")
+		emit("ETW\n%s:\nJMP %s ($WAITING == 0)\nPAU 1\nJMP %s\n%s:" % [wait, go, wait, go], line)
+
+# The bosses of a team
+func read_bosses(cls: String) -> Array:
+	var given := get_setting(cls, "bosses")
+	var least: int = StgLibrary.TEAM_BOSSES[0]
+	var most: int = StgLibrary.TEAM_BOSSES[1]
+	if given.is_empty() or given.value.get("n") != "list":
+		err(classes[cls].line, "a team needs its bosses: bosses = [Moon, Sun];")
+		return []
+	var bosses := []
+	for item in given.value.items:
+		var name: String = item.get("path", "")
+		if item.get("n") != "name" or not classes.has(name) or classes[name].kind != "Boss":
+			err(item.get("line", given.line), "bosses needs classes that extend Boss%s" % did_you_mean(name, classes.keys()))
+		elif is_abstract(name):
+			err(item.get("line", given.line), "%s is abstract: only a class that extends it can fight" % name)
+		else:
+			bosses.append(name)
+	if given.value.items.size() < least or given.value.items.size() > most:
+		err(given.line, "a team has %d or %d bosses" % [least, most])
+	return bosses
+
+# Writes a team: an enemy nobody sees brings the bosses, and stays until
+# they're all gone. They fight by themselves (write_bars)
+func write_team(u: Dictionary, line: int) -> void:
+	emit("ETB %s" % setting_value(u.cls, "next_attack").x, line)
+	for boss in read_bosses(u.cls):
+		emit("EBS %s %s -8192 1000\nETJ $NEW" % [entry_label(boss, []), setting_value(boss, "position").x], line)
+	write_engine_call(u, "on_start", line)
+	var wait := new_label("team_fight")
+	emit("ETS\n%s:\nPAU 1\nJMP %s ($TEAM > 0)" % [wait, wait], line)
+	write_engine_call(u, "on_defeat", line)
+	emit("EDL", line)
+
+# Writes the end of an attack (a card's bullets: cleared by PlayerRules). In a
+# team, what's left on the field stays until they're all down (step_team)
+func write_attack_end(u: Dictionary, is_last := false) -> void:
 	var line: int = classes[u.cls].line
 	begin_routine(u, u.cls, u.scope, "TEN")
 	emit("CEN", line)
+	var in_team := new_label("in_team") if has_team() else ""
+	if in_team != "":
+		emit("ETD %d\nJMP %s ($INTEAM)" % [int(is_last), in_team], line)
 	if classes[u.cls].kind == "NonSpell":
 		emit("XCL -1 NORMAL", line)
 	if uses_areas:
@@ -1682,6 +1737,8 @@ func write_attack_end(u: Dictionary) -> void:
 		emit("TWX", line)
 	if uses_player_effects:
 		emit("PCL", line)
+	if in_team != "":
+		emit(in_team + ":", line)
 	write_engine_call(u, "on_end", line)
 
 # ---------------------------------------------------------------------------
@@ -3654,7 +3711,7 @@ func eval_is(node: Dictionary) -> Dictionary:
 		return bad(node.line, "is tells what an enemy or an entity is, not %s" % wanted_text(who.t).get_slice(",", 0))
 	if tested_type(node.cls) == "":
 		return bad(node.line, "is needs a class that extends Enemy, Entity, Item or Boss, or an interface%s" % did_you_mean(node.cls, classes.keys() + interfaces.keys()))
-	var kinds := { "Entity": StgLibrary.ENEMY_KINDS, "Enemy": ["Enemy", "Boss"], "Item": ["Item"], "Boss": ["Boss"] }
+	var kinds := { "Entity": StgLibrary.ENEMY_KINDS, "Enemy": ["Enemy", "Boss"], "BossTeam": ["BossTeam"], "Item": ["Item"], "Boss": ["Boss"] }
 	var tests := PackedStringArray()
 	for c in classes:
 		if not is_abstract(c) and classes[c].kind in StgLibrary.ENEMY_KINDS and (classes[c].kind in kinds.get(node.cls, []) or node.cls in kinds_of(c)):
@@ -4122,8 +4179,8 @@ func searched_class(node: Dictionary) -> String:
 	var cls: String = node.args[0].value.get("path", "") if not node.args.is_empty() else ""
 	if cls == "Enemy":
 		return cls
-	if not interfaces.has(cls) and (not classes.has(cls) or not classes[cls].kind in StgLibrary.THINGS):
-		err(node.line, "%s looks for a class that extends Enemy, an interface, or Enemy for all of them%s" % [node.path, did_you_mean(cls, classes.keys() + interfaces.keys())])
+	if not interfaces.has(cls) and (not classes.has(cls) or not classes[cls].kind in StgLibrary.THINGS + ["Boss"]):
+		err(node.line, "%s looks for a class that extends Enemy or Boss, an interface, or Enemy for all of them%s" % [node.path, did_you_mean(cls, classes.keys() + interfaces.keys())])
 		return ""
 	if searched[cls] >= 1 << MAX_KINDS:
 		err(node.line, "too many classes are looked for: %d at most" % MAX_KINDS)

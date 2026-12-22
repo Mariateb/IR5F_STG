@@ -118,6 +118,9 @@ footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; col
 <tr><td><code>10_boss</code></td><td>A whole boss: a non-spell, a card and a Last Word, health bars, a corridor with objects</td></tr>
 <tr><td><code>11_effects</code></td><td>Pushing, slowing and closing in the player, sideways gravity, screen and background effects, easing</td></tr>
 <tr><td><code>12_dialogue</code></td><td>Dialogues before and after a boss, portraits, lines that don't stop the fight</td></tr>
+<tr><td><code>13_abstract_classes</code></td><td>Abstract classes and interfaces: what several enemies share, and what each writes its own way</td></tr>
+<tr><td><code>14_huge_bullets</code></td><td>The 64x64 bullets, flashes, bullets that bounce</td></tr>
+<tr><td><code>15_boss_team</code></td><td>Two bosses who fight together, each with her cards, timer and bonus</td></tr>
 </table>
 <pre class="example"><span class="kw">class</span> Orb : <span class="ty">Bullet</span> {
     shape = <span class="ty">Shape</span>.ORB;
@@ -7447,6 +7450,7 @@ Rice.fire(angle_to(Field.center), speed=<span class="nu">2px</span>);</pre>
 <table>
 <tr><th>Prefix</th><th></th><th>Names</th></tr>
 <tr id="HealthBar"><td><code>HealthBar.</code></td><td>Where a health bar is. <code>TOP</code>: a bar over the field; several are one under the other. <code>AROUND</code>: a ring around the enemy. <code>HIDDEN</code>: there's none.</td><td><code>HIDDEN</code> <code>TOP</code> <code>AROUND</code></td></tr>
+<tr id="NextAttack"><td><code>NextAttack.</code></td><td>When the bosses of a team go to their next attacks. <code>ALL_DOWN</code>: once they are all down. <code>ONE_DOWN</code>: as soon as one is.</td><td><code>ALL_DOWN</code> <code>ONE_DOWN</code></td></tr>
 <tr id="Shape"><td><code>Shape.</code></td><td>The shapes of bullets. Each has its image and its hitbox, from a 2.4px radius for the small ones to 20px for the <code>HUGE_</code> ones, which are drawn 64px wide.</td><td><code>CRYSTAL</code> <code>GEMSTONE</code> <code>LASER</code> <code>ARROWHEAD</code> <code>RING</code> <code>ORB</code> <code>RICE</code> <code>INVERTED_RICE</code> <code>SMALL_ORB</code> <code>OFUDA</code> <code>KUNAI</code> <code>PELLET</code> <code>STAR</code> <code>DART</code> <code>COIN</code> <code>FLASH</code> <code>BIG_ORB</code> <code>BUTTERFLY</code> <code>KNIFE</code> <code>YIN_YANG</code> <code>ARROW</code> <code>HEART</code> <code>BIG_RICE</code> <code>QUAVER</code> <code>REST</code> <code>BIG_STAR</code> <code>BIG_FLASH</code> <code>HUGE_ORB</code> <code>HUGE_FLASH</code> <code>HUGE_YIN_YANG</code> <code>HUGE_INVERTED_ORB</code></td></tr>
 <tr id="Color"><td><code>Color.</code></td><td>The colors of bullets.</td><td><code>PINK</code> <code>TEAL</code> <code>RED</code> <code>BLUE</code> <code>YELLOW</code> <code>GREEN</code> <code>WHITE</code> <code>CYAN</code> <code>ORANGE</code> <code>PURPLE</code></td></tr>
 <tr id="Easing"><td><code>Easing.</code></td><td>How a movement or a change speeds up and slows down on its way. <code>LINEAR</code> keeps the same speed. <code>IN</code> starts slowly, <code>OUT</code> ends slowly, and <code>IN_OUT</code> does both. <code>SINE</code> is gentle and <code>CUBIC</code> strong. <code>BACK</code> goes a little too far and comes back.</td><td><code>LINEAR</code> <code>IN</code> <code>OUT</code> <code>IN_OUT</code> <code>IN_CUBIC</code> <code>OUT_CUBIC</code> <code>IN_OUT_CUBIC</code> <code>IN_SINE</code> <code>OUT_SINE</code> <code>IN_OUT_SINE</code> <code>IN_BACK</code> <code>OUT_BACK</code> <code>SMOOTH</code></td></tr>

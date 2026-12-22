@@ -54,9 +54,11 @@ enum Targets { LASERS, BULLETS }
 enum CurveDirections { ACROSS, ALONG, OUTWARD, EXPAND, PARALLEL, AT_PLAYER }
 enum Reactions { REFLECT, BURST }
 enum Screen { DARK, ROTATE, FLIP_X, FLIP_Y, SHAKE }
-# Spell cards (CTY)
 # Where an enemy's health bar is (EHB)
 enum HealthBars { BAR_HIDDEN, BAR_TOP, BAR_AROUND }
+# When a team of bosses goes to its next attacks (ETB): once all of them are down, or one
+enum TeamRules { ALL_DOWN, ONE_DOWN }
+# Spell cards (CTY)
 enum CardTypes { REGULAR, TIMEOUT, LAST_WORD }
 # What an effect is on (SLE), and the effects
 enum Layers { LAYER_BACKGROUND, LAYER_LASERS, LAYER_SHOTS, LAYER_ENEMIES, LAYER_PLAYER, LAYER_BULLETS, LAYER_EVERYTHING }
@@ -87,7 +89,7 @@ enum SceneryOff { CORRIDOR = 1000, OFF = 1000 }   # GIM CORRIDOR, GSC OFF (-1 wo
 # Background effects (GFX), same order as SceneryState's FX_ params
 enum Effects { BLUR, GLOW, GLOW_LEVEL, GLOW_SIZE, SATURATION, CONTRAST, VIGNETTE, VIGNETTE_SIZE, WOBBLE, WOBBLE_SPEED, HAZE, HAZE_SPEED }
 
-const NAME_TABLES := [BulletTypes, BulletColors, Easing, Rotation, Walls, WallModes, Steps, Targets, CurveDirections, Reactions, Screen, HealthBars, CardTypes, PlayerEvents, Rules, Layers, LayerFx, SpawnEffects, Sounds, Sides, Surfaces, Images, Props, SpellBacks, SceneryOff, Effects]
+const NAME_TABLES := [BulletTypes, BulletColors, Easing, Rotation, Walls, WallModes, Steps, Targets, CurveDirections, Reactions, Screen, HealthBars, TeamRules, CardTypes, PlayerEvents, Rules, Layers, LayerFx, SpawnEffects, Sounds, Sides, Surfaces, Images, Props, SpellBacks, SceneryOff, Effects]
 
 # ---------------------------------------------------------------------------
 # Instructions: see ECLInstructions (signatures, argument counts, defaults and
@@ -185,6 +187,9 @@ const BUILTIN_VARS := {
 	"$CAMX": EnemyManager.VAR_CAMX,
 	"$SKIPPING": EnemyManager.VAR_SKIPPING,
 	"$STAGE": EnemyManager.VAR_STAGE,
+	"$TEAM": EnemyManager.VAR_TEAM,
+	"$INTEAM": EnemyManager.VAR_IN_TEAM,
+	"$WAITING": EnemyManager.VAR_WAITING,
 }
 
 # ---------------------------------------------------------------------------

@@ -287,8 +287,10 @@ func update_hud() -> void:
 		lines.append("%s  (%d/%d)" % [card_name(), card + 1, cards.size()])
 		if not card_ok:
 			lines.append("does not compile: fix it, then F4")
-		elif e.spell_active:
-			lines.append(e.spell_name + ("   %.2f" % (e.spell_timer / 60.0) if e.spell_frames > 0 else ""))
+		elif e.spell_active.has(1):
+			for k in EnemyState.MAX_CARDS:
+				if e.spell_active[k]:
+					lines.append(e.spell_name[k] + ("   %.2f" % (e.spell_timer[k] / 60.0) if e.spell_frames[k] > 0 else ""))
 		elif enemies == 0:
 			lines.append("finished: F4 to play it again")
 		if not game.player.is_playing():

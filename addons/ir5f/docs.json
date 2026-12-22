@@ -1751,7 +1751,7 @@
 			"intro": [
 				[
 					"text",
-					"Runs before the boss's first attack. Good for an entrance, the music, or familiars it keeps during the whole fight."
+					"Runs before the boss's first attack. Good for an entrance, the music, or familiars it keeps during the whole fight. A `BossTeam` has one too: the fight starts when it's over, and the one of each boss."
 				]
 			],
 			"params": [],
@@ -1773,7 +1773,7 @@
 			"intro": [
 				[
 					"text",
-					"Runs after the boss's last attack, before it leaves."
+					"Runs after the boss's last attack, before it leaves. The one of a `BossTeam` runs once all its bosses are gone."
 				]
 			],
 			"params": [],
@@ -1949,6 +1949,39 @@
 				"A file with attacks and no boss can be played too: one is made for the last attack."
 			],
 			"see": "bars, SpellCard, on_start, on_defeat"
+		}
+	],
+	"BossTeam": [
+		{
+			"sig": "class Name : BossTeam { }",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Two or three bosses who fight together. Each is a `Boss` like any other, with its own health bars, cards, timers and bonuses. Their first attacks start together, then their second ones, and so on. `next_attack` says when."
+				],
+				[
+					"text",
+					"A boss whose attack is over waits where it is, half transparent, and can't be shot. The bullets, zones and walls stay until all the attacks are over. A boss with no attack left leaves, and the others go on."
+				],
+				[
+					"text",
+					"A hit or a bomb loses the bonus of every card going on."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class Sisters : BossTeam {\n    bosses = [Clockmaker, LanternKeeper];\n    next_attack = NextAttack.ALL_DOWN;\n\n    void on_defeat() {\n        play_sound(Sound.TWINKLE);     // once, when they are all gone\n    }\n}\n\nclass LanternKeeper : Boss {\n    name = \"Lantern Keeper\";\n    position = (280px, 110px);\n    bars = [[Opening]];\n}"
+				]
+			],
+			"notes": [
+				"Give them different positions: they both go to the middle otherwise. Their attacks find each other with `find_nearest(LanternKeeper)`.",
+				"Only one team can fight at a time."
+			],
+			"see": "Boss, bosses, next_attack (setting), NextAttack, spawn, on_start, on_defeat"
 		}
 	],
 	"NonSpell": [
@@ -2616,6 +2649,28 @@
 				"The stars under the boss's name are the bars left after this one."
 			],
 			"see": "Boss, NonSpell, SpellCard"
+		}
+	],
+	"bosses": [
+		{
+			"sig": "bosses = [Boss, Boss];",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"A setting of `BossTeam`: the bosses who fight together, 2 or 3 classes that extend `Boss`."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class Sisters : BossTeam {\n    bosses = [Clockmaker, Clockmaker];\n}"
+				]
+			],
+			"notes": [],
+			"see": "BossTeam, Boss"
 		}
 	],
 	"bomb": [
@@ -11237,6 +11292,27 @@
 			"see": "health_bar (setting)"
 		}
 	],
+	"NextAttack": [
+		{
+			"sig": "NextAttack.NAME",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"When the bosses of a team go to their next attacks. `ALL_DOWN`: once they are all down. `ONE_DOWN`: as soon as one is."
+				],
+				[
+					"text",
+					"Names: ALL_DOWN, ONE_DOWN"
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "BossTeam, next_attack (setting)"
+		}
+	],
 	"Shape": [
 		{
 			"sig": "Shape.NAME",
@@ -12816,6 +12892,28 @@
 				"A boss shows no bar during a `TimeoutCard`: there's nothing to shoot down."
 			],
 			"see": "HealthBar, hp (setting)"
+		}
+	],
+	"=next_attack": [
+		{
+			"sig": "NextAttack next_attack = NextAttack.ALL_DOWN",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"A setting of `BossTeam`: when its bosses go to their next attacks. With `NextAttack.ALL_DOWN`, which it has without it, the ones still fighting go on until they are all down, and no bullet is cleared before that. With `NextAttack.ONE_DOWN`, one boss down ends the attacks of all of them, and only its card gives a bonus."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class Sisters : BossTeam {\n    bosses = [Clockmaker, Clockmaker];\n    next_attack = NextAttack.ONE_DOWN;\n}"
+				]
+			],
+			"notes": [],
+			"see": "BossTeam, NextAttack"
 		}
 	],
 	"=is_interactive": [

@@ -73,7 +73,7 @@ func get_var(enemy: int, slot: int) -> int:
 		VAR_RANG:
 			return next_random() & GameBoard.ANGLE_MASK
 		VAR_TIME:
-			return spell_timer
+			return spell_timer[card_slot[enemy]]
 		VAR_ENEMIES:
 			var count := 0
 			for i in GameBoard.MAX_ENEMIES:
@@ -90,7 +90,7 @@ func get_var(enemy: int, slot: int) -> int:
 		VAR_SELFY:
 			return y_pos[enemy]
 		VAR_BOSSX, VAR_BOSSY, VAR_BOSSHP:
-			var boss := find_boss()
+			var boss := find_boss(enemy)
 			if boss == -1:
 				push_error("ECL: $BOSSX / $BOSSY / $BOSSHP read with no boss there (check $BOSS first): result 0")
 				return 0
@@ -123,6 +123,12 @@ func get_var(enemy: int, slot: int) -> int:
 			return int(player.is_focus)
 		VAR_BOMBING:
 			return int(player.bomb_timer > 0)
+		VAR_TEAM:
+			return count_team()
+		VAR_IN_TEAM:
+			return in_team[enemy]
+		VAR_WAITING:
+			return is_waiting[enemy]
 		VAR_STAGE:
 			return enemy_number(stage_enemy) if stage_enemy != -1 and is_used[stage_enemy] == 1 and generation[stage_enemy] == stage_gen else 0
 		VAR_SKIPPING:
@@ -153,11 +159,22 @@ func get_var(enemy: int, slot: int) -> int:
 		return variables[enemy * SHARED_VARS + slot]
 	return t_vars[cur * LOCAL_VARS + slot - SHARED_VARS]
 
-# The boss of the fight (the first one), -1 if there's none
-func find_boss() -> int:
-	for i in GameBoard.MAX_ENEMIES:
-		if is_used[i] and is_boss[i] and is_stage[i] == 0:
+# The boss an enemy is with, or else the first one of the fight, -1 if there's none
+func find_boss(enemy: int) -> int:
+	var boss := boss_with(card_slot[enemy])
+	var card := 0
+	while boss == -1 and card < MAX_CARDS:
+		boss = boss_with(card)
+		card += 1
+	return boss
+
+# The boss whose card is number `card`, -1 if it's not there
+func boss_with(card: int) -> int:
+	var i := is_boss.find(1)
+	while i != -1:
+		if is_used[i] and card_slot[i] == card and is_stage[i] == 0:
 			return i
+		i = is_boss.find(1, i + 1)
 	return -1
 
 # Writes a variable

@@ -392,7 +392,7 @@ func draw_enemy(i: int) -> void:
 	var pos := to_pixels(e.x_pos[i], e.y_pos[i])
 	var r := maxf(e.radius[i] / float(GameBoard.UNIT), 6.0)
 	var color := enemy_color(e.sprite[i])
-	if e.dying[i]:
+	if is_faded(i):
 		color.a = 0.35   # shot down, running its death code
 	circle_layer.draw_circle(pos, r, color, true, -1.0, true)
 	circle_layer.draw_arc(pos, r, 0.0, TAU, 48, Color(1, 1, 1, color.a), 1.5, true)
@@ -409,7 +409,7 @@ func draw_enemy_sprites() -> void:
 		var size: Vector2 = tex.get_size() * look.scale
 		var bob := 0.0 if not look.bobs else sin((frame + i * 17) * TAU / ENEMY_BOB_FRAMES) * ENEMY_BOB
 		var pos := to_pixels(e.x_pos[i], e.y_pos[i]) - size / 2 + Vector2(0, bob)
-		enemy_layer.draw_texture_rect(tex, Rect2(pos, size), false, Color(1, 1, 1, 0.35 if e.dying[i] else 1.0))
+		enemy_layer.draw_texture_rect(tex, Rect2(pos, size), false, Color(1, 1, 1, 0.35 if is_faded(i) else 1.0))
 
 # On player_layer (under the bullets: they always show over her; the layer
 # itself carries field_xform)
@@ -539,7 +539,19 @@ const RING_COLORS := [Color(1.0, 0.55, 0.8), Color(1.0, 0.25, 0.25), Color(0.7, 
 # there's nothing to shoot down: the timer is what counts
 func has_health_bar(i: int, where: int) -> bool:
 	var e := enemies
-	return e.is_used[i] and e.health_bar[i] == where and e.mortal[i] and e.hp_max[i] > 0 and not (e.is_boss[i] and e.is_survival())
+	return e.is_used[i] and e.health_bar[i] == where and e.mortal[i] and e.hp_max[i] > 0 and not (e.is_boss[i] and e.is_survival(e.card_slot[i]))
+
+# Whether an enemy is half transparent: its death code runs, or it's a boss that
+# is down and waits for the others (not the ones waiting for the fight to start)
+func is_faded(i: int) -> bool:
+	return enemies.dying[i] == 1 or (enemies.is_waiting[i] == 1 and enemies.team_round > 0)
+
+# How many bars there are at the top
+func count_top_bars() -> int:
+	var count := 0
+	for i in GameBoard.MAX_ENEMIES:
+		count += int(has_health_bar(i, ECLParser.HealthBars.BAR_TOP))
+	return count
 
 # The sections of a health bar, one per attack on it (each ETH starts the
 # next): by their order in the bar, the non-spell pink, the first card red, a
@@ -548,7 +560,7 @@ func has_health_bar(i: int, where: int) -> bool:
 func bar_sections(i: int) -> Array:
 	var e := enemies
 	var full := float(e.hp_max[i])
-	var current := e.bar_cards[i] if e.spell_active else 0
+	var current := e.bar_cards[i] if e.spell_active[e.card_slot[i]] else 0
 	var base := i * EnemyState.MAX_THRESHOLDS
 	var starts := [0.0]   # where each attack ends
 	for k in EnemyState.MAX_THRESHOLDS:

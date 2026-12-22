@@ -414,8 +414,8 @@ func play_cards() -> void:
 			continue
 		play(game, 0, 200, [])
 		var e := game.enemies
-		if not e.spell_active or e.goal_reached != card[2] or e.is_bonus_lost != card[3]:
-			fail("%s: active %s, goal reached %s, bonus lost %s" % [card[0], e.spell_active, e.goal_reached, e.is_bonus_lost])
+		if not e.spell_active[0] or bool(e.goal_reached[0]) != card[2] or bool(e.is_bonus_lost[0]) != card[3]:
+			fail("%s: active %s, goal reached %s, bonus lost %s" % [card[0], e.spell_active[0], e.goal_reached[0], e.is_bonus_lost[0]])
 			continue
 		var score := game.player.score
 		e.damage(e.is_boss.find(1), 5000)

@@ -96,7 +96,7 @@ func bomb() -> void:
 	p.bomb_timer = p.character.bomb_frames
 	p.invincible = maxi(p.invincible, p.character.bomb_invincible)
 	p.state = PlayerState.State.ALIVE   # a bomb right after a hit saves you (deathbomb)
-	p.spell_failed = true
+	p.spell_failed.fill(1)
 	shots.start_bomb()                  # its script runs from after() on
 
 # ---------------------------------------------------------------------------
@@ -336,7 +336,7 @@ func check_hits() -> void:
 func dissolve_spell() -> void:
 	var p := player
 	p.state = PlayerState.State.ALIVE
-	p.spell_failed = true
+	p.spell_failed.fill(1)
 	p.invincible = PlayerState.RESPAWN_INVINCIBLE
 	p.dissolve_timer = SPELL_BONUS_SHOW
 	p.bonus_timer = 0
@@ -410,7 +410,7 @@ func graze_and_hit_gd() -> bool:
 func die() -> void:
 	var p := player
 	p.deaths += 1
-	p.spell_failed = true
+	p.spell_failed.fill(1)
 	tell_enemies(ECLParser.PlayerEvents.PLAYER_HIT)
 	var lost := mini(p.power, p.rule[ECLParser.Rules.DEATH_POWER_LOSS])
 	p.power -= lost
@@ -525,48 +525,72 @@ static func capture_bonus(timer: int, frames: int, type := 0) -> int:
 		bonus += SPELL_BONUS_BASE * timer / frames
 	return bonus / 10 * 10
 
-# Follows the spell card to give its bonus when it ends
+# Follows the spell cards, one per boss, to give their bonus when they end
 func spell_bonus() -> void:
+	# In a team, the bullets go when every attack is over, not with each card
+	var is_over := player.team_clears_seen != enemies.team_clears
+	var is_team := is_over or enemies.team_size > 0
+	var cancelled := 0
+	if is_over:
+		player.team_clears_seen = enemies.team_clears
+		cancelled = clear_field()
+	for card in EnemyState.MAX_CARDS:
+		if follow_card(card, is_team) and is_team:
+			player.is_team_captured = true
+	if is_over:   # one card captured is enough for the bullets' points
+		if player.is_team_captured:
+			player.score += cancelled * CANCEL_POINTS
+		player.is_team_captured = false
+
+# Follows one of them. Whether it was just captured
+func follow_card(card: int, is_team: bool) -> bool:
 	var p := player
 	var e := enemies
-	if e.spell_active and p.spell_seen and e.spell_serial != p.spell_serial_seen:
-		end_card(false)   # a card that ended with the next one declared in the same frame (HP thresholds)
-	if e.spell_active:
-		if not p.spell_seen:
-			p.spell_seen = true
-			p.spell_failed = false
-			p.spell_serial_seen = e.spell_serial
-			p.spell_frames_seen = e.spell_frames
-			if e.is_last_word():
+	var is_captured := false
+	if e.spell_active[card] and p.spell_seen[card] and e.spell_serial[card] != p.spell_serial_seen[card]:
+		is_captured = end_card(card, false, is_team)   # a card that ended with the next one declared in the same frame (HP thresholds)
+	if e.spell_active[card]:
+		if not p.spell_seen[card]:
+			p.spell_seen[card] = 1
+			p.spell_failed[card] = 0
+			p.spell_serial_seen[card] = e.spell_serial[card]
+			p.spell_frames_seen[card] = e.spell_frames[card]
+			if e.spell_type[card] == ECLParser.CardTypes.LAST_WORD:
 				p.bomb_timer = 0   # a bomb still going can't help here
 				shots.stop_bomb()
-		p.spell_type_seen = e.spell_type
-		p.bonus_lost_seen = e.is_bonus_lost or (e.spell_goal != "" and not e.goal_reached)
-		p.spell_timer_seen = e.spell_timer
-		if not e.spell_timed_out:
-			return
-		if not e.is_survival():
-			p.spell_failed = true
-			return
-		e.end_spell()   # survived: captured right now
-	if p.spell_seen:
-		end_card(e.spell_timed_out and p.spell_type_seen == ECLParser.CardTypes.REGULAR)
+		p.spell_type_seen[card] = e.spell_type[card]
+		p.bonus_lost_seen[card] = int(e.is_bonus_lost[card] == 1 or (e.spell_goal[card] != "" and e.goal_reached[card] == 0))
+		p.spell_timer_seen[card] = e.spell_timer[card]
+		if not e.spell_timed_out[card]:
+			return is_captured
+		if not e.is_survival(card):
+			p.spell_failed[card] = 1
+			return is_captured
+		e.end_spell(card)   # survived: captured right now
+	if p.spell_seen[card]:
+		is_captured = end_card(card, e.spell_timed_out[card] == 1 and p.spell_type_seen[card] == ECLParser.CardTypes.REGULAR, is_team)
+	return is_captured
 
-# End of a spell card
-func end_card(timed_out: bool) -> void:
+# End of a spell card. Whether it's captured
+func end_card(card: int, timed_out: bool, is_team: bool) -> bool:
 	var p := player
-	var e := enemies
-	p.spell_seen = false
-	var cancelled := bullets.group_cancel(-1, DESPAWN_FRAMES)
-	lasers.group_clear(-1)
-	if p.spell_failed or p.bonus_lost_seen or timed_out or not p.is_playing():
-		return
-	var bonus := capture_bonus(p.spell_timer_seen, p.spell_frames_seen, p.spell_type_seen)
+	p.spell_seen[card] = 0
+	var cancelled := 0 if is_team else clear_field()
+	if enemies.is_card_cut[card] or p.spell_failed[card] or p.bonus_lost_seen[card] or timed_out or not p.is_playing():
+		return false
+	var bonus := capture_bonus(p.spell_timer_seen[card], p.spell_frames_seen[card], p.spell_type_seen[card])
 	p.score += bonus + cancelled * CANCEL_POINTS
 	p.collect_timer = CAPTURE_COLLECT
 	p.last_bonus = bonus
 	p.bonus_timer = SPELL_BONUS_SHOW
-	e.play_sound(ECLParser.Sounds.BONUS)
+	enemies.play_sound(ECLParser.Sounds.BONUS)
+	return true
+
+# Every bullet fades out and the lasers go; how many bullets there were
+func clear_field() -> int:
+	var cancelled := bullets.group_cancel(-1, DESPAWN_FRAMES)
+	lasers.group_clear(-1)
+	return cancelled
 
 # Gives an extra life at each score threshold
 func extends_check() -> void:

@@ -569,12 +569,12 @@ JMP idle
 	var base := b * EnemyState.MAX_THRESHOLDS
 	game.advance()
 	var got := []
-	got.append([e.threshold_hp[base], e.threshold_hp[base + 1], e.threshold_label[base + 2], e.bar_cards[b], e.spell_name])
+	got.append([e.threshold_hp[base], e.threshold_hp[base + 1], e.threshold_label[base + 2], e.bar_cards[b], e.spell_name[0]])
 	for step in 2:
 		e.damage(b, 1000)
 		game.advance()
 		game.advance()
-		got.append([e.threshold_hp[base], e.threshold_label[base] >= 0, e.bar_cards[b], e.spell_name, e.hp[b]])
+		got.append([e.threshold_hp[base], e.threshold_label[base] >= 0, e.bar_cards[b], e.spell_name[0], e.hp[b]])
 	var want := [[2000, 1000, -1, 0, ""], [1000, true, 1, "First \"Card\"", 2000], [0, false, 2, "Second \"Card\"", 1000]]
 	if var_to_str(got) != var_to_str(want):
 		fail("boss: one bar, a non-spell + 2 cards: got %s, expected %s" % [got, want])
@@ -628,10 +628,10 @@ func play_boss_fight(fight: Dictionary, shooting: bool) -> void:
 		game.step(input)
 		var e := game.enemies
 		# An attack can follow the last one in the same frame (HP thresholds)
-		var key := ((e.spell_name if e.spell_active else "timer") if e.spell_frames > 0 else "")
+		var key := ((e.spell_name[0] if e.spell_active[0] else "timer") if e.spell_frames[0] > 0 else "")
 		if key != "" and key != phase_key:
 			phases.append(key)
-			bars_seen.append(e.boss_bars)
+			bars_seen.append(e.boss_bars[0])
 		phase_key = key
 		if p.bonus_timer > last_bonus_timer:
 			captures += 1
@@ -645,8 +645,8 @@ func play_boss_fight(fight: Dictionary, shooting: bool) -> void:
 			cards += 1
 	if phases != fight.phases:
 		fail("boss (%s): phases %s, expected %s" % [what, phases, fight.phases])
-	if bars_seen != fight.bars or game.enemies.boss_name != fight.name:
-		fail("boss (%s): name '%s', bars left per phase %s, expected '%s' %s" % [what, game.enemies.boss_name, bars_seen, fight.name, fight.bars])
+	if bars_seen != fight.bars or game.enemies.boss_name[0] != fight.name:
+		fail("boss (%s): name '%s', bars left per phase %s, expected '%s' %s" % [what, game.enemies.boss_name[0], bars_seen, fight.name, fight.bars])
 	if finished == -1:
 		fail("boss (%s): the stage didn't finish in %d minutes" % [what, minutes])
 	if captures != (cards if shooting else 0):
@@ -1018,7 +1018,7 @@ func test_stg(_cards: PackedStringArray) -> void:
 		for n in 2000:
 			game.play()
 			most = maxi(most, game.bullets.is_used.count(1))
-			var now: String = game.enemies.spell_name
+			var now: String = game.enemies.spell_name[0]
 			if now != "" and not names.has(now):
 				names.append(now)
 		if most == 0:
@@ -1132,11 +1132,11 @@ func test_stg_flow() -> void:
 		game.play()
 		if not e.is_used[b]:
 			break
-		var now := "%s %d" % [e.spell_name if e.spell_active else ("timer" if e.spell_timer > 0 else ""), e.boss_bars]
-		if now != last and (e.spell_active or e.spell_timer > 0):
+		var now := "%s %d" % [e.spell_name[0] if e.spell_active[0] else ("timer" if e.spell_timer[0] > 0 else ""), e.boss_bars[0]]
+		if now != last and (e.spell_active[0] or e.spell_timer[0] > 0):
 			seen.append("%s %d" % [now, e.hp[b]])
 		last = now
-		if e.is_last_word() and e.spell_frames == 0 and e.t_active.slice(b * EnemyState.MAX_THREADS, (b + 1) * EnemyState.MAX_THREADS).count(1) == 0:
+		if e.is_last_word() and e.spell_frames[0] == 0 and e.t_active.slice(b * EnemyState.MAX_THREADS, (b + 1) * EnemyState.MAX_THREADS).count(1) == 0:
 			e.damage(b, 5000)   # no timer: shot down
 	var wanted := ["timer 3 1800", "Red Sign \"One\" 3 1300", "Blue Sign \"Two\" 3 700", "Timeout Sign \"Three\" 2 1000", "Sign \"Four\" 1 2000", "\"Five\" 0 900"]
 	var values := e.variables.slice(b * EnemyState.SHARED_VARS, b * EnemyState.SHARED_VARS + 2)
@@ -1290,13 +1290,13 @@ func test_stg_triggers() -> void:
 			e.damage(b, damage)
 		for n in count:
 			game.play()
-		seen.append([e.spell_name, e.hp[b], e.variables[b * EnemyState.SHARED_VARS], e.is_used.count(1)])
+		seen.append([e.spell_name[0], e.hp[b], e.variables[b * EnemyState.SHARED_VARS], e.is_used.count(1)])
 	play.call(0, 120)
-	var timer: int = e.spell_timer
+	var timer: int = e.spell_timer[0]
 	play.call(45, 3)     # One at 55
 	play.call(40, 3)     # One at 15
-	if timer - e.spell_timer != 6:
-		fail("stg: on_hp: the card's timer should go on, it went from %d to %d" % [timer, e.spell_timer])
+	if timer - e.spell_timer[0] != 6:
+		fail("stg: on_hp: the card's timer should go on, it went from %d to %d" % [timer, e.spell_timer[0]])
 	play.call(20, 120)   # Two
 	play.call(60, 3)     # Two under 150
 	if seen.map(func(s): return s[1]) != [300, 255, 215, 200, 140] or seen[1][2] != 55 or seen[2][2] != 1055 \
@@ -1685,10 +1685,10 @@ func test_stg_dialogue() -> void:
 	if not d.stops_game() or said.call() != ["One"]:
 		fail("stg: dialogue: it didn't start (%s)" % [said.call()])
 		return
-	var timer: int = e.spell_timer
+	var timer: int = e.spell_timer[0]
 	for n in 900:
 		game.step(0)
-	if said.call() != ["One"] or e.spell_timer != timer or game.bullets.is_used.count(1) != 0 or e.can_be_shot(boss):
+	if said.call() != ["One"] or e.spell_timer[0] != timer or game.bullets.is_used.count(1) != 0 or e.can_be_shot(boss):
 		fail("stg: dialogue: the game didn't wait for the first line")
 		return
 	var saved: Dictionary = game.snapshot()
@@ -1994,7 +1994,7 @@ func test_stg_reactions() -> void:
 	play.call(120, 0)
 	p.bombs = 1
 	play.call(3, PlayerState.IN_BOMB)
-	seen.append_array([e.spell_name, e.variables[base], p.bombs])
+	seen.append_array([e.spell_name[0], e.variables[base], p.bombs])
 	if seen != [230, 2, 1, 133, 1, 2, "D", 7, 0]:
 		fail("stg: what happens to the player: saw %s" % [seen])
 	else:
@@ -2126,6 +2126,7 @@ const HOVERS := [[2, "Puppet", "Goes around"], [2, "Enemy", "fairy"], [3, "anger
 const EXAMPLE_CLASSES := {
 	"Rice": "Bullet Rice = Bullet(Shape.RICE, Color.RED);", "Orb": "Bullet Orb = Bullet(Shape.ORB, Color.RED);", "Knife": "Bullet Knife = Bullet(Shape.KNIFE, Color.RED);",
 	"Ray": "Bullet Ray = Bullet(Shape.LASER, Color.RED);",
+	"Clockmaker": "class Clockmaker : Boss { bars = [[Opening]]; }",
 	"Fairy": "class Fairy : Enemy { void attack() { } }", "Spinner": "class Spinner : Enemy { Angle place = 0deg; }",
 	"Flower": "class Flower : Pattern { int petals = 5; Length speed = 2px; void main() { Rice.fire(0deg, This.speed); wait(1f); } }",
 	"Rose": "class Rose : Curve { int petals = 5; Length size = 60px; Point get_point(Angle t) { return (cos(t, This.size), sin(t, This.size)); } }",
@@ -2377,14 +2378,14 @@ func test_patterns() -> void:
 	game.play()
 	game.play()
 	seen.append_array([e.variables[b * EnemyState.SHARED_VARS], e.prints.size()])   # under half, the Task was stopped
-	while e.spell_timer > 300 and e.spell_name == 'One':
+	while e.spell_timer[0] > 300 and e.spell_name[0] == 'One':
 		game.play()
 	for n in 2:
 		game.play()
 	seen.append(e.variables[b * EnemyState.SHARED_VARS])   # the timer's block
 	for n in 60:
 		game.play()
-	seen.append_array([e.spell_name, e.hp[b], game.bullets.is_used.count(1)])
+	seen.append_array([e.spell_name[0], e.hp[b], game.bullets.is_used.count(1)])
 	if seen.slice(0, 4) != [1, 45, 0, 300] or seen[4] == "One" or seen[5] != 200 or seen[6] != 0:
 		fail("stg: patterns in a card: saw %s" % [seen])
 	else:
@@ -2573,7 +2574,7 @@ func test_card_types(_cards: PackedStringArray) -> void:
 					"hit", "hit, next attack on the bar": game.bullets.spawn(Vector2i(p.x_pos, p.y_pos), 0, 0, BulletManager.DEFAULT_CFG, 0)
 			game.step(input)
 			bonus = maxi(bonus, p.last_bonus)
-			if ended == -1 and f > 2 and not e.spell_active:
+			if ended == -1 and f > 2 and not e.spell_active[0]:
 				ended = f
 		var runs: int = e.variables[boss * EnemyState.SHARED_VARS]
 		var got := [bonus > 0, lives - p.lives, p.bombs_used, "never" if ended == -1 else ("early" if ended < 100 else "time out")]

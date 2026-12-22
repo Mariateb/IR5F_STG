@@ -73,6 +73,23 @@ func _init(p_bullets: BulletManager, p_player: PlayerState, p_seed: int = 1, p_l
 	threshold_quiet.resize(n * MAX_THRESHOLDS)
 	bar_cards.resize(n)
 	health_bar.resize(n)
+	card_slot.resize(n)
+	in_team.resize(n)
+	is_waiting.resize(n)
+	team_state.resize(MAX_CARDS)
+	spell_active.resize(MAX_CARDS)
+	spell_name.resize(MAX_CARDS)
+	spell_type.resize(MAX_CARDS)
+	spell_frames.resize(MAX_CARDS)
+	spell_timer.resize(MAX_CARDS)
+	spell_timed_out.resize(MAX_CARDS)
+	spell_goal.resize(MAX_CARDS)
+	goal_reached.resize(MAX_CARDS)
+	is_bonus_lost.resize(MAX_CARDS)
+	is_card_cut.resize(MAX_CARDS)
+	spell_serial.resize(MAX_CARDS)
+	boss_name.resize(MAX_CARDS)
+	boss_bars.resize(MAX_CARDS)
 	sprite.resize(n)
 	portrait.resize(n)
 	portrait.fill(-1)
@@ -194,10 +211,12 @@ func step() -> void:
 			if layer_frames[k] > 0:
 				layer_value[k] += (layer_target[k] - layer_value[k]) / layer_frames[k]
 				layer_frames[k] -= 1
-	if spell_timer > 0 and not dialogue.stops_game():   # a spell card's timer, or a non-spell's (TMR)
-		spell_timer -= 1
-		if spell_timer == 0:
-			spell_timed_out = true
+	if not dialogue.stops_game():
+		for card in MAX_CARDS:
+			if spell_timer[card] > 0:   # a spell card's timer, or a non-spell's (TMR)
+				spell_timer[card] -= 1
+				if spell_timer[card] == 0:
+					spell_timed_out[card] = 1
 
 	# Whoever stopped time is gone, or its thread ended: time goes on
 	if is_time_stopped() and (is_used[time_enemy] == 0 or t_active[time_thread] == 0):
@@ -230,8 +249,8 @@ func step() -> void:
 			kill(i)
 		elif mortal[i] and dying[i] == 0 and threshold_label[i * MAX_THRESHOLDS] >= 0 and hp[i] <= threshold_hp[i * MAX_THRESHOLDS]:
 			cross_threshold(i, reached_threshold(i))
-		elif not alarm_time.is_empty() and dying[i] == 0 and spell_timer <= alarm_time[0] and find_enemy(alarm_enemy) == i:
-			run_alarm(i)
+		elif not alarm_time.is_empty() and dying[i] == 0 and due_alarm(i) != -1:
+			run_alarm(i, due_alarm(i))
 		elif dying[i] and not has_threads(i):
 			delete_enemy(i)
 		if is_used[i] == 0:
@@ -251,6 +270,7 @@ func step() -> void:
 				is_used[i] = 0   # its slaves stay (like a rocket leaving its sparks behind)
 
 	run_events()
+	step_team()
 	wall_count = 0
 	i = wall_width.size() - wall_width.count(0)
 	if i > 0:

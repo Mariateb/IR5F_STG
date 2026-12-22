@@ -799,6 +799,11 @@ Where a health bar is. `TOP`: a bar over the field; several are one under the ot
 
 See: setting.health_bar
 
+## NextAttack
+When the bosses of a team go to their next attacks. `ALL_DOWN`: once they are all down. `ONE_DOWN`: as soon as one is.
+
+See: BossTeam, setting.next_attack
+
 ## Shape
 The shapes of bullets. Each has its image and its hitbox, from a 2.4px radius for the small ones to 20px for the `HUGE_` ones, which are drawn 64px wide.
 

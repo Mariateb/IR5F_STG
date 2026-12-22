@@ -83,13 +83,16 @@ var graze := 0
 var next_extend := 0        # index in EXTENDS of the next extra life
 
 # --- Spell card bonus --------------------------------------------------------------
-var spell_seen := false     # a spell card is running (seen by PlayerRules)
-var bonus_lost_seen := false   # the script took the card's bonus away, or its goal isn't reached
-var spell_failed := false   # the player died or bombed during it: no bonus
-var spell_serial_seen := 0  # EnemyState.spell_serial of the card being followed
-var spell_frames_seen := 0  # its timer length
-var spell_type_seen := 0    # its type (ECLParser.CardTypes)
-var spell_timer_seen := 0   # its time left, last frame it ran
+# One entry per card (EnemyState.MAX_CARDS)
+var spell_seen := card_flags()        # a spell card is running (seen by PlayerRules)
+var bonus_lost_seen := card_flags()   # the script took the card's bonus away, or its goal isn't reached
+var spell_failed := card_flags()      # the player died or bombed during it: no bonus
+var spell_serial_seen := card_values()   # EnemyState.spell_serial of the card being followed
+var spell_frames_seen := card_values()   # its timer length
+var spell_type_seen := card_values()     # its type (ECLParser.CardTypes)
+var spell_timer_seen := card_values()    # its time left, last frame it ran
+var team_clears_seen := 0   # EnemyState.team_clears, for the bullets it clears
+var is_team_captured := false   # a card was captured since the team's attacks began
 var last_bonus := 0         # the last bonus won (for the HUD), 0 = none
 var bonus_timer := 0        # frames left to show it ("Spell Card Bonus!")
 var dissolve_timer := 0     # frames left to show "Dissolve Spell" (hit during a Last Word)
@@ -247,8 +250,20 @@ func forget_stage() -> void:
 	bomb_timer = 0
 	collect_timer = 0
 	dissolve_timer = 0
-	spell_seen = false
-	spell_serial_seen = 0
+	spell_seen.fill(0)
+	spell_serial_seen.fill(0)
+	team_clears_seen = 0
+	is_team_captured = false
+
+# A flag, or a number, for each card
+static func card_flags() -> PackedByteArray:
+	var flags := PackedByteArray()
+	flags.resize(EnemyState.MAX_CARDS)
+	return flags
+static func card_values() -> PackedInt32Array:
+	var values := PackedInt32Array()
+	values.resize(EnemyState.MAX_CARDS)
+	return values
 
 # Notes the buttons of this frame
 func read_input(p_input: int) -> void:

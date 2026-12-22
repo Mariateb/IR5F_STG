@@ -1361,6 +1361,18 @@ health_bar = HealthBar.AROUND;
 
 See: HealthBar, setting.hp
 
+## next_attack
+A setting of `BossTeam`: when its bosses go to their next attacks. With `NextAttack.ALL_DOWN`, which it has without it, the ones still fighting go on until they are all down, and no bullet is cleared before that. With `NextAttack.ONE_DOWN`, one boss down ends the attacks of all of them, and only its card gives a bonus.
+
+```
+class Sisters : BossTeam {
+	bosses = [Clockmaker, Clockmaker];
+	next_attack = NextAttack.ONE_DOWN;
+}
+```
+
+See: BossTeam, NextAttack
+
 ## is_interactive
 Whether a dialogue stops the game and waits for the shoot key. With `false` it plays over the game: nobody stops shooting, no key passes the lines, and each one goes away by itself, after `line_time` or a time that goes with its length.
 

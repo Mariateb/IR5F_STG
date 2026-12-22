@@ -103,6 +103,7 @@ const RIGHT_MARGIN := 10.0
 # star per HP bar left after this one (ECR)
 const BOSS_NAME_POS := Vector2(10, 30)    # baseline
 const BOSS_NAME_SIZE := UiFont.SMALL
+const BOSS_NAME_STEP := 18.0              # from a boss's name to the next one
 const BOSS_NAME_COLOR := Color("f4e8ff")
 const BAR_ICON_STEP := 16.0               # the bars left: BOSS_CARD icons
 
@@ -121,9 +122,9 @@ var fps_label: Node2D
 var icons: Node2D   # the panel's lives and bombs (sprites: pixel-art AA; the text stays on `panel`)
 var boss_icons: Node2D   # over the field: the boss's bars left (pixel-art AA)
 var boss_marker: Node2D
-var boss_marker_x := -1.0   # px on the field, -1 = no boss (what was last drawn)
-var name_age := NAME_SLIDE   # frames since the card was declared (its name slides up)
-var name_serial := 0
+var boss_marker_x := PackedFloat32Array()   # px on the field, per card, -1 = no boss (what was last drawn)
+var name_age := PackedInt32Array()      # per card: frames since it was declared (its name slides up)
+var name_serial := PackedInt32Array()
 var fps_shown := -1.0
 var hi_score := 0   # best score seen (not game state: the scene can set it)
 var shown := []     # what the panel and overlay last drew: redrawn only when it changes
@@ -132,6 +133,9 @@ var shown := []     # what the panel and overlay last drew: redrawn only when it
 func _init(p_game: GameState, p_field: FieldRenderer) -> void:
 	game = p_game
 	field = p_field
+	name_serial.resize(EnemyState.MAX_CARDS)
+	name_age.resize(EnemyState.MAX_CARDS)
+	name_age.fill(NAME_SLIDE)
 	frame_art = Sprite2D.new()
 	frame_art.centered = false
 	frame_art.texture = load(ScreenLayout.FRAME)
@@ -188,12 +192,15 @@ func refresh() -> void:
 	hi_score = maxi(hi_score, p.score)
 	# Text drawing isn't free: redraw only when a number on screen changed
 	var e := game.enemies
-	name_age = mini(name_age + 1, NAME_SLIDE)
-	if e.spell_serial != name_serial:
-		name_serial = e.spell_serial
-		name_age = 0
-	var now := [name_age, hi_score, p.score, p.lives, p.life_pieces, p.bombs, p.power, p.graze, p.bonus_timer > 0, p.last_bonus, p.is_playing(),
-			e.spell_active, e.spell_name, e.spell_type, e.spell_timer, p.spell_failed or e.is_bonus_lost, e.spell_goal, e.goal_reached, p.dissolve_timer > 0, e.boss_name, e.boss_bars, boss_x() >= 0,
+	for card in EnemyState.MAX_CARDS:
+		name_age[card] = mini(name_age[card] + 1, NAME_SLIDE)
+		if e.spell_serial[card] != name_serial[card]:
+			name_serial[card] = e.spell_serial[card]
+			name_age[card] = 0
+	var marker_x := bosses_x()
+	var now := [name_age.duplicate(), hi_score, p.score, p.lives, p.life_pieces, p.bombs, p.power, p.graze, p.bonus_timer > 0, p.last_bonus, p.is_playing(),
+			e.spell_active.duplicate(), e.spell_name.duplicate(), e.spell_type.duplicate(), e.spell_timer.duplicate(), p.spell_failed.duplicate(), e.is_bonus_lost.duplicate(),
+			e.spell_goal.duplicate(), e.goal_reached.duplicate(), p.dissolve_timer > 0, e.boss_name.duplicate(), e.boss_bars.duplicate(), Array(marker_x).map(func(x): return x >= 0), top_shift(),
 			e.panel_labels.duplicate(), e.panel_values.duplicate(), e.panel_out_of.duplicate()]   # copies: the state's arrays change in place
 	if now != shown:
 		shown = now
@@ -201,7 +208,6 @@ func refresh() -> void:
 		icons.queue_redraw()
 		field_overlay.queue_redraw()
 		boss_icons.queue_redraw()
-	var marker_x := boss_x()
 	if marker_x != boss_marker_x:
 		boss_marker_x = marker_x
 		boss_marker.queue_redraw()
@@ -210,20 +216,25 @@ func refresh() -> void:
 		fps_shown = fps
 		fps_label.queue_redraw()
 
-# Boss X in pixels
-func boss_x() -> float:
+# The X of each card's boss in pixels, -1 for the ones that aren't there
+func bosses_x() -> PackedFloat32Array:
 	var e := game.enemies
-	for i in GameBoard.MAX_ENEMIES:
-		if e.is_used[i] and e.is_boss[i]:
-			return clampf(e.x_pos[i] / float(GameBoard.UNIT), 0.0, ScreenLayout.FIELD_SIZE.x)
-	return -1.0
+	var list := PackedFloat32Array()
+	for card in EnemyState.MAX_CARDS:
+		var boss := e.boss_with(card)
+		list.append(clampf(e.x_pos[boss] / float(GameBoard.UNIT), 0.0, ScreenLayout.FIELD_SIZE.x) if boss != -1 else -1.0)
+	return list
 
-# Draws the boss marker
+# How much lower the texts under the health bars are: several bars, one under the other
+func top_shift() -> float:
+	return maxi(field.count_top_bars() - 1, 0) * FieldRenderer.BOSS_BAR_STEP
+
+# Draws the boss markers
 func draw_boss_marker() -> void:
-	if boss_marker_x < 0:
-		return
-	var x := boss_marker_x - BOSS_MARKER.size.x / 2.0   # sub-pixel: the shader smooths it
-	boss_marker.draw_texture_rect_region(HUD_SHEET, Rect2(Vector2(x, 0), BOSS_MARKER.size), BOSS_MARKER, BOSS_MARKER_TINT)
+	for boss_x in boss_marker_x:
+		if boss_x >= 0:
+			var x := boss_x - BOSS_MARKER.size.x / 2.0   # sub-pixel: the shader smooths it
+			boss_marker.draw_texture_rect_region(HUD_SHEET, Rect2(Vector2(x, 0), BOSS_MARKER.size), BOSS_MARKER, BOSS_MARKER_TINT)
 
 # Draws the FPS
 func draw_fps() -> void:
@@ -329,12 +340,16 @@ func draw_field_overlay() -> void:
 	var font := UiFont.font()
 	var width := float(ScreenLayout.FIELD_SIZE.x)
 	var e := game.enemies
-	if e.spell_timer > 0:
-		draw_timer(font, e.spell_timer, width)
-	if e.spell_active:
-		draw_spell_name(font, width)
-	if e.boss_name != "" and boss_x() >= 0:
-		draw_boss_name(font)
+	# Each card under the one before
+	var y := top_shift()
+	for card in EnemyState.MAX_CARDS:
+		if e.spell_timer[card] > 0:
+			draw_timer(font, card, width, y)
+		if e.spell_active[card]:
+			draw_spell_name(font, card, width, y)
+		y += card_height(card)
+	for row in boss_names():
+		outlined(font, row[1], e.boss_name[row[0]], BOSS_NAME_SIZE, BOSS_NAME_COLOR)
 	if p.bonus_timer > 0:
 		centered_text(font, "Spell Card Bonus!", 200, UiFont.LARGE, Color("ffe08a"), width)
 		centered_text(font, with_commas(p.last_bonus), 226, UiFont.LARGE, Color("ffe08a"), width)
@@ -343,59 +358,75 @@ func draw_field_overlay() -> void:
 	if not p.is_playing():
 		centered_text(font, "GAME OVER", 224, UiFont.HUGE, Color("ff6f6f"), width)
 
-# Draws the timer
-func draw_timer(font: Font, frames: int, width: float) -> void:
+# Whether a card's timer is the big one at the top center: a timeout card, alone
+func is_timer_centered(card: int) -> bool:
+	var e := game.enemies
+	return e.is_survival(card) and e.spell_active.count(1) == 1
+
+# The height a card's texts take, 0 if there are none
+func card_height(card: int) -> float:
+	var e := game.enemies
+	if not e.spell_active[card]:
+		return NAME_Y - TIMER_Y if e.spell_timer[card] > 0 else 0.0
+	return NAME_Y - TIMER_Y + (BONUS_SIZE + 4) * (3 if e.spell_goal[card] != "" else 2)
+
+# The bosses' names: [card, where], one under the other
+func boss_names() -> Array:
+	var rows := []
+	for card in EnemyState.MAX_CARDS:
+		if game.enemies.boss_name[card] != "" and game.enemies.boss_with(card) != -1:
+			rows.append([card, BOSS_NAME_POS + Vector2(0, top_shift() + rows.size() * BOSS_NAME_STEP)])
+	return rows
+
+# Draws a card's timer
+func draw_timer(font: Font, card: int, width: float, shift: float) -> void:
+	var frames: int = game.enemies.spell_timer[card]
 	var color := TIMER_HURRY_COLOR if frames <= TIMER_HURRY else TIMER_COLOR
 	var big := "%02d" % (frames / 60)
 	var small := ".%02d" % (frames % 60 * 100 / 60)
-	var center := game.enemies.is_survival()
+	var center := is_timer_centered(card)
 	var size := CENTER_TIMER_SIZE if center else TIMER_SIZE
 	var small_size := CENTER_TIMER_SMALL if center else TIMER_SMALL
-	var y := CENTER_TIMER_Y if center else TIMER_Y
+	var y := (CENTER_TIMER_Y if center else TIMER_Y) + shift
 	var small_w := font.get_string_size(small, HORIZONTAL_ALIGNMENT_LEFT, -1, small_size).x
 	var big_w := font.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x := (width + big_w - small_w) / 2.0 if center else width - RIGHT_MARGIN - small_w
 	outlined(font, Vector2(x - big_w, y), big, size, color)
 	outlined(font, Vector2(x, y), small, small_size, color)
 
-# Draws the spell card name and bonus
-func draw_spell_name(font: Font, width: float) -> void:
+# Draws a spell card's name and bonus
+func draw_spell_name(font: Font, card: int, width: float, shift: float) -> void:
 	var e := game.enemies
 	var p := game.player
-	var t := clampf(name_age / float(NAME_SLIDE), 0.0, 1.0)
+	var t := clampf(name_age[card] / float(NAME_SLIDE), 0.0, 1.0)
 	t = 1.0 - pow(1.0 - t, 3.0)   # eases out
-	var y := lerpf(NAME_FROM_Y, NAME_Y, t)
-	var name_w := font.get_string_size(e.spell_name, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
+	var y := lerpf(NAME_FROM_Y, NAME_Y + shift, t)
+	var name_w := font.get_string_size(e.spell_name[card], HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
 	var x := width - RIGHT_MARGIN - name_w
 	field_overlay.draw_rect(Rect2(x - 8, y - NAME_SIZE - 2, name_w + 8 + RIGHT_MARGIN - 4, NAME_SIZE + 6), RIBBON)
-	outlined(font, Vector2(x, y), e.spell_name, NAME_SIZE, LAST_WORD_COLOR if e.is_last_word() else NAME_COLOR)
+	outlined(font, Vector2(x, y), e.spell_name[card], NAME_SIZE, LAST_WORD_COLOR if e.spell_type[card] == ECLParser.CardTypes.LAST_WORD else NAME_COLOR)
 	if t < 1.0:
 		return
 	var bonus := "Failed"
-	if not (p.spell_seen and p.spell_failed) and not e.is_bonus_lost:
-		bonus = with_commas(PlayerRules.capture_bonus(e.spell_timer, e.spell_frames, e.spell_type))
+	if not (p.spell_seen[card] and p.spell_failed[card]) and not e.is_bonus_lost[card]:
+		bonus = with_commas(PlayerRules.capture_bonus(e.spell_timer[card], e.spell_frames[card], e.spell_type[card]))
 	var text := "Bonus  " + bonus
 	var text_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, BONUS_SIZE).x
 	outlined(font, Vector2(width - RIGHT_MARGIN - text_w, y + BONUS_SIZE + 4), text, BONUS_SIZE, TIMER_COLOR)
-	if e.spell_goal != "":   # under the bonus
-		var goal := e.spell_goal + ("  OK" if e.goal_reached else "")
+	if e.spell_goal[card] != "":   # under the bonus
+		var goal := e.spell_goal[card] + ("  OK" if e.goal_reached[card] else "")
 		var goal_w := font.get_string_size(goal, HORIZONTAL_ALIGNMENT_LEFT, -1, BONUS_SIZE).x
-		outlined(font, Vector2(width - RIGHT_MARGIN - goal_w, y + BONUS_SIZE * 2 + 8), goal, BONUS_SIZE, GOAL_DONE_COLOR if e.goal_reached else TIMER_COLOR)
+		outlined(font, Vector2(width - RIGHT_MARGIN - goal_w, y + BONUS_SIZE * 2 + 8), goal, BONUS_SIZE, GOAL_DONE_COLOR if e.goal_reached[card] else TIMER_COLOR)
 
-# Draws the boss name
-func draw_boss_name(font: Font) -> void:
-	outlined(font, BOSS_NAME_POS, game.enemies.boss_name, BOSS_NAME_SIZE, BOSS_NAME_COLOR)
-
-# Draws the boss's bars left
+# Draws the bosses' bars left
 func draw_boss_bars() -> void:
 	var e := game.enemies
-	if e.boss_name == "" or boss_x() < 0:
-		return
 	var font := UiFont.font()
-	var x := BOSS_NAME_POS.x + font.get_string_size(e.boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, BOSS_NAME_SIZE).x + 6
-	var y := BOSS_NAME_POS.y - 12   # centered on the name's letters
-	for k in e.boss_bars:
-		boss_icons.draw_texture_rect_region(HUD_SHEET, Rect2(Vector2(x + k * BAR_ICON_STEP, y), BOSS_CARD.size), BOSS_CARD)
+	for row in boss_names():
+		var x: float = row[1].x + font.get_string_size(e.boss_name[row[0]], HORIZONTAL_ALIGNMENT_LEFT, -1, BOSS_NAME_SIZE).x + 6
+		var y: float = row[1].y - 12   # centered on the name's letters
+		for k in e.boss_bars[row[0]]:
+			boss_icons.draw_texture_rect_region(HUD_SHEET, Rect2(Vector2(x + k * BAR_ICON_STEP, y), BOSS_CARD.size), BOSS_CARD)
 
 # Text with an outline
 func outlined(font: Font, pos: Vector2, text: String, size: int, color: Color) -> void:

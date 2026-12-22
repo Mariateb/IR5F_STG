@@ -1357,7 +1357,7 @@ See: main, end_attack
 ## on_start
 `void on_start() { }`
 
-Runs before the boss's first attack. Good for an entrance, the music, or familiars it keeps during the whole fight.
+Runs before the boss's first attack. Good for an entrance, the music, or familiars it keeps during the whole fight. A `BossTeam` has one too: the fight starts when it's over, and the one of each boss.
 
 ```
 class Clockmaker : Boss {
@@ -1376,7 +1376,7 @@ See: Boss, on_defeat
 ## on_defeat
 `void on_defeat() { }`
 
-Runs after the boss's last attack, before it leaves.
+Runs after the boss's last attack, before it leaves. The one of a `BossTeam` runs once all its bosses are gone.
 
 ```
 class Clockmaker : Boss {
@@ -1587,6 +1587,38 @@ class Clockmaker : Boss {
 > A file with attacks and no boss can be played too: one is made for the last attack.
 
 See: bars, SpellCard, on_start, on_defeat
+
+## BossTeam
+`class Name : BossTeam { }`
+
+Two or three bosses who fight together. Each is a `Boss` like any other, with its own health bars, cards, timers and bonuses. Their first attacks start together, then their second ones, and so on. `next_attack` says when.
+
+A boss whose attack is over waits where it is, half transparent, and can't be shot. The bullets, zones and walls stay until all the attacks are over. A boss with no attack left leaves, and the others go on.
+
+A hit or a bomb loses the bonus of every card going on.
+
+```
+class Sisters : BossTeam {
+	bosses = [Clockmaker, LanternKeeper];
+	next_attack = NextAttack.ALL_DOWN;
+
+	void on_defeat() {
+		play_sound(Sound.TWINKLE);     // once, when they are all gone
+	}
+}
+
+class LanternKeeper : Boss {
+	name = "Lantern Keeper";
+	position = (280px, 110px);
+	bars = [[Opening]];
+}
+```
+
+> Give them different positions: they both go to the middle otherwise. Their attacks find each other with `find_nearest(LanternKeeper)`.
+
+> Only one team can fight at a time.
+
+See: Boss, bosses, setting.next_attack, NextAttack, spawn, on_start, on_defeat
 
 ## NonSpell
 `class Name : NonSpell { }`
@@ -2117,6 +2149,19 @@ class Clockmaker : Boss {
 > The stars under the boss's name are the bars left after this one.
 
 See: Boss, NonSpell, SpellCard
+
+## bosses
+`bosses = [Boss, Boss];`
+
+A setting of `BossTeam`: the bosses who fight together, 2 or 3 classes that extend `Boss`.
+
+```
+class Sisters : BossTeam {
+	bosses = [Clockmaker, Clockmaker];
+}
+```
+
+See: BossTeam, Boss
 
 ## bomb
 `bomb = BombClass;`

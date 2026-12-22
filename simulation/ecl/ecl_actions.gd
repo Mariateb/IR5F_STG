@@ -179,6 +179,11 @@ func build_actions() -> void:
 	actions[O.CEN] = op_cen
 	actions[O.ENA] = op_ena
 	actions[O.ECR] = op_ecr
+	actions[O.ETB] = op_etb
+	actions[O.ETJ] = op_etj
+	actions[O.ETS] = op_ets
+	actions[O.ETD] = op_etd
+	actions[O.ETW] = op_etw
 	actions[O.TMR] = op_tmr
 	actions[O.ETT] = op_ett
 	actions[O.EPL] = op_epl
@@ -983,6 +988,7 @@ func op_enm(enemy: int, opcode: int, mask: int) -> bool:
 	if child != -1:
 		set_ecl_script(child, scripts[enemy], address, cur)
 		parent[child] = enemy
+		card_slot[child] = card_slot[enemy]
 		parent_gen[child] = generation[enemy]
 		for p in CHILD_PARAMS:
 			variables[child * SHARED_VARS + p] = params[p]
@@ -1010,6 +1016,7 @@ func op_esp_ebs(enemy: int, opcode: int, mask: int) -> bool:
 	var saved := cur   # the new enemy's script must not disturb this thread
 	var child := spawn_scripted(packed, Vector2i(spawn_x, spawn_y), spawn_hp, params, opcode == ECLInstructions.Opcodes.EBS)
 	if child != -1:
+		card_slot[child] = card_slot[enemy]
 		run_setup(child)
 	last_spawned = enemy_number(child)
 	cur = saved
@@ -1153,63 +1160,129 @@ func op_set(enemy: int, opcode: int, mask: int) -> bool:
 func op_crd(enemy: int, opcode: int, mask: int) -> bool:
 	var frames := arg(enemy, mask, 0)
 	var name_index := next_value(enemy)
-	spell_active = true
-	spell_type = ECLParser.CardTypes.REGULAR   # CTY, right after, changes it
-	spell_serial += 1
+	var card := card_slot[enemy]
+	spell_active[card] = 1
+	spell_type[card] = ECLParser.CardTypes.REGULAR   # CTY, right after, changes it
+	spell_serial[card] += 1
 	bar_cards[enemy] += 1
-	spell_name = ECLParser.strings[name_index]
-	spell_frames = maxi(frames, 0)
-	spell_timer = spell_frames
-	spell_timed_out = false
-	spell_goal = ""
-	goal_reached = false
-	is_bonus_lost = false
-	clear_alarms()
+	spell_name[card] = ECLParser.strings[name_index]
+	spell_frames[card] = maxi(frames, 0)
+	spell_timer[card] = spell_frames[card]
+	spell_timed_out[card] = 0
+	spell_goal[card] = ""
+	goal_reached[card] = 0
+	is_bonus_lost[card] = 0
+	is_card_cut[card] = 0
+	clear_alarms(card)
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
 # CTY: timeout card or Last Word
 func op_cty(enemy: int, opcode: int, mask: int) -> bool:
 	var type := arg(enemy, mask, 0)
-	if not spell_active:
+	var card := card_slot[enemy]
+	if not spell_active[card]:
 		push_error("ECL: CTY goes right after a spell card (CRD)")
 		return true
-	if type == ECLParser.CardTypes.TIMEOUT and spell_frames <= 0:
+	if type == ECLParser.CardTypes.TIMEOUT and spell_frames[card] <= 0:
 		push_error("ECL: a timeout card needs a time")
 		return true
-	if type == ECLParser.CardTypes.LAST_WORD and spell_frames > 0:
+	if type == ECLParser.CardTypes.LAST_WORD and spell_frames[card] > 0:
 		push_error("ECL: a Last Word has no timer: its time is ignored")
-		spell_frames = 0
-		spell_timer = 0
-	spell_type = clampi(type, 0, ECLParser.CardTypes.size() - 1)
+		spell_frames[card] = 0
+		spell_timer[card] = 0
+	spell_type[card] = clampi(type, 0, ECLParser.CardTypes.size() - 1)
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
 # CEN: ends the spell card
 func op_cen(enemy: int, opcode: int, mask: int) -> bool:
-	end_spell()
+	end_spell(card_slot[enemy])
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
 # ENA: boss name
 func op_ena(enemy: int, opcode: int, mask: int) -> bool:
-	boss_name = ECLParser.strings[next_value(enemy)]
+	boss_name[card_slot[enemy]] = ECLParser.strings[next_value(enemy)]
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
 # ECR: HP bars left
 func op_ecr(enemy: int, opcode: int, mask: int) -> bool:
-	boss_bars = maxi(arg(enemy, mask, 0), 0)
+	boss_bars[card_slot[enemy]] = maxi(arg(enemy, mask, 0), 0)
+	return true
+
+@warning_ignore("integer_division", "unused_parameter")
+# ETB: begins a team of bosses. Its leader isn't on the field
+func op_etb(enemy: int, opcode: int, mask: int) -> bool:
+	var rule := clampi(arg(enemy, mask, 0), 0, ECLParser.TeamRules.size() - 1)
+	if team_size > 0 or count_team() > 0:
+		push_error("ETB (spawn of a BossTeam): there's already a team, only one can fight at a time")
+		delete_enemy(enemy)
+		return false
+	team_rule = rule
+	team_leader = enemy_number(enemy)
+	is_team_started = false
+	is_round_on = false
+	team_round = 0
+	is_boss[enemy] = 0
+	mortal[enemy] = 0
+	radius[enemy] = 0
+	sprite[enemy] = -1
+	role[enemy] = Role.OBJECT
+	health_bar[enemy] = ECLParser.HealthBars.BAR_HIDDEN
+	x_pos[enemy] = GameBoard.FIELD_WIDTH / 2   # inside: it would leave otherwise
+	y_pos[enemy] = GameBoard.FIELD_HEIGHT / 2
+	return true
+
+@warning_ignore("unused_parameter")
+# ETJ: a boss joins the team, with the next card
+func op_etj(enemy: int, opcode: int, mask: int) -> bool:
+	var boss := find_enemy(arg(enemy, mask, 0))
+	if boss == -1:
+		return true
+	if team_size >= MAX_CARDS:
+		push_error("ETJ: a team has %d bosses at most" % MAX_CARDS)
+		return true
+	card_slot[boss] = team_size
+	in_team[boss] = 1
+	is_waiting[boss] = 1
+	boss_name[team_size] = ""
+	boss_bars[team_size] = 0
+	team_state[team_size] = TeamState.DOWN
+	team_size += 1
+	return true
+
+@warning_ignore("unused_parameter")
+# ETS: the team's leader is ready
+func op_ets(enemy: int, opcode: int, mask: int) -> bool:
+	is_team_started = true
+	return true
+
+@warning_ignore("unused_parameter")
+# ETD: a boss's attack is over
+func op_etd(enemy: int, opcode: int, mask: int) -> bool:
+	var was_last := arg(enemy, mask, 0) != 0
+	if in_team[enemy]:
+		put_down(enemy, was_last)
+	return true
+
+@warning_ignore("unused_parameter")
+# ETW: a boss is ready for its next attack
+func op_etw(enemy: int, opcode: int, mask: int) -> bool:
+	if in_team[enemy] and team_state[card_slot[enemy]] == TeamState.DOWN:
+		team_state[card_slot[enemy]] = TeamState.READY
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
 # TMR: timer without a spell card
 func op_tmr(enemy: int, opcode: int, mask: int) -> bool:
 	# A non-spell's timer: counts down and times out like CRD's, no card
-	spell_frames = maxi(arg(enemy, mask, 0), 0)
-	spell_timer = spell_frames
-	spell_timed_out = false
-	clear_alarms()
+	var card := card_slot[enemy]
+	spell_frames[card] = maxi(arg(enemy, mask, 0), 0)
+	spell_timer[card] = spell_frames[card]
+	spell_timed_out[card] = 0
+	clear_alarms(card)
 	return true
 
 @warning_ignore("unused_parameter")
@@ -1275,9 +1348,7 @@ func op_par(enemy: int, opcode: int, mask: int) -> bool:
 @warning_ignore("unused_parameter")
 # PCL: stops every effect on the player
 func op_pcl(enemy: int, opcode: int, mask: int) -> bool:
-	for effect in PlayerState.Effect.size():
-		player.stop_effect(effect)
-	release_player()
+	stop_all_player_effects()
 	return true
 
 # ---------------- Dialogue ----------------
@@ -1290,7 +1361,7 @@ func find_speaker(enemy: int, who: int) -> int:
 		DialogueState.SELF:
 			return enemy_number(enemy) if is_stage[enemy] == 0 else DialogueState.NOBODY
 		DialogueState.BOSS:
-			return enemy_number(find_boss())
+			return enemy_number(find_boss(enemy))
 		DialogueState.PARENT:
 			var above := parent[enemy]
 			return enemy_number(above) if above != -1 and is_used[above] == 1 and generation[above] == parent_gen[enemy] else DialogueState.NOBODY
@@ -1648,20 +1719,20 @@ func op_ecn(enemy: int, opcode: int, mask: int) -> bool:
 @warning_ignore("unused_parameter")
 # CGO: a card's goal
 func op_cgo(enemy: int, opcode: int, mask: int) -> bool:
-	spell_goal = ECLParser.strings[next_value(enemy)]
-	goal_reached = false
+	spell_goal[card_slot[enemy]] = ECLParser.strings[next_value(enemy)]
+	goal_reached[card_slot[enemy]] = 0
 	return true
 
 @warning_ignore("unused_parameter")
 # CGD: the card's goal is reached
 func op_cgd(enemy: int, opcode: int, mask: int) -> bool:
-	goal_reached = true
+	goal_reached[card_slot[enemy]] = 1
 	return true
 
 @warning_ignore("unused_parameter")
 # CFL: the bonus is lost
 func op_cfl(enemy: int, opcode: int, mask: int) -> bool:
-	is_bonus_lost = true
+	is_bonus_lost[card_slot[enemy]] = 1
 	return true
 
 @warning_ignore("unused_parameter")

@@ -107,9 +107,7 @@ func update_hud() -> void:
 	if paused:
 		stats = "PAUSED   %d bullets" % bullet_manager.is_used.count(1)
 	stats += "\nrender: %s" % ("new" if RenderSettings.shared.is_new_look() else "old")
-	if not e.spell_active:
-		hud.text = stats
-	elif e.spell_frames > 0:
-		hud.text = "%s\n%s\n%.2f" % [stats, e.spell_name, e.spell_timer / 60.0]
-	else:
-		hud.text = "%s\n%s" % [stats, e.spell_name]
+	for c in EnemyState.MAX_CARDS:
+		if e.spell_active[c]:
+			stats += "\n" + e.spell_name[c] + ("\n%.2f" % (e.spell_timer[c] / 60.0) if e.spell_frames[c] > 0 else "")
+	hud.text = stats
