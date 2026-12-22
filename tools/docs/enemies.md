@@ -339,7 +339,8 @@ rain.stop();
 ```
 
 > Everything started stops by itself when the attack is over or the enemy is gone.
-> 8 can run at once for one enemy, counting `main` and the timer of an attack.
+> 8 can run at once for one enemy, counting `main` and the timer of an attack. One more doesn't start, and it's reported as an error.
+> What was started goes on when the method that started it ends.
 
 See: Task, run, stop_other_tasks
 
@@ -639,6 +640,7 @@ wait(10s);
 die();
 ```
 
+> What follows it runs until the next wait.
 > In an attack of a boss, `end_attack()` is what you want.
 
 See: disappear, on_death, end_attack
@@ -717,7 +719,7 @@ See: say, Dialogue, go_to
 # attacks
 
 ## end_attack
-Ends the attack now, as if the boss had been shot down, and the next one starts. A card the player hasn't failed is captured.
+Ends the attack now, as if the boss had been shot down, and the next one starts. Nothing after it runs. A card the player hasn't failed is captured.
 
 ```
 repeat 3 { run(Flower()); wait(60f); }

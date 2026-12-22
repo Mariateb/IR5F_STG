@@ -1104,7 +1104,7 @@
 				],
 				[
 					"text",
-					"It goes around: `350deg + 20deg` is `10deg`. A negative angle turns the other way."
+					"It goes around: aiming at `350deg + 20deg` is aiming at `10deg`. A negative angle turns the other way."
 				]
 			],
 			"params": [],
@@ -1115,7 +1115,8 @@
 				]
 			],
 			"notes": [
-				"There are 4096 directions in a full turn, so an angle is rounded to about a tenth of a degree."
+				"There are 4096 directions in a full turn, so an angle is rounded to about a tenth of a degree.",
+				"To compare angles that may have gone around, use the remainder: `aim % 360deg == 10deg`."
 			],
 			"see": "Direction, angle_to, circle"
 		}
@@ -3763,7 +3764,8 @@
 			],
 			"notes": [
 				"Everything started stops by itself when the attack is over or the enemy is gone.",
-				"8 can run at once for one enemy, counting `main` and the timer of an attack."
+				"8 can run at once for one enemy, counting `main` and the timer of an attack. One more doesn't start, and it's reported as an error.",
+				"What was started goes on when the method that started it ends."
 			],
 			"see": "Task, run, stop_other_tasks"
 		}
@@ -4429,6 +4431,7 @@
 				]
 			],
 			"notes": [
+				"What follows it runs until the next wait.",
 				"In an attack of a boss, `end_attack()` is what you want."
 			],
 			"see": "disappear, on_death, end_attack"
@@ -4586,7 +4589,7 @@
 			"intro": [
 				[
 					"text",
-					"Ends the attack now, as if the boss had been shot down, and the next one starts. A card the player hasn't failed is captured."
+					"Ends the attack now, as if the boss had been shot down, and the next one starts. Nothing after it runs. A card the player hasn't failed is captured."
 				]
 			],
 			"params": [],
@@ -9712,7 +9715,8 @@
 				]
 			],
 			"notes": [
-				"It doesn't stop what the method itself had started with `start`."
+				"It doesn't stop what the method itself had started with `start`.",
+				"A method can stop itself: it goes no further."
 			],
 			"see": "start, stop_other_tasks"
 		}
@@ -13204,7 +13208,9 @@
 					"time = 40s;"
 				]
 			],
-			"notes": [],
+			"notes": [
+				"It starts when the attack's name is shown, one second before its `main`."
+			],
 			"see": "time_left, on_time_left"
 		}
 	],

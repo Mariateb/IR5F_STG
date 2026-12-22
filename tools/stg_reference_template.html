@@ -96,8 +96,10 @@ footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; col
 <li><a href="#assets">9.1 Your own art, sounds and music</a></li></ol></li>
 <li><a href="#values">10. Values and math</a></li>
 <li><a href="#constants">11. Constants</a></li>
-<li><a href="#limits">12. Limits</a></li>
-<li><a href="#extending">13. Adding to the language</a></li>
+<li><a href="#frame">12. What happens in a frame</a><ol>
+<li><a href="#frame-order">12.1 The order</a></li><li><a href="#frame-places">12.2 Who goes first</a></li><li><a href="#frame-reactions">12.3 The methods the engine calls</a></li><li><a href="#frame-ends">12.4 When things end</a></li><li><a href="#frame-numbers">12.5 Numbers</a></li></ol></li>
+<li><a href="#limits">13. Limits</a></li>
+<li><a href="#extending">14. Adding to the language</a></li>
 </ol>
 </nav>
 
@@ -738,7 +740,65 @@ Background.set_texture(Side.FLOOR, Surface.MARBLE);</code></pre>
 <p>Always written with their prefix: <code>Color.RED</code>.</p>
 {{constants}}
 
-<h2 id="limits"><span class="num">12.</span>Limits</h2>
+<h2 id="frame"><span class="num">12.</span>What happens in a frame</h2>
+<p>The game goes on 60 times a second, one frame at a time, always in the same order. This chapter gives that order exactly, for when two things have to meet on the same frame. The engine's tests check each of these rules.</p>
+
+<h3 id="frame-order"><span class="num">12.1</span>The order</h3>
+<ol>
+<li><b>The player</b> moves, and starts a bomb or fires. Scripts see where they are on this frame.</li>
+<li><b>The timers</b> of the attacks go down.</li>
+<li><b>The <code>on_...</code> methods</b> called by the last frame are started (see <a href="#frame-reactions">12.3</a>).</li>
+<li><b>The stage and the enemies</b>, one after the other. Each one runs its methods, then moves, then dies if it has no HP left.</li>
+<li><b><code>on_burst</code>, <code>on_bounce</code></b> and the other methods of the bullets, for what the bullets did on the last frame.</li>
+<li><b>The bullets and the lasers</b> move. A bullet fired on this frame moves on this frame too.</li>
+<li><b><code>on_draw</code></b>, once all of them are in their place.</li>
+<li><b>The player's shots</b> move and do their damage, and the player is hit or grazes. A bullet fired right on the player hits on the same frame.</li>
+<li><b>The items</b> fall and are picked up. An enemy's items come on the frame it dies.</li>
+<li><b>Another stage</b> starts, after <code>go_to</code> or <code>restart_from</code>.</li>
+</ol>
+
+<h3 id="frame-places"><span class="num">12.2</span>Who goes first</h3>
+<p>The enemies run by place, the stage's being the first. Who comes in takes the first free place: if it's after the place of the one who called it, it runs on the same frame, or else on the next one. The methods of an enemy have places too, 8 of them, and follow the same rule: what <code>start</code> starts runs on the same frame, once the method that started it waits, unless it took a place that was freed before it.</p>
+<p>So don't count on the order of two enemies, or of two methods: when one needs the other, use <code>wait_until</code>, a message or a field.</p>
+<p>A method runs until it waits. <code>wait(0f)</code>, and <code>wait_until</code> something that's already true, don't wait. What follows <code>run</code> goes on in the frame its pattern ends.</p>
+
+<h3 id="frame-reactions"><span class="num">12.3</span>The methods the engine calls</h3>
+<p>What happens in a frame is told at the start of the next one: a touch, a graze, a shot, a lost life, a message. A bomb is told on its own frame. What's told on the same frame starts in this order:</p>
+<ol>
+<li><code>on_player_hit</code>, <code>on_player_bomb</code>, <code>on_graze</code></li>
+<li><code>on_message</code>. An enemy that comes in on this frame doesn't hear the messages of the last one.</li>
+<li><code>on_shot</code>, then <code>on_touch</code></li>
+</ol>
+<p>They run at the same time as the rest, each in a place of its own: with 8 methods running already, one more doesn't start, and it's reported as an error.</p>
+
+<h3 id="frame-ends"><span class="num">12.4</span>When things end</h3>
+<table>
+<tr><th>What ends</th><th>What happens</th></tr>
+<tr><td>An enemy with no HP left</td><td>On its turn, its methods run one last time, up to their next wait. Then they all stop, and the enemies it summoned are gone. <code>on_death</code> starts on the next frame.</td></tr>
+<tr><td><code>die()</code></td><td>The same, on this frame: what follows it runs, up to the next wait.</td></tr>
+<tr><td><code>disappear()</code></td><td>Everything stops there: nothing after it runs, nor the enemy's other methods.</td></tr>
+<tr><td>An attack shot down, or out of time</td><td>As for an enemy with no HP left. <code>on_end</code> starts on the next frame. An attack's time starts with its name, one second before its <code>main</code>.</td></tr>
+<tr><td><code>end_attack()</code></td><td>The method that calls it stops there. The others have their turn of this frame.</td></tr>
+<tr><td><code>on_hp</code>, <code>on_time_left</code></td><td>The methods run one last time, then stop, and the block starts on the next frame. A death comes before <code>on_hp</code>, and <code>on_hp</code> before <code>on_time_left</code>.</td></tr>
+<tr><td><code>task.stop()</code></td><td>The task is over at once, wherever it is: waiting, in a loop, or in a method it called. If its turn of this frame hasn't come yet, it won't. A task that stops itself goes no further.</td></tr>
+<tr><td>A method that started others</td><td>They go on without it.</td></tr>
+<tr><td>A <code>Task</code> that's over</td><td>Its variable never means another one: <code>is_running</code> stays false, and <code>stop()</code> does nothing.</td></tr>
+<tr><td><code>stop_time { }</code></td><td>The others take up their waits where they were. If who stopped time dies, or the method that did is stopped, time goes on from the next frame.</td></tr>
+<tr><td><code>go_to</code>, <code>restart_from</code></td><td>The method stops there, the others finish the frame. After <code>restart_from</code>, everything the stage does before the section is done at once, with the methods it started.</td></tr>
+</table>
+
+<h3 id="frame-numbers"><span class="num">12.5</span>Numbers</h3>
+<ul>
+<li>Every number is a whole one: a <code>Length</code> counts 256ths of a pixel, an <code>Angle</code> 4096ths of a turn, a <code>Scale</code> 256ths. That's why the same game played again gives the same thing.</li>
+<li>A division drops what's after the point: <code>7 / 2</code> is 3, <code>-7 / 2</code> is -3. So <code>1px / 3 * 3</code> is a little less than <code>1px</code>: multiply first.</li>
+<li>The remainder by a positive number is never negative: <code>-7 % 3</code> is 2.</li>
+<li>Dividing by zero gives 0, the remainder too, and it's reported as an error.</li>
+<li>An angle goes around when something is aimed with it, not when it's compared: <code>350deg + 20deg == 10deg</code> is false. Write <code>(a + b) % 360deg == 10deg</code>.</li>
+<li>A number goes from -2147483648 to 2147483647. Past that, it comes around to the other end. In pixels, or as a <code>Scale</code>, that's about 8 million.</li>
+<li>Values are computed from left to right. The right side of <code>&amp;&amp;</code> and <code>||</code> only calls a method or divides if the left one leaves a doubt, and <code>? :</code> only does it for the one it chooses: <code>n != 0 &amp;&amp; 100 / n &gt; 5</code> is safe.</li>
+</ul>
+
+<h2 id="limits"><span class="num">13.</span>Limits</h2>
 <table>
 <tr><td>Variables in a method, parameters included (in a pattern, with its fields)</td><td>32 at once</td></tr>
 <tr><td>Parameters</td><td>4</td></tr>
@@ -762,7 +822,7 @@ Background.set_texture(Side.FLOOR, Surface.MARBLE);</code></pre>
 </table>
 <p>A <code>Point</code> variable counts as two, and a <code>struct</code> as each of its values. A method that gives back a value needs a free variable for it while the line it's in runs.</p>
 
-<h2 id="extending"><span class="num">13.</span>Adding to the language</h2>
+<h2 id="extending"><span class="num">14.</span>Adding to the language</h2>
 <p>Every name in this page comes from <code>simulation/stg/stg_library.gd</code>. A function is one line there: its parameters, and the instruction it writes.</p>
 <pre><code>"stop_moving": ["", "MVS 0 0"],
 "move_to": ["Point to, Frames over, Easing ease=LINEAR", "MOV {to} {over} {ease}"],</code></pre>

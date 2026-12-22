@@ -847,7 +847,7 @@ See: Point, Scale
 
 A direction, or how much to turn. `0deg` is right, `90deg` down, `180deg` left and `270deg` up: angles grow clockwise. `Direction.DOWN` and the others are the same in words.
 
-It goes around: `350deg + 20deg` is `10deg`. A negative angle turns the other way.
+It goes around: aiming at `350deg + 20deg` is aiming at `10deg`. A negative angle turns the other way.
 
 ```
 Angle aim = angle_to_player;
@@ -856,6 +856,7 @@ Rice.fire(aim + 180deg, speed=2px);          // the other way
 ```
 
 > There are 4096 directions in a full turn, so an angle is rounded to about a tenth of a degree.
+> To compare angles that may have gone around, use the remainder: `aim % 360deg == 10deg`.
 
 See: Direction, angle_to, circle
 
@@ -2287,6 +2288,7 @@ rain.stop();
 ```
 
 > It doesn't stop what the method itself had started with `start`.
+> A method can stop itself: it goes no further.
 
 See: start, stop_other_tasks
 

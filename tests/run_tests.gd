@@ -40,6 +40,8 @@ extends SceneTree
 #   bomb       Fantasy Seal: its orbs speed up, hurt only by exploding, wait without an enemy
 #   stg        the .ir5f language: every script in tests/stg works, a boss goes through
 #              its attacks, mistakes get the right message
+#   frames     the rules of "What happens in a frame", one by one
+#              (tests/frame_tests.gd)
 #   damaged    real scripts broken at random (tests/damage_tests.gd): the compiler
 #              says what's wrong, or what's left plays (--seeds, --first-seed too)
 #   absurd     every ECL instruction with numbers that make no sense (--seeds)
@@ -53,7 +55,7 @@ extends SceneTree
 # The tests, in order -> the file they're in (tests/..._tests.gd)
 const TESTS := {
 	"compile": "engine", "golden": "engine", "core": "engine", "random": "random", "lasers": "engine", "draw": "engine", "rollback": "engine",
-	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "damaged": "damage", "absurd": "damage", "docs": "docs",
+	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "frames": "stg", "damaged": "damage", "absurd": "damage", "docs": "docs",
 	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression",
 }
 

@@ -391,6 +391,15 @@ class Probe : Bullet { shape = Shape.RICE; color = Color.RED; }
 class Seed : Bullet { shape = Shape.RICE; color = Color.RED; int petals = 5; }
 """
 
+# The rules of "What happens in a frame" in the reference
+func test_frames(_cards: PackedStringArray) -> void:
+	var rules: GDScript = load("res://tests/frame_tests.gd")
+	var found: PackedStringArray = rules.new().run()
+	for problem in found:
+		fail("frames: " + problem)
+	if found.is_empty():
+		print("  ok %d rules of what happens in a frame" % rules.count_rules())
+
 # A whole boss (tests/stg/flow.ir5f): its attacks follow each other by
 # themselves when their time is over
 func test_stg_flow() -> void:

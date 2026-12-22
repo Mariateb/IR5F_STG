@@ -363,7 +363,7 @@ func fail(text: String) -> void:
 	problems.append(text)
 
 func start(title: String, script: String) -> GameState:
-	var path := "user://stg_feature_%d.ir5f" % script.hash()   # scripts are kept by path
+	var path := "user://stg_feature_%d_%d.ir5f" % [script.hash(), OS.get_process_id()]   # scripts are kept by path; tests can run side by side
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(COMMON + script)
 	file.close()
