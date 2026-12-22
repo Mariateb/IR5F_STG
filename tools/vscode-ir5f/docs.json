@@ -4939,7 +4939,7 @@
 	],
 	"play_sound": [
 		{
-			"sig": "play_sound(Sound sound)",
+			"sig": "play_sound(Sound sound, Scale volume = 1x, Scale pitch = 1x, Scale speed = 1x)",
 			"in": "",
 			"for": "",
 			"intro": [
@@ -4952,21 +4952,42 @@
 				[
 					"Sound sound",
 					"One of `Sound`, or one of yours from `assets/assets.json`."
+				],
+				[
+					"Scale volume = 1x",
+					"How loud. 0.5x is half, 2x twice; 4x at most."
+				],
+				[
+					"Scale pitch = 1x",
+					"How high. 2x is an octave higher, 0.5x an octave lower. It lasts as long. From 0.25x to 4x."
+				],
+				[
+					"Scale speed = 1x",
+					"How fast it's played. 2x lasts half as long, at the same pitch. From 0.25x to 4x."
 				]
 			],
 			"more": [
 				[
 					"code",
 					"play_sound(Sound.ATTACK_MID);\nRice.fire_ring(20, speed=2px);"
+				],
+				[
+					"text",
+					"A volley that rises:"
+				],
+				[
+					"code",
+					"Scale pitch = 1x;\nrepeat 8 {\n    play_sound(Sound.TWINKLE_SHORT, volume=0.7x, pitch=pitch);\n    Rice.fire_ring(20, random_angle(), speed=2px);\n    pitch += 0.1x;\n    wait(8f);\n}"
 				]
 			],
 			"notes": [
-				"Put it once per volley, not once per bullet."
+				"Put it once per volley, not once per bullet. The same sound can't start again for 4 frames, even with another pitch.",
+				"A sound sounds best when its pitch and speed are the same, `pitch=1.5x, speed=1.5x`: like a tape played faster. Otherwise it's a little blurred, more so far from 1x."
 			],
 			"see": "Sound, play_music"
 		},
 		{
-			"sig": "play_sound(Sound sound)",
+			"sig": "play_sound(Sound sound, Scale volume = 1x, Scale pitch = 1x, Scale speed = 1x)",
 			"in": "In a bomb",
 			"for": "player",
 			"intro": [
@@ -4979,12 +5000,24 @@
 				[
 					"Sound sound",
 					"One of `Sound`, or one of yours from `assets/assets.json`."
+				],
+				[
+					"Scale volume = 1x",
+					"How loud. 0.5x is half, 2x twice; 4x at most."
+				],
+				[
+					"Scale pitch = 1x",
+					"How high. 2x is an octave higher, 0.5x an octave lower. It lasts as long. From 0.25x to 4x."
+				],
+				[
+					"Scale speed = 1x",
+					"How fast it's played. 2x lasts half as long, at the same pitch. From 0.25x to 4x."
 				]
 			],
 			"more": [
 				[
 					"code",
-					"play_sound(Sound.SPELL_CARD);"
+					"play_sound(Sound.SPELL_CARD, pitch=0.8x);"
 				]
 			],
 			"notes": [],

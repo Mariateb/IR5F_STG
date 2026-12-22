@@ -356,6 +356,7 @@ func run() -> PackedStringArray:
 	play_drawing()
 	play_skip()
 	play_panel()
+	play_sounds()
 	return problems
 
 func fail(text: String) -> void:
@@ -453,6 +454,47 @@ class Level : Stage { int n = 0; void main() {
 	lines.append_array(play(game, 0, 3, []))
 	if lines.size() != 1 or not lines[0].ends_with(" 5 0") or game.bullets.is_used.count(1) != 0:
 		fail("starting in the middle: it prints %s" % lines)
+
+# play_sound's volume, pitch and speed: in scripts, bombs' scripts, and what's played
+func play_sounds() -> void:
+	var game := start("sounds", """class Level : Stage { void main() {
+	Scale pitch = 1.5x;
+	play_sound(Sound.CHARGE); play_sound(Sound.CHARGE, pitch=2x);
+	play_sound(Sound.HORN, volume=0.5x, pitch=pitch, speed=0.75x);
+	play_sound(Sound.BONUS, volume=9x, pitch=0x, speed=9x);
+	wait(1000f); } }""")
+	if game == null:
+		return
+	var e := game.enemies
+	play(game, 0, 1, [])
+	var asked := PackedInt32Array([ECLNames.Sounds.CHARGE, ECLNames.Sounds.HORN, ECLNames.Sounds.BONUS])
+	var settings := PackedInt32Array([256, 256, 256, 128, 384, 192, EnemyControl.MAX_VOLUME, EnemyControl.SLOWEST_SOUND, EnemyControl.FASTEST_SOUND])
+	if e.sounds != asked or e.sound_settings != settings:
+		fail("sounds: asked for %s with %s" % [e.sounds, e.sound_settings])
+	var script := PlayerScript.compile("sounds", "SFX CHARGE\nSFX HORN 128 (256 + 128)", {}, PlayerScript.Kind.BOMB)
+	if script == null or script.code.slice(1, 5) != PackedInt32Array([ECLNames.Sounds.CHARGE, 256, 256, 256]) or script.code.slice(6, 10) != PackedInt32Array([ECLNames.Sounds.HORN, 128, 384, 256]):
+		fail("sounds: a bomb's SFX compiles to %s" % [script.code if script != null else null])
+
+	var player := SoundPlayer.new()
+	player._ready()   # not in the tree: nothing is heard, only the settings are read
+	var plain := player.make_ready(ECLNames.Sounds.CHARGE, 1.0, 1.0, 1.0)
+	if plain.bus != SoundPlayer.BUS or plain.pitch_scale != 1.0 or plain.volume_db != SoundPlayer.VOLUME_DB:
+		fail("sounds: one without settings isn't played as it is")
+	var tape := player.make_ready(ECLNames.Sounds.CHARGE, 0.5, 1.5, 1.5)
+	if tape.bus != SoundPlayer.BUS or tape.pitch_scale != 1.5 or absf(tape.volume_db - SoundPlayer.VOLUME_DB + 6.02) > 0.01:
+		fail("sounds: volume 0.5x, pitch and speed 1.5x: %s %s %s" % [tape.bus, tape.pitch_scale, tape.volume_db])
+	var shifted := player.make_ready(ECLNames.Sounds.HORN, 1.0, 1.5, 0.75)
+	var bus := AudioServer.get_bus_index(shifted.bus)
+	if bus <= 0 or shifted.pitch_scale != 0.75 or AudioServer.get_bus_effect(bus, 0).pitch_scale != 2.0:
+		fail("sounds: pitch 1.5x, speed 0.75x isn't shifted by 2")
+	if player.pitch_bus(2.0) != shifted.bus or player.pitch_bus(3.0) == shifted.bus:
+		fail("sounds: the pitch buses are mixed up")
+	for k in SoundPlayer.PITCH_BUSES * 2:
+		player.frame += 1
+		player.pitch_bus(1.1 + k * 0.1)
+	if AudioServer.bus_count > SoundPlayer.PITCH_BUSES + 1:
+		fail("sounds: %d buses" % AudioServer.bus_count)
+	player.free()
 
 # Rows of the info panel (Panel.show / Panel.hide): 2 at most, by name
 const PANEL := """class Level : Stage {

@@ -947,13 +947,21 @@ func set_screen(effect: int, value: int, frames: int) -> void:
 # Sound
 # ---------------------------------------------------------------------------
 
-# Plays a sound (once per frame)
-func play_sound(sound: int) -> void:
+# The highest volume, and the furthest a pitch or a speed goes (SoundPlayer
+# can't do much more without the sound falling apart)
+const MAX_VOLUME := 1024         # 4x
+const SLOWEST_SOUND := 64        # 0.25x, also the lowest pitch
+const FASTEST_SOUND := 1024      # 4x, also the highest pitch
+
+# Plays a sound (once per frame: the first one asked is played). 256 = as it
+# is. The pitch doesn't change how long it lasts, nor the speed its pitch
+func play_sound(sound: int, volume := NORMAL_SOUND, pitch := NORMAL_SOUND, speed := NORMAL_SOUND) -> void:
 	if sound < 0 or sound >= AssetList.sounds.size():
 		push_error("ECL: SFX: unknown sound %d" % sound)
 		return
 	if not sound in sounds:
 		sounds.append(sound)
+		sound_settings.append_array([clampi(volume, 0, MAX_VOLUME), clampi(pitch, SLOWEST_SOUND, FASTEST_SOUND), clampi(speed, SLOWEST_SOUND, FASTEST_SOUND)])
 
 # Changes the music (-1 = silence); the one before fades out over some frames
 func play_music(track: int, fade: int) -> void:

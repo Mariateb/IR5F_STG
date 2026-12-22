@@ -1429,9 +1429,9 @@ func op_ehb(enemy: int, opcode: int, mask: int) -> bool:
 
 # ---------------- Sound ----------------
 @warning_ignore("integer_division", "unused_parameter")
-# SFX: sound
+# SFX: sound, volume, pitch, speed
 func op_sfx(enemy: int, opcode: int, mask: int) -> bool:
-	play_sound(arg(enemy, mask, 0))
+	play_sound(arg(enemy, mask, 0), arg(enemy, mask, 1), arg(enemy, mask, 2), arg(enemy, mask, 3))
 	return true
 
 @warning_ignore("unused_parameter")
@@ -1788,6 +1788,7 @@ func op_skipped(enemy: int, opcode: int, mask: int) -> bool:
 # One frame of the stage alone, in fast forward
 func skip_frame() -> void:
 	sounds.clear()
+	sound_settings.clear()
 	music_time += 1
 	messages = next_messages
 	next_messages = PackedInt32Array()

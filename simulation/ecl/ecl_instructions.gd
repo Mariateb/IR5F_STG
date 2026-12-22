@@ -491,7 +491,7 @@ const FAMILIES := [
 	["SCREEN AND SOUND", [
 		["SCR EFFECT VALUE [FRAMES]", "DARK radius, ROTATE angle, FLIP_X / FLIP_Y 0 or 1, SHAKE strength"],
 		["SLE LAYER EFFECT VALUE FRAMES", "an effect on a layer of the field, reached in FRAMES: FX_BLUR, FX_PIXELATE, FX_WAVE (lengths), FX_HUE (an angle), FX_SATURATION, FX_BRIGHTNESS, FX_OPACITY (256 = as usual)"],
-		["SFX SOUND", "play a sound, once per frame at most (names: SOUNDS above)"],
+		["SFX SOUND [VOLUME PITCH SPEED]", "play a sound, once per frame at most (names: SOUNDS above). VOLUME, PITCH and SPEED: 256 = as it is, 512 = twice (an octave higher, half as long); the pitch doesn't change how long it lasts, nor the speed its pitch", { 1: 256, 2: 256, 3: 256 }],
 		["MUS TRACK [FRAMES]", "play a music of assets/assets.json, by its name; the one before fades out over FRAMES. MUS -1: silence"],
 		["BPM BEATS [FIRST]", "the beat of the music, for beat_time() and to_beat(): BEATS a minute, the first one FIRST frames after its start"],
 		["PRT [V0 V1 V2 V3] TEXT", "(FOR TESTING) show a text in the card tester, written PRT $32 $33 | phase {0:int} at {1:Length}: {0:Length} is value 0 shown as a length (int, Length, Angle, Frames, Scale)"],

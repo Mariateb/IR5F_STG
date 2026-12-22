@@ -381,6 +381,9 @@ var drawings := []
 
 # Sounds of this frame (NOT in the game state)
 var sounds := PackedInt32Array()
+var sound_settings := PackedInt32Array()   # SOUND_SETTINGS per sound: volume, pitch, speed (256 = as it is)
+const SOUND_SETTINGS := 3
+const NORMAL_SOUND := 256
 
 # What scripts printed this frame (PRT), [the print's number, its text] each (NOT in the game state)
 var prints := []

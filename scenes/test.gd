@@ -96,7 +96,7 @@ func _physics_process(_delta: float) -> void:
 	if paused:
 		return
 	game.step(PlayerInput.read(prefix))
-	sfx.play(enemy_manager.sounds)
+	sfx.play(enemy_manager.sounds, enemy_manager.sound_settings)
 	music_player.follow(enemy_manager)
 	screen.refresh()
 	update_hud()

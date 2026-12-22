@@ -67,7 +67,7 @@ const INSTRUCTIONS := [
 	["DMG DAMAGE [BOSS_DAMAGE] [RADIUS]", "bomb: damage every enemy that can be shot within RADIUS of the player (0 or none = anywhere); bosses take BOSS_DAMAGE (-1 or none = DAMAGE)", { 1: -1 }],
 	["INV FRAMES", "bomb: the player stays invincible for at least FRAMES more frames"],
 	["COL FRAMES", "bomb: every item flies to the player for FRAMES frames"],
-	["SFX SOUND", "bomb: play a sound (the ECL names: SPELL_CARD, CHARGE...)"],
+	["SFX SOUND [VOLUME PITCH SPEED]", "bomb: play a sound (the ECL names: SPELL_CARD, CHARGE...); VOLUME, PITCH and SPEED as in ECL, 256 = as it is", { 1: 256, 2: 256, 3: 256 }],
 	["SSZ SIZE", "the next shots' size, 256 = normal (512 = twice as big); their hitbox grows with them"],
 	["PRC FRAMES", "the next shots pierce: they go through enemies, hitting at most once every FRAMES frames (0 = off: gone on their first hit)"],
 	["SCL RADIUS", "bomb: the next shots clear the bullets and lasers within RADIUS of them as they fly (0 = off)"],

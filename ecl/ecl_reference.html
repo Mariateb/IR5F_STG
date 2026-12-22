@@ -298,10 +298,11 @@ BEZ (0, px(-40)) (px(-140), px(120)) (px(140), px(120)) (0, px(-40))</code></pre
 </div>
 </div>
 <div class="op" id="op-SFX">
-<p class="sig"><code><span class="name">SFX</span> <var>SOUND</var></code><a class="anchor" href="#op-SFX">&para;</a></p>
+<p class="sig"><code><span class="name">SFX</span> <var>SOUND</var> [<var>VOLUME</var> <var>PITCH</var> <var>SPEED</var>]</code><a class="anchor" href="#op-SFX">&para;</a></p>
 <div class="body">
 <p class="meaning"><b>S</b>ound <b>FX</b> &mdash; Play a sound, once per frame at most (names: SOUNDS above).</p>
-<p>Purely output: sounds never change the game (replays and rollback ignore them). Asking for the same sound twice in one frame plays it once.</p>
+<p>Purely output: sounds never change the game (replays and rollback ignore them). Asking for the same sound twice in one frame plays it once, with the settings asked first.</p>
+<p><code>VOLUME</code>, <code>PITCH</code> and <code>SPEED</code>: 256 = as it is (the default), 512 = twice as loud, an octave higher, half as long. The pitch doesn't change how long it lasts, nor the speed its pitch. The volume goes up to 1024, the others from 64 to 1024.</p>
 </div>
 </div>
 <div class="op" id="op-PRT">
@@ -1539,10 +1540,10 @@ CLR</code></pre>
 </div>
 </div>
 <div class="op" id="op-p-SFX">
-<p class="sig"><code><span class="name">SFX</span> <var>SOUND</var></code><a class="anchor" href="#op-p-SFX">&para;</a></p>
+<p class="sig"><code><span class="name">SFX</span> <var>SOUND</var> [<var>VOLUME</var> <var>PITCH</var> <var>SPEED</var>]</code><a class="anchor" href="#op-p-SFX">&para;</a></p>
 <div class="body">
 <p class="meaning"><b>S</b>ound <b>FX</b> &mdash; Play a sound (the ECL names: SPELL_CARD, CHARGE...).</p>
-<p>Purely output, like ECL's <code>SFX</code>. <span class="tag">Bomb scripts only.</span></p>
+<p>Purely output, like ECL's <code>SFX</code>, with the same <code>VOLUME</code>, <code>PITCH</code> and <code>SPEED</code>. <span class="tag">Bomb scripts only.</span></p>
 </div>
 </div>
 <div class="op" id="op-p-SSZ">

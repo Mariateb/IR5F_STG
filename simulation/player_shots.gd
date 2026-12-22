@@ -359,7 +359,7 @@ func execute(p: PlayerState, rules: PlayerRules, t: int, s: PlayerScript, loopin
 				script_look[t * LOOK_SIZE + 5] = s.arg(pc, 0, vars)
 				script_look[t * LOOK_SIZE + 6] = s.arg(pc, 1, vars)
 			PlayerScript.Op.SFX:
-				rules.enemies.play_sound(s.arg(pc, 0, vars))
+				rules.enemies.play_sound(s.arg(pc, 0, vars), s.arg(pc, 1, vars), s.arg(pc, 2, vars), s.arg(pc, 3, vars))
 		pc += PlayerScript.SIZE[op]
 	script_pc[t] = pc
 

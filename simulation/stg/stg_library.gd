@@ -264,6 +264,9 @@ const AREA_HERE := "-1073741824 0"
 const ZONE := "Length radius=15360, Point size=0 0, Frames time=0, Scale speed=256, Color color=-1, bool burst=0, bool visible=1, Point at=" + AREA_HERE
 const ZONE_ECL := "{radius} {size} {time} {speed} {color} {burst} {visible} {at}"
 
+# For everyone, and for bombs
+const PLAY_SOUND := "Sound sound, Scale volume=256, Scale pitch=256, Scale speed=256"
+
 # Several enemies at once (StgCalls.write_formation). into: a list they're added to
 const ROW := "class who, int amount, Point from, Point to, Frames every=0, Enemy[] into="
 const RING := "class who, int amount, Length radius, Point at=$SELFX $SELFY, Angle start_angle=0, Frames every=0, Enemy[] into="
@@ -369,7 +372,7 @@ const FUNCTIONS := {
 	"fail_bonus": ["", "CFL"],
 	"complete_goal": ["", "CGD"],
 	# Sound
-	"play_sound": ["Sound sound", "SFX {sound}"],
+	"play_sound": [PLAY_SOUND, "SFX {sound} {volume} {pitch} {speed}"],
 	# Music (assets/assets.json)
 	"play_music": ["Music music, Frames fade=0", "MUS {music} {fade}"],
 	"set_beat": ["int bpm, Frames first=0", "BPM {bpm} {first}"],
@@ -445,7 +448,7 @@ const PLAYER_FUNCTIONS := {
 	"wait": ["Frames time", "PAU {time}"],
 }
 const BOMB_FUNCTIONS := {
-	"play_sound": ["Sound sound", "SFX {sound}"],
+	"play_sound": [PLAY_SOUND, "SFX {sound} {volume} {pitch} {speed}"],
 	"clear_bullets": ["Length radius=0", "CLR {radius}"],
 	"damage_enemies": ["int damage, int boss_damage=-1, Length radius=0", "DMG {damage} {boss_damage} {radius}"],
 	"protect_player": ["Frames time", "INV {time}"],

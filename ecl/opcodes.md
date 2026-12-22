@@ -135,7 +135,7 @@ EPO PORTRAIT                     # (Enemy's POrtrait) which portrait of assets/a
 # ----- SCREEN AND SOUND -----
 SCR EFFECT VALUE [FRAMES]        # (SCReen effect) DARK radius, ROTATE angle, FLIP_X / FLIP_Y 0 or 1, SHAKE strength
 SLE LAYER EFFECT VALUE FRAMES    # (Screen: Layer Effect) an effect on a layer of the field, reached in FRAMES: FX_BLUR, FX_PIXELATE, FX_WAVE (lengths), FX_HUE (an angle), FX_SATURATION, FX_BRIGHTNESS, FX_OPACITY (256 = as usual)
-SFX SOUND                        # (Sound FX) play a sound, once per frame at most (names: SOUNDS above)
+SFX SOUND [VOLUME PITCH SPEED]   # (Sound FX) play a sound, once per frame at most (names: SOUNDS above). VOLUME, PITCH and SPEED: 256 = as it is, 512 = twice (an octave higher, half as long); the pitch doesn't change how long it lasts, nor the speed its pitch
 MUS TRACK [FRAMES]               # (MUSic) play a music of assets/assets.json, by its name; the one before fades out over FRAMES. MUS -1: silence
 BPM BEATS [FIRST]                # (Beats Per Minute) the beat of the music, for beat_time() and to_beat(): BEATS a minute, the first one FIRST frames after its start
 PRT [V0 V1 V2 V3] TEXT           # (PRinT) (FOR TESTING) show a text in the card tester, written PRT $32 $33 | phase {0:int} at {1:Length}: {0:Length} is value 0 shown as a length (int, Length, Angle, Frames, Scale)

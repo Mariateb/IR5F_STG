@@ -4,13 +4,30 @@
 Plays a sound once. The same sound asked several times on one frame only plays once.
 
 - sound: one of `Sound`, or one of yours from `assets/assets.json`.
+- volume: how loud. 0.5x is half, 2x twice; 4x at most.
+- pitch: how high. 2x is an octave higher, 0.5x an octave lower. It lasts as long. From 0.25x to 4x.
+- speed: how fast it's played. 2x lasts half as long, at the same pitch. From 0.25x to 4x.
 
 ```
 play_sound(Sound.ATTACK_MID);
 Rice.fire_ring(20, speed=2px);
 ```
 
-> Put it once per volley, not once per bullet.
+A volley that rises:
+
+```
+Scale pitch = 1x;
+repeat 8 {
+	play_sound(Sound.TWINKLE_SHORT, volume=0.7x, pitch=pitch);
+	Rice.fire_ring(20, random_angle(), speed=2px);
+	pitch += 0.1x;
+	wait(8f);
+}
+```
+
+> Put it once per volley, not once per bullet. The same sound can't start again for 4 frames, even with another pitch.
+
+> A sound sounds best when its pitch and speed are the same, `pitch=1.5x, speed=1.5x`: like a tape played faster. Otherwise it's a little blurred, more so far from 1x.
 
 See: Sound, play_music
 

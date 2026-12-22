@@ -261,7 +261,7 @@ func _physics_process(_delta: float) -> void:
 		sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0, 0.1)
 		for p in game.enemies.prints:
 			printed[p[0]] = p[1]
-		sfx.play(game.enemies.sounds)
+		sfx.play(game.enemies.sounds, game.enemies.sound_settings)
 		music_player.follow(game.enemies)
 		screen.refresh()
 	update_hud()

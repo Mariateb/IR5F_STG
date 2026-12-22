@@ -22,9 +22,12 @@ See: PlayerShot, ShotType, Option
 Plays a sound once.
 
 - sound: one of `Sound`, or one of yours from `assets/assets.json`.
+- volume: how loud. 0.5x is half, 2x twice; 4x at most.
+- pitch: how high. 2x is an octave higher, 0.5x an octave lower. It lasts as long. From 0.25x to 4x.
+- speed: how fast it's played. 2x lasts half as long, at the same pitch. From 0.25x to 4x.
 
 ```
-play_sound(Sound.SPELL_CARD);
+play_sound(Sound.SPELL_CARD, pitch=0.8x);
 ```
 
 See: Sound

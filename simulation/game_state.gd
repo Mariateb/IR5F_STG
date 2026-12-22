@@ -37,7 +37,7 @@ class_name GameState
 # Script variables that are NOT game state, in any part: settings, caches,
 # per-frame output. A new variable of a part is game state unless named here
 # (it then changes every state hash: re-record the golden files)
-const NOT_STATE := ["use_core", "deferred", "group_members", "sounds", "prints", "drawings", "kills", "spawn_effects_used", "actions", "cur_code", "shape_samples", "fired", "cleared", "explosions", "bullet_hits"]
+const NOT_STATE := ["use_core", "deferred", "group_members", "sounds", "sound_settings", "prints", "drawings", "kills", "spawn_effects_used", "actions", "cur_code", "shape_samples", "fired", "cleared", "explosions", "bullet_hits"]
 
 var player: PlayerState
 var bullets: BulletManager

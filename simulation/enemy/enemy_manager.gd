@@ -7,7 +7,7 @@ class_name EnemyManager
 #   step()                                      one frame: scripts, movement, death
 #   damage(), enemy_at()                        the player's shots
 #   spell_*, screen_value                       for the HUD and the renderer
-#   sounds                                      to play after each step (SoundPlayer)
+#   sounds, sound_settings                      to play after each step (SoundPlayer)
 # Built in layers: see EnemyState.
 # ---------------------------------------------------------------------------
 
@@ -201,6 +201,7 @@ func _init(p_bullets: BulletManager, p_player: PlayerState, p_seed: int = 1, p_l
 # Simulates one frame of the enemies
 func step() -> void:
 	sounds.clear()
+	sound_settings.clear()
 	music_time += 1
 	kills.clear()
 	prints.clear()

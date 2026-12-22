@@ -139,7 +139,7 @@ func _physics_process(_delta: float) -> void:
 	if paused:
 		return
 	game.step(PlayerInput.read(prefix))
-	sfx.play(game.enemies.sounds)
+	sfx.play(game.enemies.sounds, game.enemies.sound_settings)
 	music_player.follow(game.enemies)
 	if not failed and not finished and game.enemies.stage_finished():
 		finished = true
