@@ -6,6 +6,9 @@
 # The .dll lands in bin/. Close Godot first: it locks a loaded .dll.
 env = SConscript("../godot-cpp/SConstruct")
 env.Append(CPPPATH=["src/"])
+if env["platform"] == "windows" and not env.get("use_mingw"):
+	# The error messages in the .dll name the source files from this project's folder, not from the root of your PC
+	env.Append(CCFLAGS=["/d1trimfile:" + Dir("..").abspath + "\\"])
 sources = Glob("src/*.cpp")
 library = env.SharedLibrary("bin/bullet_core.{}.{}{}".format(env["platform"], env["arch"], env["SHLIBSUFFIX"]) if env["platform"] == "windows"
 		else "bin/libbullet_core.{}.{}{}".format(env["platform"], env["arch"], env["SHLIBSUFFIX"]), source=sources)
