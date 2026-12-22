@@ -606,6 +606,24 @@ func next_random() -> int:
 	rng_state ^= (rng_state << 5) & 0xFFFFFFFF
 	return rng_state
 
+# What the state's hash counts (GameState.object_values): the scripts by their
+# path, since their numbers depend on what was loaded before
+func hash_value(name: String, value: Variant) -> Variant:
+	match name:
+		"scripts":
+			return Array(value).map(ECLParser.script_key)
+		"stage_script", "next_stage":
+			return ECLParser.packed_key(value)
+		"t_curve", "move_shape":
+			var keys := Array(value)
+			for at in range(Shape.SCRIPT, keys.size(), CURVE_SIZE):
+				@warning_ignore("integer_division")
+				var n := at / CURVE_SIZE
+				if t_is_shape[n] == 1 if name == "t_curve" else move_mode[n] == Move.SHAPE:
+					keys[at] = ECLParser.script_key(keys[at])
+			return keys
+	return value
+
 # Random number between low and high
 func random_range(low: int, high: int) -> int:
 	if high < low:

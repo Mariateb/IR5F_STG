@@ -60,6 +60,13 @@ func add(values: PackedInt32Array, p_angle: int, p_time: int, p_visible: bool, p
 	follows[slot] = int(p_follows)
 	return slot
 
+# The camera moved: they stay where they are in the level. (The ones on an
+# enemy go back to it in step)
+func carry(by: Vector2i) -> void:
+	for a in MAX_AREAS:
+		params[a * Param.COUNT + Param.X] -= by.x
+		params[a * Param.COUNT + Param.Y] -= by.y
+
 # Removes them all
 func clear() -> void:
 	is_used.fill(0)

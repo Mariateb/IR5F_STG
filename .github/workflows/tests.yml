@@ -1,0 +1,78 @@
+name: Tests
+
+on: [push, pull_request]
+
+env:
+  GODOT: "4.8"
+  GODOT_CPP: "4.5"
+
+jobs:
+  linux:
+    name: Test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get Godot
+        run: |
+          name="Godot_v${GODOT}-stable_linux.x86_64"
+          url="https://github.com/godotengine/godot/releases/download/${GODOT}-stable"
+          curl -sSfLO "$url/$name.zip"
+          curl -sSfL "$url/SHA512-SUMS.txt" | grep " $name.zip$" | sha512sum -c -
+          unzip -q "$name.zip" -d "$RUNNER_TEMP"
+          echo "GODOT_BIN=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
+
+      - name: Get godot-cpp
+        run: git clone -q --depth 1 -b "$GODOT_CPP" https://github.com/godotengine/godot-cpp
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/scons-cache
+          key: scons-linux-${{ env.GODOT_CPP }}-${{ github.sha }}
+          restore-keys: scons-linux-${{ env.GODOT_CPP }}-
+
+      - name: Build BulletCore
+        env:
+          SCONS_CACHE: ${{ runner.temp }}/scons-cache
+        run: |
+          pip install scons
+          cd bullet_core
+          scons target=template_release platform=linux -j"$(nproc)"
+
+      - name: Import the project
+        run: '"$GODOT_BIN" --headless --import'
+
+      - name: Run the tests
+        run: '"$GODOT_BIN" --headless -s tests/run_tests.gd -- --need-core'
+
+      - name: Hover help of the VS Code extension
+        run: node tests/hover_test.js
+
+  windows:
+    name: BulletCore for Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get godot-cpp
+        run: git clone -q --depth 1 -b $env:GODOT_CPP https://github.com/godotengine/godot-cpp
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/scons-cache
+          key: scons-windows-${{ env.GODOT_CPP }}-${{ github.sha }}
+          restore-keys: scons-windows-${{ env.GODOT_CPP }}-
+
+      - name: Build BulletCore
+        env:
+          SCONS_CACHE: ${{ runner.temp }}/scons-cache
+        run: |
+          pip install scons
+          cd bullet_core
+          scons target=template_release platform=windows
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bullet_core.windows.x86_64
+          path: bullet_core/bin/bullet_core.windows.x86_64.dll

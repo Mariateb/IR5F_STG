@@ -1,0 +1,214 @@
+extends RefCounted
+# Bugs that were fixed once, so they don't come back (test "regressions").
+# What concerns the bullets is played with BulletCore (when it's there) and in
+# GDScript.
+
+const PX := GameBoard.UNIT
+
+var problems := PackedStringArray()
+
+# Runs everything; the problems it found, none if it's all right
+func run() -> PackedStringArray:
+	for core in ([true, false] if BulletManager.HAS_CORE else [false]):
+		look_changes_hitbox(core)
+		big_bullets_hit(core)
+		wrong_type_bounces(core)
+	step_lists_are_shared()
+	touching_counts_size()
+	camera_carries_everything()
+	hash_ignores_load_order()
+	maps_go_with_their_scripts()
+	export_keeps_what_the_game_uses()
+	return problems
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		problems.append(what)
+
+func new_game(core := true) -> GameState:
+	var game := GameState.new(1)
+	game.bullets.use_core = core and BulletManager.HAS_CORE
+	game.lasers.use_core = game.bullets.use_core
+	return game
+
+func name_of(core: bool) -> String:
+	return "C++" if core else "GDScript"
+
+# A bullet that turns into another one takes its hitbox (set_look, Knife.all.set_look)
+func look_changes_hitbox(core: bool) -> void:
+	var game := new_game(core)
+	var huge := ECLParser.BulletTypes.HUGE_ORB
+	var spec := BulletSpec.new()
+	spec.type = ECLParser.BulletTypes.RICE
+	spec.add_step(ECLParser.Steps.LOOK, 0, huge, 0)
+	var b := game.bullets
+	var by_step := b.spawn(Vector2i(100 * PX, 100 * PX), 0, 0, spec.to_row())
+	b.step()
+	check(b.radius[by_step] == BulletCatalog.HITBOX[huge], "set_look as a step keeps the old hitbox (%s)" % name_of(core))
+	var by_group := b.spawn(Vector2i(200 * PX, 100 * PX), 0, 0)
+	b.group_step(-1, ECLParser.Steps.LOOK, 0, huge, 0)
+	check(b.radius[by_group] == BulletCatalog.HITBOX[huge], "set_look on a group keeps the old hitbox (%s)" % name_of(core))
+	b.group_step(-1, ECLParser.Steps.LOOK, 0, 999, 0)
+	check(b.radius[by_group] == BulletState.DEFAULT_RADIUS, "set_look to a type that doesn't exist (%s)" % name_of(core))
+
+# However big a bullet is, all of it hits, and it grazes around
+func big_bullets_hit(core: bool) -> void:
+	var spec := BulletSpec.new()
+	spec.type = ECLParser.BulletTypes.HUGE_ORB
+	spec.scale = 8 * BulletState.NORMAL_SCALE   # 160 px
+	for far in [150, 170]:
+		var game := new_game(core)
+		game.bullets.spawn(Vector2i(game.player.x_pos, game.player.y_pos - far * PX), 0, 0, spec.to_row())
+		var is_hit := game.rules.graze_and_hit()
+		check(is_hit == (far == 150) and game.player.graze == int(far == 170), "a bullet of 160 px, %d px away: hit %s, graze %d (%s)" % [far, is_hit, game.player.graze, name_of(core)])
+
+# A type that doesn't exist (from an expression) still bounces with its edge
+func wrong_type_bounces(core: bool) -> void:
+	var game := new_game(core)
+	var b := game.bullets
+	var cfg := BulletSpec.new().to_row()
+	cfg[BulletState.CFG_TYPE] = 999
+	cfg[BulletState.CFG_WALL_MODE] = BulletState.WallMode.BOUNCE_EDGE
+	cfg[BulletState.CFG_WALLS] = ECLParser.Walls.ALL
+	cfg[BulletState.CFG_WALL_COUNT] = 1
+	var slot := b.spawn(Vector2i(40 * PX, 100 * PX), Math.LEFT, 4 * PX, cfg)
+	for n in 20:
+		b.step()
+	check(b.wall_count[slot] == 0 and b.x_pos[slot] > 0, "a bullet of a wrong type doesn't bounce (%s)" % name_of(core))
+
+# Bullets with the same steps share them; the lists nobody has are dropped
+func step_lists_are_shared() -> void:
+	var b := new_game().bullets
+	var fire := func(value: int) -> int:
+		var spec := BulletSpec.new()
+		spec.add_step(ECLParser.Steps.HOLD, 1000, 0, 0)
+		spec.add_step(ECLParser.Steps.SPEED, 0, value, 0)
+		return b.spawn(Vector2i(100 * PX, 100 * PX), 0, 0, spec.to_row())
+	var first: int = fire.call(1)
+	var second: int = fire.call(1)
+	check(b.step_list[first] == b.step_list[second] and b.step_list_numbers.size() == 1, "two bullets with the same steps don't share them")
+	b.is_used[second] = 0
+	for n in range(2, 5 * BulletState.STEP_LISTS):
+		b.is_used[fire.call(n)] = 0
+	var last: int = fire.call(7777)
+	check(b.step_list_numbers.size() <= BulletState.STEP_LISTS, "the step lists nobody has stay")
+	var value_of := func(slot: int) -> int: return b.step_lists[(b.step_list[slot] * BulletState.MAX_STEPS + 1) * BulletState.STEP_SIZE + 2]
+	check(value_of.call(first) == 1 and value_of.call(last) == 7777, "a bullet lost its steps when others were dropped")
+
+# Bullets touch each other with the size they have
+func touching_counts_size() -> void:
+	var b := new_game().bullets
+	var orb := BulletCatalog.HITBOX[ECLParser.BulletTypes.ORB]
+	for size in [1, 4]:
+		b.group_clear(-1)
+		var spec := BulletSpec.new()
+		spec.type = ECLParser.BulletTypes.ORB
+		spec.scale = size * BulletState.NORMAL_SCALE
+		var cfg := spec.to_row()
+		cfg[BulletState.CFG_TOUCH_GROUPS] = 1
+		cfg[BulletState.CFG_TOUCH_EVENT] = 1
+		var mover := b.spawn(Vector2i(100 * PX, 100 * PX), 0, 0, cfg)
+		var other := b.spawn(Vector2i(100 * PX + 2 * orb * size, 100 * PX), 0, 0, spec.to_row())
+		b.find_touches()
+		check(b.touching[mover] == other, "bullets of size %d don't touch at their edge" % size)
+		b.touching[mover] = -1
+		b.x_pos[other] += 1
+		b.find_touches()
+		check(b.touching[mover] == -1, "bullets of size %d touch past their edge" % size)
+
+# Camera.follow_player: what's placed on the field goes with the level
+func camera_carries_everything() -> void:
+	var game := new_game()
+	var e := game.enemies
+	var enemy := e.spawn(Vector2i(100 * PX, 100 * PX), 10, 0, PX, 0)
+	var row := PackedInt32Array()
+	row.resize(BulletAreas.Param.COUNT)
+	row[BulletAreas.Param.X] = 50 * PX
+	row[BulletAreas.Param.Y] = 60 * PX
+	var area := e.areas.add(row, 0, 0, true, enemy, e.generation[enemy], false)
+	var bullet := game.bullets.spawn(Vector2i(50 * PX, 60 * PX), 0, 0)
+	game.bullets.remove(bullet, 30)
+	var fade := game.bullets.fades.is_used.find(1)
+	game.player.pull_x = 50 * PX
+	game.player.pull_y = 60 * PX
+	game.player.start_effect(PlayerState.Effect.PULL, 0, enemy, e.generation[enemy])
+	var thread := enemy * EnemyState.MAX_THREADS
+	e.t_active[thread] = 1
+	e.t_has_origin[thread] = 1
+	e.t_origin_x[thread] = 50 * PX
+	e.t_origin_y[thread] = 60 * PX
+	e.terrain.follow(0, 0)
+	e.terrain.carry(game, Vector2i(10 * PX, 20 * PX))
+	var there := Vector2i(40 * PX, 40 * PX)
+	var at := area * BulletAreas.Param.COUNT
+	check(Vector2i(e.areas.params[at + BulletAreas.Param.X], e.areas.params[at + BulletAreas.Param.Y]) == there, "the camera doesn't carry the zones and warnings")
+	check(Vector2i(game.bullets.fades.x_pos[fade], game.bullets.fades.y_pos[fade]) == there, "the camera doesn't carry the bullets fading out")
+	check(Vector2i(game.player.pull_x, game.player.pull_y) == there, "the camera doesn't carry the point that pulls the player")
+	check(Vector2i(e.t_origin_x[thread], e.t_origin_y[thread]) == there, "the camera doesn't carry where a bullet's event happened")
+
+const LEVEL := """class Fairy : Enemy { hp = 5; void main() { wait(1000f); } }
+class Hill : Map { tile = 32px; rows = ["#..", "..F"]; wall = Surface.BRICK_WALL; F = Fairy; }
+class Level : Stage { void main() { load_map(Hill); spawn(Fairy, at=Field.center); wait(1000f); } }"""
+
+func write(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+func play_stage(path: String) -> GameState:
+	var game := new_game()
+	if not game.enemies.start_stage(path):
+		problems.append("%s doesn't compile" % path)
+		return null
+	for n in 5:
+		game.step(0)
+	return game
+
+# The same game has the same hash, whatever was loaded before it
+func hash_ignores_load_order() -> void:
+	var path := "user://load_order.ir5f"
+	write(path, LEVEL)
+	var first := play_stage(path)
+	ECLParser.loaded_paths.erase(ScriptFolder.find(path).simplify_path())   # as F4 does
+	ECLParser.load_ecl("res://tests/stg/stage.ir5f")
+	var again := play_stage(path)
+	DirAccess.remove_absolute(path)
+	if first != null and again != null:
+		check(first.enemies.scripts != again.enemies.scripts, "load order: the script should have another number")
+		check(first.state_hash() == again.state_hash(), "the state's hash depends on the scripts loaded before")
+
+# Forgetting the scripts forgets their maps
+func maps_go_with_their_scripts() -> void:
+	var saved := [ECLParser.scripts, ECLParser.strings]
+	ECLParser.clear()
+	ECLParser.strings.append("AB/CD")
+	var before := TerrainState.read_map(0).columns
+	ECLParser.clear()
+	ECLParser.strings.append("ABCDE")
+	check(before == 2 and TerrainState.read_map(0).columns == 5, "a script gets the map of one that was forgotten")
+	ECLParser.clear()
+	saved.clear()
+
+# What the README says an export can leave out has no class the game uses
+func export_keeps_what_the_game_uses() -> void:
+	var readme := FileAccess.get_file_as_string("res://README.md")
+	var left_out := RegEx.create_from_string("(?m)^tests/\\*.*$").search(readme).get_string().split(",")
+	var classes := {}
+	for c in ProjectSettings.get_global_class_list():
+		var path: String = c.path.trim_prefix("res://")
+		for filter in left_out:
+			if path.matchn(filter.strip_edges()):
+				classes[String(c["class"])] = path
+	for folder in ["res://scenes", "res://render", "res://simulation"]:
+		read_folder(folder, classes)
+
+func read_folder(folder: String, classes: Dictionary) -> void:
+	for inner in DirAccess.get_directories_at(folder):
+		read_folder(folder + "/" + inner, classes)
+	for file in DirAccess.get_files_at(folder):
+		if file.get_extension() != "gd":
+			continue
+		for line in FileAccess.get_file_as_string(folder + "/" + file).split("\n"):
+			for name in classes:
+				if RegEx.create_from_string("\\b%s\\b" % name).search(line.get_slice("#", 0)) != null:
+					check(false, "%s/%s uses %s, in %s: the README leaves it out of an exported game" % [folder, file, name, classes[name]])

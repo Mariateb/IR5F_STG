@@ -40,11 +40,11 @@ public:
 
 	// BulletManager.spawn() for a whole volley: bullet k at angles[k], speeds[k],
 	// all from `from`, with the setup row cfg[row...]. Returns how many were
-	// spawned (fewer if the pool is full).
+	// spawned (fewer if the pool is full). step_list: BulletManager.find_step_list's.
 	static int64_t spawn_many(Variant bullets, const Vector2i &from, const PackedInt32Array &angles,
 			const PackedInt32Array &speeds, const PackedInt32Array &cfg, int64_t row,
-			int64_t owner, int64_t owner_gen, int64_t source, int64_t source_gen,
-			const PackedInt32Array &hitbox, const PackedInt32Array &sin_table, const PackedInt32Array &constants);
+			int64_t owner, int64_t owner_gen, int64_t source, int64_t source_gen, int64_t step_list,
+			const PackedInt32Array &sin_table, const PackedInt32Array &constants);
 
 	// Fills renderer.buffer_big / buffer_small (MultiMesh records) from the bullets.
 	// Returns (big count, small count).
@@ -67,7 +67,7 @@ public:
 
 	// The player against the bullets (grazes, hit) and the lasers: (grazes, bullet hit, laser hit)
 	static Vector3i player_check(const Variant &bullets, const Variant &lasers, Variant rules,
-			int64_t px, int64_t py, int64_t hitbox, int64_t graze_radius, int64_t near,
+			int64_t px, int64_t py, int64_t hitbox, int64_t graze_radius,
 			const PackedInt32Array &sin_table, const PackedInt32Array &constants);
 
 	// The cancel fades after the live bullets, in the same buffers. Returns the new counts.

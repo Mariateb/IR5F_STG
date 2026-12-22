@@ -1,4 +1,5 @@
 extends Node2D
+class_name StagePlayer
 
 # Plays a stage: loads the stage script, runs the game, draws it in the game
 # screen (frame, field, score panel). Attach to a Node2D in a scene (e.g.
@@ -6,8 +7,14 @@ extends Node2D
 # for testing a single spell card.
 # Pause: Esc, F8 or the pause action (p1_pause). It only pauses: the game
 # and its sounds stop, a dim veil and PAUSED go over the field.
+# While paused, or once it's over (game over, stage clear, or it couldn't be
+# loaded): R plays the stage again, Q goes back to the menu.
 # Music: the scripts choose it (play_music), or set `music` in the inspector to
 # have one from the start. Looped, paused with the game.
+
+const MENU := "res://scenes/menu.tscn"
+const CHOICES := "R: play again    Q: menu"
+const CHOICES_Y := 250.0   # px from the field's top, under PAUSED and GAME OVER
 
 # Stage settings
 @export_file("*.ir5f", "*.txt") var stage_path := "res://ecl/stages/feature_demo.ir5f"   # e.g. "res://ecl/stages/my_stage.txt"
@@ -30,6 +37,7 @@ var failed := false
 var paused := false
 var pause_veil: ColorRect   # over the field while paused, with PAUSED on it
 var music_player: MusicPlayer
+var choices: Label         # what the keys do while paused, or once it's over
 
 # Starts the stage
 func _ready() -> void:
@@ -70,6 +78,19 @@ func _ready() -> void:
 	pause_veil.visible = false
 	screen.field_overlay.add_child(pause_veil)
 
+	choices = Label.new()
+	choices.text = CHOICES
+	choices.add_theme_font_override("font", UiFont.font())
+	choices.add_theme_font_size_override("font_size", UiFont.SMALL)
+	var back := StyleBoxFlat.new()   # dark: it reads over a bubble
+	back.bg_color = ScriptErrors.BACK
+	back.set_content_margin_all(6)
+	choices.add_theme_stylebox_override("normal", back)
+	choices.reset_size()
+	choices.position = Vector2(roundf((pause_veil.size.x - choices.size.x) / 2.0), CHOICES_Y)
+	choices.visible = false
+	screen.field_overlay.add_child(choices)
+
 	music_player = MusicPlayer.new()
 	music_player.volume_db = music_volume_db
 	add_child(music_player)
@@ -93,11 +114,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pause_key or (InputMap.has_action(prefix + "pause") and event.is_action_pressed(prefix + "pause")):
 		toggle_pause()
 		get_viewport().set_input_as_handled()
+	elif choices.visible and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_R:
+			get_tree().reload_current_scene()
+		elif event.keycode == KEY_Q:
+			get_tree().change_scene_to_file(MENU)
+
+# Test for a game with nothing left to play
+func is_over() -> bool:
+	return failed or finished or not game.player.is_playing()
 
 # Pauses
 func toggle_pause() -> void:
 	paused = not paused
 	pause_veil.visible = paused
+	choices.visible = paused or is_over()
 	sfx.set_paused(paused)
 	music_player.set_paused(paused)
 
@@ -115,6 +146,7 @@ func _physics_process(_delta: float) -> void:
 
 # Updates the overlay text
 func update_hud() -> void:
+	choices.visible = paused or is_over()
 	if failed:
 		hud.text = "Stage failed to load"
 	elif finished:

@@ -63,8 +63,9 @@ class TestSign : SpellCard {
      save it.
    Either one can also be opened and run on its own (F6).
 
-Controls: arrows to move, Z to shoot, Shift to focus, X to bomb, F (or Esc)
-to pause.
+Controls: arrows to move, Z to shoot, Shift to focus, X to bomb, F to pause
+(or Esc in the stage player). While the stage is paused, or once it's over, R
+plays it again and Q goes back to the menu; in the spell test, Esc does.
 
 ## Writing scripts
 
@@ -98,9 +99,18 @@ From the project folder:
 ```
 godot --headless -s tests/run_tests.gd
 godot --headless -s tests/run_tests.gd -- --only stg
+node tests/hover_test.js
 ```
 
-`tests/run_tests.gd` lists every test group and option at its top.
+`tests/run_tests.gd` lists every test group and option at its top. The last
+line is for the VS Code extension's hover help.
+
+`tests/golden/` holds how every card plays, frame by frame. After a change that
+is meant to change that, or a new card, record it again with `--update-golden`
+and commit it: a card without its file fails.
+
+GitHub runs all of it on each push (`.github/workflows/tests.yml`), and builds
+the Windows `.dll`: it's in the run's artifacts.
 
 ## Building BulletCore
 
@@ -115,7 +125,10 @@ you change the C++ in `bullet_core/src/`.
 3. Close Godot (it locks the loaded DLL), then in `bullet_core/`:
    `scons target=template_release`
 
-The engine checks `BulletCore.version()`: with a DLL older than version 10, or
+On Linux, the same with `scons target=template_release platform=linux` and a C++
+compiler (the `.so` isn't in the repository).
+
+The engine checks `BulletCore.version()`: with a DLL older than version 11, or
 none, everything runs in the GDScript twins, slower but with the same results. The `core` and `draw` tests
 check that both give the same results.
 
@@ -142,6 +155,8 @@ tests/*, tools/*, addons/*, godot-cpp/*, export/*, *.md, *.html
 
 ## License
 
-MIT (see `LICENSE`), for the code and the project's own art and sounds. The
+MIT (see `LICENSE`), for the code and the project's own art and sounds.
+BulletCore contains godot-cpp, also MIT (`bullet_core/godot-cpp-LICENSE.txt`: give
+it with an exported game). The
 fonts in `assets/fonts/` have their own licenses, next to them. Touhou Project
 characters belong to ZUN.

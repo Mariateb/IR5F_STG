@@ -822,7 +822,7 @@ func store_path(curve: Array) -> int:
 	var used := {}
 	for i in GameBoard.MAX_BULLETS:
 		if b.is_used[i]:
-			note_paths(b.steps, i * BulletState.MAX_STEPS * BulletState.STEP_SIZE, b.step_count[i], used)
+			note_paths(b.step_lists, b.step_list[i] * BulletState.MAX_STEPS * BulletState.STEP_SIZE, b.step_count[i], used)
 	for t in t_active.size():
 		if t_active[t]:
 			note_paths(bullet_cfg, t * CFG + BulletState.CFG_STEPS, bullet_cfg[t * CFG + BulletState.CFG_STEP_COUNT], used)

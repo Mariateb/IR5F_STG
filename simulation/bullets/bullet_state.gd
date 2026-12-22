@@ -150,6 +150,7 @@ const CFG_STEP_COUNT := 32
 const CFG_STEPS := 33          # MAX_STEPS steps of STEP_SIZE ints: kind, frames, a, b
 const MAX_STEPS := 20
 const STEP_SIZE := 4
+const STEP_LISTS := 256   # different lists kept, to begin with
 # After the steps so CORE_CONSTANTS keeps its size
 const CFG_SPAWN := CFG_STEPS + MAX_STEPS * STEP_SIZE
 # These two are reset by BRS
@@ -278,7 +279,7 @@ var parent_bullet_gen: PackedInt32Array
 var step_count: PackedByteArray
 var step_index: PackedByteArray
 var step_timer: PackedInt32Array
-var steps: PackedInt32Array
+var step_list: PackedInt32Array      # which one of step_lists (nothing if step_count is 0)
 var paths: PackedInt32Array          # what FOLLOW steps follow: PATH_SIZE ints each, shared by the bullets
 
 # Reactions
@@ -316,6 +317,12 @@ var touching_gen: PackedInt32Array
 
 # --- Shared state (not per bullet) ------------------------------------------
 
+# The step lists of the bullets, MAX_STEPS * STEP_SIZE ints each: the bullets of
+# a setup share one (BulletManager.find_step_list)
+var step_lists: PackedInt32Array
+var step_list_numbers := {}         # the steps of each one -> its number
+var step_list_limit := STEP_LISTS   # that many: the ones no bullet has anymore are dropped
+
 var player: PlayerState
 var enemies_ref: WeakRef            # the EnemyManager, for owners' positions (weak: no reference cycle)
 var enemies: EnemyManager           # valid during step() only
@@ -329,7 +336,7 @@ var deferred: PackedInt32Array      # bullets orbiting bullets, moved last
 var spawn_effects_used := false     # some bullet was fired with BSP (not state: tells the renderer, see BulletRenderer.draw)
 
 # Packed arrays that are not one value per bullet (allocate() skips them)
-const NOT_PER_BULLET := ["paths", "steps", "values", "events", "event_values", "deferred"]
+const NOT_PER_BULLET := ["paths", "step_lists", "values", "events", "event_values", "deferred"]
 
 # Makes the bullet pool: every per-bullet array (any PackedByteArray or
 # PackedInt32Array variable not in NOT_PER_BULLET) gets MAX_BULLETS slots.
@@ -343,7 +350,6 @@ func allocate() -> void:
 			var array = get(p.name)
 			array.resize(n)
 			set(p.name, array)
-	steps.resize(n * MAX_STEPS * STEP_SIZE)
 	values.resize(n * VALUE_COUNT)
 	group_members.clear()
 	for g in MAX_GROUPS:

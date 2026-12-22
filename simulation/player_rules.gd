@@ -29,9 +29,6 @@ const DESPAWN_FRAMES := BulletFades.DESPAWN_NORMAL   # bullets fading out at a s
 
 # --- Graze ---
 # (points: PlayerState.RULES)
-# Biggest bullet hitbox, scale included, for the quick box test (a bullet
-# bigger than this could touch the player unseen: raise it if needed)
-const MAX_BULLET_RADIUS := 64 * GameBoard.UNIT
 
 # --- Items ---
 const POWER_SMALL := 5                       # 0.05
@@ -355,7 +352,7 @@ func graze_and_hit() -> bool:
 func core_check(p_lasers: LaserManager) -> Vector3i:
 	var p := player
 	var found: Vector3i = ClassDB.class_call_static(&"BulletCore", &"player_check", bullets, p_lasers, self,
-			p.x_pos, p.y_pos, p.hitbox_radius, p.character.graze_radius, p.character.graze_radius + MAX_BULLET_RADIUS,
+			p.x_pos, p.y_pos, p.hitbox_radius, p.character.graze_radius,
 			Math.sin_table, BulletManager.CORE_CONSTANTS)
 	if found.x > 0:
 		p.graze += found.x
@@ -378,23 +375,23 @@ func graze_and_hit_gd() -> bool:
 	var px := p.x_pos
 	var py := p.y_pos
 	var hit := false
-	# Bullets anywhere near: a box test on plain ints before anything else
-	var near := p.character.graze_radius + MAX_BULLET_RADIUS
+	var graze_radius := p.character.graze_radius
 	var i := -1
 	while true:
 		i = used.find(1, i + 1)   # next bullet (find skips the free slots natively)
 		if i == -1:
 			break
+		# A box test on plain ints before anything else, as wide as the bullet
+		var r := radii[i] * scales[i] / BulletState.NORMAL_SCALE
+		var graze_reach := graze_radius + r
 		var ddx := px - xs[i]
-		if ddx > near or ddx < -near:
+		if ddx > graze_reach or ddx < -graze_reach:
 			continue
 		var ddy := py - ys[i]
-		if ddy > near or ddy < -near:
+		if ddy > graze_reach or ddy < -graze_reach:
 			continue
 		if ages[i] < spawning[i]:
 			continue
-		var r := radii[i] * scales[i] / BulletState.NORMAL_SCALE
-		var graze_reach := p.character.graze_radius + r
 		var d2 := ddx * ddx + ddy * ddy
 		if d2 > graze_reach * graze_reach:
 			continue

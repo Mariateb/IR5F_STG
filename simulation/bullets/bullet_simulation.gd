@@ -133,6 +133,12 @@ func calc_velocity(i: int) -> void:
 func hit_radius(i: int) -> int:
 	return radius[i] * scale[i] / NORMAL_SCALE
 
+# Turns a bullet into another one, with the hitbox of its new type (like BST)
+func set_look(i: int, p_type: int, p_color: int) -> void:
+	type[i] = p_type
+	color[i] = p_color
+	radius[i] = BulletCatalog.hitbox_of(p_type)
+
 # Test for the spawn effect (can't hit yet)
 func is_spawning(i: int) -> bool:
 	return age[i] < spawn_frames[i]
@@ -272,11 +278,11 @@ func burst_near_player(i: int) -> bool:
 func run_steps(i: int) -> bool:
 	var changed := false
 	while step_index[i] < step_count[i]:
-		var base := (i * MAX_STEPS + step_index[i]) * STEP_SIZE
-		var kind := steps[base]
-		var frames := steps[base + 1]
-		var a := steps[base + 2]
-		var b := steps[base + 3]
+		var base := (step_list[i] * MAX_STEPS + step_index[i]) * STEP_SIZE
+		var kind := step_lists[base]
+		var frames := step_lists[base + 1]
+		var a := step_lists[base + 2]
+		var b := step_lists[base + 3]
 
 		if kind == ECLParser.Steps.FOLLOW and frames > 0:
 			if step_timer[i] < frames:
@@ -309,8 +315,7 @@ func run_steps(i: int) -> bool:
 						speed[i] = a
 					changed = true
 				ECLParser.Steps.LOOK:
-					type[i] = a
-					color[i] = b
+					set_look(i, a, b)
 				ECLParser.Steps.POP:
 					queue_event(i, a)
 					is_used[i] = 0
@@ -352,7 +357,7 @@ func run_steps(i: int) -> bool:
 
 # Test for a bullet on a path this frame
 func is_following(i: int) -> bool:
-	return step_index[i] < step_count[i] and step_timer[i] > 0 and steps[(i * MAX_STEPS + step_index[i]) * STEP_SIZE] == ECLParser.Steps.FOLLOW
+	return step_index[i] < step_count[i] and step_timer[i] > 0 and step_lists[(step_list[i] * MAX_STEPS + step_index[i]) * STEP_SIZE] == ECLParser.Steps.FOLLOW
 
 # Velocity of a bullet for one frame of a path, turned to its direction.
 # side: -1 flips it (mirrored shots)
@@ -446,7 +451,7 @@ func start_tween_alpha(i: int, target: int, frames: int) -> void:
 @warning_ignore("integer_division")
 func bounce_with_edge(i: int) -> bool:
 	var w := walls[i]
-	var r := BulletCatalog.EDGE[type[i]] * scale[i] / NORMAL_SCALE
+	var r := BulletCatalog.EDGE[clampi(type[i], 0, BulletCatalog.EDGE.size() - 1)] * scale[i] / NORMAL_SCALE
 	var move_x := dx[i] + gvx[i] / GRAVITY_SHIFT
 	var move_y := dy[i] + gvy[i] / GRAVITY_SHIFT
 	var far_x := GameBoard.FIELD_WIDTH - r

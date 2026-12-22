@@ -17,6 +17,7 @@ extends Node2D
 #   F10          lives: infinite (dying costs nothing) / invincible (nothing
 #                hits: no death clears, for profiling) / normal (game over)
 #   F11          show hitboxes: a red circle on every bullet, enemy and the player
+#   Esc          back to the menu
 # The player moves, shoots and bombs with its usual actions (p1_...).
 #
 # The HUD (the FPS is GameScreen's, bottom right): how long one game frame takes to simulate, bullets, lasers and
@@ -120,6 +121,7 @@ func _ready() -> void:
 		"F8 / pause  pause     F9 / render  render mode",
 		"F10  lives: infinite / invincible / normal",
 		"F11  show hitboxes     F12  character / shot type",
+		"Esc  back to the menu",
 	])
 	column.add_child(help)
 	apply_render_mode()
@@ -139,7 +141,9 @@ func make_label(size: int) -> Label:
 func start() -> void:
 	if screen != null:
 		hi_score = screen.hi_score
+		remove_child(screen)   # now: nothing of it is drawn once its scripts are forgotten
 		screen.queue_free()
+	ECLParser.clear()   # compile again: picks up edits to the files (and their USE files)
 	game = GameState.new(1, PlayerState.new(Character.load_id(character, shot_type)))
 	game.bullets.use_core = use_core
 	game.enemies.level = level
@@ -161,7 +165,6 @@ func start() -> void:
 	errors.clear_errors()
 	if cards.is_empty():
 		return
-	ECLParser.loaded_paths.clear()   # compile again: picks up edits to the file (and its USE files)
 	var script_id := ECLParser.load_ecl(cards[card])
 	if script_id == -1:
 		return   # the errors are in the Output panel
@@ -187,6 +190,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		next_render_mode()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_ESCAPE:
+				get_tree().change_scene_to_file(StagePlayer.MENU)
+				return
 			KEY_F1:
 				help.visible = not help.visible
 			KEY_F2, KEY_F3:
@@ -239,6 +245,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # Pauses
 func toggle_pause() -> void:
 	paused = not paused
+	sfx.set_paused(paused)
 	music_player.set_paused(paused)
 
 # Next render look

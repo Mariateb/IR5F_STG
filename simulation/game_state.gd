@@ -24,7 +24,11 @@ class_name GameState
 #     then step() again up to now with the corrected inputs
 #   - desync check: both players compare state_hash() now and then
 #
-# A snapshot is a real copy of every array: a few MB with the default pools
+# A snapshot only works in the run of the game that made it: it holds the
+# numbers of the scripts, which depend on the order they were loaded in. The
+# hash doesn't.
+#
+# A snapshot is a real copy of every array: about 6 MB with the default pools
 # (most of it the bullet pool, so MAX_BULLETS sets the cost). It can't rely on
 # Godot's copy on write: compound assignments like `age[i] += 1` write
 # straight into a packed array even when a snapshot shares it.
@@ -189,10 +193,13 @@ static func state_names(object: Object) -> Array[String]:
 	names.sort()
 	return names
 
-# Values of an object's state variables, in order
+# Values of an object's state variables, in order. A part with numbers that
+# depend on what was loaded before (scripts, texts) gives something else for
+# them, the same everywhere: hash_value(name, value)
 static func object_values(object: Object) -> Array:
 	var values := []
+	var has_numbers := object.has_method("hash_value")
 	for name in state_names(object):
 		values.append(name)
-		values.append(object.get(name))
+		values.append(object.hash_value(name, object.get(name)) if has_numbers else object.get(name))
 	return values

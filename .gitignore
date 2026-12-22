@@ -5,6 +5,8 @@
 # C++ build (bullet_core): godot-cpp checkout and intermediate files
 /godot-cpp/
 bullet_core/src/*.obj
+bullet_core/src/*.os
+bullet_core/bin/*.so
 bullet_core/bin/*.exp
 bullet_core/bin/*.lib
 .sconsign*.dblite

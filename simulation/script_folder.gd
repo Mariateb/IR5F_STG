@@ -28,6 +28,12 @@ static func find(path: String) -> String:
 		return root + path.substr(BUILT_IN.length())
 	return path
 
+# The other way: the path under res://ecl of a file in the folder in use
+static func built_in(path: String) -> String:
+	if root != BUILT_IN and path.begins_with(root + "/"):
+		return BUILT_IN + path.substr(root.length())
+	return path
+
 # The folder of the packs
 static func packs() -> String:
 	return find(AssetList.PACKS_DIR)

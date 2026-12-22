@@ -94,12 +94,10 @@ class Map:
 	var cells := PackedByteArray()    # letter number + 1, 0 = nothing
 	var things := PackedInt32Array()  # every cell with a letter: column, row, letter number
 
-static var maps := {}   # text number -> its Map
-
-# The map of a text
+# The map of a text (kept with it: ECLParser.made_from)
 static func read_map(text: int) -> Map:
-	if maps.has(text):
-		return maps[text]
+	if ECLParser.made_from.has(text):
+		return ECLParser.made_from[text]
 	var m := Map.new()
 	var lines := ECLParser.strings[text].split("/")
 	m.rows = lines.size()
@@ -112,8 +110,18 @@ static func read_map(text: int) -> Map:
 			if letter >= 0 and letter < MAX_LETTERS:
 				m.cells[row * m.columns + column] = letter + 1
 				m.things.append_array([column, row, letter])
-	maps[text] = m
+	ECLParser.made_from[text] = m
 	return m
+
+# What the state's hash counts, as in EnemyState: the map by its text, who its
+# letters are by their scripts' paths
+func hash_value(name: String, value: Variant) -> Variant:
+	match name:
+		"map":
+			return ECLParser.strings[value] if value != -1 else ""
+		"letter_script":
+			return Array(value).map(ECLParser.packed_key)
+	return value
 
 # Starts a map, the camera at a point of it. Its letters mean nothing yet
 # (set_letter_wall, set_letter_enemy)
@@ -279,6 +287,11 @@ func carry(game: GameState, by: Vector2i) -> void:
 		carry_pool(game.shots, by)
 		carry_pool(game.items, by)
 		carry_pool(game.lasers, by, ["move_x", "move_y", "points_x", "points_y"])
+		carry_pool(game.bullets.fades, by)
+		game.enemies.areas.carry(by)
+		game.enemies.carry_origins(by)
+		game.player.pull_x -= by.x
+		game.player.pull_y -= by.y
 
 # Moves every bullet, shot, item or laser. others: more of its arrays with
 # places in them (an x one, then a y one)

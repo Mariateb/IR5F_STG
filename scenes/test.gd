@@ -82,6 +82,7 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(prefix + "pause"):
 		paused = not paused
+		sfx.set_paused(paused)
 		music_player.set_paused(paused)
 		update_hud()
 	elif event.is_action_pressed(prefix + "render"):

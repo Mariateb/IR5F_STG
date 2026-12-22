@@ -397,6 +397,14 @@ func carry(enemy: int, by: Vector2i) -> void:
 	orbit_cx[enemy] -= by.x
 	orbit_cy[enemy] -= by.y
 
+# The places the bullets' events act from, carried by the camera
+func carry_origins(by: Vector2i) -> void:
+	var t := t_has_origin.find(1)
+	while t != -1:
+		t_origin_x[t] -= by.x
+		t_origin_y[t] -= by.y
+		t = t_has_origin.find(1, t + 1)
+
 # An item pops up, falls, and flies to the player like the others (Items)
 @warning_ignore("integer_division")
 func move_item(i: int) -> void:

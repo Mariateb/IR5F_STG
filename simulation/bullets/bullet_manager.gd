@@ -44,7 +44,9 @@ const CORE_PATHS := 7
 const CORE_LASER_MOVES := 8
 # Version 9: the 64x64 bullets' drawing
 # Version 10: bullets that bounce with their edge
-const CORE_OLDEST := 10   # the oldest one the game uses
+# Version 11: LOOK gives the hitbox of the new type, bullets of any size hit,
+# step lists shared by the bullets (step_lists)
+const CORE_OLDEST := 11   # the oldest one the game uses
 
 # The version of the BulletCore that's there, 0 = none
 static func core_version() -> int:
@@ -84,9 +86,13 @@ static var CORE_CONSTANTS := PackedInt32Array([
 	CFG_REACT_KIND, CFG_REACT_TARGET, CFG_REACT_GROUP, CFG_REACT_VALUE,
 	CFG_STEP_COUNT, CFG_STEPS,
 	ECLParser.Targets.BULLETS, OrbitMode.FIXED, DEFAULT_RADIUS,
-	# Bounces with the edge: then a number per bullet type
-	WallMode.BOUNCE_EDGE, BulletCatalog.EDGE.size(),
-]) + BulletCatalog.EDGE
+	WallMode.BOUNCE_EDGE,
+	ECLParser.Steps.FOLLOW, LaserManager.Kind.FOLDED, PATH_STEPS, LaserManager.FOLD_ANGLE,
+	CFG_SPAWN, CFG_BOUNCE_EVENT, CFG_NEAR,
+	EVENT_SIZE, BulletAreas.Param.COUNT,   # written in bullet_core.cpp: it checks they're the same
+	# Then two numbers per bullet type: their edges, their hitboxes
+	BulletCatalog.EDGE.size(),
+]) + BulletCatalog.EDGE + BulletCatalog.HITBOX
 
 # Bullets cancelled with the despawn effect, fading out (XCL FRAMES, spell end,
 # player death). Its own part of GameState (an object: not saved with this one).
@@ -207,14 +213,14 @@ func find_touches() -> void:
 				next.append(first[cy * CELLS_X + cx])
 				first[cy * CELLS_X + cx] = slots.size()
 				slots.append(i)
-				largest = maxi(largest, radius[i])
+				largest = maxi(largest, hit_radius(i))
 		i = is_used.find(1, i + 1)
 	for m in movers:
 		var last := touching[m]
 		if last != -1 and is_used[last] == 1 and generation[last] == touching_gen[m] and are_touching(m, last):
 			continue
 		touching[m] = -1
-		var reach := radius[m] + largest
+		var reach := hit_radius(m) + largest
 		for cy in range(maxi((y_pos[m] - reach) >> CELL_SHIFT, 0), mini((y_pos[m] + reach) >> CELL_SHIFT, CELLS_Y - 1) + 1):
 			for cx in range(maxi((x_pos[m] - reach) >> CELL_SHIFT, 0), mini((x_pos[m] + reach) >> CELL_SHIFT, CELLS_X - 1) + 1):
 				var k := first[cy * CELLS_X + cx]
@@ -235,7 +241,7 @@ func find_touches() -> void:
 func are_touching(a: int, b: int) -> bool:
 	var x := x_pos[a] - x_pos[b]
 	var y := y_pos[a] - y_pos[b]
-	var r := radius[a] + radius[b]
+	var r := hit_radius(a) + hit_radius(b)
 	return x * x + y * y <= r * r
 
 # Removes one bullet, fading out over `frames`
@@ -264,6 +270,7 @@ func spawn(pos: Vector2i, p_angle: int, p_speed: int, cfg: PackedInt32Array = Pa
 		cfg = DEFAULT_CFG
 		row = 0
 
+	step_list[slot] = find_step_list(cfg, row)   # first: it may drop the lists that live bullets don't have
 	var a := p_angle & GameBoard.ANGLE_MASK
 	var offset := cfg[row + CFG_OFFSET]
 	is_used[slot] = 1
@@ -272,8 +279,7 @@ func spawn(pos: Vector2i, p_angle: int, p_speed: int, cfg: PackedInt32Array = Pa
 	var r := cfg[row + CFG_RADIUS]
 	if r <= 0:
 		# No BHB: the type's default hitbox (BulletCatalog)
-		var t := cfg[row + CFG_TYPE]
-		r = BulletCatalog.HITBOX[t] if t >= 0 and t < BulletCatalog.HITBOX.size() else DEFAULT_RADIUS
+		r = BulletCatalog.hitbox_of(cfg[row + CFG_TYPE])
 	radius[slot] = r
 	age[slot] = 0
 
@@ -338,15 +344,50 @@ func spawn(pos: Vector2i, p_angle: int, p_speed: int, cfg: PackedInt32Array = Pa
 	orbit_cy[slot] = pos.y
 	orbit_r[slot] = offset
 
-	var count := clampi(cfg[row + CFG_STEP_COUNT], 0, MAX_STEPS)   # as BulletCore: never past this bullet's steps
-	step_count[slot] = count
+	step_count[slot] = clampi(cfg[row + CFG_STEP_COUNT], 0, MAX_STEPS)
 	step_index[slot] = 0
 	step_timer[slot] = 0
-	for k in count * STEP_SIZE:
-		steps[slot * MAX_STEPS * STEP_SIZE + k] = cfg[row + CFG_STEPS + k]
 	if needs_writing(cfg, row):
 		write_extras(slot, cfg, row)
 	return slot
+
+# The number of a setup's steps in step_lists, added if they're new. Bullets
+# never change their steps, so the ones fired with the same setup share them:
+# a copy for each one would be more than half of a snapshot
+func find_step_list(cfg: PackedInt32Array, row: int) -> int:
+	var count := clampi(cfg[row + CFG_STEP_COUNT], 0, MAX_STEPS)
+	if count == 0:
+		return 0
+	var steps := cfg.slice(row + CFG_STEPS, row + CFG_STEPS + count * STEP_SIZE)
+	var found: int = step_list_numbers.get(steps, -1)
+	if found != -1:
+		return found
+	if step_list_numbers.size() >= step_list_limit:
+		drop_step_lists()
+	return add_step_list(steps)
+
+func add_step_list(steps: PackedInt32Array) -> int:
+	var number := step_list_numbers.size()
+	step_list_numbers[steps] = number
+	step_lists.append_array(steps)
+	step_lists.resize((number + 1) * MAX_STEPS * STEP_SIZE)
+	return number
+
+# Only keeps the step lists of the live bullets
+func drop_step_lists() -> void:
+	var old: Array = step_list_numbers.keys()   # in the order of their numbers
+	var moved := {}   # old number -> new one
+	step_list_numbers = {}
+	step_lists = PackedInt32Array()
+	var i := is_used.find(1)
+	while i != -1:
+		if step_count[i] > 0:
+			var number := step_list[i]
+			if not moved.has(number):
+				moved[number] = add_step_list(old[number])
+			step_list[i] = moved[number]
+		i = is_used.find(1, i + 1)
+	step_list_limit = maxi(STEP_LISTS, step_list_numbers.size() * 2)
 
 # Test for a setup with something BulletCore doesn't know (values, a trail, HP, touching)
 func needs_writing(cfg: PackedInt32Array, row: int) -> bool:
@@ -408,8 +449,10 @@ func spawn_many(from: Vector2i, angles: PackedInt32Array, speeds: PackedInt32Arr
 			while free != -1 and slots.size() < angles.size():
 				slots.append(free)
 				free = is_used.find(0, free + 1)
+		if is_used.find(0) == -1:
+			return 0   # full
 		var spawned: int = ClassDB.class_call_static(&"BulletCore", &"spawn_many", self, from, angles, speeds, cfg, row,
-				p_owner, p_owner_gen, p_source, p_source_gen, BulletCatalog.HITBOX, Math.sin_table, CORE_CONSTANTS)
+				p_owner, p_owner_gen, p_source, p_source_gen, find_step_list(cfg, row), Math.sin_table, CORE_CONSTANTS)
 		if spawned > 0 and cfg[row + CFG_SPAWN] > 0:
 			spawn_effects_used = true
 		if spawned > 0 and cfg[row + CFG_BOUNCE_EVENT] + cfg[row + CFG_NEAR] > 0:
@@ -531,8 +574,7 @@ func group_step(g: int, kind: int, frames: int, a: int, b: int) -> void:
 					speed[i] = a
 				accel_frames[i] = 0
 			ECLParser.Steps.LOOK:
-				type[i] = a
-				color[i] = b
+				set_look(i, a, b)
 			ECLParser.Steps.POP:
 				queue_event(i, a)
 				is_used[i] = 0

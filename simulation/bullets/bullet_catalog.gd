@@ -66,6 +66,10 @@ const FIRST_64 := ECLParser.BulletTypes.HUGE_ORB
 
 # Default hitbox radius of every type, in units (for BulletManager.spawn and BulletCore)
 static var HITBOX: PackedInt32Array = make_radii(2)
+# The one of a type, also of one that doesn't exist (from an expression)
+static func hitbox_of(type: int) -> int:
+	return HITBOX[type] if type >= 0 and type < HITBOX.size() else BulletState.DEFAULT_RADIUS
+
 # How far the picture of every type goes from its middle, in units (BWL BOUNCE_EDGE)
 static var EDGE: PackedInt32Array = make_radii(3)
 

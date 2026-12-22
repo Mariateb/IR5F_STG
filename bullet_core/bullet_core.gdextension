@@ -5,3 +5,4 @@ reloadable = false
 
 [libraries]
 windows.x86_64 = "res://bullet_core/bin/bullet_core.windows.x86_64.dll"
+linux.x86_64 = "res://bullet_core/bin/libbullet_core.linux.x86_64.so"

@@ -9,6 +9,8 @@ extends SceneTree
 #        records the reference hashes again (after an intended change)
 #   godot --headless -s tests/run_tests.gd -- --only golden,core
 #        some tests only (names below)
+#   godot --headless -s tests/run_tests.gd -- --need-core    fails without BulletCore
+#        (its tests are skipped otherwise)
 #   godot --headless -s tests/run_tests.gd -- --cards res://some/folder
 #        the cards to test (default: CARDS_DIR)
 #
@@ -37,6 +39,7 @@ extends SceneTree
 #   stg        the .ir5f language: every script in tests/stg works, a boss goes through
 #              its attacks, mistakes get the right message
 #   time_stop  stopped time: who moves and who doesn't, and that it goes on by itself
+#   regressions  bugs that were fixed once (tests/regression_tests.gd)
 #
 # Exits with code 1 if anything failed.
 # ---------------------------------------------------------------------------
@@ -52,8 +55,23 @@ var quick := false
 var cards_dir := CARDS_DIR
 var stages_dir := STAGES_DIR
 
+# Notes the errors of the engine and of GDScript itself (not push_error: some
+# tests make mistakes on purpose): the test that made them fails
+class ErrorCatcher extends Logger:
+	var mutex := Mutex.new()
+	var caught := PackedStringArray()
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_SCRIPT:
+			mutex.lock()
+			caught.append("%s (%s:%d)" % [rationale if rationale != "" else code, file, line])
+			mutex.unlock()
+
 # Runs the tests
 func _init() -> void:
+	var catcher := ErrorCatcher.new()
+	OS.add_logger(catcher)
 	var args := OS.get_cmdline_user_args()
 	quick = "--quick" in args
 	var c := args.find("--cards")
@@ -66,9 +84,12 @@ func _init() -> void:
 	var i := args.find("--only")
 	if i != -1 and i + 1 < args.size():
 		only = args[i + 1].split(",")
-	var tests := ["compile", "golden", "core", "lasers", "draw", "rollback", "limits", "player", "hitbox", "boss", "stages", "stg", "time_stop", "card_types", "bomb"]
+	var tests := ["compile", "golden", "core", "lasers", "draw", "rollback", "limits", "player", "hitbox", "boss", "stages", "stg", "time_stop", "card_types", "bomb", "regressions"]
 	var cards := card_files()
 	print("%d cards in %s, BulletCore %s" % [cards.size(), cards_dir, "loaded" if BulletManager.HAS_CORE else "NOT loaded (core and draw tests skipped)"])
+
+	if "--need-core" in args and not BulletManager.HAS_CORE:
+		fail("BulletCore isn't loaded, or it's too old (--need-core)")
 
 	StgCompiler.shows_warnings = false   # the small scripts in here are full of unused things (see warning_tests.gd)
 	var start := Time.get_ticks_msec()
@@ -79,7 +100,10 @@ func _init() -> void:
 			update_golden(cards)
 			continue
 		print("--- ", test)
+		catcher.caught.clear()
 		call("test_" + test, cards)
+		for error in catcher.caught.slice(0, 5):
+			fail("%s: script error: %s" % [test, error])
 
 	print("")
 	if failures.is_empty():
@@ -126,6 +150,14 @@ func test_compile(cards: PackedStringArray) -> void:
 		else:
 			print("  ok %s: %s" % [c.name, c.shot_type])
 
+# Bugs that were fixed once
+func test_regressions(_cards: PackedStringArray) -> void:
+	var problems: PackedStringArray = load("res://tests/regression_tests.gd").new().run()
+	for problem in problems:
+		fail("regressions: " + problem)
+	if problems.is_empty():
+		print("  ok")
+
 # Records the golden hashes
 func update_golden(cards: PackedStringArray) -> void:
 	print("--- recording golden hashes (%d frames per card)" % GOLDEN_FRAMES)
@@ -148,7 +180,7 @@ func test_golden(cards: PackedStringArray) -> void:
 	for c in cards:
 		var path := GOLDEN_DIR + "/" + c
 		if not FileAccess.file_exists(path):
-			print("  -- %s: no golden file (run with --update-golden)" % c)
+			fail("golden: %s has no golden file (record it with --update-golden)" % c)
 			continue
 		var expected := FileAccess.get_file_as_string(path).split("\n", false)
 		var game = Scenario.create(cards_dir + "/" + c)
@@ -2137,50 +2169,17 @@ func test_syntax() -> void:
 	for word in known.keywords + known.control + known.types + known.classes:
 		if not hover.docs.has(word):
 			fail("hover: %s has no entry in tools/docs/" % word)
-	for i in HOVERS.size():
-		var asked: Array = HOVERS[i]
-		var script := PackedStringArray(HOVER_SCRIPT.split("\n"))
+	var hovers: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HOVER_CASES))
+	var script := PackedStringArray(hovers.script)
+	for asked: Array in hovers.cases:
 		var answer: String = hover.find(script, asked[0], script[asked[0]].find(asked[1]))
 		if not answer.contains(asked[2]) if asked[2] != "" else answer != "":
 			fail("hover: %s of line %d says '%s'" % [asked[1], asked[0], answer])
 			return
 	print("  ok %d words explained on hover" % hover.docs.size())
 
-const HOVER_SCRIPT := """use pack "petals";
-// Goes around
-public class Puppet : Enemy {
-	private int anger = 0;   // how much
-	hp = This.hp;
-	void attack(int n) { Rice.fire_ring(n, color=Color.RED, speed=2px); }
-}
-left.attack(3); left.hp; Rice.all.clear(); This.anger = 1;
-class Seed : Dot {
-	void main() { wait(3f); turn(5deg); }
-	void on_burst() { Rice.fire(This.value * 1deg, 2px); wait(3f); }
-}
-class Dot : Bullet { shape = Shape.RICE; }
-class Blast : Bomb {
-	void main() { clear_bullets(radius=3px); }
-}
-class Garden : NonSpell {
-	void main() { run(Petals.Flower(petals=3)); wait(3f); move_to(This,
-		over=3f);
-		Laser beam = Rice.fire_beam(0deg, 9px, 9px, 9f, 9f); }
-	void sweep() { beam.turn(5deg, over=3f); Rice.all.turn(5deg); beam.end(); }
-	Point[] marks;
-	void forget() { marks.clear(); marks.add(This); }
-}
-// How it feels
-enum Mood { CALM, ANGRY }
-const Mood FIRST = Mood.CALM;"""
-# [line, word, what its description must contain]
-const HOVERS := [[2, "Puppet", "Goes around"], [2, "Enemy", "fairy"], [3, "anger", "how much"], [4, "hp", "int hp"], [5, "attack", "void attack(int n)"],
-	[5, "fire_ring", "int amount"], [5, "color", "Color color"], [5, "RED", "ORANGE"], [5, "speed", "every frame"], [7, "attack", "void attack(int n)"],
-	[7, "hp", "On an enemy"], [7, "clear", "Rice.all.clear"], [7, "anger", "how much"], [7, "Rice", ""],
-	[9, "wait", "before its next step"], [9, "turn", "Turns the bullet at once"], [10, "wait", "Stops this method"], [10, "value", "burst_repeatedly"],
-	[14, "clear_bullets", "around the player"], [14, "radius", "whole field"], [17, "Flower", "int petals = 5"], [18, "over", "How long it takes"], [17, "wait", "Stops this method"],
-	[20, "turn(5deg, o", "at once or little by little"], [20, "over", "How long it takes"], [20, "end", "Ends the laser"],
-	[22, "clear", "Empties the list"], [22, "add", "at the end of the list"], [26, "Mood", "How it feels"], [26, "CALM", "CALM, ANGRY"]]
+# Shared with the VS Code extension (tests/hover_test.js)
+const HOVER_CASES := "res://tests/hover_cases.json"
 
 # What the examples of the documentation use without declaring it
 const EXAMPLE_CLASSES := {

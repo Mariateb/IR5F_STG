@@ -46,38 +46,37 @@ enum ConstantIndex {
 	C_CFG_REACT_KIND, C_CFG_REACT_TARGET, C_CFG_REACT_GROUP, C_CFG_REACT_VALUE,
 	C_CFG_STEP_COUNT, C_CFG_STEPS,
 	C_T_BULLETS, C_OM_FIXED, C_DEFAULT_RADIUS,
-	C_WM_BOUNCE_EDGE, C_TYPE_COUNT,
-	C_EDGES   // the last ones: BulletCatalog.EDGE, one per bullet type
+	C_WM_BOUNCE_EDGE,
+	C_S_FOLLOW, C_LK_FOLDED, C_PATH_STEPS, C_FOLD_ANGLE,
+	C_CFG_SPAWN, C_CFG_BOUNCE_EVENT, C_CFG_NEAR,
+	C_EVENT_SIZE, C_AREA_PARAMS,   // only checked: has_all_constants
+	C_TYPE_COUNT,
+	C_EDGES   // the last ones: BulletCatalog.EDGE then BulletCatalog.HITBOX, one of each per bullet type
 };
 
-// Test for a list of constants with everything in it
+// BulletState.EVENT_SIZE
+static const int EVENT_SIZE = 12;
+
+// BulletAreas.Param
+enum AreaParam { A_KIND, A_X, A_Y, A_RADIUS, A_WIDTH, A_HEIGHT, A_GROUP, A_STRENGTH, A_SPEED, A_COLOR, A_BURST, A_COUNT };
+
+// Test for a list of constants with everything in it, and the layouts written in this file
 static inline bool has_all_constants(const PackedInt32Array &constants) {
-	return constants.size() > C_EDGES && constants.size() == (int64_t)C_EDGES + constants[C_TYPE_COUNT];
+	return constants.size() > C_EDGES && constants.size() == (int64_t)C_EDGES + 2 * (int64_t)constants[C_TYPE_COUNT]
+			&& constants[C_EVENT_SIZE] == EVENT_SIZE && constants[C_AREA_PARAMS] == A_COUNT;
 }
 
 // Version of this build
-static const int64_t CORE_VERSION = 10;
-
-// Spawn effect's place in a bullet setup row
-static inline i64 cfg_spawn_index(const int32_t *K) {
-	return (i64)K[C_CFG_STEPS] + (i64)K[C_MAX_STEPS] * K[C_STEP_SIZE];
-}
-
-// The bounce event's and the distance to the player's places, right after it
-static inline i64 cfg_bounce_event_index(const int32_t *K) { return cfg_spawn_index(K) + 1; }
-static inline i64 cfg_near_index(const int32_t *K) { return cfg_spawn_index(K) + 2; }
+static const int64_t CORE_VERSION = 11;
 
 // Spawn effect drawing (same as BulletRenderer.SPAWN_SCALE): a bullet starts
 // this many times its size and shrinks to normal while fading in
 static const double SPAWN_SCALE = 2.0;
 
-// Paths (BulletState.PATH_STEPS, PATH_SIZE) and their step, ECLParser.Steps.FOLLOW: right after FADE
-static const i64 PATH_STEPS = 64;
-static const i64 PATH_SIZE = (PATH_STEPS + 1) * 2;
-static inline i64 follow_kind(const int32_t *K) { return (i64)K[C_S_FADE] + 1; }
-
-// BulletAreas.Param
-enum AreaParam { A_KIND, A_X, A_Y, A_RADIUS, A_WIDTH, A_HEIGHT, A_GROUP, A_STRENGTH, A_SPEED, A_COLOR, A_BURST, A_COUNT };
+// Hitbox of a bullet type (BulletCatalog.hitbox_of)
+static inline int32_t type_hitbox(const int32_t *K, i64 type) {
+	return type >= 0 && type < K[C_TYPE_COUNT] ? K[C_EDGES + K[C_TYPE_COUNT] + type] : K[C_DEFAULT_RADIUS];
+}
 
 // Integer helpers
 static inline i64 imax(i64 a, i64 b) { return a > b ? a : b; }
@@ -123,10 +122,9 @@ static inline i64 laser_point_index(const int32_t *K, i64 l, i64 head, i64 k) {
 	const i64 mp = K[C_L_MAX_POINTS];
 	return l * mp + (head - k + mp) % mp;
 }
-// A straight laser that bounced (LaserState.Kind.FOLDED, right after CURVE): its body is its points too
-static inline i64 folded_kind(const int32_t *K) { return (i64)K[C_LK_CURVE] + 1; }
+// A straight laser that bounced (LaserState.Kind.FOLDED): its body is its points too
 static inline bool laser_has_points(const int32_t *K, i64 kind) {
-	return kind == K[C_LK_CURVE] || kind == folded_kind(K);
+	return kind == K[C_LK_CURVE] || kind == K[C_LK_FOLDED];
 }
 // Test for a curvy laser that went around the field between two points (LaserState.is_gap)
 static inline bool laser_is_gap(const int32_t *K, i64 kind, i64 ax, i64 ay, i64 bx, i64 by) {
@@ -195,7 +193,8 @@ struct Sim {
 	uint8_t *group; int32_t *freeze; int32_t *owner; int32_t *owner_gen;
 	int32_t *event_address; int32_t *emit_timer; int32_t *bounce_event; int32_t *near_player;
 	uint8_t *orbit_mode; int32_t *orbit_cx; int32_t *orbit_cy; int32_t *orbit_r; int32_t *orbit_spin;
-	uint8_t *step_count; uint8_t *step_index; int32_t *step_timer; int32_t *steps;
+	uint8_t *step_count; uint8_t *step_index; int32_t *step_timer; int32_t *step_list;
+	const int32_t *steps;   // BulletState.step_lists
 
 	const int32_t *paths = nullptr;
 	PackedInt32Array *events;
@@ -253,6 +252,14 @@ struct Sim {
 		dx[i] = (int32_t)((icos(angle[i]) * (i64)speed[i]) / K[C_TRIG_SCALE]);
 		dy[i] = (int32_t)((isin(angle[i]) * (i64)speed[i]) / K[C_TRIG_SCALE]);
 	}
+	// Place of a bullet's current step
+	inline i64 step_place(i64 i) const { return ((i64)step_list[i] * K[C_MAX_STEPS] + step_index[i]) * K[C_STEP_SIZE]; }
+	// Turns a bullet into another one, with the hitbox of its new type
+	inline void set_look(i64 i, i64 p_type, i64 p_color) {
+		type[i] = (int32_t)p_type;
+		color[i] = (int32_t)p_color;
+		radius[i] = type_hitbox(K, type[i]);
+	}
 	inline i64 hit_radius(i64 i) const { return (i64)radius[i] * scale[i] / K[C_NORMAL_SCALE]; }
 
 	// Queues a bullet event
@@ -262,9 +269,9 @@ struct Sim {
 		if (address == 0 || owner[i] == -1) {
 			return;
 		}
-		const int32_t values[12] = { owner[i], owner_gen[i], address - 1, x_pos[i], y_pos[i],
+		const int32_t values[EVENT_SIZE] = { owner[i], owner_gen[i], address - 1, x_pos[i], y_pos[i],
 			angle[i], speed[i], (int32_t)param, color[i], (int32_t)i, generation[i], 0 };
-		for (int k = 0; k < 12; k++) {
+		for (int k = 0; k < EVENT_SIZE; k++) {
 			events->push_back(values[k]);
 		}
 	}
@@ -337,12 +344,13 @@ struct Sim {
 	// Test for a bullet on a path this frame
 	inline bool is_following(i64 i) const {
 		return step_index[i] < step_count[i] && step_timer[i] > 0
-				&& steps[(i * K[C_MAX_STEPS] + step_index[i]) * K[C_STEP_SIZE]] == follow_kind(K);
+				&& steps[step_place(i)] == K[C_S_FOLLOW];
 	}
 	// Where a path is, n frames out of `frames` along it
 	void path_point(i64 path, i64 n, i64 frames, i64 &px, i64 &py) const {
-		const i64 k = n * PATH_STEPS / frames, rest = n * PATH_STEPS % frames;
-		const int32_t *p = paths + path * PATH_SIZE + 2 * k;
+		const i64 count = K[C_PATH_STEPS];
+		const i64 k = n * count / frames, rest = n * count % frames;
+		const int32_t *p = paths + path * (count + 1) * 2 + 2 * k;
 		px = p[0];
 		py = p[1];
 		if (rest != 0) {
@@ -407,15 +415,14 @@ struct Sim {
 	// Runs the bullet's steps
 	bool run_steps(i64 i) {
 		bool changed = false;
-		const i64 per_bullet = (i64)K[C_MAX_STEPS] * K[C_STEP_SIZE];
 		while (step_index[i] < step_count[i]) {
-			i64 base = i * per_bullet + (i64)step_index[i] * K[C_STEP_SIZE];
+			i64 base = step_place(i);
 			i64 kind = steps[base];
 			i64 frames = steps[base + 1];
 			i64 a = steps[base + 2];
 			i64 b = steps[base + 3];
 
-			if (kind == follow_kind(K) && frames > 0) {
+			if (kind == K[C_S_FOLLOW] && frames > 0) {
 				if (step_timer[i] < frames) {
 					if (step_timer[i] == 0) {
 						detach_orbit(i);
@@ -448,8 +455,7 @@ struct Sim {
 					}
 					changed = true;
 				} else if (kind == K[C_S_LOOK]) {
-					type[i] = (int32_t)a;
-					color[i] = (int32_t)b;
+					set_look(i, a, b);
 				} else if (kind == K[C_S_POP]) {
 					queue_event(i, a);
 					is_used[i] = 0;
@@ -744,8 +750,7 @@ struct Sim {
 
 	// Fires one bullet
 	i64 spawn(i64 &search_from, i64 px, i64 py, i64 p_angle, i64 p_speed, const int32_t *cfg,
-			i64 p_owner, i64 p_owner_gen, i64 p_source, i64 p_source_gen,
-			const int32_t *hitbox, i64 hitbox_count, bool &reactions) {
+			i64 p_owner, i64 p_owner_gen, i64 p_source, i64 p_source_gen, i64 p_step_list, bool &reactions) {
 		const i64 n = K[C_MAX_BULLETS];
 		i64 slot = -1;
 		for (i64 i = search_from; i < n; i++) {
@@ -767,7 +772,7 @@ struct Sim {
 		y_pos[slot] = (int32_t)(py + isin(a) * offset / K[C_TRIG_SCALE]);
 		const i64 t = cfg[K[C_CFG_TYPE]];
 		const i64 r = cfg[K[C_CFG_RADIUS]];
-		radius[slot] = (int32_t)(r > 0 ? r : (t >= 0 && t < hitbox_count ? (i64)hitbox[t] : (i64)K[C_DEFAULT_RADIUS]));
+		radius[slot] = (int32_t)(r > 0 ? r : (i64)type_hitbox(K, t));
 		age[slot] = 0;
 
 		type[slot] = (int32_t)t;
@@ -809,15 +814,15 @@ struct Sim {
 		alpha[slot] = cfg[K[C_CFG_ALPHA]];
 		alpha_target[slot] = cfg[K[C_CFG_ALPHA_TARGET]];
 		alpha_frames[slot] = cfg[K[C_CFG_ALPHA_FRAMES]];
-		spawn_frames[slot] = (int32_t)imax(cfg[cfg_spawn_index(K)], 0);
+		spawn_frames[slot] = (int32_t)imax(cfg[K[C_CFG_SPAWN]], 0);
 		group[slot] = (uint8_t)cfg[K[C_CFG_GROUP]];
 		freeze[slot] = 0;
 		owner[slot] = (int32_t)p_owner;
 		owner_gen[slot] = (int32_t)p_owner_gen;
 		event_address[slot] = cfg[K[C_CFG_EVENT]];
 		emit_timer[slot] = 0;
-		bounce_event[slot] = cfg[cfg_bounce_event_index(K)];
-		near_player[slot] = cfg[cfg_near_index(K)];
+		bounce_event[slot] = cfg[K[C_CFG_BOUNCE_EVENT]];
+		near_player[slot] = cfg[K[C_CFG_NEAR]];
 		orbit_mode[slot] = (uint8_t)cfg[K[C_CFG_ORBIT_MODE]];
 		parent_bullet[slot] = (int32_t)p_source;
 		parent_bullet_gen[slot] = (int32_t)p_source_gen;
@@ -829,14 +834,10 @@ struct Sim {
 		orbit_cy[slot] = (int32_t)py;
 		orbit_r[slot] = (int32_t)offset;
 
-		const i64 count = imin(cfg[K[C_CFG_STEP_COUNT]], K[C_MAX_STEPS]);
-		step_count[slot] = (uint8_t)count;
+		step_count[slot] = (uint8_t)iclamp(cfg[K[C_CFG_STEP_COUNT]], 0, K[C_MAX_STEPS]);
 		step_index[slot] = 0;
 		step_timer[slot] = 0;
-		const i64 base = slot * K[C_MAX_STEPS] * K[C_STEP_SIZE];
-		for (i64 k = 0; k < count * K[C_STEP_SIZE]; k++) {
-			steps[base + k] = cfg[K[C_CFG_STEPS] + k];
-		}
+		step_list[slot] = (int32_t)p_step_list;
 		return slot;
 	}
 
@@ -967,8 +968,7 @@ struct Sim {
 				}
 				accel_frames[i] = 0;
 			} else if (kind == K[C_S_LOOK]) {
-				type[i] = (int32_t)a;
-				color[i] = (int32_t)b;
+				set_look(i, a, b);
 			} else if (kind == K[C_S_POP]) {
 				queue_event(i, a);
 				is_used[i] = 0;
@@ -1085,7 +1085,8 @@ TAKE(PackedInt32Array, orbit_spin) \
 TAKE(PackedByteArray, step_count) \
 TAKE(PackedByteArray, step_index) \
 TAKE(PackedInt32Array, step_timer) \
-TAKE(PackedInt32Array, steps)
+TAKE(PackedInt32Array, step_list) \
+const PackedInt32Array step_lists = vget(bullets, "step_lists"); sim.steps = step_lists.ptr();
 
 
 // Simulates one frame of the bullets
@@ -1128,12 +1129,12 @@ void BulletCore::step(Variant bullets, const Variant &enemies, const Variant &la
 // ---------------------------------------------------------------------------
 int64_t BulletCore::spawn_many(Variant bullets, const Vector2i &from, const PackedInt32Array &angles,
 		const PackedInt32Array &speeds, const PackedInt32Array &cfg, int64_t row,
-		int64_t owner, int64_t owner_gen, int64_t source, int64_t source_gen,
-		const PackedInt32Array &hitbox, const PackedInt32Array &sin_table, const PackedInt32Array &constants) {
+		int64_t owner, int64_t owner_gen, int64_t source, int64_t source_gen, int64_t step_list,
+		const PackedInt32Array &sin_table, const PackedInt32Array &constants) {
 	ERR_FAIL_COND_V_MSG(bullets.get_type() != Variant::OBJECT, 0, "BulletCore.spawn_many: bullets is null");
 	ERR_FAIL_COND_V_MSG(!has_all_constants(constants), 0, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
 	ERR_FAIL_COND_V(angles.size() != speeds.size(), 0);
-	ERR_FAIL_COND_V(row < 0 || row + cfg_near_index(constants.ptr()) >= cfg.size(), 0);
+	ERR_FAIL_COND_V(row < 0 || row + constants[C_CFG_NEAR] >= cfg.size(), 0);
 	Sim sim;
 	sim.K = constants.ptr();
 	sim.sin_t = sin_table.ptr();
@@ -1146,7 +1147,7 @@ int64_t BulletCore::spawn_many(Variant bullets, const Vector2i &from, const Pack
 	int64_t spawned = 0;
 	for (i64 k = 0; k < angles.size(); k++) {
 		if (sim.spawn(search_from, from.x, from.y, a[k], sp[k], row_ptr, owner, owner_gen, source, source_gen,
-					hitbox.ptr(), hitbox.size(), reactions) == -1) {
+					step_list, reactions) == -1) {
 			break;   // the pool is full
 		}
 		spawned++;
@@ -1466,7 +1467,7 @@ int64_t BulletCore::group_cancel(Variant bullets, Variant fades, int64_t g, int6
 // Grazes and hits
 // ---------------------------------------------------------------------------
 Vector3i BulletCore::player_check(const Variant &bullets, const Variant &lasers, Variant rules,
-		int64_t px, int64_t py, int64_t hitbox, int64_t graze_radius, int64_t near,
+		int64_t px, int64_t py, int64_t hitbox, int64_t graze_radius,
 		const PackedInt32Array &sin_table, const PackedInt32Array &constants) {
 	CHECK_POOL_ARGS(Vector3i())
 	ERR_FAIL_COND_V_MSG(rules.get_type() != Variant::OBJECT, Vector3i(), "BulletCore.player_check: rules is null");
@@ -1488,19 +1489,19 @@ Vector3i BulletCore::player_check(const Variant &bullets, const Variant &lasers,
 		if (u[i] == 0) {
 			continue;
 		}
+		const i64 r = (i64)rp[i] * sp[i] / K[C_NORMAL_SCALE];
+		const i64 graze_reach = graze_radius + r;
 		const i64 ddx = px - xp[i];
-		if (ddx > near || ddx < -near) {
+		if (ddx > graze_reach || ddx < -graze_reach) {
 			continue;
 		}
 		const i64 ddy = py - yp[i];
-		if (ddy > near || ddy < -near) {
+		if (ddy > graze_reach || ddy < -graze_reach) {
 			continue;
 		}
 		if (ap[i] < spf[i]) {
 			continue;   // still spawning (BSP): harmless
 		}
-		const i64 r = (i64)rp[i] * sp[i] / K[C_NORMAL_SCALE];
-		const i64 graze_reach = graze_radius + r;
 		const i64 d2 = ddx * ddx + ddy * ddy;
 		if (d2 > graze_reach * graze_reach) {
 			continue;
@@ -1628,7 +1629,6 @@ Vector3i BulletCore::fill_fades(Variant renderer, const Variant &fades, const Ve
 // ---------------------------------------------------------------------------
 // Every laser array
 // ---------------------------------------------------------------------------
-static const i64 FOLD_ANGLE = 64;   // LaserState.FOLD_ANGLE
 struct LaserSim {
 	const int32_t *K;
 	const int32_t *sin_t;
@@ -1777,13 +1777,13 @@ struct LaserSim {
 	// Moves a straight laser. Once it has bounced (FOLDED), its body follows
 	// its head around the corners
 	void fly_straight(i64 i) {
-		const i64 folded = folded_kind(K), mask = K[C_ANGLE_MASK];
+		const i64 folded = K[C_LK_FOLDED], mask = K[C_ANGLE_MASK];
 		const i64 from_x = x_pos[i], from_y = y_pos[i];
 		i64 tail_x, tail_y;
 		laser_end_point(K, sin_t, kind[i], x_pos[i], y_pos[i], angle[i], length[i], travelled[i], tail_x, tail_y);
 		if (kind[i] == folded) {
 			const i64 half = K[C_ANGLE_UNIT] / 2;
-			if (iabs((((i64)angle[i] - fold_angle[i] + half) & mask) - half) >= FOLD_ANGLE) {
+			if (iabs((((i64)angle[i] - fold_angle[i] + half) & mask) - half) >= K[C_FOLD_ANGLE]) {
 				add_corner(i, x_pos[i], y_pos[i]);
 				fold_angle[i] = angle[i];
 			}
@@ -1817,14 +1817,14 @@ struct LaserSim {
 			return;
 		}
 		i64 laser_length = length[i];
-		if (kind[i] == K[C_LK_SHOT] || kind[i] == folded_kind(K)) {
+		if (kind[i] == K[C_LK_SHOT] || kind[i] == K[C_LK_FOLDED]) {
 			laser_length = imin(length[i], travelled[i]);
 		} else if (kind[i] == K[C_LK_CURVE]) {
 			laser_length = ((i64)point_count[i] - 1) * speed[i];
 		}
-		const int32_t values[12] = { owner[i], owner_gen[i], (int32_t)(address - 1), x_pos[i], y_pos[i],
+		const int32_t values[EVENT_SIZE] = { owner[i], owner_gen[i], (int32_t)(address - 1), x_pos[i], y_pos[i],
 			angle[i], speed[i], (int32_t)param, color[i], -1, 0, (int32_t)laser_length };
-		for (int k = 0; k < 12; k++) {
+		for (int k = 0; k < EVENT_SIZE; k++) {
 			events->push_back(values[k]);
 		}
 	}
@@ -1964,7 +1964,7 @@ struct LaserSim {
 				if ((i64)age[i] >= (i64)warn[i] + active[i] + fade_frames[i]) {
 					is_used[i] = 0;
 				}
-			} else if (kind[i] == K[C_LK_SHOT] || kind[i] == folded_kind(K)) {
+			} else if (kind[i] == K[C_LK_SHOT] || kind[i] == K[C_LK_FOLDED]) {
 				fly_straight(i);
 				i64 tx, ty;
 				if (kind[i] == K[C_LK_SHOT]) {
@@ -2493,7 +2493,7 @@ void BulletCore::_bind_methods() {
 			D_METHOD("step", "bullets", "enemies", "lasers", "player", "sin_table", "atan_table", "constants"),
 			&BulletCore::step);
 	ClassDB::bind_static_method("BulletCore",
-			D_METHOD("spawn_many", "bullets", "from", "angles", "speeds", "cfg", "row", "owner", "owner_gen", "source", "source_gen", "hitbox", "sin_table", "constants"),
+			D_METHOD("spawn_many", "bullets", "from", "angles", "speeds", "cfg", "row", "owner", "owner_gen", "source", "source_gen", "step_list", "sin_table", "constants"),
 			&BulletCore::spawn_many);
 	ClassDB::bind_static_method("BulletCore",
 			D_METHOD("fill_multimesh", "renderer", "bullets", "rot_cos", "rot_sin", "cell_u", "cell_v", "cell_box", "constants"),
@@ -2508,7 +2508,7 @@ void BulletCore::_bind_methods() {
 			D_METHOD("group_cancel", "bullets", "fades", "group", "frames", "atan_table", "constants"),
 			&BulletCore::group_cancel);
 	ClassDB::bind_static_method("BulletCore",
-			D_METHOD("player_check", "bullets", "lasers", "rules", "px", "py", "hitbox", "graze_radius", "near", "sin_table", "constants"),
+			D_METHOD("player_check", "bullets", "lasers", "rules", "px", "py", "hitbox", "graze_radius", "sin_table", "constants"),
 			&BulletCore::player_check);
 	ClassDB::bind_static_method("BulletCore",
 			D_METHOD("fill_fades", "renderer", "fades", "counts", "rot_cos", "rot_sin", "cell_u", "cell_v", "cell_box", "constants"),
