@@ -119,7 +119,7 @@ var circle_layer: Node2D   # enemies without art, the collection line
 var drawings_under: DrawingRenderer   # what the scripts draw (on_draw), under the bullets
 var drawings_over: DrawingRenderer    # and over them
 var layer_effects: LayerEffects       # Screen.blur...
-var ring_layer: Node2D     # health bars around enemies
+var ring_layer: Node2D     # health bars around and above enemies
 var enemy_layer: Node2D    # enemies with real art (assets.json), over the circles
 var item_layer: Node2D     # items, over the enemies, under the bullets (pixel-art AA)
 var hitbox_layer: Node2D   # debug: every hitbox, above the player
@@ -174,6 +174,7 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	drawings_over = DrawingRenderer.new(enemies, true)
 	ring_layer = Node2D.new()
 	ring_layer.draw.connect(draw_ring_bars)
+	ring_layer.draw.connect(draw_above_bars)
 	ring_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # a laser too
 	enemy_layer = Node2D.new()
 	enemy_layer.draw.connect(draw_enemy_sprites)
@@ -527,7 +528,8 @@ func draw_hitbox(x: int, y: int, r: int) -> void:
 # red laser along the top of the field, shrinking from the right as HP falls;
 # several are one under the other. Or a ring around the enemy (ring_layer), the
 # same laser bent into a circle: it empties clockwise from the top, and thin
-# lines show the part that's lost. Where the next attacks start is shown by
+# lines show the part that's lost. Or a small bar above the enemy, that follows
+# it (ring_layer too). Where the next attacks start is shown by
 # the colors, or by blue notches on a red bar (bar_style).
 const BOSS_BAR_Y := 8.0
 const BOSS_BAR_WIDTH := 6.0         # px, the laser's thickness
@@ -539,6 +541,12 @@ const RING_SMALLEST := 52.0         # px, the radius of the ring around a small 
 const RING_LINE := Color(0.75, 0.1, 0.16, 0.9)   # the two lines along the whole ring
 const RING_LINE_WIDTH := 0.75       # px
 const RING_EMPTY := Color(0, 0, 0, 0.35)         # between them, where the HP is lost
+const ABOVE_WIDTH := 3.0            # px, the thickness of a bar above an enemy
+const ABOVE_GAP := 6.0              # px between the enemy and its bar
+const ABOVE_SHORTEST := 28.0        # px: the bar is as long as the enemy is wide, between these two
+const ABOVE_LONGEST := 64.0
+const ABOVE_EMPTY := Color(0, 0, 0, 0.5)         # behind the bar: seen where the HP is lost
+const ABOVE_BORDER := 1.0           # px of it around the bar
 const NOTCH_COLOR := ECLParser.BulletColors.BLUE
 const NOTCH_WIDTH := 4.0            # px along the bar
 const NOTCH_OUT := 1.0              # px it sticks out of each side of the bar
@@ -639,18 +647,40 @@ func draw_notch(layer: Node2D, at: Vector2, across: Vector2, thickness: float) -
 static func ring_angle(amount: float) -> float:
 	return (1.0 - amount) * TAU - PI / 2
 
+# Half the size of an enemy, in px: its hitbox, its picture, or the block it is
+func half_size(i: int) -> Vector2:
+	var half := Vector2.ONE * enemies.radius[i]
+	half = half.max(Vector2(enemies.wall_width[i], enemies.wall_height[i]) / 2.0) / float(GameBoard.UNIT)
+	var image := enemy_image(enemies.sprite[i])
+	if image != null:
+		half = half.max(image.get_size() * AssetList.entry_of("looks", enemies.sprite[i]).scale / 2.0)
+	return half
+
+# Draws the small bars above the enemies
+func draw_above_bars() -> void:
+	for i in GameBoard.MAX_ENEMIES:
+		if not has_health_bar(i, ECLParser.HealthBars.BAR_ABOVE):
+			continue
+		var half := half_size(i)
+		var length := clampf(half.x * 2.0, ABOVE_SHORTEST, ABOVE_LONGEST)
+		var left := to_pixels(enemies.x_pos[i], enemies.y_pos[i]) - Vector2(length / 2.0, half.y + ABOVE_GAP)
+		# The laser's round ends stick out half its thickness past each end
+		var out := Vector2(ABOVE_WIDTH / 2.0 + ABOVE_BORDER, 0)
+		ring_layer.draw_line(left - out, left + Vector2(length, 0) + out, ABOVE_EMPTY, ABOVE_WIDTH + ABOVE_BORDER * 2.0, true)
+		for section in drawn_sections(i):
+			if (section[0] - section[1]) * length >= 0.5:
+				LaserRenderer.draw_straight(ring_layer, BAR_COLORS[section[2]], left + Vector2(length * section[1], 0), left + Vector2(length * section[0], 0), ABOVE_WIDTH, Color.WHITE)
+		for notch in bar_notches(i):
+			draw_notch(ring_layer, left + Vector2(length * notch, 0), Vector2.DOWN, ABOVE_WIDTH)
+
 # Draws the rings
 func draw_ring_bars() -> void:
 	for i in GameBoard.MAX_ENEMIES:
 		if not has_health_bar(i, ECLParser.HealthBars.BAR_AROUND):
 			continue
 		var pos := to_pixels(enemies.x_pos[i], enemies.y_pos[i])
-		var r := enemies.radius[i] / float(GameBoard.UNIT)
-		var image := enemy_image(enemies.sprite[i])
-		if image != null:
-			var size: Vector2 = image.get_size() * AssetList.entry_of("looks", enemies.sprite[i]).scale
-			r = maxf(r, maxf(size.x, size.y) / 2.0)
-		r = maxf(r + RING_GAP, RING_SMALLEST)
+		var half := half_size(i)
+		var r := maxf(maxf(half.x, half.y) + RING_GAP, RING_SMALLEST)
 		ring_layer.draw_arc(pos, r, 0.0, TAU, 96, RING_EMPTY, RING_WIDTH, true)
 		for side in [-0.5, 0.5]:
 			ring_layer.draw_arc(pos, r + RING_WIDTH * side, 0.0, TAU, 96, RING_LINE, RING_LINE_WIDTH, true)

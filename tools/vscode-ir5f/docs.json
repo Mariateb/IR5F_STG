@@ -11335,11 +11335,11 @@
 			"intro": [
 				[
 					"text",
-					"Where a health bar is. `TOP`: a bar over the field; several are one under the other. `AROUND`: a ring around the enemy. `HIDDEN`: there's none."
+					"Where a health bar is. `TOP`: a bar over the field; several are one under the other. `AROUND`: a ring around the enemy. `ABOVE`: a small bar over the enemy, that follows it. `HIDDEN`: there's none."
 				],
 				[
 					"text",
-					"Names: HIDDEN, TOP, AROUND"
+					"Names: HIDDEN, TOP, AROUND, ABOVE"
 				]
 			],
 			"params": [],
@@ -13002,17 +13002,18 @@
 			"intro": [
 				[
 					"text",
-					"Where the health bar of this enemy or boss is, one of `HealthBar`. Without it, a boss has `TOP` and an enemy `HIDDEN`."
+					"Where the health bar of this enemy, boss or entity is, one of `HealthBar`. Without it, a boss has `TOP`, and an enemy or an entity `HIDDEN`."
 				]
 			],
 			"params": [],
 			"more": [
 				[
 					"code",
-					"health_bar = HealthBar.AROUND;"
+					"class Crate : Entity {\n    hp = 200;\n    solid_size = (40px, 40px);\n    health_bar = HealthBar.ABOVE;\n}"
 				]
 			],
 			"notes": [
+				"An entity has no HP unless you give it some, and without HP there's no bar.",
 				"A boss shows no bar during a `TimeoutCard`: there's nothing to shoot down."
 			],
 			"see": "HealthBar, bar_style (setting), hp (setting)"

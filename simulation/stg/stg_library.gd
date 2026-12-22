@@ -63,7 +63,7 @@ const BOSS_SETTINGS := "text name=, Look look=0, Length radius=-1, Portrait port
 const ATTACK_SETTINGS := "Point position=, int power_items=6, int point_items=10, int life_pieces=0, " + MOVEMENT
 const CLASSES := {
 	"Enemy": ENEMY_SETTINGS,
-	"Entity": "Look look=-1, Length radius=4096, Point solid_size=0 0, int hp=0, int power_items=0, int point_items=0, int life_pieces=0, " + MOVEMENT,
+	"Entity": "Look look=-1, Length radius=4096, HealthBar health_bar=0, Point solid_size=0 0, int hp=0, int power_items=0, int point_items=0, int life_pieces=0, " + MOVEMENT,
 	"Item": "Look look=0, Length radius=4096, " + MOVEMENT,
 	"Map": "Length tile=8192, Surface wall=-1, WallEffect bullets=0",   # and rows = ["#..F", ...], F = Fairy
 	"Boss": BOSS_SETTINGS,   # and bars = [[...], ...]
@@ -157,7 +157,7 @@ static var NAMES := {
 	"Look": [AssetList.looks, {}],   # enemies (a plain number works too)
 	"Portrait": [AssetList.portraits, {}],   # in a dialogue
 	"NextAttack": [ECLParser.TeamRules, {}],
-	"HealthBar": [ECLParser.HealthBars, { "HIDDEN": "BAR_HIDDEN", "TOP": "BAR_TOP", "AROUND": "BAR_AROUND" }],
+	"HealthBar": [ECLParser.HealthBars, { "HIDDEN": "BAR_HIDDEN", "TOP": "BAR_TOP", "AROUND": "BAR_AROUND", "ABOVE": "BAR_ABOVE" }],
 	"BarStyle": [ECLParser.BarStyles, { "COLORS": "BAR_COLORS", "NOTCHES": "BAR_NOTCHES" }],
 	"Face": [AssetList.faces, {}],
 	"Layer": [ECLParser.Layers, { "BACKGROUND": "LAYER_BACKGROUND", "LASERS": "LAYER_LASERS", "SHOTS": "LAYER_SHOTS", "ENEMIES": "LAYER_ENEMIES", "PLAYER": "LAYER_PLAYER", "BULLETS": "LAYER_BULLETS", "EVERYTHING": "LAYER_EVERYTHING" }],

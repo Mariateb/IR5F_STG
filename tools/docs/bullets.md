@@ -1366,12 +1366,17 @@ portrait = Portrait.CLOCKMAKER;
 See: show_portrait, Portrait
 
 ## health_bar
-Where the health bar of this enemy or boss is, one of `HealthBar`. Without it, a boss has `TOP` and an enemy `HIDDEN`.
+Where the health bar of this enemy, boss or entity is, one of `HealthBar`. Without it, a boss has `TOP`, and an enemy or an entity `HIDDEN`.
 
-```text
-health_bar = HealthBar.AROUND;
+```
+class Crate : Entity {
+	hp = 200;
+	solid_size = (40px, 40px);
+	health_bar = HealthBar.ABOVE;
+}
 ```
 
+> An entity has no HP unless you give it some, and without HP there's no bar.
 > A boss shows no bar during a `TimeoutCard`: there's nothing to shoot down.
 
 See: HealthBar, setting.bar_style, setting.hp

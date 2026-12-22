@@ -55,7 +55,7 @@ enum CurveDirections { ACROSS, ALONG, OUTWARD, EXPAND, PARALLEL, AT_PLAYER }
 enum Reactions { REFLECT, BURST }
 enum Screen { DARK, ROTATE, FLIP_X, FLIP_Y, SHAKE }
 # Where an enemy's health bar is (EHB)
-enum HealthBars { BAR_HIDDEN, BAR_TOP, BAR_AROUND }
+enum HealthBars { BAR_HIDDEN, BAR_TOP, BAR_AROUND, BAR_ABOVE }
 # How it shows where the next attacks start (EHB)
 enum BarStyles { BAR_COLORS, BAR_NOTCHES }
 # When a team of bosses goes to its next attacks (ETB): once all of them are down, or one

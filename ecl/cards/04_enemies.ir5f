@@ -3,7 +3,7 @@
 //    larger ones that circle it and attack when told to.
 //    Shows: Enemy classes with fields, HP and on_death, summon, summon_row,
 //    orbit_parent, a list of enemies, orders to each of them, random_from, an
-//    enum with switch, a method that gives back a value, on_hp
+//    enum with switch, a method that gives back a value, on_hp, health_bar
 
 enum Kind { RING, FAN }
 
@@ -36,6 +36,7 @@ class Walker : Enemy {
 class Helper : Enemy {
 	look = Look.FAIRY_RED;
 	hp = 300;
+	health_bar = HealthBar.ABOVE;   // a small bar that follows it
 	point_items = 3;
 	Kind kind = Kind.RING;
 	Angle place = 0deg;

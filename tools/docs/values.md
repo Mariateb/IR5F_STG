@@ -795,7 +795,7 @@ See: keep_value, go_to
 # constants
 
 ## HealthBar
-Where a health bar is. `TOP`: a bar over the field; several are one under the other. `AROUND`: a ring around the enemy. `HIDDEN`: there's none.
+Where a health bar is. `TOP`: a bar over the field; several are one under the other. `AROUND`: a ring around the enemy. `ABOVE`: a small bar over the enemy, that follows it. `HIDDEN`: there's none.
 
 See: setting.health_bar
 
