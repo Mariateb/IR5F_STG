@@ -40,8 +40,10 @@ const CORE_LASER_MESH := 5
 const CORE_TRIGGERS := 6
 # Version 7: paths (FOLLOW steps) and areas
 const CORE_PATHS := 7
-# Version 8: lasers that accelerate, turn, fall, bounce and wrap. The oldest one the game uses
+# Version 8: lasers that accelerate, turn, fall, bounce and wrap
 const CORE_LASER_MOVES := 8
+# Version 9: the 64x64 bullets' drawing. The oldest one the game uses
+const CORE_HUGE_BULLETS := 9
 
 # The version of the BulletCore that's there, 0 = none
 static func core_version() -> int:
@@ -52,9 +54,9 @@ static func core_version() -> int:
 # Test for a BulletCore the game can use
 static func find_core() -> bool:
 	var found := core_version()
-	if found > 0 and found < CORE_LASER_MOVES:
-		push_warning("BulletCore is version %d, the game needs %d: rebuild it (bullet_core/). Until then, bullets run in GDScript" % [found, CORE_LASER_MOVES])
-	return found >= CORE_LASER_MOVES
+	if found > 0 and found < CORE_HUGE_BULLETS:
+		push_warning("BulletCore is version %d, the game needs %d: rebuild it (bullet_core/). Until then, bullets run in GDScript" % [found, CORE_HUGE_BULLETS])
+	return found >= CORE_HUGE_BULLETS
 
 # Constants passed to C++ (same order as bullet_core.cpp)
 static var CORE_CONSTANTS := PackedInt32Array([
@@ -71,7 +73,7 @@ static var CORE_CONSTANTS := PackedInt32Array([
 	LaserManager.MAX_LASERS, LaserManager.MAX_POINTS,
 	LaserManager.Kind.FIXED, LaserManager.Kind.SHOT, LaserManager.Kind.CURVE,
 	ECLParser.Rotation.FIXED, ECLParser.Rotation.AIMED, ECLParser.Rotation.SPIN, ECLParser.Rotation.SPIN_R,
-	Math.ATAN_SIZE, BulletCatalog.FIRST_32, ECLParser.BulletColors.size(), GameBoard.UNIT,
+	Math.ATAN_SIZE, BulletCatalog.FIRST_32, BulletCatalog.FIRST_64, ECLParser.BulletColors.size(), GameBoard.UNIT,
 	# spawn_many: the configuration row layout, and a few values
 	CFG_TYPE, CFG_COLOR, CFG_ROT_MODE, CFG_ROT_VALUE, CFG_RADIUS, CFG_GROUP,
 	CFG_SCALE, CFG_SCALE_TARGET, CFG_SCALE_FRAMES, CFG_ALPHA, CFG_ALPHA_TARGET, CFG_ALPHA_FRAMES,

@@ -11224,11 +11224,11 @@
 			"intro": [
 				[
 					"text",
-					"The shapes of bullets. Each has its image and its hitbox, from a 2.4px radius for the small ones to 10px for a yin yang."
+					"The shapes of bullets. Each has its image and its hitbox, from a 2.4px radius for the small ones to 20px for the `HUGE_` ones, which are drawn 64px wide."
 				],
 				[
 					"text",
-					"Names: CRYSTAL, GEMSTONE, LASER, ARROWHEAD, RING, ORB, RICE, INVERTED_RICE, SMALL_ORB, OFUDA, KUNAI, PELLET, STAR, DART, COIN, BIG_ORB, BUTTERFLY, KNIFE, YIN_YANG, ARROW, HEART, BIG_RICE, QUAVER, REST, BIG_STAR"
+					"Names: CRYSTAL, GEMSTONE, LASER, ARROWHEAD, RING, ORB, RICE, INVERTED_RICE, SMALL_ORB, OFUDA, KUNAI, PELLET, STAR, DART, COIN, FLASH, BIG_ORB, BUTTERFLY, KNIFE, YIN_YANG, ARROW, HEART, BIG_RICE, QUAVER, REST, BIG_STAR, BIG_FLASH, HUGE_ORB, HUGE_FLASH, HUGE_YIN_YANG, HUGE_INVERTED_ORB"
 				]
 			],
 			"params": [],

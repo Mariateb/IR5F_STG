@@ -36,7 +36,7 @@ enum ConstantIndex {
 	C_T_LASERS, C_R_BURST,
 	C_L_MAX, C_L_MAX_POINTS, C_LK_FIXED, C_LK_SHOT, C_LK_CURVE,
 	C_ROT_FIXED, C_ROT_AIMED, C_ROT_SPIN, C_ROT_SPIN_R,
-	C_ATAN_SIZE, C_FIRST_32, C_COLOR_COUNT, C_UNIT,
+	C_ATAN_SIZE, C_FIRST_32, C_FIRST_64, C_COLOR_COUNT, C_UNIT,
 	// spawn_many: the configuration row layout (BulletState.CFG_*) and a few values
 	C_CFG_TYPE, C_CFG_COLOR, C_CFG_ROT_MODE, C_CFG_ROT_VALUE, C_CFG_RADIUS, C_CFG_GROUP,
 	C_CFG_SCALE, C_CFG_SCALE_TARGET, C_CFG_SCALE_FRAMES, C_CFG_ALPHA, C_CFG_ALPHA_TARGET, C_CFG_ALPHA_FRAMES,
@@ -50,7 +50,7 @@ enum ConstantIndex {
 };
 
 // Version of this build
-static const int64_t CORE_VERSION = 8;
+static const int64_t CORE_VERSION = 9;
 
 // Spawn effect's place in a bullet setup row
 static inline i64 cfg_spawn_index(const int32_t *K) {
@@ -1121,22 +1121,25 @@ int64_t BulletCore::spawn_many(Variant bullets, const Vector2i &from, const Pack
 // ---------------------------------------------------------------------------
 // Fills the bullet buffers
 // ---------------------------------------------------------------------------
-Vector2i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
+Vector3i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
 		const PackedFloat32Array &rot_cos, const PackedFloat32Array &rot_sin,
 		const PackedFloat32Array &cell_u, const PackedFloat32Array &cell_v,
 		const PackedFloat32Array &cell_box, const PackedInt32Array &constants) {
-	ERR_FAIL_COND_V(renderer.get_type() != Variant::OBJECT, Vector2i());
-	ERR_FAIL_COND_V(bullets.get_type() != Variant::OBJECT, Vector2i());
-	ERR_FAIL_COND_V_MSG(constants.size() != C_COUNT, Vector2i(), "BulletCore: CORE_CONSTANTS has the wrong size");
-	ERR_FAIL_COND_V_MSG(cell_box.size() < cell_u.size() * 4, Vector2i(), "BulletCore: CELL_BOX is too small (old field_renderer.gd?)");
+	ERR_FAIL_COND_V(renderer.get_type() != Variant::OBJECT, Vector3i());
+	ERR_FAIL_COND_V(bullets.get_type() != Variant::OBJECT, Vector3i());
+	ERR_FAIL_COND_V_MSG(constants.size() != C_COUNT, Vector3i(), "BulletCore: CORE_CONSTANTS has the wrong size");
+	ERR_FAIL_COND_V_MSG(cell_box.size() < cell_u.size() * 4, Vector3i(), "BulletCore: CELL_BOX is too small (old field_renderer.gd?)");
 	const int32_t *K = constants.ptr();
 
 	Taken<PackedFloat32Array> big(renderer, "buffer_big");
 	Taken<PackedFloat32Array> small(renderer, "buffer_small");
-	ERR_FAIL_COND_V_MSG(big.array.size() < (int64_t)K[C_MAX_BULLETS] * 16 || small.array.size() < (int64_t)K[C_MAX_BULLETS] * 16,
-			Vector2i(), "BulletCore.fill_multimesh: the buffers are smaller than MAX_BULLETS records");
+	Taken<PackedFloat32Array> huge(renderer, "buffer_huge");
+	ERR_FAIL_COND_V_MSG(big.array.size() < (int64_t)K[C_MAX_BULLETS] * 16 || small.array.size() < (int64_t)K[C_MAX_BULLETS] * 16
+					|| huge.array.size() < (int64_t)K[C_MAX_BULLETS] * 16,
+			Vector3i(), "BulletCore.fill_multimesh: the buffers are smaller than MAX_BULLETS records");
 	float *big_buf = big.array.ptrw();
 	float *small_buf = small.array.ptrw();
+	float *huge_buf = huge.array.ptrw();
 	const i64 cell_count = cell_u.size();
 
 	// Read-only data (no copies: reading never copies a packed array)
@@ -1172,6 +1175,7 @@ Vector2i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
 	const i64 n = K[C_MAX_BULLETS];
 	const i64 mask = K[C_ANGLE_MASK];
 	const i64 first_32 = K[C_FIRST_32];
+	const i64 first_64 = K[C_FIRST_64];
 	const i64 color_count = K[C_COLOR_COUNT];
 	const double unit = K[C_UNIT];
 	const double normal_scale = K[C_NORMAL_SCALE];
@@ -1179,7 +1183,7 @@ Vector2i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
 	const double gravity_shift = K[C_GRAVITY_SHIFT];
 	const double sprite_offset = Math_TAU / 4.0;
 	const i64 quarter = K[C_ANGLE_UNIT] / 4;   // the sprite offset in angle units (1024)
-	i64 big_count = 0, small_count = 0;
+	i64 big_count = 0, small_count = 0, huge_count = 0;
 
 	for (i64 i = 0; i < n; i++) {
 		if (used[i] == 0 || alp[i] <= 0) {
@@ -1228,7 +1232,10 @@ Vector2i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
 			continue;
 		}
 		float *o;
-		if (tp[i] >= first_32) {
+		if (tp[i] >= first_64) {
+			o = huge_buf + huge_count * 16;
+			huge_count++;
+		} else if (tp[i] >= first_32) {
 			o = big_buf + big_count * 16;
 			big_count++;
 		} else {
@@ -1250,7 +1257,7 @@ Vector2i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
 		o[14] = cb[cell * 4 + 2];
 		o[15] = cb[cell * 4 + 3];
 	}
-	return Vector2i((int32_t)big_count, (int32_t)small_count);
+	return Vector3i((int32_t)big_count, (int32_t)small_count, (int32_t)huge_count);
 }
 
 // ---------------------------------------------------------------------------
@@ -1481,7 +1488,7 @@ Vector3i BulletCore::player_check(const Variant &bullets, const Variant &lasers,
 // ---------------------------------------------------------------------------
 // Draws the fades
 // ---------------------------------------------------------------------------
-Vector2i BulletCore::fill_fades(Variant renderer, const Variant &fades, const Vector2i &counts,
+Vector3i BulletCore::fill_fades(Variant renderer, const Variant &fades, const Vector3i &counts,
 		const PackedFloat32Array &rot_cos, const PackedFloat32Array &rot_sin,
 		const PackedFloat32Array &cell_u, const PackedFloat32Array &cell_v,
 		const PackedFloat32Array &cell_box, const PackedInt32Array &constants) {
@@ -1504,10 +1511,13 @@ Vector2i BulletCore::fill_fades(Variant renderer, const Variant &fades, const Ve
 	}
 	Taken<PackedFloat32Array> big(renderer, "buffer_big");
 	Taken<PackedFloat32Array> small(renderer, "buffer_small");
-	ERR_FAIL_COND_V_MSG(big.array.size() < (int64_t)K[C_MAX_BULLETS] * 16 || small.array.size() < (int64_t)K[C_MAX_BULLETS] * 16,
+	Taken<PackedFloat32Array> huge(renderer, "buffer_huge");
+	ERR_FAIL_COND_V_MSG(big.array.size() < (int64_t)K[C_MAX_BULLETS] * 16 || small.array.size() < (int64_t)K[C_MAX_BULLETS] * 16
+					|| huge.array.size() < (int64_t)K[C_MAX_BULLETS] * 16,
 			counts, "BulletCore.fill_fades: the buffers are smaller than MAX_BULLETS records");
 	float *big_buf = big.array.ptrw();
 	float *small_buf = small.array.ptrw();
+	float *huge_buf = huge.array.ptrw();
 	const i64 cell_count = cell_u.size();
 	const i64 rot_count = rot_cos.size();
 	const float *rc = rot_cos.ptr(), *rs = rot_sin.ptr(), *cu = cell_u.ptr(), *cv = cell_v.ptr(), *cb = cell_box.ptr();
@@ -1519,7 +1529,7 @@ Vector2i BulletCore::fill_fades(Variant renderer, const Variant &fades, const Ve
 
 	const i64 n = K[C_MAX_BULLETS];
 	const double unit = K[C_UNIT];
-	i64 big_count = counts.x, small_count = counts.y;
+	i64 big_count = counts.x, small_count = counts.y, huge_count = counts.z;
 	for (i64 i = first; i < max_fades; i++) {
 		if (u[i] == 0) {
 			continue;
@@ -1539,7 +1549,13 @@ Vector2i BulletCore::fill_fades(Variant renderer, const Variant &fades, const Ve
 		const double y = yp[i] / unit;
 		const double opacity = alp[i] / (double)K[C_OPAQUE] * t;
 		float *o;
-		if (tp[i] >= K[C_FIRST_32]) {
+		if (tp[i] >= K[C_FIRST_64]) {
+			if (huge_count >= n) {
+				continue;
+			}
+			o = huge_buf + huge_count * 16;
+			huge_count++;
+		} else if (tp[i] >= K[C_FIRST_32]) {
 			if (big_count >= n) {
 				continue;
 			}
@@ -1567,7 +1583,7 @@ Vector2i BulletCore::fill_fades(Variant renderer, const Variant &fades, const Ve
 		o[14] = cb[cell * 4 + 2];
 		o[15] = cb[cell * 4 + 3];
 	}
-	return Vector2i((int32_t)big_count, (int32_t)small_count);
+	return Vector3i((int32_t)big_count, (int32_t)small_count, (int32_t)huge_count);
 }
 
 // ---------------------------------------------------------------------------

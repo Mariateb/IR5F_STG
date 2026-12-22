@@ -290,13 +290,15 @@ func test_draw(cards: PackedStringArray) -> void:
 				counts_gd = r.fill_fades_gd(counts_gd)
 			var big := r.buffer_big.slice(0, counts_gd.x * BulletRenderer.RECORD)
 			var small := r.buffer_small.slice(0, counts_gd.y * BulletRenderer.RECORD)
-			var counts_cpp: Vector2i = ClassDB.class_call_static(&"BulletCore", &"fill_multimesh", r, game.bullets,
+			var huge := r.buffer_huge.slice(0, counts_gd.z * BulletRenderer.RECORD)
+			var counts_cpp: Vector3i = ClassDB.class_call_static(&"BulletCore", &"fill_multimesh", r, game.bullets,
 					BulletRenderer.ROT_COS, BulletRenderer.ROT_SIN, BulletRenderer.CELL_U, BulletRenderer.CELL_V, BulletRenderer.CELL_BOX, BulletManager.CORE_CONSTANTS)
 			if with_fades:
 				counts_cpp = ClassDB.class_call_static(&"BulletCore", &"fill_fades", r, game.bullets.fades, counts_cpp,
 						BulletRenderer.ROT_COS, BulletRenderer.ROT_SIN, BulletRenderer.CELL_U, BulletRenderer.CELL_V, BulletRenderer.CELL_BOX, BulletManager.CORE_CONSTANTS)
 			if counts_cpp != counts_gd or not is_same_drawing(r.buffer_big.slice(0, counts_cpp.x * BulletRenderer.RECORD), big) \
-					or not is_same_drawing(r.buffer_small.slice(0, counts_cpp.y * BulletRenderer.RECORD), small):
+					or not is_same_drawing(r.buffer_small.slice(0, counts_cpp.y * BulletRenderer.RECORD), small) \
+					or not is_same_drawing(r.buffer_huge.slice(0, counts_cpp.z * BulletRenderer.RECORD), huge):
 				if game.bullets.spawn_effects_used and BulletManager.CORE_VERSION < BulletManager.CORE_SPAWN_EFFECT:
 					# Expected: this BulletCore predates the spawn effect (the game draws in GDScript then)
 					print("  -- %s: uses BSP, BulletCore too old to draw it (rebuild the .dll to compare)" % c)

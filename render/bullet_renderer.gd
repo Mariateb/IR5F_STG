@@ -6,9 +6,9 @@ class_name BulletRenderer
 # writes one record (transform, opacity, sheet cell, sprite boxes) into a
 # buffer, and the GPU draws them all in one call per sheet.
 #
-# It makes four nodes, which FieldRenderer places in its layers:
-#   body_nodes[0], [1]   the 32x32 and 16x16 sheets: whole sprites
-#   core_nodes[0], [1]   the same bullets again, white parts only (merged cores)
+# It makes six nodes, which FieldRenderer places in its layers:
+#   body_nodes   the 64x64, 32x32 and 16x16 sheets (small bullets on top): whole sprites
+#   core_nodes   the same bullets again, white parts only (merged cores)
 # The core nodes share the body nodes' MultiMeshes: no extra CPU work.
 # Shaders: SpriteShaders. Settings: RenderSettings.
 #
@@ -40,6 +40,7 @@ var core_nodes: Array[MultiMeshInstance2D] = []
 # C++, or by fill_buffers below)
 var buffer_big := PackedFloat32Array()
 var buffer_small := PackedFloat32Array()
+var buffer_huge := PackedFloat32Array()
 var use_core := BulletManager.HAS_CORE   # fill them with BulletCore (C++)
 
 # The player's focus hitbox, drawn as one more 16x16 bullet after all the
@@ -55,12 +56,14 @@ func _init(p_bullets: BulletManager) -> void:
 	bullets = p_bullets
 	if ROT_COS.is_empty():
 		build_tables()
+	body_nodes.append(make_body_node(BulletCatalog.SHEET_64, BulletCatalog.CELL_64))
 	body_nodes.append(make_body_node(BulletCatalog.SHEET_32, BulletCatalog.CELL_32))
 	body_nodes.append(make_body_node(BulletCatalog.SHEET_16, BulletCatalog.CELL_16))
 	for body in body_nodes:
 		core_nodes.append(make_core_node(body))
 	buffer_big.resize(GameBoard.MAX_BULLETS * RECORD)
 	buffer_small.resize(GameBoard.MAX_BULLETS * RECORD)
+	buffer_huge.resize(GameBoard.MAX_BULLETS * RECORD)
 	RenderSettings.shared.changed.connect(apply_settings)
 	apply_settings()
 
@@ -169,7 +172,7 @@ func make_core_node(body: MultiMeshInstance2D) -> MultiMeshInstance2D:
 
 # Draws the bullets
 func draw() -> void:
-	var counts: Vector2i
+	var counts: Vector3i   # records of the 32x32, the 16x16 and the 64x64 bullets
 	# An old BulletCore (before version 2) doesn't draw spawn effects: once a
 	# bullet was fired with one, draw in GDScript (slower) until the .dll is rebuilt
 	var core_can_draw := BulletManager.CORE_VERSION >= BulletManager.CORE_SPAWN_EFFECT or not bullets.spawn_effects_used
@@ -180,12 +183,16 @@ func draw() -> void:
 	counts = fill_fades(counts)
 	counts = fill_marker(counts)
 	# One upload per sheet; only the first *_count records are drawn
-	var big_mm := body_nodes[0].multimesh
-	var small_mm := body_nodes[1].multimesh
+	var huge_mm := body_nodes[0].multimesh
+	var big_mm := body_nodes[1].multimesh
+	var small_mm := body_nodes[2].multimesh
 	RenderingServer.multimesh_set_buffer(big_mm.get_rid(), buffer_big)
 	RenderingServer.multimesh_set_buffer(small_mm.get_rid(), buffer_small)
+	if counts.z > 0:   # rarely any: no upload for nothing
+		RenderingServer.multimesh_set_buffer(huge_mm.get_rid(), buffer_huge)
 	big_mm.visible_instance_count = counts.x
 	small_mm.visible_instance_count = counts.y
+	huge_mm.visible_instance_count = counts.z
 
 # Shows the marker at `pos` (px): bullet `type` / `color`, scaled by `scale`
 func set_marker(on: bool, pos: Vector2 = Vector2.ZERO, type: int = 0, color: int = 0, scale: float = 1.0) -> void:
@@ -195,7 +202,7 @@ func set_marker(on: bool, pos: Vector2 = Vector2.ZERO, type: int = 0, color: int
 	marker_scale = scale
 
 # Adds the marker after the bullets (a 16x16 type: the small sheet)
-func fill_marker(counts: Vector2i) -> Vector2i:
+func fill_marker(counts: Vector3i) -> Vector3i:
 	if not marker_on or counts.y >= GameBoard.MAX_BULLETS:
 		return counts
 	var buf := buffer_small   # taken out while written (see fill_fades_gd)
@@ -217,26 +224,29 @@ func fill_marker(counts: Vector2i) -> Vector2i:
 	buf[o + 14] = CELL_BOX[cell * 4 + 2]
 	buf[o + 15] = CELL_BOX[cell * 4 + 3]
 	buffer_small = buf
-	return Vector2i(counts.x, counts.y + 1)
+	return Vector3i(counts.x, counts.y + 1, counts.z)
 
 # Draws the fades, in C++ or GDScript
-func fill_fades(counts: Vector2i) -> Vector2i:
+func fill_fades(counts: Vector3i) -> Vector3i:
 	if use_core and BulletManager.CORE_VERSION >= BulletManager.CORE_POOLS:
 		return ClassDB.class_call_static(&"BulletCore", &"fill_fades", self, bullets.fades, counts, ROT_COS, ROT_SIN, CELL_U, CELL_V, CELL_BOX, BulletManager.CORE_CONSTANTS)
 	return fill_fades_gd(counts)
 
 # (GDSCRIPT TWIN) Draws the fades
-func fill_fades_gd(counts: Vector2i) -> Vector2i:
+func fill_fades_gd(counts: Vector3i) -> Vector3i:
 	var f := bullets.fades
 	if f.is_used.find(1) == -1:
 		return counts
 	var big_buf := buffer_big
 	var small_buf := buffer_small
+	var huge_buf := buffer_huge
 	buffer_big = PackedFloat32Array()
 	buffer_small = PackedFloat32Array()
+	buffer_huge = PackedFloat32Array()
 	var unit := float(GameBoard.UNIT)
 	var big_count := counts.x
 	var small_count := counts.y
+	var huge_count := counts.z
 	var i := -1
 	while true:
 		i = f.is_used.find(1, i + 1)
@@ -252,9 +262,28 @@ func fill_fades_gd(counts: Vector2i) -> Vector2i:
 		var x := f.x_pos[i] / unit
 		var y := f.y_pos[i] / unit
 		var opacity := f.alpha[i] / float(BulletManager.OPAQUE) * t
-		# (written straight into big_buf / small_buf: a packed array copied into
+		# (written straight into its buffer: a packed array copied into
 		# another variable would be copied on its first write)
-		if f.type[i] >= BulletCatalog.FIRST_32:
+		if f.type[i] >= BulletCatalog.FIRST_64:
+			if huge_count >= GameBoard.MAX_BULLETS:
+				continue
+			var o := huge_count * RECORD
+			huge_count += 1
+			huge_buf[o] = c
+			huge_buf[o + 1] = -s
+			huge_buf[o + 3] = x
+			huge_buf[o + 4] = s
+			huge_buf[o + 5] = c
+			huge_buf[o + 7] = y
+			huge_buf[o + 8] = CELL_BOX[cell * 4]
+			huge_buf[o + 9] = CELL_BOX[cell * 4 + 1]
+			huge_buf[o + 10] = 1.0
+			huge_buf[o + 11] = opacity
+			huge_buf[o + 12] = CELL_U[cell]
+			huge_buf[o + 13] = CELL_V[cell]
+			huge_buf[o + 14] = CELL_BOX[cell * 4 + 2]
+			huge_buf[o + 15] = CELL_BOX[cell * 4 + 3]
+		elif f.type[i] >= BulletCatalog.FIRST_32:
 			if big_count >= GameBoard.MAX_BULLETS:
 				continue
 			var o := big_count * RECORD
@@ -294,19 +323,23 @@ func fill_fades_gd(counts: Vector2i) -> Vector2i:
 			small_buf[o + 15] = CELL_BOX[cell * 4 + 3]
 	buffer_big = big_buf
 	buffer_small = small_buf
-	return Vector2i(big_count, small_count)
+	buffer_huge = huge_buf
+	return Vector3i(big_count, small_count, huge_count)
 
 # (GDSCRIPT TWIN) Fills the bullet buffers
-func fill_buffers() -> Vector2i:
+func fill_buffers() -> Vector3i:
 	var b := bullets
 	# Take the buffers out of the members while filling them: a packed array
 	# that is referenced twice gets copied on its first write.
 	var big_buf := buffer_big
 	var small_buf := buffer_small
+	var huge_buf := buffer_huge
 	buffer_big = PackedFloat32Array()
 	buffer_small = PackedFloat32Array()
+	buffer_huge = PackedFloat32Array()
 
 	var first_32: int = BulletCatalog.FIRST_32
+	var first_64: int = BulletCatalog.FIRST_64
 	var color_count := COLOR_COUNT
 	var type_count := ECLParser.BulletTypes.size()
 	var cell_u := CELL_U
@@ -320,6 +353,7 @@ func fill_buffers() -> Vector2i:
 	var gravity_shift := float(BulletManager.GRAVITY_SHIFT)
 	var big_count := 0
 	var small_count := 0
+	var huge_count := 0
 
 	var used := b.is_used
 	var i := -1
@@ -372,7 +406,24 @@ func fill_buffers() -> Vector2i:
 		var cell := type * color_count + b.color[i]
 
 		var o: int
-		if type >= first_32:
+		if type >= first_64:
+			o = huge_count * RECORD
+			huge_count += 1
+			huge_buf[o] = c
+			huge_buf[o + 1] = -s
+			huge_buf[o + 3] = b.x_pos[i] / unit
+			huge_buf[o + 4] = s
+			huge_buf[o + 5] = c
+			huge_buf[o + 7] = b.y_pos[i] / unit
+			huge_buf[o + 8] = cell_box[cell * 4]
+			huge_buf[o + 9] = cell_box[cell * 4 + 1]
+			huge_buf[o + 10] = 1.0
+			huge_buf[o + 11] = opacity
+			huge_buf[o + 12] = cell_u[cell]
+			huge_buf[o + 13] = cell_v[cell]
+			huge_buf[o + 14] = cell_box[cell * 4 + 2]
+			huge_buf[o + 15] = cell_box[cell * 4 + 3]
+		elif type >= first_32:
 			o = big_count * RECORD
 			big_count += 1
 			big_buf[o] = c
@@ -409,4 +460,5 @@ func fill_buffers() -> Vector2i:
 
 	buffer_big = big_buf
 	buffer_small = small_buf
-	return Vector2i(big_count, small_count)
+	buffer_huge = huge_buf
+	return Vector3i(big_count, small_count, huge_count)

@@ -48,7 +48,7 @@ public:
 
 	// Fills renderer.buffer_big / buffer_small (MultiMesh records) from the bullets.
 	// Returns (big count, small count).
-	static Vector2i fill_multimesh(Variant renderer, const Variant &bullets,
+	static Vector3i fill_multimesh(Variant renderer, const Variant &bullets,
 			const PackedFloat32Array &rot_cos, const PackedFloat32Array &rot_sin,
 			const PackedFloat32Array &cell_u, const PackedFloat32Array &cell_v,
 			const PackedFloat32Array &cell_box, const PackedInt32Array &constants);
@@ -71,7 +71,7 @@ public:
 			const PackedInt32Array &sin_table, const PackedInt32Array &constants);
 
 	// The cancel fades after the live bullets, in the same buffers. Returns the new counts.
-	static Vector2i fill_fades(Variant renderer, const Variant &fades, const Vector2i &counts,
+	static Vector3i fill_fades(Variant renderer, const Variant &fades, const Vector3i &counts,
 			const PackedFloat32Array &rot_cos, const PackedFloat32Array &rot_sin,
 			const PackedFloat32Array &cell_u, const PackedFloat32Array &cell_v,
 			const PackedFloat32Array &cell_box, const PackedInt32Array &constants);

@@ -24,16 +24,18 @@ const SCRIPT_SHIFT := 1 << 20
 # ---------------------------------------------------------------------------
 # Names usable as arguments
 # Bullet types must stay in the same order as the sprite sheet rows:
-# the first 15 are 16x16 (bullet_16.png), the rest 32x32 (bullet_32.png).
+# the 16x16 ones (bullet_16.png), then the 32x32 ones (bullet_32.png, from
+# BIG_ORB), then the 64x64 ones (bullet_64.png, from HUGE_ORB).
 # Colors follow the sheets' column order (the same on both sheets).
 # Every name must be unique across all these tables.
 # ---------------------------------------------------------------------------
 
 # Names usable in scripts (same order as the sheets)
 enum BulletTypes {
-	CRYSTAL, GEMSTONE, LASER, ARROWHEAD, RING, ORB, RICE, INVRICE, SMALL_ORB, OFUDA, KUNAI, BULLET, STAR,
-	DART, COIN,
-	BIG_ORB, BUTTERFLY, KNIFE, YIN_YANG, ARROW, HEART, BIG_RICE, QUAVER, REST, BIG_STAR,
+	CRYSTAL, GEMSTONE, LASER, ARROWHEAD, RING, ORB, RICE, INVERTED_RICE, SMALL_ORB, OFUDA, KUNAI, BULLET, STAR,
+	DART, COIN, FLASH,
+	BIG_ORB, BUTTERFLY, KNIFE, YIN_YANG, ARROW, HEART, BIG_RICE, QUAVER, REST, BIG_STAR, BIG_FLASH,
+	HUGE_ORB, HUGE_FLASH, HUGE_YIN_YANG, HUGE_INVERTED_ORB,
 }
 enum BulletColors { PINK, TEAL, RED, BLUE, YELLOW, GREEN, WHITE, CYAN, ORANGE, PURPLE }
 enum Easing {
@@ -126,7 +128,7 @@ const REMOVED := {
 const REMOVED_OLD := { "MVR": "MOV $X+DX $Y+DY FRAMES EASE", "JMZ": "JMP LABEL VALUE==0", "JME": "JMP LABEL A==B", "JLT": "JMP LABEL A<B", "JLP": "REP COUNT ... END", "SPH": "SPF AMOUNT $AIM SPREAD SPEED", "BAI": "steps: BSQ HOLD AFTER, BSQ SPEED WAIT 0, BSQ AIM 0 SPEED", "BCH": "steps: BSQ HOLD AFTER, BSQ LOOK 0 TYPE COLOR", "BBN": "BWL BOUNCE WALLS COUNT", "BWR": "BWL WRAP WALLS COUNT", "ADD": "$A += VALUE", "SUB": "$A -= VALUE", "MUL": "$A *= VALUE", "DIV": "$A /= VALUE", "MOD": "$A %= VALUE", "ABS": "$A = abs($A)", "MIN": "$A = min($A, VALUE)", "MAX": "$A = max($A, VALUE)", "RND": "$A = rand(MIN, MAX)", "ANG": "$A = angle(DX, DY)", "DST": "$A = dist(DX, DY)", "SIN": "$A = sin(ANGLE, LENGTH)", "COS": "$A = cos(ANGLE, LENGTH)" }
 
 # 4-letter names used for a while, only for a helpful error message
-const RENAMED := { "MOVE": "MOV", "MRND": "MRN", "MBND": "MBD", "MVEL": "MVS", "MTRN": "MVT", "MORB": "MVC", "MPAR": "MVP", "JUMP": "JMP", "CALL": "CAL", "RETN": "RET", "LOOP": "REP", "LEND": "END", "TNEW": "TGO", "TEND": "TEN", "TKIL": "TKA", "BLOK": "BST", "BHIT": "BHB", "BOFF": "BOF", "BDEL": "BDL", "BACC": "BAC", "BCRV": "BCV", "BGRV": "BGR", "BWAL": "BWL", "BRND": "BRN", "BSTP": "BSQ", "BRST": "BRS", "BGRP": "BGP", "BEVT": "BEV", "BORB": "BOR", "BSIZ": "BSZ", "BALP": "BAL", "BRCT": "BRC", "SONE": "SPA", "SRNG": "SPR", "SFAN": "SPF", "SLAY": "SPL", "LFIX": "LFX", "LSHT": "LSH", "LCRV": "LCV", "XCLR": "XCL", "XFRZ": "XFZ", "XSET": "XSQ", "ESPN": "ENM", "EDEL": "EDL", "VSET": "SET", "SPEL": "CRD", "SEND": "CEN", "SCRN": "SCR", "WAIT": "PAU" }
+const RENAMED := { "MOVE": "MOV", "MRND": "MRN", "MBND": "MBD", "MVEL": "MVS", "MTRN": "MVT", "MORB": "MVC", "MPAR": "MVP", "JUMP": "JMP", "CALL": "CAL", "RETN": "RET", "LOOP": "REP", "LEND": "END", "TNEW": "TGO", "TEND": "TEN", "TKIL": "TKA", "BLOK": "BST", "BHIT": "BHB", "BOFF": "BOF", "BDEL": "BDL", "BACC": "BAC", "BCRV": "BCV", "BGRV": "BGR", "BWAL": "BWL", "BRND": "BRN", "BSTP": "BSQ", "BRST": "BRS", "BGRP": "BGP", "BEVT": "BEV", "BORB": "BOR", "BSIZ": "BSZ", "BALP": "BAL", "BRCT": "BRC", "SONE": "SPA", "SRNG": "SPR", "SFAN": "SPF", "SLAY": "SPL", "LFIX": "LFX", "LSHT": "LSH", "LCRV": "LCV", "XCLR": "XCL", "XFRZ": "XFZ", "XSET": "XSQ", "ESPN": "ENM", "EDEL": "EDL", "VSET": "SET", "SPEL": "CRD", "SEND": "CEN", "SCRN": "SCR", "WAIT": "PAU", "INVRICE": "INVERTED_RICE" }
 
 const BUILTIN_VARS := {
 	"$X": EnemyManager.VAR_X,
@@ -394,7 +396,7 @@ static func parse_primary(state: Dictionary, error: Array) -> void:
 	else:
 		var value: int = name_value(token) if state.names.is_empty() else state.names.get(token, -1)
 		if value == -1:
-			error.append("unknown name '%s'" % token)
+			error.append("unknown name '%s'%s" % [token, ": it is now called %s" % RENAMED[token] if RENAMED.has(token) else ""])
 			return
 		state.code.append_array([Expr.E_CONST, value])
 

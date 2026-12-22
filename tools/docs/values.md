@@ -795,7 +795,7 @@ See: keep_value, go_to
 # constants
 
 ## Shape
-The shapes of bullets. Each has its image and its hitbox, from a 2.4px radius for the small ones to 10px for a yin yang.
+The shapes of bullets. Each has its image and its hitbox, from a 2.4px radius for the small ones to 20px for the `HUGE_` ones, which are drawn 64px wide.
 
 See: setting.shape
 

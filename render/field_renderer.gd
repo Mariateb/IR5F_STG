@@ -32,7 +32,7 @@ class_name FieldRenderer
 #   drawings of the scripts (DrawingRenderer; on_top=true: over the bullets)
 #   player: her sprite, its options (blinks while invincible); a bomb's look is its shots
 #   effects front: rings, sparks, flashes (EffectsRenderer, additive)
-#   bullet bodies: 32x32 sheet, then 16x16 sheet
+#   bullet bodies: 64x64 sheet, 32x32 sheet, then 16x16 sheet
 #   bullet cores   white parts only: overlapping bullets merge
 #               (the focus hitbox is the last bullet: an ORB scaled to the
 #               player's hitbox, merging with them)
@@ -208,8 +208,10 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 		effects.front,
 		bullet_renderer.body_nodes[0],
 		bullet_renderer.body_nodes[1],
+		bullet_renderer.body_nodes[2],
 		bullet_renderer.core_nodes[0],
 		bullet_renderer.core_nodes[1],
+		bullet_renderer.core_nodes[2],
 		drawings_over,
 		layer_effects.copy,
 		layer_effects.cover,

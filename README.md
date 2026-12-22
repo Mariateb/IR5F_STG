@@ -112,7 +112,7 @@ you change the C++ in `bullet_core/src/`.
 3. Close Godot (it locks the loaded DLL), then in `bullet_core/`:
    `scons target=template_release`
 
-The engine checks `BulletCore.version()`: with a DLL older than version 8, or
+The engine checks `BulletCore.version()`: with a DLL older than version 9, or
 none, everything runs in the GDScript twins, slower but with the same results. The `core` and `draw` tests
 check that both give the same results.
 

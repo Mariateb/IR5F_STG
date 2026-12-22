@@ -130,7 +130,7 @@ const MAX_BAR_ATTACKS := 4        # on one bar (the rest of EnemyState.MAX_THRES
 # The type is the prefix itself, unless given: Speed.FAST is a time.
 # AssetList's tables also have the names of assets/assets.json.
 static var NAMES := {
-	"Shape": [ECLParser.BulletTypes, { "PELLET": "BULLET", "INVERTED_RICE": "INVRICE" }],
+	"Shape": [ECLParser.BulletTypes, { "PELLET": "BULLET" }],
 	"Color": [ECLParser.BulletColors, {}],
 	"Easing": [ECLParser.Easing, {}],
 	"Rotation": [ECLParser.Rotation, { "SPIN_REVERSE": "SPIN_R" }],
