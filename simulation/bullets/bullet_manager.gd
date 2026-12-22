@@ -269,6 +269,7 @@ func spawn(pos: Vector2i, p_angle: int, p_speed: int, cfg: PackedInt32Array = Pa
 	if cfg.is_empty():
 		cfg = DEFAULT_CFG
 		row = 0
+	pos = pos.clamp(-GameBoard.FARTHEST, GameBoard.FARTHEST)
 
 	step_list[slot] = find_step_list(cfg, row)   # first: it may drop the lists that live bullets don't have
 	var a := p_angle & GameBoard.ANGLE_MASK
@@ -451,11 +452,12 @@ func spawn_many(from: Vector2i, angles: PackedInt32Array, speeds: PackedInt32Arr
 				free = is_used.find(0, free + 1)
 		if is_used.find(0) == -1:
 			return 0   # full
+		from = from.clamp(-GameBoard.FARTHEST, GameBoard.FARTHEST)
 		var spawned: int = ClassDB.class_call_static(&"BulletCore", &"spawn_many", self, from, angles, speeds, cfg, row,
 				p_owner, p_owner_gen, p_source, p_source_gen, find_step_list(cfg, row), Math.sin_table, CORE_CONSTANTS)
 		if spawned > 0 and cfg[row + CFG_SPAWN] > 0:
 			spawn_effects_used = true
-		if spawned > 0 and cfg[row + CFG_BOUNCE_EVENT] + cfg[row + CFG_NEAR] > 0:
+		if spawned > 0 and (cfg[row + CFG_BOUNCE_EVENT] != 0 or cfg[row + CFG_NEAR] > 0):
 			triggers_used = true
 		for slot in slots:
 			write_extras(slot, cfg, row)

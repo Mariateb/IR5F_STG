@@ -149,12 +149,13 @@ func cut_tail(i: int) -> void:
 	for k in point_count[i] - 1:
 		var a := point(i, k)
 		var b := point(i, k + 1)
-		var by := b - a
-		var d := Math.isqrt(by.x * by.x + by.y * by.y)
+		var by_x := b.x - a.x   # (not b - a: a Vector2i only holds 32 bits)
+		var by_y := b.y - a.y
+		var d := Math.isqrt(by_x * by_x + by_y * by_y)
 		if d > 0 and d >= left:
 			var index := i * MAX_POINTS + (point_head[i] - k - 1 + MAX_POINTS) % MAX_POINTS
-			points_x[index] = a.x + by.x * left / d
-			points_y[index] = a.y + by.y * left / d
+			points_x[index] = a.x + by_x * left / d
+			points_y[index] = a.y + by_y * left / d
 			point_count[i] = k + 2
 			return
 		left -= d
@@ -166,24 +167,25 @@ const NO_CORNER := Vector2i(-0x40000000, 0)   # bounce(): it didn't
 @warning_ignore("integer_division")
 func bounce(i: int, from: Vector2i) -> Vector2i:
 	var w := walls[i]
-	var by := Vector2i(x_pos[i], y_pos[i]) - from
+	var by_x := x_pos[i] - from.x   # (not a Vector2i: it only holds 32 bits)
+	var by_y := y_pos[i] - from.y
 	var edge_x := -1
 	var edge_y := -1
-	if w & BulletState.WALL_LEFT and x_pos[i] < 0 and by.x < 0:
+	if w & BulletState.WALL_LEFT and x_pos[i] < 0 and by_x < 0:
 		edge_x = 0
-	elif w & BulletState.WALL_RIGHT and x_pos[i] > GameBoard.FIELD_WIDTH and by.x > 0:
+	elif w & BulletState.WALL_RIGHT and x_pos[i] > GameBoard.FIELD_WIDTH and by_x > 0:
 		edge_x = GameBoard.FIELD_WIDTH
-	if w & BulletState.WALL_TOP and y_pos[i] < 0 and by.y < 0:
+	if w & BulletState.WALL_TOP and y_pos[i] < 0 and by_y < 0:
 		edge_y = 0
-	elif w & BulletState.WALL_BOTTOM and y_pos[i] > GameBoard.FIELD_HEIGHT and by.y > 0:
+	elif w & BulletState.WALL_BOTTOM and y_pos[i] > GameBoard.FIELD_HEIGHT and by_y > 0:
 		edge_y = GameBoard.FIELD_HEIGHT
 	if edge_x == -1 and edge_y == -1:
 		return NO_CORNER
 	var corner := Vector2i(edge_x, edge_y)
 	if edge_y == -1:
-		corner.y = from.y + by.y * (edge_x - from.x) / by.x
+		corner.y = from.y + by_y * (edge_x - from.x) / by_x
 	elif edge_x == -1:
-		corner.x = from.x + by.x * (edge_y - from.y) / by.y
+		corner.x = from.x + by_x * (edge_y - from.y) / by_y
 	if edge_x != -1:
 		x_pos[i] = 2 * edge_x - x_pos[i]
 		angle[i] = (GameBoard.ANGLE_UNIT / 2 - angle[i]) & GameBoard.ANGLE_MASK

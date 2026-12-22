@@ -84,6 +84,7 @@ func new_laser(p_kind: int, pos: Vector2i, p_angle: int, p_width: int, cfg: Pack
 	if cfg.is_empty():
 		cfg = BulletManager.DEFAULT_CFG
 		row = 0
+	pos = pos.clamp(-GameBoard.FARTHEST, GameBoard.FARTHEST)
 	is_used[slot] = 1
 	generation[slot] += 1
 	is_ordered[slot] = 0
@@ -151,7 +152,7 @@ func new_laser(p_kind: int, pos: Vector2i, p_angle: int, p_width: int, cfg: Pack
 func spawn_fixed(pos: Vector2i, p_angle: int, p_length: int, p_width: int, p_warn: int, p_active: int, p_spin: int, cfg: PackedInt32Array, row: int, p_owner: int = -1, p_owner_gen: int = 0, p_attached: bool = false, p_grow: int = GROW_FRAMES, p_fade: int = FADE_FRAMES) -> int:
 	var slot := new_laser(Kind.FIXED, pos, p_angle, p_width, cfg, row, p_owner, p_owner_gen)
 	if slot != -1:
-		length[slot] = p_length
+		length[slot] = clampi(p_length, -GameBoard.LONGEST_LASER, GameBoard.LONGEST_LASER)
 		warn[slot] = maxi(p_warn, 0)
 		active[slot] = maxi(p_active, 1)
 		spin[slot] = p_spin
@@ -165,7 +166,7 @@ func spawn_shot(pos: Vector2i, p_angle: int, p_speed: int, p_length: int, p_widt
 	var slot := new_laser(Kind.SHOT, pos, p_angle, p_width, cfg, row, p_owner, p_owner_gen)
 	if slot != -1:
 		speed[slot] = p_speed
-		length[slot] = p_length
+		length[slot] = clampi(p_length, -GameBoard.LONGEST_LASER, GameBoard.LONGEST_LASER)
 	return slot
 
 # Fires a curvy laser (LCV)

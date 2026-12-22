@@ -13,6 +13,9 @@ func run() -> PackedStringArray:
 		look_changes_hitbox(core)
 		big_bullets_hit(core)
 		wrong_type_bounces(core)
+		volleys_note_their_triggers(core)
+		nothing_starts_too_far(core)
+	huge_laser_speeds()
 	step_lists_are_shared()
 	touching_counts_size()
 	camera_carries_everything()
@@ -50,6 +53,50 @@ func look_changes_hitbox(core: bool) -> void:
 	check(b.radius[by_group] == BulletCatalog.HITBOX[huge], "set_look on a group keeps the old hitbox (%s)" % name_of(core))
 	b.group_step(-1, ECLNames.Steps.LOOK, 0, 999, 0)
 	check(b.radius[by_group] == BulletState.DEFAULT_RADIUS, "set_look to a type that doesn't exist (%s)" % name_of(core))
+
+# A volley with a bounce event notes it like a single bullet, even with a
+# distance to the player that makes no sense
+func volleys_note_their_triggers(core: bool) -> void:
+	var cfg := BulletState.DEFAULT_CFG.duplicate()
+	cfg[BulletState.CFG_BOUNCE_EVENT] = 1
+	cfg[BulletState.CFG_NEAR] = -5
+	var angles := PackedInt32Array()
+	angles.resize(BulletManager.SPAWN_MANY_CORE_FROM)
+	var game := new_game(core)
+	game.bullets.spawn_many(Vector2i.ZERO, angles, angles, cfg)
+	check(game.bullets.triggers_used, "a volley doesn't note its bounce event (%s)" % name_of(core))
+
+# Things fired from absurdly far, or lasers absurdly long, stop at a limit:
+# near 32 bits, a position comes around to the other side
+func nothing_starts_too_far(core: bool) -> void:
+	var game := new_game(core)
+	var far := Vector2i(2147483647, -2147483648)
+	var angles := PackedInt32Array()
+	angles.resize(BulletManager.SPAWN_MANY_CORE_FROM)
+	var one := game.bullets.spawn(far, 0, 0)
+	game.bullets.spawn_many(far, angles, angles)
+	for i in [one, one + 1]:
+		check(game.bullets.x_pos[i] == GameBoard.FARTHEST.x and game.bullets.y_pos[i] == -GameBoard.FARTHEST.y, "a bullet starts too far (%s)" % name_of(core))
+	var beam := game.lasers.spawn_fixed(far, 0, 2147483647, PX, 0, 60, 0, PackedInt32Array(), 0)
+	check(game.lasers.x_pos[beam] == GameBoard.FARTHEST.x and game.lasers.length[beam] == GameBoard.LONGEST_LASER, "a laser starts too far, or is too long (%s)" % name_of(core))
+
+# A laser so fast that its position comes around: C++ and GDScript bounce it
+# alike (a Vector2i difference only holds 32 bits)
+func huge_laser_speeds() -> void:
+	if not BulletManager.HAS_CORE:
+		return
+	var cfg := BulletState.DEFAULT_CFG.duplicate()
+	cfg[BulletState.CFG_WALL_MODE] = BulletState.WallMode.BOUNCE
+	cfg[BulletState.CFG_WALLS] = ECLNames.Walls.ALL
+	cfg[BulletState.CFG_WALL_COUNT] = 3
+	var found := []
+	for core in [true, false]:
+		var game := new_game(core)
+		game.lasers.spawn_shot(Vector2i(200 * PX, 100 * PX), 0, 2147483647, 50 * PX, 6 * PX, cfg, 0)
+		for f in 3:
+			game.lasers.step()
+		found.append(GameState.object_values(game.lasers))
+	check(found[0] == found[1], "a laser too fast to be true isn't the same in C++ and GDScript")
 
 # However big a bullet is, all of it hits, and it grazes around
 func big_bullets_hit(core: bool) -> void:

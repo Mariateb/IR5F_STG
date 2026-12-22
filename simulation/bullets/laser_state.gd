@@ -160,8 +160,9 @@ func has_points(i: int) -> bool:
 func is_gap(i: int, k: int) -> bool:
 	if kind[i] != Kind.CURVE:
 		return false
-	var by := point(i, k + 1) - point(i, k)
-	return absi(by.x) > GameBoard.FIELD_WIDTH / 2 or absi(by.y) > GameBoard.FIELD_HEIGHT / 2
+	var a := point(i, k)
+	var b := point(i, k + 1)   # (not b - a: a Vector2i only holds 32 bits)
+	return absi(b.x - a.x) > GameBoard.FIELD_WIDTH / 2 or absi(b.y - a.y) > GameBoard.FIELD_HEIGHT / 2
 
 # Point k of a curvy laser's body (0 = head)
 func point(i: int, k: int) -> Vector2i:

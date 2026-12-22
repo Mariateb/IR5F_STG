@@ -22,6 +22,8 @@ extends SceneTree
 #              --update-golden after a change you meant to make)
 #   core       BulletCore (C++) and the GDScript simulation give the same state,
 #              frame by frame
+#   random     the same on scenes drawn at random (tests/random_tests.gd):
+#              --seeds 5000 for more of them, --first-seed 1234 to start there
 #   draw       BulletCore and GDScript fill the same MultiMesh buffers
 #   rollback   saving the game, playing on, restoring and replaying gives the
 #              same frames again (GameState.snapshot / restore), twice from the
@@ -47,7 +49,7 @@ extends SceneTree
 
 # The tests, in order -> the file they're in (tests/..._tests.gd)
 const TESTS := {
-	"compile": "engine", "golden": "engine", "core": "engine", "lasers": "engine", "draw": "engine", "rollback": "engine",
+	"compile": "engine", "golden": "engine", "core": "engine", "random": "random", "lasers": "engine", "draw": "engine", "rollback": "engine",
 	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "docs": "docs",
 	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression",
 }
@@ -129,6 +131,12 @@ func _init() -> void:
 # Plays one test. On its own: a mistake in the call stops this, not the others
 func play(group: Object, test: String, cards: PackedStringArray) -> void:
 	group.call("test_" + test, cards)
+
+# The number after an option, or the usual one
+func number_after(option: String, usual: int) -> int:
+	var args := OS.get_cmdline_user_args()
+	var at := args.find(option)
+	return args[at + 1].to_int() if at != -1 and at + 1 < args.size() else usual
 
 # Card files
 func card_files() -> PackedStringArray:

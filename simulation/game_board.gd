@@ -30,3 +30,8 @@ const FIELD_HEIGHT: int = 448 * UNIT
 
 # Bullets this far outside the field are removed
 const DESPAWN_MARGIN: int = 64 * UNIT
+# A script can compute any number: nothing is fired from farther than this, and
+# no laser is longer. (Near the 32-bit limit, positions come around to the other
+# side, and BulletCore and GDScript would not agree on what touches what)
+const FARTHEST := Vector2i(1 << 24, 1 << 24)   # 65536 px
+const LONGEST_LASER: int = 1 << 20             # 4096 px
