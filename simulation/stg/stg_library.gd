@@ -264,7 +264,7 @@ const AREA_HERE := "-1073741824 0"
 const ZONE := "Length radius=15360, Point size=0 0, Frames time=0, Scale speed=256, Color color=-1, bool burst=0, bool visible=1, Point at=" + AREA_HERE
 const ZONE_ECL := "{radius} {size} {time} {speed} {color} {burst} {visible} {at}"
 
-# Several enemies at once (StgCompiler.write_formation). into: a list they're added to
+# Several enemies at once (StgCalls.write_formation). into: a list they're added to
 const ROW := "class who, int amount, Point from, Point to, Frames every=0, Enemy[] into="
 const RING := "class who, int amount, Length radius, Point at=$SELFX $SELFY, Angle start_angle=0, Frames every=0, Enemy[] into="
 const FORMATIONS := { "spawn_row": ROW, "summon_row": ROW, "spawn_ring": RING, "summon_ring": RING }
@@ -567,7 +567,7 @@ const STEPS := {
 	"home": ["Angle turn, Frames time", "HOME {time} {turn} 0"],
 	"resize": ["Scale size, Frames time", "SIZE {time} {size} 0"],
 	"fade": ["Scale opacity, Frames time", "FADE {time} ({opacity} * 255 / 256) 0"],
-	"move_along": ["Curve curve, Frames time", ""],   # StgCompiler.follow_ecl
+	"move_along": ["Curve curve, Frames time", ""],   # StgCalls.follow_ecl
 }
 
 # Methods of Knife.all and of a Group, besides the steps. {group}: its number in ECL
