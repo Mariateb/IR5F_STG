@@ -19,7 +19,7 @@ const PRIORITY := {
 # Words that can't be names
 const KEYWORDS := ["class", "enum", "struct", "void", "const", "use", "if", "else", "for", "in", "while", "repeat", "forever",
 	"switch", "case", "default", "stop_time", "break", "continue", "return", "this", "super", "true", "false",
-	"public", "protected", "private", "pack_private"]
+	"public", "protected", "private", "pack_private", "abstract", "interface", "is"]
 # Words of other languages, and what to write here
 const NOT_HERE := {
 	"func": "a function is a method of a class, and starts with void: void spiral() { }",
@@ -252,6 +252,16 @@ func parse_plain_declaration() -> Dictionary:
 		return { "n": "use", "file": file, "pack": is_pack, "line": line }
 	if is_word("class"):
 		return parse_class()
+	if is_word("abstract"):
+		take()
+		if not is_word("class"):
+			fail(line, "outside the classes, abstract goes before a class: abstract class Guardian : Enemy { }")
+			return {}
+		var node := parse_class()
+		node["is_abstract"] = true
+		return node
+	if is_word("interface"):
+		return parse_interface()
 	if is_word("enum"):
 		return parse_enum()
 	if is_word("struct"):
@@ -329,11 +339,13 @@ func parse_struct() -> Dictionary:
 # class Name : Parent { settings, fields and methods }
 func parse_class() -> Dictionary:
 	var line: int = take().line
-	var node := { "n": "class", "name": expect_name("class"), "parent": "", "settings": {}, "fields": [], "methods": {}, "line": line }
+	var node := { "n": "class", "name": expect_name("class"), "parent": "", "interfaces": [], "settings": {}, "fields": [], "methods": {}, "line": line }
 	if not accept(":"):
 		fail(line, "%s needs a parent: class %s : Enemy { } (or Bullet, SpellCard, Boss, Stage...)" % [node.name, node.name])
 		return {}
 	node.parent = expect_name("the parent class")
+	while accept(","):   # its interfaces
+		node.interfaces.append(expect_name("an interface"))
 	expect("{", "at the start of the class")
 	while not is_op("}"):
 		if tok().k == "end":
@@ -353,6 +365,18 @@ func parse_member(node: Dictionary) -> void:
 	var word := take_visibility()
 	if NOT_HERE.has(tok().t):
 		fail(line, NOT_HERE[tok().t])
+		return
+	if is_word("abstract"):
+		take()
+		if word == "private":
+			fail(line, "an abstract method can't be private: other classes write it")
+		elif next_tok().k != "name" or ahead(2).t != "(":
+			fail(line, "only a method can be abstract: abstract void attack();")
+		else:
+			var method := parse_signature(take().t, line)
+			method["is_abstract"] = true
+			expect_no_code("an abstract method has no code: the classes that extend %s write it" % node.name)
+			add_method(node, method, word)
 		return
 	if is_word("enum") or is_word("struct"):
 		fail(line, "an enum or a struct goes outside the classes")
@@ -394,17 +418,67 @@ func add_field(node: Dictionary, field: Dictionary, word: String) -> void:
 
 # A method, from its name. type: what it gives back, or void
 func parse_method(node: Dictionary, type: String, line: int, word: String) -> void:
-	var method := parse_function(type, line)
+	add_method(node, parse_function(type, line), word)
+
+func add_method(node: Dictionary, method: Dictionary, word: String) -> void:
 	method["visibility"] = word
 	method["cls"] = node.name
 	if error == "" and node.methods.has(method.name):
-		fail(line, "%s has two methods called %s" % [node.name, method.name])
+		fail(method.line, "%s has two methods called %s" % [node.name, method.name])
 	node.methods[method.name] = method
 
 # From its name: a method of a class, or one outside the classes
 func parse_function(type: String, line: int) -> Dictionary:
+	var method := parse_signature(type, line)
+	if is_op(";"):
+		fail(line, "%s needs its code, between { } (abstract class and abstract void %s(); leave it to the classes that extend this one)" % [method.name, method.name])
+		return method
+	method.body = parse_block()
+	return method
+
+# What a method is called with, without its code. said: as the script writes it
+func parse_signature(type: String, line: int) -> Dictionary:
 	var method := expect_name("a method")
-	return { "n": "function", "name": method, "type": type, "params": parse_params(method), "body": parse_block(), "line": line }
+	var params := parse_params(method)
+	return { "n": "function", "name": method, "type": type, "params": params, "body": [], "line": line,
+			"said": "%s %s(%s)" % [type, method, ", ".join(params.map(func(p): return "%s %s" % [p.type, p.name]))] }
+
+# The ; after a method that has no code
+func expect_no_code(why: String) -> void:
+	if is_op("{"):
+		fail(tok().line, why)
+	else:
+		expect(";", "after the method")
+
+# interface Name : Others { methods without code }
+func parse_interface() -> Dictionary:
+	var line: int = take().line
+	var node := { "n": "interface", "name": expect_name("interface"), "interfaces": [], "methods": {}, "line": line }
+	if accept(":"):
+		node.interfaces.append(expect_name("an interface"))
+		while accept(","):
+			node.interfaces.append(expect_name("an interface"))
+	expect("{", "at the start of the interface")
+	while error == "" and not is_op("}"):
+		var at: int = tok().line
+		var word := take_visibility()
+		if tok().k == "end":
+			fail(line, "interface %s is never closed with }" % node.name)
+		elif not word in ["", "public"]:
+			fail(at, "the methods of an interface are for everyone: %s can't go here" % word)
+		elif tok().k != "name" or next_tok().k != "name" or ahead(2).t != "(":
+			fail(at, "an interface only has methods, without code: void switch_on(); (for settings and fields, use an abstract class)")
+		elif not is_word("void"):
+			fail(at, "an interface's methods are void: they're started, so nobody gets what they give back")
+		else:
+			var method := parse_signature(take().t, at)
+			method["is_abstract"] = true
+			expect_no_code("an interface has no code: the classes that have it write it (to share code, use an abstract class)")
+			add_method(node, method, "")
+	if error == "":
+		node["last_line"] = take().line
+	accept(";")
+	return node
 
 # (type name, type name = value)
 func parse_params(method: String) -> Array:
@@ -756,12 +830,19 @@ func parse_binary(level: int) -> Dictionary:
 		left = { "n": "binary", "op": op.t, "a": left, "b": parse_binary(PRIORITY[op.t] + 1), "line": op.line }
 	return left
 
+# left is Door: what class it is. It goes before everything but a . or a (
+func parse_is(left: Dictionary) -> Dictionary:
+	if not is_word("is"):
+		return left
+	var line: int = take().line
+	return { "n": "is", "a": left, "cls": expect_name("the class after is"), "line": line }
+
 # - and !
 func parse_unary() -> Dictionary:
 	if is_op("-") or is_op("!"):
 		var op := take()
 		return { "n": "unary", "op": op.t, "a": parse_unary(), "line": op.line }
-	return parse_primary()
+	return parse_is(parse_primary())
 
 # A number, text, name, call, (value), (x, y) or [list]
 func parse_primary() -> Dictionary:

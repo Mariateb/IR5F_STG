@@ -9,10 +9,10 @@ const docs = require("./docs.json");
 const has = (key) => Object.prototype.hasOwnProperty.call(docs, key);
 
 const CALL_LINES = 30;   // how far above a word its function can start
-const CLASS = /^\s*(?:(?:public|protected|private|pack_private)\s+)?class\s+(\w+)\s*:\s*([\w.]+)/;
-const VISIBILITY = /^(?:public|protected|private|pack_private)\s+/;
+const CLASS = /^\s*(?:(?:public|protected|private|pack_private|abstract)\s+)*class\s+(\w+)\s*:\s*([\w.]+)/;
+const VISIBILITY = /^(?:(?:public|protected|private|pack_private|abstract)\s+)*/;   // the words before a declaration
 const OK_COMMENT = /^\s*ok( in this file)?\s*:/;   // it silences a warning
-const METHOD = /^\s*(?:(?:public|protected|private|pack_private)\s+)?(?!else\b)[A-Za-z]\w*(?:\[\])?\s+(\w+)\s*\([^;{]*\)\s*(?:\{|$)/;
+const METHOD = /^\s*(?:(?:public|protected|private|pack_private|abstract)\s+)*(?!else\b)[A-Za-z]\w*(?:\[\])?\s+(\w+)\s*\([^;{]*\)\s*(?:\{|$)/;
 
 // What's known about a word: [{ sig, intro, params... }] (tools/hover_docs.gd)
 function entries(lines, line, start, end, folder = "") {
@@ -140,7 +140,7 @@ function readPack(lines, name, folder) {
 
 // Where the script declares a class, an enum, a method or a variable
 function findDeclaration(lines, word) {
-	const declared = new RegExp(`^\\s*(?:(?:public|protected|private|pack_private)\\s+)?(?:(?:class|enum|struct)\\s+${word}\\b|(?:const\\s+)?(?!return\\b|class\\b|enum\\b|struct\\b)[A-Za-z]\\w*(?:\\[\\])?\\s+${word}\\s*[=(;])`);
+	const declared = new RegExp(`^\\s*(?:(?:public|protected|private|pack_private|abstract)\\s+)*(?:(?:class|enum|struct|interface)\\s+${word}\\b|(?:const\\s+)?(?!return\\b|class\\b|enum\\b|struct\\b)[A-Za-z]\\w*(?:\\[\\])?\\s+${word}\\s*[=(;])`);
 	const n = lines.findIndex((l) => declared.test(l));
 	if (n === -1) return null;
 	const [code, ...comment] = lines[n].split("//");
@@ -150,7 +150,7 @@ function findDeclaration(lines, word) {
 		notes.unshift(lines[above].trim().slice(2).trim());
 	}
 	if (comment.length && !OK_COMMENT.test(comment.join("//"))) notes.push(comment.join("//").trim());
-	if (/^(enum|struct) /.test(bare)) {   // with its values, maybe on several lines
+	if (/^(enum|struct|interface) /.test(bare)) {   // with its values, maybe on several lines
 		let sig = code.trim();
 		for (let k = n + 1; k < lines.length && !sig.includes("}"); k++) sig += " " + lines[k].split("//")[0].trim();
 		return { sig, in: "", intro: [["text", notes.join(" ")]], params: [], line: n };

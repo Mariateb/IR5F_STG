@@ -1049,7 +1049,7 @@ func test_stg(_cards: PackedStringArray) -> void:
 		fail("stg: " + problem)
 	if stage_problems.is_empty():
 		print("  ok %d stage features" % load("res://tests/feature_tests.gd").CASES.size())
-	for part in ["visibility", "warning"]:   # who can use a class's members; StgWarnings
+	for part in ["visibility", "warning", "contract"]:   # who can use a class's members; StgWarnings; StgContracts
 		var problems: PackedStringArray = load("res://tests/%s_tests.gd" % part).new().run()
 		for problem in problems:
 			fail("stg: " + problem)

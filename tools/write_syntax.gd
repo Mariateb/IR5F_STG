@@ -13,7 +13,7 @@ const VSCODE_DOCS := "res://tools/vscode-ir5f/docs.json"
 const FILES := [GODOT, VSCODE, GODOT_DOCS, VSCODE_DOCS]
 
 const KEYWORDS := ["class", "enum", "struct", "timeline", "beat", "const", "use", "void", "This", "super", "true", "false", "null",
-	"stop_time", "mirrored", "pack", "public", "protected", "private", "pack_private"]
+	"stop_time", "mirrored", "pack", "public", "protected", "private", "pack_private", "abstract", "interface", "is"]
 const CONTROL := ["if", "else", "switch", "case", "default", "for", "in", "while", "forever", "every", "repeat", "break", "continue", "return"]
 
 func _init() -> void:

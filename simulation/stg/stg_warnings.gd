@@ -26,6 +26,7 @@ const COMPARISONS := ["==", "!=", "<", "<=", ">", ">="]
 var compiler: StgCompiler   # says where the lines are, takes the warnings
 var home := ""              # the pack being played, "" for a script
 var classes := {}           # name -> its node
+var interfaces := {}        # name -> its node
 var enums := {}             # name -> its values
 var read := {}              # names read somewhere: fields, constants
 var called := {}            # names of methods called or started somewhere
@@ -37,6 +38,7 @@ func check(tree: Array, p_compiler: StgCompiler, p_home: String) -> void:
 	compiler = p_compiler
 	home = p_home
 	check_comments()
+	interfaces = StgContracts.interfaces_in(tree)
 	for node in tree:
 		if node.n == "class":
 			classes[node.name] = node
@@ -53,6 +55,10 @@ func check(tree: Array, p_compiler: StgCompiler, p_home: String) -> void:
 		match node.n:
 			"class":
 				check_members_used(node)
+			"interface":
+				for method in node.methods.values():
+					if not is_offered(node) and not called.has(method.name):
+						warn(method.line, "unused", "nothing starts %s()" % method.name)
 			"function":
 				if not is_offered(node) and not called.has(node.name):
 					warn(node.line, "unused", "nothing calls %s()" % node.name)
@@ -107,6 +113,13 @@ func is_engine_method(cls: String, name: String) -> bool:
 func is_shared(cls: String, name: String) -> bool:
 	return classes.keys().any(func(c): return c != cls and classes[c].methods.has(name) and (c in parents(cls) or cls in parents(c)))
 
+# Test for a method that an interface or an abstract parent asks for
+func is_asked(cls: String, name: String) -> bool:
+	return StgContracts.kinds_of(cls, classes, interfaces).any(func(c):
+		if interfaces.has(c):
+			return interfaces[c].methods.has(name)
+		return c != cls and classes[c].methods.has(name) and classes[c].methods[name].get("is_abstract", false))
+
 # Test for something that code outside this script may use: it's in a file made
 # to be used by others
 func is_offered(member: Dictionary) -> bool:
@@ -126,7 +139,8 @@ func check_class(node: Dictionary) -> void:
 	for setting in node.settings.values():
 		check_value(setting.value)
 	for method in node.methods.values():
-		check_function(method, not is_engine_method(node.name, method.name) and not is_shared(node.name, method.name))
+		if not method.get("is_abstract", false):
+			check_function(method, not is_engine_method(node.name, method.name) and not is_shared(node.name, method.name) and not is_asked(node.name, method.name))
 
 # The fields nothing reads and the methods nothing calls
 func check_members_used(node: Dictionary) -> void:
@@ -134,7 +148,7 @@ func check_members_used(node: Dictionary) -> void:
 		if not is_offered(f) and not read.has(f.name):
 			warn(f.line, "unused", "%s is never read" % (f.name if f.n == "const" else "This." + f.name))
 	for method in node.methods.values():
-		if not is_offered(method) and not called.has(method.name) and not is_engine_method(node.name, method.name):
+		if not is_offered(method) and not called.has(method.name) and not is_engine_method(node.name, method.name) and not is_asked(node.name, method.name):
 			warn(method.line, "unused", "nothing calls %s()" % method.name)
 
 # has_own_params: its parameters are its own choice

@@ -163,7 +163,7 @@ func see_row(see: String) -> String:
 	return "<tr><td>%s</td><td>%s</td></tr>\n" % [see_html(see), to_html(first)]
 
 # Code colored like cppreference: keywords, types, numbers, texts, comments
-const KEYWORDS := ["class", "struct", "enum", "const", "use", "pack", "public", "protected", "private", "pack_private", "void", "this", "super", "true", "false", "null", "boss", "parent", "stage", "if", "else", "switch", "case", "default", "for", "in", "while", "forever", "every", "repeat", "break", "continue", "return", "timeline", "at", "beat", "mirrored", "stop_time", "auto"]
+const KEYWORDS := ["class", "struct", "enum", "const", "use", "pack", "public", "protected", "private", "pack_private", "abstract", "interface", "is", "void", "this", "super", "true", "false", "null", "boss", "parent", "stage", "if", "else", "switch", "case", "default", "for", "in", "while", "forever", "every", "repeat", "break", "continue", "return", "timeline", "at", "beat", "mirrored", "stop_time", "auto"]
 const TYPES := ["int", "bool", "Length", "Angle", "Frames", "Scale", "Point", "Text", "text", "class", "method", "any"]
 static var code_pieces := RegEx.create_from_string("(//[^\\n]*)|(\"[^\"\\n]*\"|'[^'\\n]*')|(\\b\\d+(?:\\.\\d+)?(?:px|deg|beats?|f|s|x)?\\b)|([A-Za-z_]\\w*)|([^A-Za-z_\\d/\"']+|.)")
 func highlight(code: String) -> String:

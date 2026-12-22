@@ -200,6 +200,122 @@ footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; col
 <tr><td><a href="#playershot"><code>PlayerShot</code></a></td><td>A shot of the player's</td><td></td></tr>
 </table>
 
+<p>Classes that share something:</p>
+<div class="entry" id="abstract">
+<h4 class="entry-title">abstract</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Language</span></td></tr>
+<tr><td><pre><span class="kw">abstract</span> <span class="kw">class</span> Name : Parent { }  and, <span class="kw">in</span> it,  <span class="kw">abstract</span> <span class="kw">void</span> <span class="ty">method</span>();</pre></td></tr>
+</table>
+<p>A class that's only there to be extended, with what several classes share. Nothing is one itself: it can't be spawned, fired, run or played.</p>
+<p>Its abstract methods have no code, only a <code>;</code>. Its other methods can call them, and each class that extends it writes its own.</p>
+<h5>Notes</h5>
+<p>Any class can be abstract: an enemy, a bullet, a pattern, an attack, a boss...</p>
+<p>As the type of a variable, it holds everything that extends it.</p>
+<p>An abstract method can give back a value: <code>abstract Color aura();</code>. It can be <code>protected</code>, not <code>private</code>.</p>
+<p>The code of an abstract class is only checked with the classes that extend it.</p>
+<h5>Example</h5>
+<pre class="example"><span class="kw">abstract</span> <span class="kw">class</span> Guardian : <span class="ty">Enemy</span> {
+    hp = <span class="nu">300</span>;
+
+    <span class="kw">abstract</span> <span class="kw">void</span> attack(<span class="ty">int</span> strength);      <span class="co">// each guardian has its own</span>
+
+    <span class="kw">void</span> main() {
+        <span class="kw">forever</span> { This.attack(<span class="nu">3</span>); wait(<span class="nu">60f</span>); }
+    }
+}
+
+<span class="kw">class</span> FireGuardian : Guardian {
+    <span class="kw">void</span> attack(<span class="ty">int</span> strength) { Rice.fire_ring(strength * <span class="nu">4</span>, speed=<span class="nu">2px</span>); }
+}
+
+<span class="kw">class</span> Waves : <span class="ty">Stage</span> {
+    <span class="kw">void</span> main() {
+        Guardian one = spawn(FireGuardian, <span class="kw">at</span>=(<span class="nu">60px</span>, <span class="nu">60px</span>));
+        wait(<span class="nu">3s</span>);
+        one.start(attack(<span class="nu">8</span>));
+    }
+}</pre>
+<p>A class that extends it writes all of its abstract methods, with the same types of parameters and the same value given back. Or it's abstract too, and leaves them to the next ones.</p>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>interface</code></td><td>Something a class can do, whatever it is.</td></tr>
+<tr><td><code>class</code></td><td>Declares a new kind of thing: a bullet, an enemy, an attack, a boss, a pattern..</td></tr>
+<tr><td><code>is</code></td><td>Whether an enemy or an entity is of a class: this one, or one that extends it.</td></tr>
+<tr><td><code>super</code></td><td>Runs a method as the parent class wrote it.</td></tr>
+</table>
+</div>
+
+<div class="entry" id="interface">
+<h4 class="entry-title">interface</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Language</span></td></tr>
+<tr><td><pre><span class="kw">interface</span> Name { <span class="kw">void</span> <span class="ty">method</span>(); }  then  <span class="kw">class</span> Other : Parent, Name { }</pre></td></tr>
+</table>
+<p>Something a class can do, whatever it is. An interface only says which methods there are; each class that has it writes them. A script can then find those things and start those methods without knowing what they are.</p>
+<p>A class extends one class, first, then has as many interfaces as needed: <code>class Door : Entity, Switchable, Breakable</code>.</p>
+<h5>Notes</h5>
+<p>Enemies, bosses, entities and items can have interfaces.</p>
+<p>It has no fields, no settings and no code: for those, use an abstract class. Its methods are <code>void</code>, because a method that's started gives its value to nobody, and everyone can use them.</p>
+<p><code>find_nearest</code>, <code>find_all</code> and <code>count_enemies</code> take an interface. As the type of a variable, it holds everything that has it.</p>
+<p>An interface can extend others: <code>interface Trap : Switchable, Breakable { void arm(); }</code>.</p>
+<p>Two interfaces can ask for the same method: the class writes it once. If they ask for it with different parameters, no class can have both.</p>
+<h5>Example</h5>
+<pre class="example"><span class="kw">interface</span> Switchable {
+    <span class="kw">void</span> switch_on(<span class="ty">Frames</span> time);
+    <span class="kw">void</span> switch_off();
+}
+
+<span class="kw">class</span> Door : <span class="ty">Entity</span>, Switchable {
+    solid_size = (<span class="nu">20px</span>, <span class="nu">60px</span>);
+    <span class="kw">void</span> switch_on(<span class="ty">Frames</span> time) { move_to(This + (<span class="nu">0px</span>, <span class="nu">60px</span>), over=time); }
+    <span class="kw">void</span> switch_off() { disappear(); }
+}
+
+<span class="kw">class</span> Lever : <span class="ty">Entity</span> {
+    <span class="kw">void</span> on_touch() {
+        Switchable thing = find_nearest(Switchable);
+        <span class="kw">if</span> (thing != <span class="kw">null</span>) { thing.start(switch_on(<span class="nu">30f</span>)); }
+    }
+}</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>abstract</code></td><td>A class that's only there to be extended, with what several classes share.</td></tr>
+<tr><td><code>class</code></td><td>Declares a new kind of thing: a bullet, an enemy, an attack, a boss, a pattern..</td></tr>
+<tr><td><code>is</code></td><td>Whether an enemy or an entity is of a class: this one, or one that extends it.</td></tr>
+<tr><td><code>Entity</code></td><td>A thing that isn't an enemy: a switch, a door, a platform.</td></tr>
+<tr><td><a href="#start"><code>start</code></a></td><td>Runs a method of this class or a pattern at the same time as what follows, instead of waiting for it.</td></tr>
+</table>
+</div>
+
+<div class="entry" id="is">
+<h4 class="entry-title">is</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Language</span></td></tr>
+<tr><td><pre>one <span class="kw">is</span> Name;</pre></td></tr>
+</table>
+<p>Whether an enemy or an entity is of a class: this one, or one that extends it. It also takes an interface, for whether it has it, and <code>Enemy</code>, <code>Entity</code>, <code>Item</code> or <code>Boss</code>.</p>
+<h5>Notes</h5>
+<p>It's false for <code>null</code>, and once the enemy is gone.</p>
+<p>That's for a variable of the method, or a parameter. A field (<code>This.target is Fairy</code>) can change at any time: put it in a variable first.</p>
+<p>If the code of the <code>if</code> gives the variable another value, it keeps its first type there.</p>
+<h5>Example</h5>
+<pre class="example"><span class="ty">Entity</span> one = find_nearest(<span class="ty">Enemy</span>);
+<span class="kw">if</span> (one <span class="kw">is</span> Fairy &amp;&amp; one.hp &lt; <span class="nu">10</span>) {
+    one.start(attack());         <span class="co">// here, one is a Fairy</span>
+}
+<span class="kw">if</span> (!(one <span class="kw">is</span> <span class="ty">Boss</span>)) { Rice.fire(angle_to(one), speed=<span class="nu">2px</span>); }</pre>
+<p>Where the test is true, the variable has that class: its fields and its methods can be used, in the rest of an <code>&amp;&amp;</code> and inside the <code>if</code>.</p>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>interface</code></td><td>Something a class can do, whatever it is.</td></tr>
+<tr><td><code>abstract</code></td><td>A class that's only there to be extended, with what several classes share.</td></tr>
+<tr><td><code>Enemy</code></td><td>A fairy, a familiar, anything that can be shot and isn't a boss.</td></tr>
+<tr><td><code>null</code></td><td>Nobody: what a variable for an enemy or a Task holds when there's none yet.</td></tr>
+</table>
+</div>
+
+
 <h3 id="variables"><span class="num">2.3</span>Variables and fields</h3>
 <pre class="example"><span class="kw">const</span> <span class="ty">int</span> ARMS = <span class="nu">4</span>;            <span class="co">// never changes; in a class, or outside; in capitals</span>
 

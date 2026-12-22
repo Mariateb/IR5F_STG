@@ -45,6 +45,9 @@ func expand(tree: Array, p_fail: Callable) -> void:
 	for node in tree:
 		if node.n == "function":
 			expand_method(node)
+		elif node.n == "interface":
+			for method in node.methods.values():
+				expand_method(method)
 		elif node.n == "class":
 			var kept := scopes.size()
 			var line_of := []   # this class and its parents

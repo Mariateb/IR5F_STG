@@ -12,7 +12,7 @@ const DOCS := "res://addons/ir5f/docs.json"
 const PACKS := "res://ecl/packs"
 const WIDTH := 88            # characters in a line of the tooltip
 const CALL_LINES := 30       # how far above a word its function can start
-const VISIBILITY := "(?:(?:public|protected|private|pack_private)\\s+)?"
+const VISIBILITY := "(?:(?:public|protected|private|pack_private|abstract)\\s+)*"   # the words before a declaration
 
 var docs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DOCS))
 var word_at := RegEx.create_from_string("[A-Za-z_]\\w*")
@@ -159,7 +159,7 @@ func read_pack(lines: PackedStringArray, name: String) -> PackedStringArray:
 
 # Where the script declares a class, an enum, a method or a variable, {} if it doesn't
 func find_declaration(lines: PackedStringArray, word: String) -> Dictionary:
-	var declared := RegEx.create_from_string("^\\s*" + VISIBILITY + "(?:(?:class|enum|struct)\\s+%s\\b|(?:const\\s+)?(?!return\\b|class\\b|enum\\b|struct\\b)[A-Za-z]\\w*(?:\\[\\])?\\s+%s\\s*[=(;])" % [word, word])
+	var declared := RegEx.create_from_string("^\\s*" + VISIBILITY + "(?:(?:class|enum|struct|interface)\\s+%s\\b|(?:const\\s+)?(?!return\\b|class\\b|enum\\b|struct\\b)[A-Za-z]\\w*(?:\\[\\])?\\s+%s\\s*[=(;])" % [word, word])
 	for n in lines.size():
 		if declared.search(lines[n]) == null:
 			continue
@@ -182,7 +182,7 @@ func find_declaration(lines: PackedStringArray, word: String) -> Dictionary:
 					break
 				if text.get_slice("=", 0).strip_edges().contains(" ") and not text.begins_with("private "):
 					fields.append([text.get_slice(";", 0), text.substr(text.find("//") + 2).strip_edges() if text.contains("//") else ""])
-		if bare.begins_with("enum ") or bare.begins_with("struct "):   # with its values, maybe on several lines
+		if bare.begins_with("enum ") or bare.begins_with("struct ") or bare.begins_with("interface "):   # with its values, maybe on several lines
 			for k in range(n + 1, lines.size()):
 				if code.contains("}"):
 					break

@@ -156,6 +156,41 @@ class Level : Stage { void main() {
 	left.start(attack()); right.start(attack()); wait(2f); print(any.x); any = left; print(any.x);
 } }""", ["2", "1", "130px", "50px"]],
 
+	["abstract classes and interfaces", 90, [], """
+interface Switchable { void turn_on(int n); }
+interface Breakable { void crack(); }
+abstract class Guardian : Enemy {
+	hp = 50; int anger = 1;
+	abstract int power();
+	void main() { wait(1000f); }
+	void strike() { print(This.power() + This.anger); }
+}
+class Fire : Guardian, Switchable { int power() { return 10; } void turn_on(int n) { print(100 + n); } }
+class BigFire : Fire { int power() { return 20; } }
+class Ice : Guardian { int power() { return 30; } }
+class Lamp : Entity, Switchable, Breakable { void main() { wait(1000f); } void turn_on(int n) { print(200 + n); } void crack() { disappear(); } }
+class Level : Stage {
+	void tell(Entity one) {
+		if (one is Guardian && one.anger > 0) { one.anger = 5; one.start(strike()); }
+		else if (one is Breakable) { one.start(crack()); }
+		wait(2f);
+	}
+	void main() {
+		Guardian fire = spawn(Fire, at=(50px, 50px)); Guardian big = spawn(BigFire, at=(90px, 50px));
+		Guardian ice = spawn(Ice, at=(130px, 50px)); Entity lamp = spawn(Lamp, at=(170px, 50px)); wait(2f);
+		fire.start(strike()); wait(2f); big.start(strike()); wait(2f); ice.start(strike()); wait(2f);
+		print(count_enemies(Switchable), count_enemies(Guardian), count_enemies(Breakable));
+		for (Switchable s in find_all(Switchable)) { s.start(turn_on(1)); wait(2f); }
+		Switchable near = find_nearest(Switchable, to=(160px, 50px)); print(near == lamp, near is Lamp, near is Fire, near is Enemy); print(near is Entity);
+		This.tell(ice); This.tell(lamp); print(lamp.is_alive, lamp is Breakable, near is Entity);
+	}
+}""", ["11", "21", "31", "3 3 1", "101", "101", "201", "1 1 0 0", "1", "35", "0 0 0"]],
+
+	["a method that calls one its class replaces", 30, [], """
+class Puppet : Enemy { hp = 50; void main() { wait(1000f); } void attack() { This.shoot(); } void shoot() { print(1); } }
+class BigPuppet : Puppet { void shoot() { print(2); } }
+class Level : Stage { void main() { Puppet left = spawn(BigPuppet, at=(50px, 50px)); wait(2f); left.start(attack()); wait(2f); } }""", ["2"]],
+
 	["a solid enemy that's touched", 60, [[0, 0]], """
 class Guard : Enemy { hp = 50; solid_size = (40px, 40px); void main() { wait(1000f); } }
 class Ghost : Enemy { hp = 50; radius = 10px; void main() { wait(1000f); } void on_touch() { print(7); disappear(); } }

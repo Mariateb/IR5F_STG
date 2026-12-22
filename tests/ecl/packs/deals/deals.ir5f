@@ -1,0 +1,17 @@
+// A pack with an interface and an abstract class to use (FOR TESTING)
+interface Openable {
+	void open(int keys);
+}
+
+pack_private interface Hidden { void hide(); }
+
+abstract class Chest : Entity, Openable {
+	int left = 2;
+
+	abstract int price();
+
+	void main() { wait(This.price() * 1f); }
+}
+
+abstract class Trap : Pattern { }
+class Ring : Trap { void main() { wait(1f); } }

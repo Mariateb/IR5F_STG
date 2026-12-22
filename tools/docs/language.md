@@ -28,9 +28,105 @@ class BigFairy : Fairy {         // a Fairy, with changes
 
 > A setting has no type in front of it, a field always has one. That's how you tell a change from something new. A field can't have the name of a setting of the same class.
 > The order of the classes in a file doesn't matter, except that the last one is what the file plays.
-> Everyone can use a class's fields and methods. To keep some of them for the class, see `private`.
+> Everyone can use a class's fields and methods. To keep some of them for the class, see `private`. For several classes that share something, see `abstract` and `interface`.
 
 See: Enemy, Boss, SpellCard, Bullet, Pattern, super, private
+
+## abstract
+`abstract class Name : Parent { }  and, in it,  abstract void method();`
+
+A class that's only there to be extended, with what several classes share. Nothing is one itself: it can't be spawned, fired, run or played.
+
+Its abstract methods have no code, only a `;`. Its other methods can call them, and each class that extends it writes its own.
+
+```
+abstract class Guardian : Enemy {
+	hp = 300;
+
+	abstract void attack(int strength);      // each guardian has its own
+
+	void main() {
+		forever { This.attack(3); wait(60f); }
+	}
+}
+
+class FireGuardian : Guardian {
+	void attack(int strength) { Rice.fire_ring(strength * 4, speed=2px); }
+}
+
+class Waves : Stage {
+	void main() {
+		Guardian one = spawn(FireGuardian, at=(60px, 60px));
+		wait(3s);
+		one.start(attack(8));
+	}
+}
+```
+
+A class that extends it writes all of its abstract methods, with the same types of parameters and the same value given back. Or it's abstract too, and leaves them to the next ones.
+
+> Any class can be abstract: an enemy, a bullet, a pattern, an attack, a boss...
+> As the type of a variable, it holds everything that extends it.
+> An abstract method can give back a value: `abstract Color aura();`. It can be `protected`, not `private`.
+> The code of an abstract class is only checked with the classes that extend it.
+
+See: interface, class, is, super
+
+## interface
+`interface Name { void method(); }  then  class Other : Parent, Name { }`
+
+Something a class can do, whatever it is. An interface only says which methods there are; each class that has it writes them. A script can then find those things and start those methods without knowing what they are.
+
+A class extends one class, first, then has as many interfaces as needed: `class Door : Entity, Switchable, Breakable`.
+
+```
+interface Switchable {
+	void switch_on(Frames time);
+	void switch_off();
+}
+
+class Door : Entity, Switchable {
+	solid_size = (20px, 60px);
+	void switch_on(Frames time) { move_to(This + (0px, 60px), over=time); }
+	void switch_off() { disappear(); }
+}
+
+class Lever : Entity {
+	void on_touch() {
+		Switchable thing = find_nearest(Switchable);
+		if (thing != null) { thing.start(switch_on(30f)); }
+	}
+}
+```
+
+> Enemies, bosses, entities and items can have interfaces.
+> It has no fields, no settings and no code: for those, use an abstract class. Its methods are `void`, because a method that's started gives its value to nobody, and everyone can use them.
+> `find_nearest`, `find_all` and `count_enemies` take an interface. As the type of a variable, it holds everything that has it.
+> An interface can extend others: `interface Trap : Switchable, Breakable { void arm(); }`.
+> Two interfaces can ask for the same method: the class writes it once. If they ask for it with different parameters, no class can have both.
+
+See: abstract, class, is, Entity, start
+
+## is
+`one is Name`
+
+Whether an enemy or an entity is of a class: this one, or one that extends it. It also takes an interface, for whether it has it, and `Enemy`, `Entity`, `Item` or `Boss`.
+
+```
+Entity one = find_nearest(Enemy);
+if (one is Fairy && one.hp < 10) {
+	one.start(attack());         // here, one is a Fairy
+}
+if (!(one is Boss)) { Rice.fire(angle_to(one), speed=2px); }
+```
+
+Where the test is true, the variable has that class: its fields and its methods can be used, in the rest of an `&&` and inside the `if`.
+
+> It's false for `null`, and once the enemy is gone.
+> That's for a variable of the method, or a parameter. A field (`This.target is Fairy`) can change at any time: put it in a variable first.
+> If the code of the `if` gives the variable another value, it keeps its first type there.
+
+See: interface, abstract, Enemy, null
 
 ## public
 `public TYPE name = value;  or  public void method() { }`

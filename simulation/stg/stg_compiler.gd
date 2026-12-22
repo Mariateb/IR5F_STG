@@ -106,7 +106,8 @@ var list_count := 0          # lists that can change, so far (see declare_array)
 var uses_areas := false      # something of KEPT_AREAS is there
 var method_now := ""         # the method being written
 var uses_walls := false      # place_wall
-var starts_others := false   # left.start(...)
+var tests_kinds := false     # left.start(...), left is Fairy: the enemies say their class (ECN)
+var interfaces := {}         # name -> its node (StgContracts)
 var uses_player_effects := false   # Player.push...
 var bullets_have_hp := false # hp= is given to a Bullet class, or maybe to a shot
 var empty_groups := {}       # Groups told to do something, with no bullet fired into them so far -> line
@@ -236,7 +237,9 @@ func compile(path: String, text: String, play := "") -> bool:
 	side = Side.ENEMY
 	if read_classes(path, text):
 		var first := play if play != "" else main_class(StgLibrary.ENEMY_SIDE + StgLibrary.PATTERNS)
-		if not classes.has(first):
+		if classes.has(first) and is_abstract(first):
+			err(classes[first].line, "%s is abstract: it can't be played, only a class that extends it%s" % [first, StgContracts.new(self).examples(first)])
+		elif not classes.has(first):
 			err(1, "this script has nothing to run: it needs a class that extends SpellCard, Boss, Enemy, Stage, Pattern or Dialogue" if play == "" else "there's no %s" % play)
 		else:
 			entry_label(preview_class(first) if is_pattern(first) else first, [], true)
@@ -244,7 +247,7 @@ func compile(path: String, text: String, play := "") -> bool:
 			check_class(cls)
 		write_queue()
 		for cls in classes.keys():   # the patterns nothing runs, for their mistakes
-			if is_pattern(cls) and not is_from_pack(cls) and not units.keys().any(func(u): return u.begins_with(cls + " ")) \
+			if is_pattern(cls) and not is_abstract(cls) and not is_from_pack(cls) and not units.keys().any(func(u): return u.begins_with(cls + " ")) \
 					and not classes.values().any(func(c): return c.parent == cls):
 				unit = {}
 				in_event = false
@@ -409,6 +412,9 @@ func read_classes(path: String, text: String) -> bool:
 			err(node.line, "%s is a built-in name: pick another one" % node.name)
 	if errors.is_empty():   # before StgThis and StgStructs change what the script says
 		StgWarnings.new().check(tree, self, home_pack(path))
+	var contracts := StgContracts.new(self)   # (not kept: it holds this compiler)
+	contracts.read(tree)
+	contracts.add_interface_methods(tree)
 	StgThis.new().check(tree, classes, err, pack_at)
 	structs.expand(tree, err)
 	for node in tree:
@@ -442,6 +448,7 @@ func read_classes(path: String, text: String) -> bool:
 			declare_constant(node)
 	for cls in classes:
 		check_members(cls)
+	contracts.check(tree)
 	for name in functions:
 		if name == "main" or name.begins_with("on_"):
 			err(functions[name].line, "%s goes in a class" % name)
@@ -567,7 +574,7 @@ static func pack_classes(pack: String, kinds: Array) -> Array:
 		reader.finish()
 		return []
 	var start: String = reader.packs[pack].prefix + "__"
-	return reader.classes.keys().filter(func(c): return c.begins_with(start) and reader.classes[c].kind in kinds \
+	return reader.classes.keys().filter(func(c): return c.begins_with(start) and reader.classes[c].kind in kinds and not reader.is_abstract(c) \
 			and StgVisibility.word_of(reader.classes[c]) != "pack_private").map(func(c): return c.trim_prefix(start))
 
 # The names a file declares outside its classes -> true if they're pack_private
@@ -583,7 +590,7 @@ static func declared_names(tokens: Array) -> Dictionary:
 			depth -= 1
 		elif depth == 0 and t.k == "name" and t.t == "pack_private":
 			is_hidden = true
-		elif depth == 0 and t.k == "name" and i > 0 and tokens[i - 1].t in ["enum", "struct"]:
+		elif depth == 0 and t.k == "name" and i > 0 and tokens[i - 1].t in ["enum", "struct", "interface"]:
 			names[t.t] = is_hidden
 			is_hidden = false
 		elif depth == 0 and t.k == "name" and i > 0 and tokens[i + 1].t in [":", "=", "("] + ([";"] if tokens[i - 1].t == "Group" else []) and (tokens[i - 1].k == "name" or tokens[i - 1].t == "]"):
@@ -629,7 +636,7 @@ func main_class(kinds: Array) -> String:
 	var best := ""
 	var best_rank := 99
 	for cls in classes:
-		if classes[cls].line >= LINES_PER_FILE or not classes[cls].kind in kinds:
+		if classes[cls].line >= LINES_PER_FILE or not classes[cls].kind in kinds or is_abstract(cls):
 			continue
 		var rank: int = { "Stage": 0, "Boss": 1, "Enemy": 3, "Pattern": 4, "Dialogue": 5, "Entity": 6, "Item": 6 }.get(classes[cls].kind, 2)
 		if rank <= best_rank:
@@ -649,12 +656,14 @@ func scan_tokens(tokens: Array) -> void:
 		if tokens[i].t == "place_wall":
 			uses_walls = true
 		if tokens[i + 1].t == "." and tokens[i + 2].t == "start":
-			starts_others = true
+			tests_kinds = true
+		if tokens[i].t == "is":
+			tests_kinds = true
 		if tokens[i].t == StgLibrary.MOVE_HOOK or (tokens[i].t == "Player" and tokens[i + 1].t == "." and tokens[i + 2].t in StgLibrary.PLAYER_EFFECTS + StgLibrary.PLAYER_ORDERS):
 			uses_player_effects = true
 		if tokens[i].t == "hp" and tokens[i + 1].t == "=" and i > 0 and tokens[i - 1].t in ["(", ","]:
 			bullets_have_hp = true
-		if tokens[i].t in ["find_nearest", "find_all", "count_enemies"] and tokens[i + 1].t == "(" and classes.has(tokens[i + 2].t) \
+		if tokens[i].t in ["find_nearest", "find_all", "count_enemies"] and tokens[i + 1].t == "(" and (classes.has(tokens[i + 2].t) or interfaces.has(tokens[i + 2].t)) \
 				and not searched.has(tokens[i + 2].t):
 			searched[tokens[i + 2].t] = 1 << searched.size()
 		if tokens[i + 1].t == "[" or (tokens[i + 1].t == "." and StgLibrary.LIST_METHODS.has(tokens[i + 2].t)):
@@ -725,6 +734,9 @@ func find_kind(cls: String) -> String:
 			return "Enemy"
 		seen.append(at)
 		var parent: String = classes[at].parent
+		if interfaces.has(parent) and not StgLibrary.CLASSES.has(parent):
+			err(classes[at].line, "%s is an interface: the class it extends goes first, like class %s : Entity, %s" % [parent, at, parent])
+			return "Entity"
 		if StgLibrary.CLOSED_CLASSES.has(parent):
 			err(classes[at].line, "no class can extend %s: %s" % [parent, StgLibrary.CLOSED_CLASSES[parent].format({ "class": at })])
 			return "Entity"
@@ -741,6 +753,14 @@ func parents(cls: String) -> Array:
 		list.append(cls)
 		cls = classes[cls].parent
 	return list
+
+# The same, with all their interfaces
+func kinds_of(cls: String) -> Array:
+	return StgContracts.kinds_of(cls, classes, interfaces)
+
+# Test for a class that only others can extend: nothing is one itself
+func is_abstract(cls: String) -> bool:
+	return classes[cls].get("is_abstract", false)
 
 # A setting of a class, its own or inherited: { value, line, cls }, {} if not set
 func get_setting(cls: String, name: String) -> Dictionary:
@@ -775,6 +795,11 @@ func text_setting(cls: String, name: String, default := "") -> String:
 # A method of a class, its own or inherited, or one outside the classes:
 # [the class it's in ("": none), the method], [] if there's none
 func find_method(cls: String, name: String) -> Array:
+	if interfaces.has(cls):
+		for asked in StgContracts.asked_methods(kinds_of(cls), interfaces):
+			if asked.method.name == name:
+				return [asked.from, asked.method]
+		return []
 	for c in parents(cls):
 		if classes[c].methods.has(name):
 			return [c, classes[c].methods[name]]
@@ -786,6 +811,8 @@ func method_of(cls: String, name: String) -> Dictionary:
 
 # Every method of a class, inherited ones too
 func method_names(cls: String) -> Array:
+	if interfaces.has(cls):
+		return StgContracts.asked_methods(kinds_of(cls), interfaces).map(func(a): return a.method.name)
 	var names := []
 	for c in parents(cls):
 		for m in classes[c].methods:
@@ -928,10 +955,10 @@ static func is_built_in(name: String) -> bool:
 			or name in SPECIAL or name in SPECIAL_MATH or StgLibrary.HOOKS.has(name) or name in StgLibrary.TALK or name == "circle"
 
 # Compiles a class even if nothing uses it, so its mistakes show (not one that
-# others extend: it may leave things for them to set)
+# others extend, or that's abstract: it may leave things for them to set)
 func check_class(cls: String) -> void:
 	var kind: String = classes[cls].kind
-	if is_from_pack(cls) or classes.values().any(func(c): return c.parent == cls):
+	if is_from_pack(cls) or is_abstract(cls) or classes.values().any(func(c): return c.parent == cls):
 		return
 	if kind == "Bullet":
 		bullet_ecl(cls, {}, classes[cls].line)
@@ -1011,6 +1038,8 @@ func check_name(name: String, line: int) -> void:
 		err(line, "%s is a class: pick another name" % name)
 	elif enums.has(name):
 		err(line, "%s is an enum: pick another name" % name)
+	elif interfaces.has(name):
+		err(line, "%s is an interface: pick another name" % name)
 	elif StgLibrary.VALUES.has(name) or StgLibrary.NAMES.has(name) or StgLibrary.CLASSES.has(name) \
 			or name in OBJECT_TYPES or name in ["Background", "Screen", "Panel", "Field", "Sprite"]:
 		err(line, "%s is a built-in name: pick another one" % name)
@@ -1025,6 +1054,8 @@ func var_type(type: String, line: int) -> String:
 		if type in StgLibrary.ENEMY_KINDS or is_enemy(type):
 			return { "Boss": "Enemy", "Item": "Entity" }.get(type, type)
 		if classes.has(type) and classes[type].kind in StgLibrary.ENEMY_KINDS:
+			return enemy_type(type)
+		if interfaces.has(type):
 			return enemy_type(type)
 		if type in ["Task", "Laser", "Text"]:
 			return type
@@ -1050,7 +1081,7 @@ static func is_enemy(type: String) -> bool:
 
 # The type of a variable that holds one of a class
 func enemy_type(cls: String) -> String:
-	return ("Entity:" if classes.has(cls) and classes[cls].kind in ["Entity", "Item"] else "Enemy:") + cls
+	return ("Entity:" if not classes.has(cls) or classes[cls].kind in ["Entity", "Item"] else "Enemy:") + cls   # an interface: anything
 
 # ---------------------------------------------------------------------------
 # Units: a class as the engine runs it
@@ -1411,11 +1442,11 @@ func write_entry(label: String, cls: String, given: Array, first: bool) -> void:
 # Says which of the classes the script looks for an enemy is (find_nearest...)
 func write_kinds(cls: String, line: int) -> void:
 	var bits := 0
-	for c in parents(cls):
+	for c in kinds_of(cls):
 		bits |= searched.get(c, 0)
 	if bits != 0:
 		emit("EKI %d" % bits, line)
-	if starts_others:
+	if tests_kinds:
 		emit("ECN %d" % class_number(cls), line)
 
 # A class as a number, to start its own version of a method (write_start_order)
@@ -1800,7 +1831,7 @@ func write_block(body: Array) -> void:
 func close_scope() -> void:
 	for name in scope.names:
 		var entry: Dictionary = scope.names[name]
-		if entry.k == "var" and entry.routine == routine:
+		if entry.k == "var" and entry.routine == routine and not entry.has("is_known"):
 			free_slots.append(entry.slot)
 	free_slots.sort()
 	scope = scope.up
@@ -2006,7 +2037,9 @@ func write_if(node: Dictionary) -> void:
 	var other := new_label("else")
 	var before := style_now
 	emit("JMP %s %s" % [other, negate(test)], node.line)
+	scope = { "names": known_kinds(node.test, node.body), "up": scope }
 	write_block(node.body)
+	close_scope()
 	var after_body := style_now
 	style_now = before
 	if node.other.is_empty():
@@ -2587,7 +2620,7 @@ func write_order(other: Dictionary, node: Dictionary) -> void:
 		if cls == "":
 			err(line, "to start a method of its class, say which class it is: Puppet left = summon(Puppet, ...);")
 			return
-		var member := visibility.find(cls, name, "methods", line)
+		var member := visibility.find(cls, name, "methods", line) if classes.has(cls) else { "name": name }
 		if member.get("hidden", "") != "":
 			err(line, member.hidden)
 			return
@@ -2617,13 +2650,14 @@ func write_mover_order(who: String, x: String, method: String, node: Dictionary)
 		err(node.line, "wait=true is for this enemy's own moves: use %s" % ("wait(%s)" % "..." if method in TURNS_WITH_WAIT else "wait_until(!%s.is_moving)" % node.path.trim_suffix("." + method)))
 	write_template(template_of(rule, values), values, node.args, rule[0], node.line, "EOR %s\n" % who)
 
-# Another enemy starts a method: its own version, when a class that extends
-# the one the script knows replaces it
+# Another enemy starts a method: the version of its own class, which can be one
+# that extends the class the script knows, or that has the interface it knows
 func write_start_order(who: String, cls: String, name: String, args: Array, line: int) -> void:
+	var has_own := classes.has(cls) and not is_abstract(cls)   # something can be this very class
 	var end := ""
 	for c in classes:
-		if c == cls or not cls in parents(c) or not classes[c].kind in StgLibrary.ENEMY_KINDS + ["Stage"] \
-				or find_method(c, name)[0] == find_method(cls, name)[0]:
+		if c == cls or is_abstract(c) or not cls in kinds_of(c) or not classes[c].kind in StgLibrary.ENEMY_KINDS + ["Stage"] \
+				or (has_own and not replaces_methods(c, cls)):
 			continue
 		if end == "":
 			end = new_label("started")
@@ -2631,9 +2665,16 @@ func write_start_order(who: String, cls: String, name: String, args: Array, line
 		emit("JMP %s (enemy_class(%s) != %d)" % [other, who, class_number(c)], line)
 		emit(ecl_call(["ETG", who, thread_label(unit_of(c), name)], args), line)
 		emit("JMP %s\n%s:" % [end, other], line)
-	emit(ecl_call(["ETG", who, thread_label(unit_of(cls), name)], args), line)
+	if has_own:
+		emit(ecl_call(["ETG", who, thread_label(unit_of(cls), name)], args), line)
 	if end != "":
 		emit(end + ":", line)
+
+# Test for a class with its own version of a method of a class it extends. (Any
+# of them: the one that's started may call it)
+func replaces_methods(cls: String, from: String) -> bool:
+	var names := method_names(from).filter(func(m): return not m in StgLibrary.ENGINE_METHODS[classes[from].kind])
+	return names.any(func(m): return find_method(cls, m)[0] != find_method(from, m)[0])
 
 # Explains a call that means nothing
 func unknown_call(node: Dictionary, known: Array) -> void:
@@ -3465,7 +3506,7 @@ func fits(type: String, v: Dictionary) -> bool:
 	if is_enemy(type):
 		if v.t == "null" or (type == "Entity" and is_enemy(v.t)) or (type == "Enemy" and v.t.begins_with("Enemy")):
 			return true
-		return type.contains(":") and v.t.contains(":") and type.get_slice(":", 1) in parents(v.t.get_slice(":", 1))   # a class that extends it
+		return type.contains(":") and v.t.contains(":") and type.get_slice(":", 1) in kinds_of(v.t.get_slice(":", 1))   # a class that extends it, or has it
 	return v.get("zero", false) and type in StgLibrary.VALUE_TYPES
 
 # What a type looks like, for error messages
@@ -3570,6 +3611,7 @@ func eval(node: Dictionary) -> Dictionary:
 			if node.op in ["&&", "||"]:
 				return eval_logic(node)
 			return binary(node.op, eval(node.a), eval(node.b), node.line)
+		"is": return eval_is(node)
 		"choice": return eval_choice(node)
 		"index": return eval_index(node)
 		"list": return bad(node.line, "a list has to be declared first: Color[] rainbow = [Color.RED, Color.ORANGE];")
@@ -3584,7 +3626,9 @@ func unwrite(size: int) -> void:
 func eval_logic(node: Dictionary) -> Dictionary:
 	var a := eval(node.a)
 	var size := out.size()
+	scope = { "names": known_kinds(node.a) if node.op == "&&" else {}, "up": scope }   # left is Door && left.is_open
 	var b := eval(node.b)
+	scope = scope.up
 	var v := binary(node.op, a, b, node.line)
 	if out.size() == size or v.t == "?":
 		return v
@@ -3593,9 +3637,56 @@ func eval_logic(node: Dictionary) -> Dictionary:
 	var result := new_temp(node.line)
 	emit("%s = (%s != 0)" % [result, a.x], node.line)
 	emit("JMP %s (%s %s 0)" % [done, result, "==" if node.op == "&&" else "!="], node.line)
+	scope = { "names": known_kinds(node.a) if node.op == "&&" else {}, "up": scope }
 	emit("%s = (%s != 0)" % [result, eval(node.b).x], node.line)
+	scope = scope.up
 	emit(done + ":", node.line)
 	return { "t": "int", "x": result, "c": false }
+
+# left is Door: its class is one of those. False once it's gone, and for null
+func eval_is(node: Dictionary) -> Dictionary:
+	var who := eval(node.a)
+	if who.t == "?" or who.t == "null":
+		return who if who.t == "?" else bad(node.line, "null is nothing: compare with == null")
+	if not is_enemy(who.t):
+		return bad(node.line, "is tells what an enemy or an entity is, not %s" % wanted_text(who.t).get_slice(",", 0))
+	if tested_type(node.cls) == "":
+		return bad(node.line, "is needs a class that extends Enemy, Entity, Item or Boss, or an interface%s" % did_you_mean(node.cls, classes.keys() + interfaces.keys()))
+	var kinds := { "Entity": StgLibrary.ENEMY_KINDS, "Enemy": ["Enemy", "Boss"], "Item": ["Item"], "Boss": ["Boss"] }
+	var tests := PackedStringArray()
+	for c in classes:
+		if not is_abstract(c) and classes[c].kind in StgLibrary.ENEMY_KINDS and (classes[c].kind in kinds.get(node.cls, []) or node.cls in kinds_of(c)):
+			tests.append("enemy_class(%s) == %d" % [who.x, class_number(c)])
+	return { "t": "int", "x": "0" if tests.is_empty() else "((%s))" % ") || (".join(tests), "c": false }
+
+# The type of something that's a Door, "" if nothing can be one
+func tested_type(cls: String) -> String:
+	if cls in StgLibrary.ENEMY_KINDS or interfaces.has(cls) or (classes.has(cls) and classes[cls].kind in StgLibrary.ENEMY_KINDS):
+		return var_type(cls, 0)
+	return ""
+
+# What a condition says of the variables of this method, where it's true:
+# after left is Door, left is a Door. body: the code it's for; a variable that
+# changes in it stays what it was
+func known_kinds(test: Dictionary, body := []) -> Dictionary:
+	if test.get("n") == "binary" and test.op == "&&":
+		return known_kinds(test.a, body).merged(known_kinds(test.b, body), true)
+	if test.get("n") != "is" or test.a.get("n") != "name" or side != Side.ENEMY:
+		return {}
+	var entry := find_name(test.a.path)
+	var type := tested_type(test.cls)
+	if entry.get("k") != "var" or entry.routine != routine or type == "" or not is_enemy(entry.type) \
+			or fits(type, { "t": entry.type }) or changes(body, test.a.path):
+		return {}
+	return { test.a.path: entry.merged({ "type": type, "is_known": true }, true) }
+
+# Test for code that gives a variable another value
+static func changes(code: Variant, path: String) -> bool:
+	if code is Array:
+		return code.any(func(c): return changes(c, path))
+	if not code is Dictionary:
+		return false
+	return (code.get("n") == "assign" and code.path == path) or code.values().any(func(c): return changes(c, path))
 
 # test ? a : b. When a or b calls a method, only the chosen one does
 func eval_choice(node: Dictionary) -> Dictionary:
@@ -4029,8 +4120,8 @@ func searched_class(node: Dictionary) -> String:
 	var cls: String = node.args[0].value.get("path", "") if not node.args.is_empty() else ""
 	if cls == "Enemy":
 		return cls
-	if not classes.has(cls) or not classes[cls].kind in StgLibrary.THINGS:
-		err(node.line, "%s looks for a class that extends Enemy, or Enemy for all of them%s" % [node.path, did_you_mean(cls, classes.keys())])
+	if not interfaces.has(cls) and (not classes.has(cls) or not classes[cls].kind in StgLibrary.THINGS):
+		err(node.line, "%s looks for a class that extends Enemy, an interface, or Enemy for all of them%s" % [node.path, did_you_mean(cls, classes.keys() + interfaces.keys())])
 		return ""
 	if searched[cls] >= 1 << MAX_KINDS:
 		err(node.line, "too many classes are looked for: %d at most" % MAX_KINDS)
