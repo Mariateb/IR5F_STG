@@ -3,7 +3,8 @@ class_name StagePlayer
 
 # Plays a stage: loads the stage script, runs the game, draws it in the game
 # screen (frame, field, score panel). Attach to a Node2D in a scene (e.g.
-# stage_player.tscn) and set the stage in the inspector. test.gd still works
+# stage_player.tscn) and set the stage in the inspector; one chosen in the menu
+# (chosen_stage) is played instead, from its beginning. test.gd still works
 # for testing a single spell card.
 # Pause: Esc, F8 or the pause action (p1_pause). It only pauses: the game
 # and its sounds stop, a dim veil and PAUSED go over the field.
@@ -28,6 +29,8 @@ const CHOICES_Y := 250.0   # px from the field's top, under PAUSED and GAME OVER
 @export var music: AudioStream               # played from the start, until the script plays another
 @export_range(-40.0, 6.0) var music_volume_db := -8.0
 
+static var chosen_stage := ""   # the stage chosen in the menu, "" = stage_path
+
 var game: GameState
 var screen: GameScreen
 var sfx: SoundPlayer
@@ -42,6 +45,9 @@ var choices: Label         # what the keys do while paused, or once it's over
 
 # Starts the stage
 func _ready() -> void:
+	if chosen_stage != "":
+		stage_path = chosen_stage
+		start_section = ""   # it's one of the inspector's stage
 	ECLScripts.clear()   # compile again: R picks up edits to the files
 	game = GameState.new(random_seed, PlayerState.new(Character.load_id(character, shot_type)))
 	game.enemies.level = level

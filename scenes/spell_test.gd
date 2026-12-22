@@ -1,9 +1,11 @@
 extends Node2D
+class_name SpellTest
 
 # ---------------------------------------------------------------------------
 # Spell card test scene: plays one card from the cards folder, or one pattern
 # of the installed packs (after the cards, over and over), on a boss, with
-# everything you want while testing one. Open spell_test.tscn and run it (F6).
+# everything you want while testing one. Choose it in the menu, or open
+# spell_test.tscn and run it (F6).
 #
 #   F1           show / hide these keys
 #   F2 / F3      previous / next card or pattern
@@ -28,7 +30,7 @@ extends Node2D
 const CARDS_DIR := "res://ecl/cards"
 const STRESS_TEST := "res://tests/cards/stress_test.txt"
 const PRINT_LINES := 8    # how many print(...) are shown
-const START_CARD := ""    # the card shown first ("" = the first in the folder)
+const START_CARD := ""    # the card shown first with F6 ("" = the first in the folder)
 const DEMO_STAGE := "res://ecl/stages/pillar_hall.ir5f"   # F5's third background, if that stage exists
 const BOSS_X := 192
 const BOSS_Y := -32
@@ -44,6 +46,8 @@ const RENDER_MODES := [
 	["merged cores only", false, true],
 	["old look", false, false],
 ]
+
+static var chosen_card := ""   # the card chosen in the menu, then the one being tested
 
 var game: GameState
 var field: FieldRenderer
@@ -72,19 +76,25 @@ var show_hitboxes := false   # F11 (kept across restarts)
 var hi_score := 0
 var sim_ms := 0.0          # simulation time of one frame, smoothed
 
-# Starts the card tester
-func _ready() -> void:
-	var cards_dir := ScriptFolder.find(CARDS_DIR)   # next to the exe, in an exported game
-	for f in DirAccess.get_files_at(cards_dir):
+# Every card: the files of ecl/cards, the packs' patterns and cards, the stress test
+static func list_cards() -> PackedStringArray:
+	var found := PackedStringArray()
+	var folder := ScriptFolder.find(CARDS_DIR)   # next to the exe, in an exported game
+	for f in DirAccess.get_files_at(folder):
 		if ECLParser.is_script_file(f):
-			cards.append(cards_dir + "/" + f)
-	cards.sort()
+			found.append(folder + "/" + f)
+	found.sort()
 	for pack in StgCompiler.list_packs():
 		for pattern in StgCompiler.pack_classes(pack, StgLibrary.PATTERNS + StgLibrary.ATTACKS):
-			cards.append("%s/%s#%s" % [ScriptFolder.packs(), pack, pattern])
+			found.append("%s/%s#%s" % [ScriptFolder.packs(), pack, pattern])
 	if FileAccess.file_exists(STRESS_TEST):   # last: for profiling, not an example
-		cards.append(STRESS_TEST)
-	card = maxi(0, cards.find(cards_dir + "/" + START_CARD))
+		found.append(STRESS_TEST)
+	return found
+
+# Starts the card tester
+func _ready() -> void:
+	cards = list_cards()
+	card = maxi(0, cards.find(chosen_card if chosen_card != "" else ScriptFolder.find(CARDS_DIR) + "/" + START_CARD))
 
 	sfx = SoundPlayer.new()
 	add_child(sfx)
@@ -165,6 +175,7 @@ func start() -> void:
 	errors.clear_errors()
 	if cards.is_empty():
 		return
+	chosen_card = cards[card]   # Esc: the menu opens on it
 	var script_id := ECLParser.load_ecl(cards[card])
 	if script_id == -1:
 		return   # the errors are in the Output panel
