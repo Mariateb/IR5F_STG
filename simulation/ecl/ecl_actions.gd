@@ -28,7 +28,7 @@ static var PLAYER_ORDERS: Array = ["MOV", "MRN", "MVS", "MVT", "MVC", "MBZ", "MC
 		func(name): return ECLInstructions.Opcodes[name])
 
 # What describes an enemy at the start of its script (run_setup)
-static var SETUP: Array = ["SET", "EKI", "ECN", "MST", "MGR", "MWL", "MHW", "MBE", "ERO", "ETC", "ESH", "EWA", "EAN", "ELK", "EPO", "EIT", "EDT", "EHP"].map(
+static var SETUP: Array = ["SET", "EKI", "ECN", "MST", "MGR", "MWL", "MHW", "MBE", "ERO", "ETC", "ESH", "EWA", "EAN", "ELK", "EPO", "EHB", "EIT", "EDT", "EHP"].map(
 		func(name): return ECLInstructions.Opcodes[name])
 
 const PRINT_VALUES := 4   # in one PRT
@@ -192,6 +192,7 @@ func build_actions() -> void:
 	actions[O.EWA] = op_ewa
 	actions[O.EAN] = op_ean
 	actions[O.ECN] = op_ecn
+	actions[O.EHB] = op_ehb
 	actions[O.MSO] = op_mso
 	actions[O.MSP] = op_msp
 	actions[O.MAN] = op_man
@@ -1339,6 +1340,12 @@ func op_dpo(enemy: int, opcode: int, mask: int) -> bool:
 # EPO: an enemy's portrait
 func op_epo(enemy: int, opcode: int, mask: int) -> bool:
 	portrait[target(enemy)] = arg(enemy, mask, 0)
+	return true
+
+@warning_ignore("unused_parameter")
+# EHB: where its health bar is
+func op_ehb(enemy: int, opcode: int, mask: int) -> bool:
+	health_bar[enemy] = clampi(arg(enemy, mask, 0), 0, ECLParser.HealthBars.size() - 1)
 	return true
 
 # ---------------- Sound ----------------

@@ -1350,6 +1350,17 @@ portrait = Portrait.CLOCKMAKER;
 
 See: show_portrait, Portrait
 
+## health_bar
+Where the health bar of this enemy or boss is, one of `HealthBar`. Without it, a boss has `TOP` and an enemy `HIDDEN`.
+
+```text
+health_bar = HealthBar.AROUND;
+```
+
+> A boss shows no bar during a `TimeoutCard`: there's nothing to shoot down.
+
+See: HealthBar, setting.hp
+
 ## is_interactive
 Whether a dialogue stops the game and waits for the shoot key. With `false` it plays over the game: nobody stops shooting, no key passes the lines, and each one goes away by itself, after `line_time` or a time that goes with its length.
 

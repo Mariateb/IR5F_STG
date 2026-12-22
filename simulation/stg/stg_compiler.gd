@@ -1397,7 +1397,7 @@ func write_entry(label: String, cls: String, given: Array, first: bool) -> void:
 	var values := read_given(given, 0, line)
 	write_fields(u, values)
 	if kind != "Stage":
-		for name in ["look", "radius", "portrait"]:
+		for name in ["look", "radius", "portrait", "health_bar"]:
 			if not values.has(name) and not get_setting(cls, name).is_empty():
 				values[name] = setting_value(cls, name).x
 		if kind == "Entity" and not values.has("look"):
@@ -1406,6 +1406,8 @@ func write_entry(label: String, cls: String, given: Array, first: bool) -> void:
 			emit("ELK %s %s" % [values.get("look", "0"), values.get("radius", "-1")], line)
 		if values.has("portrait"):
 			emit("EPO " + values.portrait, line)
+		if values.has("health_bar"):
+			emit("EHB " + values.health_bar, line)
 		write_movement([cls], values, line)
 	match kind:
 		"Item":

@@ -151,6 +151,7 @@ var is_anchored: PackedByteArray   # 1: carried by the camera (EAN, TerrainState
 var class_number: PackedInt32Array # its class in the script, for enemy_class() (ECN), 0 = none
 var kinds: PackedInt32Array        # the classes it is, among the ones the scripts look for: one bit each (EKI)
 var bar_cards: PackedInt32Array        # spell cards declared (CRD) since the last EHP: the bar's colors
+var health_bar: PackedByteArray        # where it is (ECLParser.HealthBars, EHB)
 var sprite: PackedInt32Array       # ELK: look for the renderer, -1 = invisible
 var portrait: PackedInt32Array         # number in AssetList.portraits, -1 = none (EPO)
 var is_stage: PackedByteArray      # 1 for stage scripts (invisible, never despawn, not counted)

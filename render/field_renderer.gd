@@ -28,7 +28,7 @@ class_name FieldRenderer
 #   laser bodies
 #   laser cores    white parts only: crossing lasers merge
 #   player shots   (shot_layer, sprites from the player's sheet)
-#   enemies, items
+#   enemies, the health bars around them, items
 #   drawings of the scripts (DrawingRenderer; on_top=true: over the bullets)
 #   player: her sprite, its options (blinks while invincible); a bomb's look is its shots
 #   effects front: rings, sparks, flashes (EffectsRenderer, additive)
@@ -44,7 +44,7 @@ class_name FieldRenderer
 # stay on top of lasers, rims included.
 #   the effects put on the layers by a script, or on all of them (LayerEffects)
 #   darkness (SCR DARK)
-#   boss health bar: a red laser (LaserRenderer.draw_straight), not moved by
+#   health bars at the top: red lasers (LaserRenderer.draw_straight), not moved by
 #               the screen effects
 # ---------------------------------------------------------------------------
 
@@ -119,6 +119,7 @@ var circle_layer: Node2D   # enemies without art, the collection line
 var drawings_under: DrawingRenderer   # what the scripts draw (on_draw), under the bullets
 var drawings_over: DrawingRenderer    # and over them
 var layer_effects: LayerEffects       # Screen.blur...
+var ring_layer: Node2D     # health bars around enemies
 var enemy_layer: Node2D    # enemies with real art (assets.json), over the circles
 var item_layer: Node2D     # items, over the enemies, under the bullets (pixel-art AA)
 var hitbox_layer: Node2D   # debug: every hitbox, above the player
@@ -171,6 +172,8 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	circle_layer.draw.connect(draw_circles)
 	drawings_under = DrawingRenderer.new(enemies, false)
 	drawings_over = DrawingRenderer.new(enemies, true)
+	ring_layer = Node2D.new()
+	ring_layer.draw.connect(draw_ring_bars)
 	enemy_layer = Node2D.new()
 	enemy_layer.draw.connect(draw_enemy_sprites)
 	enemy_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -182,14 +185,14 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	hitbox_layer.visible = false
 	screen = ScreenEffects.new()
 	top_layer = Node2D.new()
-	top_layer.draw.connect(draw_boss_bar)
+	top_layer.draw.connect(draw_top_bars)
 	# The boss bar is drawn as a laser: same filtering and shader as laser bodies
 	top_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	RenderSettings.shared.changed.connect(apply_settings)
 	apply_settings()
 
 	# The layers, bottom to top
-	layer_effects = LayerEffects.new(self, [[background], [laser_bodies, laser_cores], [shot_layer], [circle_layer, enemy_layer, item_layer],
+	layer_effects = LayerEffects.new(self, [[background], [laser_bodies, laser_cores], [shot_layer], [circle_layer, enemy_layer, ring_layer, item_layer],
 			[player_layer], bullet_renderer.body_nodes + bullet_renderer.core_nodes])   # ECLParser.Layers
 	var layers: Array[CanvasItem] = [
 		background,
@@ -202,6 +205,7 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 		shot_layer,
 		circle_layer,
 		enemy_layer,
+		ring_layer,
 		item_layer,
 		drawings_under,
 		player_layer,
@@ -221,7 +225,7 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	]
 	for layer in layers:
 		add_child(layer)
-	field_layers = [background, time_veil, terrain_layer, area_layer, laser_bodies, laser_cores, shot_layer, circle_layer, enemy_layer, item_layer, drawings_under, drawings_over, player_layer, hitbox_layer, effects.back, effects.front]
+	field_layers = [background, time_veil, terrain_layer, area_layer, laser_bodies, laser_cores, shot_layer, circle_layer, enemy_layer, ring_layer, item_layer, drawings_under, drawings_over, player_layer, hitbox_layer, effects.back, effects.front]
 	field_layers.append_array(bullet_renderer.body_nodes)
 	field_layers.append_array(bullet_renderer.core_nodes)
 
@@ -289,6 +293,7 @@ func refresh() -> void:
 	player_layer.queue_redraw()
 	effects.update()
 	enemy_layer.queue_redraw()
+	ring_layer.queue_redraw()
 	item_layer.queue_redraw()
 	if show_hitboxes:
 		hitbox_layer.queue_redraw()
@@ -516,47 +521,74 @@ func draw_hitbox(x: int, y: int, r: int) -> void:
 	var rp := r / float(GameBoard.UNIT)
 	hitbox_layer.draw_texture_rect(HITBOX_SPRITE, Rect2(to_pixels(x, y) - Vector2(rp, rp), Vector2(rp, rp) * 2.0), false)
 
-# On top_layer: not affected by the screen effects
-# The bar is a red laser along the top of the field, shrinking from the right
-# as the boss loses HP.
+# Health bars. At the top (on top_layer, not affected by the screen effects): a
+# red laser along the top of the field, shrinking from the right as HP falls;
+# several are one under the other. Or a ring around the enemy (ring_layer).
 const BOSS_BAR_Y := 8.0
 const BOSS_BAR_WIDTH := 6.0         # px, the laser's thickness
 const BOSS_BAR_MARGIN := 8.0        # px from the field's sides (caps included)
-# Bar section colors by the attack's order in the bar: non-spell, 1st card, 2nd card
+const BOSS_BAR_STEP := 9.0          # px from a bar to the next one under it
+const RING_WIDTH := 3.0             # px, the ring's thickness
+const RING_GAP := 8.0               # px between the enemy and its ring
+const RING_TRACK := Color(0, 0, 0, 0.35)   # under the ring: what's lost
+# Section colors by the attack's order in the bar: non-spell, 1st card, 2nd card
 const BAR_COLORS := [ECLParser.BulletColors.PINK, ECLParser.BulletColors.RED, ECLParser.BulletColors.PURPLE]
+const RING_COLORS := [Color(1.0, 0.55, 0.8), Color(1.0, 0.25, 0.25), Color(0.7, 0.35, 1.0)]
 
-# Draws the boss bar
-func draw_boss_bar() -> void:
+# Test for an enemy whose health bar is there now. During a timeout card
+# there's nothing to shoot down: the timer is what counts
+func has_health_bar(i: int, where: int) -> bool:
 	var e := enemies
-	if e.is_survival():
-		return   # nothing to shoot down: the timer is what counts
+	return e.is_used[i] and e.health_bar[i] == where and e.mortal[i] and e.hp_max[i] > 0 and not (e.is_boss[i] and e.is_survival())
+
+# The sections of a health bar, one per attack on it (each ETH starts the
+# next): by their order in the bar, the non-spell pink, the first card red, a
+# second card purple. The current attack is the first one, the ones to come are
+# left of it. Each is [from, to, index of its color]: 1 = full HP, 0 = none
+func bar_sections(i: int) -> Array:
+	var e := enemies
+	var full := float(e.hp_max[i])
+	var current := e.bar_cards[i] if e.spell_active else 0
+	var base := i * EnemyState.MAX_THRESHOLDS
+	var starts := [0.0]   # where each attack ends
+	for k in EnemyState.MAX_THRESHOLDS:
+		if e.threshold_label[base + k] >= 0 and e.threshold_quiet[base + k] == 0:   # (an on_hp isn't a new part)
+			starts.insert(starts.size() - 1, clampf(e.threshold_hp[base + k] / full, 0.0, 1.0))
+	var sections := []
+	var from := clampf(e.hp[i] / full, 0.0, 1.0)
+	for k in starts.size():
+		var to := minf(starts[k], from)
+		if from > to:
+			sections.append([from, to, mini(current + k, BAR_COLORS.size() - 1)])
+		from = to
+	return sections
+
+# Draws the bars at the top
+func draw_top_bars() -> void:
+	# The caps stick out half the width past each end
+	var left := BOSS_BAR_MARGIN + BOSS_BAR_WIDTH / 2.0
+	var width := GameBoard.FIELD_WIDTH / float(GameBoard.UNIT) - left * 2.0
+	var y := BOSS_BAR_Y
 	for i in GameBoard.MAX_ENEMIES:
-		if e.is_used[i] and e.is_boss[i] and e.mortal[i] and e.hp_max[i] > 0:
-			var part := clampf(e.hp[i] / float(e.hp_max[i]), 0.0, 1.0)
-			# The caps stick out half the width past each end
-			var left := BOSS_BAR_MARGIN + BOSS_BAR_WIDTH / 2.0
-			var right := GameBoard.FIELD_WIDTH / float(GameBoard.UNIT) - left
-			var a := Vector2(left, BOSS_BAR_Y)
-			var end := left + (right - left) * part
-			# Sections, one per attack on this bar (each ETH starts the next):
-			# by their order in the bar, the non-spell pink, the first card red,
-			# a second card purple (BAR_COLORS). The current attack is the part
-			# right of the first threshold; the ones to come are left of it.
-			var current := e.bar_cards[i] if e.spell_active else 0
-			var base := i * EnemyState.MAX_THRESHOLDS
-			var starts := []   # the HP where each attack to come starts (an on_hp isn't a new part)
-			for k in EnemyState.MAX_THRESHOLDS:
-				if e.threshold_label[base + k] >= 0 and e.threshold_quiet[base + k] == 0:
-					starts.append(e.threshold_hp[base + k])
-			var count := starts.size()
-			var from := end
-			for k in count + 1:
-				# k = 0: the current attack; k > 0: the k-th one to come
-				var to := left
-				if k < count:
-					to = minf(left + (right - left) * clampf(starts[k] / float(e.hp_max[i]), 0.0, 1.0), from)
-				if from - to >= 0.5:
-					var color: int = BAR_COLORS[mini(current + k, BAR_COLORS.size() - 1)]
-					LaserRenderer.draw_straight(top_layer, color, Vector2(to, BOSS_BAR_Y), Vector2(from, BOSS_BAR_Y), BOSS_BAR_WIDTH, Color.WHITE)
-				from = to
-			return
+		if not has_health_bar(i, ECLParser.HealthBars.BAR_TOP):
+			continue
+		for section in bar_sections(i):
+			if (section[0] - section[1]) * width >= 0.5:
+				LaserRenderer.draw_straight(top_layer, BAR_COLORS[section[2]], Vector2(left + width * section[1], y), Vector2(left + width * section[0], y), BOSS_BAR_WIDTH, Color.WHITE)
+		y += BOSS_BAR_STEP
+
+# Draws the rings, each from the top and clockwise
+func draw_ring_bars() -> void:
+	for i in GameBoard.MAX_ENEMIES:
+		if not has_health_bar(i, ECLParser.HealthBars.BAR_AROUND):
+			continue
+		var pos := to_pixels(enemies.x_pos[i], enemies.y_pos[i])
+		var r := enemies.radius[i] / float(GameBoard.UNIT)
+		var image := enemy_image(enemies.sprite[i])
+		if image != null:
+			var size: Vector2 = image.get_size() * AssetList.entry_of("looks", enemies.sprite[i]).scale
+			r = maxf(r, maxf(size.x, size.y) / 2.0)
+		r += RING_GAP
+		ring_layer.draw_arc(pos, r, 0.0, TAU, 64, RING_TRACK, RING_WIDTH, true)
+		for section in bar_sections(i):
+			ring_layer.draw_arc(pos, r, section[1] * TAU - PI / 2, section[0] * TAU - PI / 2, 64, RING_COLORS[section[2]], RING_WIDTH, true)

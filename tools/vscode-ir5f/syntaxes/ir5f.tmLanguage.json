@@ -62,7 +62,7 @@
 		},
 		{
 			"name": "support.class.ir5f",
-			"match": "\\b(?:Enemy|Entity|Item|Map|Boss|NonSpell|SpellCard|TimeoutCard|LastWord|Stage|Pattern|Dialogue|Curve|Bullet|PlayerShot|ShotType|Bomb|Shape|Color|Easing|Rotation|Speed|Along|Wall|Touch|Reaction|Sound|Music|Side|Surface|Prop|Image|Backdrop|Direction|Difficulty|Around|Look|Portrait|Face|Layer|Key|WallEffect|Player|Field|Screen|Panel|Background|Bezier|Option|Sprite|Task|Group|Laser|Camera|Rules)\\b"
+			"match": "\\b(?:Enemy|Entity|Item|Map|Boss|NonSpell|SpellCard|TimeoutCard|LastWord|Stage|Pattern|Dialogue|Curve|Bullet|PlayerShot|ShotType|Bomb|Shape|Color|Easing|Rotation|Speed|Along|Wall|Touch|Reaction|Sound|Music|Side|Surface|Prop|Image|Backdrop|Direction|Difficulty|Around|Look|Portrait|HealthBar|Face|Layer|Key|WallEffect|Player|Field|Screen|Panel|Background|Bezier|Option|Sprite|Task|Group|Laser|Camera|Rules)\\b"
 		},
 		{
 			"name": "variable.other.constant.ir5f",

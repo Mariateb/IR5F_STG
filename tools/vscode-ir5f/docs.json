@@ -11216,6 +11216,27 @@
 			"see": "bounces (setting), wraps (setting)"
 		}
 	],
+	"HealthBar": [
+		{
+			"sig": "HealthBar.NAME",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Where a health bar is. `TOP`: a bar over the field; several are one under the other. `AROUND`: a ring around the enemy. `HIDDEN`: there's none."
+				],
+				[
+					"text",
+					"Names: HIDDEN, TOP, AROUND"
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "health_bar (setting)"
+		}
+	],
 	"Shape": [
 		{
 			"sig": "Shape.NAME",
@@ -12771,6 +12792,30 @@
 			],
 			"notes": [],
 			"see": "show_portrait, Portrait"
+		}
+	],
+	"=health_bar": [
+		{
+			"sig": "HealthBar health_bar = HealthBar.HIDDEN",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Where the health bar of this enemy or boss is, one of `HealthBar`. Without it, a boss has `TOP` and an enemy `HIDDEN`."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"health_bar = HealthBar.AROUND;"
+				]
+			],
+			"notes": [
+				"A boss shows no bar during a `TimeoutCard`: there's nothing to shoot down."
+			],
+			"see": "HealthBar, hp (setting)"
 		}
 	],
 	"=is_interactive": [

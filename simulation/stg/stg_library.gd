@@ -58,8 +58,8 @@ const UNIT_HINTS := {
 # BULLET_SETTINGS, shots in SHOT_SETTINGS). See StgCompiler.write_movement
 const MOVEMENT := "Length acceleration=0, Frames acceleration_time=0, Length max_speed=0, Angle turn=0, Frames turn_time=0, " \
 	+ "Length gravity=0, Angle gravity_angle=1024, int bounces=0, int wraps=0, Wall walls=ALL, bool hits_walls=0"
-const ENEMY_SETTINGS := "Look look=0, Length radius=-1, Portrait portrait=-1, int hp=10, Point solid_size=0 0, int power_items=1, int point_items=1, int life_pieces=0, " + MOVEMENT
-const BOSS_SETTINGS := "text name=, Look look=0, Length radius=-1, Portrait portrait=-1, Point solid_size=0 0, Point position=$CX 28160, " + MOVEMENT
+const ENEMY_SETTINGS := "Look look=0, Length radius=-1, Portrait portrait=-1, HealthBar health_bar=0, int hp=10, Point solid_size=0 0, int power_items=1, int point_items=1, int life_pieces=0, " + MOVEMENT
+const BOSS_SETTINGS := "text name=, Look look=0, Length radius=-1, Portrait portrait=-1, HealthBar health_bar=1, Point solid_size=0 0, Point position=$CX 28160, " + MOVEMENT
 const ATTACK_SETTINGS := "Point position=, int power_items=6, int point_items=10, int life_pieces=0, " + MOVEMENT
 const CLASSES := {
 	"Enemy": ENEMY_SETTINGS,
@@ -152,6 +152,7 @@ static var NAMES := {
 	"Around": [{ "FIRING_POINT": 0, "ENEMY": 1, "BULLET": 2 }, {}],
 	"Look": [AssetList.looks, {}],   # enemies (a plain number works too)
 	"Portrait": [AssetList.portraits, {}],   # in a dialogue
+	"HealthBar": [ECLParser.HealthBars, { "HIDDEN": "BAR_HIDDEN", "TOP": "BAR_TOP", "AROUND": "BAR_AROUND" }],
 	"Face": [AssetList.faces, {}],
 	"Layer": [ECLParser.Layers, { "BACKGROUND": "LAYER_BACKGROUND", "LASERS": "LAYER_LASERS", "SHOTS": "LAYER_SHOTS", "ENEMIES": "LAYER_ENEMIES", "PLAYER": "LAYER_PLAYER", "BULLETS": "LAYER_BULLETS", "EVERYTHING": "LAYER_EVERYTHING" }],
 	"Key": [{ "UP": 1, "DOWN": 2, "LEFT": 4, "RIGHT": 8, "SHOOT": 16, "FOCUS": 32, "CHARGE": 64, "BOMB": 128 }, {}],   # PlayerState.IN_
