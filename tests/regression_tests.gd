@@ -21,6 +21,7 @@ func run() -> PackedStringArray:
 	gone_bullets_disappear_again()
 	curves_only_compute()
 	missing_sections_are_refused()
+	guarded_divisions_say_nothing()
 	step_lists_are_shared()
 	touching_counts_size()
 	camera_carries_everything()
@@ -128,6 +129,40 @@ func missing_sections_are_refused() -> void:
 	var before := game.enemies.music_time
 	check(not game.skip_to("nowhere") and game.enemies.music_time == before, "skip_to plays the stage to find a section it doesn't have")
 	check(game.skip_to("start"), "skip_to doesn't find a section")
+
+# n != 0 && 10 / n > 1 reported a division by zero, even in wait_until, a loop
+# or a setting of a bullet
+func guarded_divisions_say_nothing() -> void:
+	var listener: Logger = load("res://tests/damage_tests.gd").Listener.new()
+	OS.add_logger(listener)
+	var path := "user://regression_division_%d.ir5f" % OS.get_process_id()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("""class Rice : Bullet { shape = Shape.RICE; color = Color.RED; }
+class Level : Stage {
+	int n = 0;
+	int half(int by) { return by == 0 ? 0 : 10 / by; }
+	void main() {
+		while (This.n == 0 || 10 / This.n > 5) { This.n++; }
+		This.n = 0;
+		start(This.later());
+		wait_until(This.n != 0 && 10 % This.n == 0);
+		This.n = 0;
+		Rice.fire(0deg, speed=This.n == 0 ? 1px : 10px / This.n);
+		if (!(This.n != 0 && 10 / This.n > 1) && This.half(This.n) == 0) { print('fine', This.half(5)); }
+		wait(100f);
+	}
+	void later() { wait(3f); This.n = 5; }
+}""")
+	file.close()
+	var game := new_game()
+	var is_right := game.enemies.start_stage(path)
+	DirAccess.remove_absolute(path)
+	var printed := []
+	for n in 10:
+		game.step(0)
+		printed.append_array(game.enemies.prints.map(func(p): return p[1]))
+	OS.remove_logger(listener)
+	check(is_right and printed == ["fine 2"] and listener.ours.is_empty(), "a division that isn't reached: it prints %s, and reports %s" % [printed, listener.ours])
 
 # Things fired from absurdly far, or lasers absurdly long, stop at a limit:
 # near 32 bits, a position comes around to the other side

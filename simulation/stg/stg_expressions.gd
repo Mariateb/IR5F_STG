@@ -99,7 +99,13 @@ func unwrite(size: int) -> void:
 	compiler.out.resize(size)
 	compiler.ecl_lines.resize(size)
 
-# a && b, a || b. When b calls a method, it's only called if a leaves a doubt
+# Test for a value that divides by something that can be 0
+static var divisions := RegEx.create_from_string("[/%] [^0-9]")
+static func can_divide_by_zero(v: Dictionary) -> bool:
+	return divisions.search(str(v.get("x", ""), "|", v.get("y", ""))) != null
+
+# a && b, a || b. When b calls a method or divides, it's only done if a leaves
+# a doubt: n != 0 && 10 / n > 1
 func eval_logic(node: Dictionary) -> Dictionary:
 	var a := eval(node.a)
 	var size := compiler.out.size()
@@ -107,7 +113,7 @@ func eval_logic(node: Dictionary) -> Dictionary:
 	var b := eval(node.b)
 	compiler.scope = compiler.scope.up
 	var v := binary(node.op, a, b, node.line)
-	if compiler.out.size() == size or v.t == "?":
+	if (compiler.out.size() == size and not can_divide_by_zero(b)) or v.t == "?":
 		return v
 	unwrite(size)
 	var done := compiler.new_label("known")
@@ -165,13 +171,15 @@ static func changes(code: Variant, path: String) -> bool:
 		return false
 	return (code.get("n") == "assign" and code.path == path) or code.values().any(func(c): return changes(c, path))
 
-# test ? a : b. When a or b calls a method, only the chosen one does
+# test ? a : b. When a or b calls a method or divides, only the chosen one does
 func eval_choice(node: Dictionary) -> Dictionary:
 	var line: int = node.line
 	var test := condition(node.test)
 	var size := compiler.out.size()
-	var v := choose(test, eval(node.a), eval(node.b), line)
-	if compiler.out.size() == size or v.t == "?":
+	var a := eval(node.a)
+	var b := eval(node.b)
+	var v := choose(test, a, b, line)
+	if (compiler.out.size() == size and not can_divide_by_zero(a) and not can_divide_by_zero(b)) or v.t == "?":
 		return v
 	unwrite(size)
 	var other := compiler.new_label("else")
