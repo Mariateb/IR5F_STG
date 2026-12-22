@@ -127,7 +127,7 @@ var name_age := PackedInt32Array()      # per card: frames since it was declared
 var name_serial := PackedInt32Array()
 var fps_shown := -1.0
 var hi_score := 0   # best score seen (not game state: the scene can set it)
-var shown := []     # what the panel and overlay last drew: redrawn only when it changes
+var shown := {}     # layer (panel, icons, overlay...) -> what it last drew: redrawn only when it changes
 
 # Makes the game screen
 func _init(p_game: GameState, p_field: FieldRenderer) -> void:
@@ -198,16 +198,15 @@ func refresh() -> void:
 			name_serial[card] = e.spell_serial[card]
 			name_age[card] = 0
 	var marker_x := bosses_x()
-	var now := [name_age.duplicate(), hi_score, p.score, p.lives, p.life_pieces, p.bombs, p.power, p.graze, p.bonus_timer > 0, p.last_bonus, p.is_playing(),
-			e.spell_active.duplicate(), e.spell_name.duplicate(), e.spell_type.duplicate(), e.spell_timer.duplicate(), p.spell_failed.duplicate(), e.is_bonus_lost.duplicate(),
-			e.spell_goal.duplicate(), e.goal_reached.duplicate(), p.dissolve_timer > 0, e.boss_name.duplicate(), e.boss_bars.duplicate(), Array(marker_x).map(func(x): return x >= 0), top_shift(),
-			e.panel_labels.duplicate(), e.panel_values.duplicate(), e.panel_out_of.duplicate()]   # copies: the state's arrays change in place
-	if now != shown:
-		shown = now
-		panel.queue_redraw()
-		icons.queue_redraw()
-		field_overlay.queue_redraw()
-		boss_icons.queue_redraw()
+	# (copies: the state's arrays change in place)
+	var labels := e.panel_labels.duplicate()
+	redraw_if_new(panel, [hi_score, p.score, p.power, p.graze, labels, e.panel_values.duplicate(), e.panel_out_of.duplicate()])
+	redraw_if_new(icons, [p.lives, p.life_pieces, p.bombs, labels])
+	var names := [e.boss_name.duplicate(), Array(marker_x).map(func(x): return x >= 0), top_shift()]
+	redraw_if_new(boss_icons, [names, e.boss_bars.duplicate()])
+	redraw_if_new(field_overlay, [names, name_age.duplicate(), p.bonus_timer > 0, p.last_bonus, p.is_playing(), p.dissolve_timer > 0,
+			e.spell_active.duplicate(), e.spell_name.duplicate(), e.spell_type.duplicate(), e.spell_timer.duplicate(), e.spell_frames.duplicate(),
+			p.spell_seen.duplicate(), p.spell_failed.duplicate(), e.is_bonus_lost.duplicate(), e.spell_goal.duplicate(), e.goal_reached.duplicate()])
 	if marker_x != boss_marker_x:
 		boss_marker_x = marker_x
 		boss_marker.queue_redraw()
@@ -215,6 +214,12 @@ func refresh() -> void:
 	if fps != fps_shown:
 		fps_shown = fps
 		fps_label.queue_redraw()
+
+# Redraws a layer if what it shows isn't what it last drew
+func redraw_if_new(layer: Node2D, now: Array) -> void:
+	if now != shown.get(layer):
+		shown[layer] = now
+		layer.queue_redraw()
 
 # The X of each card's boss in pixels, -1 for the ones that aren't there
 func bosses_x() -> PackedFloat32Array:

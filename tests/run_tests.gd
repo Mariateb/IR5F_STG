@@ -270,6 +270,12 @@ func is_same_mesh(r: LaserRenderer) -> bool:
 
 # C++ and GDScript draw the same
 func test_draw(cards: PackedStringArray) -> void:
+	# The records sent for a number of bullets: enough of them, never more than the pool
+	var size := BulletRenderer.SMALLEST_UPLOAD
+	for count in [1, 256, 257, 3000, 1100, 1000, GameBoard.MAX_BULLETS, 5, 2000]:
+		size = BulletRenderer.fit_size(size, count)
+		if size < count or size > GameBoard.MAX_BULLETS or (size > BulletRenderer.SMALLEST_UPLOAD and count * 4 <= size):
+			fail("draw: %d records sent for %d bullets" % [size, count])
 	if not BulletManager.HAS_CORE:
 		print("  skipped: BulletCore not loaded")
 		return

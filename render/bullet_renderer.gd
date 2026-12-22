@@ -41,6 +41,7 @@ var core_nodes: Array[MultiMeshInstance2D] = []
 var buffer_big := PackedFloat32Array()
 var buffer_small := PackedFloat32Array()
 var buffer_huge := PackedFloat32Array()
+const SMALLEST_UPLOAD := 256   # records
 var use_core := BulletManager.HAS_CORE   # fill them with BulletCore (C++)
 
 # The player's focus hitbox, drawn as one more 16x16 bullet after all the
@@ -144,10 +145,10 @@ func make_body_node(sheet: Texture2D, cell: int) -> MultiMeshInstance2D:
 	mm.use_colors = true                           # before instance_count
 	mm.use_custom_data = true
 	mm.mesh = quad
-	mm.instance_count = GameBoard.MAX_BULLETS
+	mm.instance_count = SMALLEST_UPLOAD   # it follows the number of bullets (upload)
 	mm.visible_instance_count = 0
 	# A fixed bounding box, covering the field with room to spare. Without it,
-	# Godot recomputes the box from all MAX_BULLETS slots every time the buffer
+	# Godot recomputes the box from all the slots every time the buffer
 	# is replaced (every frame), which cost several milliseconds of CPU time.
 	mm.custom_aabb = AABB(Vector3(-100000, -100000, -1), Vector3(200000, 200000, 2))
 
@@ -182,17 +183,31 @@ func draw() -> void:
 		counts = fill_buffers()
 	counts = fill_fades(counts)
 	counts = fill_marker(counts)
-	# One upload per sheet; only the first *_count records are drawn
-	var huge_mm := body_nodes[0].multimesh
-	var big_mm := body_nodes[1].multimesh
-	var small_mm := body_nodes[2].multimesh
-	RenderingServer.multimesh_set_buffer(big_mm.get_rid(), buffer_big)
-	RenderingServer.multimesh_set_buffer(small_mm.get_rid(), buffer_small)
-	if counts.z > 0:   # rarely any: no upload for nothing
-		RenderingServer.multimesh_set_buffer(huge_mm.get_rid(), buffer_huge)
-	big_mm.visible_instance_count = counts.x
-	small_mm.visible_instance_count = counts.y
-	huge_mm.visible_instance_count = counts.z
+	upload(body_nodes[0].multimesh, buffer_huge, counts.z)
+	upload(body_nodes[1].multimesh, buffer_big, counts.x)
+	upload(body_nodes[2].multimesh, buffer_small, counts.y)
+
+# Sends a sheet's first `count` records to the graphics card. A buffer is sent
+# whole, so its size follows the number of bullets: all MAX_BULLETS records
+# would be 1 MB per sheet every frame
+static func upload(mm: MultiMesh, buffer: PackedFloat32Array, count: int) -> void:
+	if count > 0:
+		var size := fit_size(mm.instance_count, count)
+		if size != mm.instance_count:
+			mm.visible_instance_count = 0
+			mm.instance_count = size
+		RenderingServer.multimesh_set_buffer(mm.get_rid(), buffer.slice(0, size * RECORD))
+	mm.visible_instance_count = count
+
+# How many records to send for `count` bullets: it doubles when there are too
+# many, and halves when they'd fit in a quarter (not each time a few come or go)
+@warning_ignore("integer_division")
+static func fit_size(size: int, count: int) -> int:
+	while size < count:
+		size *= 2
+	while size > SMALLEST_UPLOAD and count * 4 <= size:
+		size /= 2
+	return mini(size, GameBoard.MAX_BULLETS)
 
 # Shows the marker at `pos` (px): bullet `type` / `color`, scaled by `scale`
 func set_marker(on: bool, pos: Vector2 = Vector2.ZERO, type: int = 0, color: int = 0, scale: float = 1.0) -> void:

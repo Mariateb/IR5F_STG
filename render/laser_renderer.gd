@@ -423,34 +423,59 @@ static func draw_straight(canvas: CanvasItem, color: int, a: Vector2, b: Vector2
 	add_cap(out, Rect2(x, cell * 2.0, w, cell / 2.0), true, a, a - b, width, tint)
 	out.draw(canvas, texture)
 
-const RING_STEP := TAU / 96   # the longest piece of a ring
+const RING_PIECES := 96
+const RING_START := -PI / 2   # a ring starts at its top
+const RING_STEP := TAU / RING_PIECES
+const MAX_RINGS := 32
+static var ring_indices := PackedInt32Array()   # the triangles of a whole ring
+static var rings := {}        # color, radius, width -> the whole ring around (0, 0): [points, uvs]
 
-# Draws a part of a ring as a laser, from an angle to a bigger one (radians).
-# Its ends are flat. Same filtering and material as draw_straight
+# Draws a part of a ring as a laser, between two angles (radians, from
+# RING_START and clockwise). Its ends are flat. Same filtering and material as
+# draw_straight. The whole ring is kept, and only its two ends are worked out
 static func draw_ring(canvas: CanvasItem, color: int, center: Vector2, radius: float, from: float, to: float, width: float) -> void:
 	if to <= from:
 		return
+	var key := Vector3(color, radius, width)
+	if not rings.has(key):
+		if rings.size() >= MAX_RINGS:
+			rings.clear()
+		rings[key] = make_ring(color, radius, width)
+	var points := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	add_ring_edge(points, uvs, color, radius, width, from)
+	var first := ceili((from - RING_START) / RING_STEP)
+	var last := mini(floori((to - RING_START) / RING_STEP), RING_PIECES)
+	if first <= last:
+		points.append_array(rings[key][0].slice(first * 2, last * 2 + 2))
+		uvs.append_array(rings[key][1].slice(first * 2, last * 2 + 2))
+	add_ring_edge(points, uvs, color, radius, width, to)
+	@warning_ignore("integer_division")
+	var indices := ring_indices.slice(0, (points.size() / 2 - 1) * 6)
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), indices, Transform2D(0.0, center) * points,
+			PackedColorArray([Color.WHITE]), uvs, PackedInt32Array(), PackedFloat32Array(), BulletCatalog.laser_sheet(width).get_rid())
+
+# A whole ring: its points and their places on the laser sheet
+static func make_ring(color: int, radius: float, width: float) -> Array:
+	if ring_indices.is_empty():
+		for k in RING_PIECES + 2:   # and the two ends
+			ring_indices.append_array([k * 2, k * 2 + 1, k * 2 + 3, k * 2, k * 2 + 3, k * 2 + 2])
+	var points := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for k in RING_PIECES + 1:
+		add_ring_edge(points, uvs, color, radius, width, RING_START + k * RING_STEP)
+	return [points, uvs]
+
+# Adds the two points across a ring at an angle, outer first
+static func add_ring_edge(points: PackedVector2Array, uvs: PackedVector2Array, color: int, radius: float, width: float, angle: float) -> void:
 	var texture := BulletCatalog.laser_sheet(width)
 	var cell := float(texture.get_width()) / ECLParser.BulletColors.size()
-	var out := Batch.new()
-	out.inv_size = Vector2.ONE / texture.get_size()
-	var u0 := (color * cell + 0.5) * out.inv_size.x
-	var u1 := ((color + 1) * cell - 0.5) * out.inv_size.x
-	var pieces := ceili((to - from) / RING_STEP)
-	for k in pieces + 1:
-		var angle := lerpf(from, to, k / float(pieces))
-		var outward := Vector2.from_angle(angle)
-		var v := 2.0 + (angle - from) * radius / width   # the body pattern, wrapped by the shader (add_strip)
-		out.points.append(center + outward * (radius + width / 2.0))
-		out.points.append(center + outward * (radius - width / 2.0))
-		out.uvs.append(Vector2(u0, v))
-		out.uvs.append(Vector2(u1, v))
-		out.colors.append(Color.WHITE)
-		out.colors.append(Color.WHITE)
-		if k > 0:
-			var o := (k - 1) * 2
-			out.indices.append_array([o, o + 1, o + 3, o, o + 3, o + 2])
-	out.draw(canvas, texture)
+	var v := 2.0 + (angle - RING_START) * radius / width   # the body pattern, wrapped by the shader (add_strip)
+	var outward := Vector2.from_angle(angle)
+	points.append(outward * (radius + width / 2.0))
+	points.append(outward * (radius - width / 2.0))
+	uvs.append(Vector2((color * cell + 0.5) / texture.get_width(), v))
+	uvs.append(Vector2(((color + 1) * cell - 0.5) / texture.get_width(), v))
 
 # Laser body material (antialias on: smooth, off: plain)
 static func body_material() -> Material:

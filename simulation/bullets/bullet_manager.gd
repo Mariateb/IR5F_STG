@@ -104,7 +104,9 @@ func core_pools() -> bool:
 # Simulates one frame of the bullets, in C++ or GDScript
 func step() -> void:
 	leave_trails()
-	if use_core and HAS_CORE and (CORE_VERSION >= CORE_TRIGGERS or not triggers_used) and (CORE_VERSION >= CORE_PATHS or paths.is_empty()):
+	if is_used.find(1) == -1:
+		pass   # nothing to move: the call alone costs 0.1 ms
+	elif use_core and HAS_CORE and (CORE_VERSION >= CORE_TRIGGERS or not triggers_used) and (CORE_VERSION >= CORE_PATHS or paths.is_empty()):
 		enemies = enemies_ref.get_ref() if enemies_ref != null else null
 		ClassDB.class_call_static(&"BulletCore", &"step", self, enemies, lasers, player, Math.sin_table, Math.atan_table, CORE_CONSTANTS)
 		enemies = null

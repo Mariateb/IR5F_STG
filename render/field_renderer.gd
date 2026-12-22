@@ -309,12 +309,21 @@ func to_pixels(x: int, y: int) -> Vector2:
 
 # ---------------------------------------------------------------------------
 
+# The slots with an enemy (find skips the free ones natively)
+func live_enemies() -> PackedInt32Array:
+	var slots := PackedInt32Array()
+	var i := enemies.is_used.find(1)
+	while i != -1:
+		slots.append(i)
+		i = enemies.is_used.find(1, i + 1)
+	return slots
+
 # Draws enemies without art
 func draw_circles() -> void:
 	if debug_rect.size != Vector2.ZERO:
 		circle_layer.draw_rect(debug_rect, Color(1, 1, 1, 0.08))
-	for i in GameBoard.MAX_ENEMIES:
-		if enemies.is_used[i] and enemies.sprite[i] >= 0 and enemy_image(enemies.sprite[i]) == null:
+	for i in live_enemies():
+		if enemies.sprite[i] >= 0 and enemy_image(enemies.sprite[i]) == null:
 			draw_enemy(i)
 	if game != null and game.frame < COLLECT_LINE_SHOW + COLLECT_LINE_FADE:
 		draw_collect_line()
@@ -404,8 +413,8 @@ func draw_enemy(i: int) -> void:
 func draw_enemy_sprites() -> void:
 	var e := enemies
 	var frame := game.frame if game != null else 0
-	for i in GameBoard.MAX_ENEMIES:
-		var tex := enemy_image(e.sprite[i]) if e.is_used[i] else null
+	for i in live_enemies():
+		var tex := enemy_image(e.sprite[i])
 		if tex == null:
 			continue
 		var look := AssetList.entry_of("looks", e.sprite[i])
@@ -540,6 +549,7 @@ const RING_GAP := 24.0              # px between the enemy and its ring
 const RING_SMALLEST := 52.0         # px, the radius of the ring around a small enemy
 const RING_LINE := Color(0.75, 0.1, 0.16, 0.9)   # the two lines along the whole ring
 const RING_LINE_WIDTH := 0.75       # px
+const RING_POINTS := 64             # points of these circles: enough to look round
 const RING_EMPTY := Color(0, 0, 0, 0.35)         # between them, where the HP is lost
 const ABOVE_WIDTH := 3.0            # px, the thickness of a bar above an enemy
 const ABOVE_GAP := 6.0              # px between the enemy and its bar
@@ -577,10 +587,17 @@ func is_faded(i: int) -> bool:
 
 # How many bars there are at the top
 func count_top_bars() -> int:
-	var count := 0
-	for i in GameBoard.MAX_ENEMIES:
-		count += int(has_health_bar(i, ECLParser.HealthBars.BAR_TOP))
-	return count
+	return enemies_with_bar(ECLParser.HealthBars.BAR_TOP).size()
+
+# The enemies whose health bar is there, among the ones that have it `where`
+func enemies_with_bar(where: int) -> PackedInt32Array:
+	var slots := PackedInt32Array()
+	var i := enemies.health_bar.find(where)
+	while i != -1:
+		if has_health_bar(i, where):
+			slots.append(i)
+		i = enemies.health_bar.find(where, i + 1)
+	return slots
 
 # The sections of a health bar, one per attack on it (each ETH starts the
 # next): by their order in the bar, the non-spell pink, the first card red, a
@@ -628,9 +645,7 @@ func draw_top_bars() -> void:
 	var left := BOSS_BAR_MARGIN + BOSS_BAR_WIDTH / 2.0
 	var width := GameBoard.FIELD_WIDTH / float(GameBoard.UNIT) - left * 2.0
 	var y := BOSS_BAR_Y
-	for i in GameBoard.MAX_ENEMIES:
-		if not has_health_bar(i, ECLParser.HealthBars.BAR_TOP):
-			continue
+	for i in enemies_with_bar(ECLParser.HealthBars.BAR_TOP):
 		for section in drawn_sections(i):
 			if (section[0] - section[1]) * width >= 0.5:
 				LaserRenderer.draw_straight(top_layer, BAR_COLORS[section[2]], Vector2(left + width * section[1], y), Vector2(left + width * section[0], y), BOSS_BAR_WIDTH, Color.WHITE)
@@ -658,9 +673,7 @@ func half_size(i: int) -> Vector2:
 
 # Draws the small bars above the enemies
 func draw_above_bars() -> void:
-	for i in GameBoard.MAX_ENEMIES:
-		if not has_health_bar(i, ECLParser.HealthBars.BAR_ABOVE):
-			continue
+	for i in enemies_with_bar(ECLParser.HealthBars.BAR_ABOVE):
 		var half := half_size(i)
 		var length := clampf(half.x * 2.0, ABOVE_SHORTEST, ABOVE_LONGEST)
 		var left := to_pixels(enemies.x_pos[i], enemies.y_pos[i]) - Vector2(length / 2.0, half.y + ABOVE_GAP)
@@ -675,15 +688,13 @@ func draw_above_bars() -> void:
 
 # Draws the rings
 func draw_ring_bars() -> void:
-	for i in GameBoard.MAX_ENEMIES:
-		if not has_health_bar(i, ECLParser.HealthBars.BAR_AROUND):
-			continue
+	for i in enemies_with_bar(ECLParser.HealthBars.BAR_AROUND):
 		var pos := to_pixels(enemies.x_pos[i], enemies.y_pos[i])
 		var half := half_size(i)
 		var r := maxf(maxf(half.x, half.y) + RING_GAP, RING_SMALLEST)
-		ring_layer.draw_arc(pos, r, 0.0, TAU, 96, RING_EMPTY, RING_WIDTH, true)
+		ring_layer.draw_arc(pos, r, 0.0, TAU, RING_POINTS, RING_EMPTY, RING_WIDTH, true)
 		for side in [-0.5, 0.5]:
-			ring_layer.draw_arc(pos, r + RING_WIDTH * side, 0.0, TAU, 96, RING_LINE, RING_LINE_WIDTH, true)
+			ring_layer.draw_arc(pos, r + RING_WIDTH * side, 0.0, TAU, RING_POINTS, RING_LINE, RING_LINE_WIDTH, true)
 		for section in drawn_sections(i):
 			LaserRenderer.draw_ring(ring_layer, BAR_COLORS[section[2]], pos, r, ring_angle(section[0]), ring_angle(section[1]), RING_WIDTH)
 		for notch in bar_notches(i):

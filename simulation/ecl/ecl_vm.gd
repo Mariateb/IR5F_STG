@@ -76,14 +76,18 @@ func get_var(enemy: int, slot: int) -> int:
 			return spell_timer[card_slot[enemy]]
 		VAR_ENEMIES:
 			var count := 0
-			for i in GameBoard.MAX_ENEMIES:
-				if is_used[i] and i != enemy and is_stage[i] == 0 and role[i] == Role.ENEMY:
+			var other := is_used.find(1)
+			while other != -1:
+				if other != enemy and is_stage[other] == 0 and role[other] == Role.ENEMY:
 					count += 1
+				other = is_used.find(1, other + 1)
 			return count
 		VAR_BOSS:
-			for i in GameBoard.MAX_ENEMIES:
-				if is_used[i] and is_boss[i] and is_stage[i] == 0:
+			var boss := is_boss.find(1)
+			while boss != -1:
+				if is_used[boss] and is_stage[boss] == 0:
 					return 1
+				boss = is_boss.find(1, boss + 1)
 			return 0
 		VAR_SELFX:
 			return x_pos[enemy]
