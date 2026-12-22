@@ -143,7 +143,7 @@ func start() -> void:
 		hi_score = screen.hi_score
 		remove_child(screen)   # now: nothing of it is drawn once its scripts are forgotten
 		screen.queue_free()
-	ECLParser.clear()   # compile again: picks up edits to the files (and their USE files)
+	ECLScripts.clear()   # compile again: picks up edits to the files (and their USE files)
 	game = GameState.new(1, PlayerState.new(Character.load_id(character, shot_type)))
 	game.bullets.use_core = use_core
 	game.enemies.level = level

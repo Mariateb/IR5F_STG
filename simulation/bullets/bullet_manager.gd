@@ -69,14 +69,14 @@ static var CORE_CONSTANTS := PackedInt32Array([
 	WALL_LEFT, WALL_RIGHT, WALL_TOP, WALL_BOTTOM,
 	WallMode.BOUNCE, WallMode.WRAP,
 	OrbitMode.NONE, OrbitMode.FOLLOW, OrbitMode.FOLLOW_BULLET,
-	ECLParser.Steps.ACCEL, ECLParser.Steps.CURVE, ECLParser.Steps.SPEED, ECLParser.Steps.TURN,
-	ECLParser.Steps.ANGLE, ECLParser.Steps.AIM, ECLParser.Steps.LOOK, ECLParser.Steps.EMIT,
-	ECLParser.Steps.POP, ECLParser.Steps.HOME, ECLParser.Steps.SIZE, ECLParser.Steps.FADE,
-	ECLParser.Targets.LASERS, ECLParser.Reactions.BURST,
+	ECLNames.Steps.ACCEL, ECLNames.Steps.CURVE, ECLNames.Steps.SPEED, ECLNames.Steps.TURN,
+	ECLNames.Steps.ANGLE, ECLNames.Steps.AIM, ECLNames.Steps.LOOK, ECLNames.Steps.EMIT,
+	ECLNames.Steps.POP, ECLNames.Steps.HOME, ECLNames.Steps.SIZE, ECLNames.Steps.FADE,
+	ECLNames.Targets.LASERS, ECLNames.Reactions.BURST,
 	LaserManager.MAX_LASERS, LaserManager.MAX_POINTS,
 	LaserManager.Kind.FIXED, LaserManager.Kind.SHOT, LaserManager.Kind.CURVE,
-	ECLParser.Rotation.FIXED, ECLParser.Rotation.AIMED, ECLParser.Rotation.SPIN, ECLParser.Rotation.SPIN_R,
-	Math.ATAN_SIZE, BulletCatalog.FIRST_32, BulletCatalog.FIRST_64, ECLParser.BulletColors.size(), GameBoard.UNIT,
+	ECLNames.Rotation.FIXED, ECLNames.Rotation.AIMED, ECLNames.Rotation.SPIN, ECLNames.Rotation.SPIN_R,
+	Math.ATAN_SIZE, BulletCatalog.FIRST_32, BulletCatalog.FIRST_64, ECLNames.BulletColors.size(), GameBoard.UNIT,
 	# spawn_many: the configuration row layout, and a few values
 	CFG_TYPE, CFG_COLOR, CFG_ROT_MODE, CFG_ROT_VALUE, CFG_RADIUS, CFG_GROUP,
 	CFG_SCALE, CFG_SCALE_TARGET, CFG_SCALE_FRAMES, CFG_ALPHA, CFG_ALPHA_TARGET, CFG_ALPHA_FRAMES,
@@ -85,9 +85,9 @@ static var CORE_CONSTANTS := PackedInt32Array([
 	CFG_EVENT, CFG_ORBIT_MODE, CFG_ORBIT_SPIN,
 	CFG_REACT_KIND, CFG_REACT_TARGET, CFG_REACT_GROUP, CFG_REACT_VALUE,
 	CFG_STEP_COUNT, CFG_STEPS,
-	ECLParser.Targets.BULLETS, OrbitMode.FIXED, DEFAULT_RADIUS,
+	ECLNames.Targets.BULLETS, OrbitMode.FIXED, DEFAULT_RADIUS,
 	WallMode.BOUNCE_EDGE,
-	ECLParser.Steps.FOLLOW, LaserManager.Kind.FOLDED, PATH_STEPS, LaserManager.FOLD_ANGLE,
+	ECLNames.Steps.FOLLOW, LaserManager.Kind.FOLDED, PATH_STEPS, LaserManager.FOLD_ANGLE,
 	CFG_SPAWN, CFG_BOUNCE_EVENT, CFG_NEAR,
 	EVENT_SIZE, BulletAreas.Param.COUNT,   # written in bullet_core.cpp: it checks they're the same
 	# Then two numbers per bullet type: their edges, their hitboxes
@@ -311,7 +311,7 @@ func spawn(pos: Vector2i, p_angle: int, p_speed: int, cfg: PackedInt32Array = Pa
 	react_target[slot] = cfg[row + CFG_REACT_TARGET]
 	react_group[slot] = cfg[row + CFG_REACT_GROUP]
 	react_value[slot] = cfg[row + CFG_REACT_VALUE]
-	if react_kind[slot] != 0 and react_target[slot] == ECLParser.Targets.BULLETS:
+	if react_kind[slot] != 0 and react_target[slot] == ECLNames.Targets.BULLETS:
 		bullet_reactions = true
 
 	generation[slot] += 1
@@ -560,35 +560,35 @@ func group_step(g: int, kind: int, frames: int, a: int, b: int) -> void:
 		if g != -1 and group[i] != g:
 			continue
 		match kind:
-			ECLParser.Steps.SPEED:
+			ECLNames.Steps.SPEED:
 				speed[i] = maxi(a, 0)
 				accel_frames[i] = 0
-			ECLParser.Steps.TURN:
+			ECLNames.Steps.TURN:
 				angle[i] = (angle[i] + a) & GameBoard.ANGLE_MASK
-			ECLParser.Steps.ANGLE:
+			ECLNames.Steps.ANGLE:
 				angle[i] = a & GameBoard.ANGLE_MASK
-			ECLParser.Steps.AIM:
+			ECLNames.Steps.AIM:
 				detach_orbit(i)
 				angle[i] = Math.iatan2(player.x_pos - x_pos[i], player.y_pos - y_pos[i])
 				if a > 0:
 					speed[i] = a
 				accel_frames[i] = 0
-			ECLParser.Steps.LOOK:
+			ECLNames.Steps.LOOK:
 				set_look(i, a, b)
-			ECLParser.Steps.POP:
+			ECLNames.Steps.POP:
 				queue_event(i, a)
 				is_used[i] = 0
 				continue
-			ECLParser.Steps.EMIT:
+			ECLNames.Steps.EMIT:
 				queue_event(i, a)
-			ECLParser.Steps.SIZE:
+			ECLNames.Steps.SIZE:
 				start_tween_scale(i, a, frames)
-			ECLParser.Steps.FADE:
+			ECLNames.Steps.FADE:
 				start_tween_alpha(i, a, frames)
-			ECLParser.Steps.ACCEL:
+			ECLNames.Steps.ACCEL:
 				accel[i] = a
 				accel_frames[i] = frames if frames > 0 else -1
-			ECLParser.Steps.CURVE:
+			ECLNames.Steps.CURVE:
 				turn[i] = a
 				turn_frames[i] = frames if frames > 0 else -1
 		calc_velocity(i)

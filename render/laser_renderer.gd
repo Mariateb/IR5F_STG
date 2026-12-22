@@ -220,7 +220,7 @@ func build_gd() -> void:
 
 		# The sheet, and the cell's parts for this color
 		var s := sheet_index(width)
-		var cell := float(sheet(s).get_width()) / ECLParser.BulletColors.size()
+		var cell := float(sheet(s).get_width()) / ECLNames.BulletColors.size()
 		var x := l.color[i] * cell + 0.5     # half a pixel in: no bleeding from the neighbors
 		var w := cell - 1.0
 		var top_cap := Rect2(x, cell / 2.0, w, cell / 2.0)
@@ -413,7 +413,7 @@ static func add_cap(out: Batch, src: Rect2, is_bottom: bool, at: Vector2, outwar
 # The canvas item needs a linear texture filter and the body material
 static func draw_straight(canvas: CanvasItem, color: int, a: Vector2, b: Vector2, width: float, tint: Color) -> void:
 	var texture := BulletCatalog.laser_sheet(width)
-	var cell := float(texture.get_width()) / ECLParser.BulletColors.size()
+	var cell := float(texture.get_width()) / ECLNames.BulletColors.size()
 	var x := color * cell + 0.5
 	var w := cell - 1.0
 	var out := Batch.new()
@@ -469,7 +469,7 @@ static func make_ring(color: int, radius: float, width: float) -> Array:
 # Adds the two points across a ring at an angle, outer first
 static func add_ring_edge(points: PackedVector2Array, uvs: PackedVector2Array, color: int, radius: float, width: float, angle: float) -> void:
 	var texture := BulletCatalog.laser_sheet(width)
-	var cell := float(texture.get_width()) / ECLParser.BulletColors.size()
+	var cell := float(texture.get_width()) / ECLNames.BulletColors.size()
 	var v := 2.0 + (angle - RING_START) * radius / width   # the body pattern, wrapped by the shader (add_strip)
 	var outward := Vector2.from_angle(angle)
 	points.append(outward * (radius + width / 2.0))

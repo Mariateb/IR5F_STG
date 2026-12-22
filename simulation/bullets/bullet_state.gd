@@ -20,8 +20,8 @@ class_name BulletState
 #     radius           hitbox radius, in units, before scaling
 #
 #   LOOK
-#     type, color      sprite (ECLParser.BulletTypes / BulletColors)
-#     rot_mode         how the sprite turns (ECLParser.Rotation)
+#     type, color      sprite (ECLNames.BulletTypes / BulletColors)
+#     rot_mode         how the sprite turns (ECLNames.Rotation)
 #     rot_value        angle for FIXED, angle per frame for SPIN
 #     scale            size, 256 = normal (scales the sprite AND the hitbox)
 #     alpha            opacity 0-255 (0 = invisible but still hits)
@@ -62,8 +62,8 @@ class_name BulletState
 #     steps            MAX_STEPS x STEP_SIZE ints per bullet: kind, frames, a, b
 #
 #   REACTIONS (BRC): what happens when it touches a laser or bullet
-#     react_kind       ECLParser.Reactions + 1 (0 = none)
-#     react_target     ECLParser.Targets (lasers or bullets)
+#     react_kind       ECLNames.Reactions + 1 (0 = none)
+#     react_target     ECLNames.Targets (lasers or bullets)
 #     react_group      group it reacts to, -1 = any
 #     react_value      the reaction's parameter (BURST: event parameter)
 #
@@ -142,8 +142,8 @@ const CFG_RANDOM_SPEED := 24
 const CFG_EVENT := 25          # event label address + 1 (0 = no event)
 const CFG_ORBIT_MODE := 26     # OrbitMode
 const CFG_ORBIT_SPIN := 27
-const CFG_REACT_KIND := 28     # reaction + 1 (0 = none), see ECLParser.Reactions (BRC)
-const CFG_REACT_TARGET := 29   # ECLParser.Targets
+const CFG_REACT_KIND := 28     # reaction + 1 (0 = none), see ECLNames.Reactions (BRC)
+const CFG_REACT_TARGET := 29   # ECLNames.Targets
 const CFG_REACT_GROUP := 30
 const CFG_REACT_VALUE := 31
 const CFG_STEP_COUNT := 32
@@ -213,9 +213,9 @@ static var DEFAULT_CFG := make_default_cfg()
 static func make_default_cfg() -> PackedInt32Array:
 	var cfg := PackedInt32Array()
 	cfg.resize(CFG_SIZE)
-	cfg[CFG_TYPE] = ECLParser.BulletTypes.SMALL_ORB
-	cfg[CFG_COLOR] = ECLParser.BulletColors.WHITE
-	cfg[CFG_ROT_MODE] = ECLParser.Rotation.AIMED
+	cfg[CFG_TYPE] = ECLNames.BulletTypes.SMALL_ORB
+	cfg[CFG_COLOR] = ECLNames.BulletColors.WHITE
+	cfg[CFG_ROT_MODE] = ECLNames.Rotation.AIMED
 	cfg[CFG_SCALE] = NORMAL_SCALE
 	cfg[CFG_ALPHA] = OPAQUE
 	return cfg

@@ -49,7 +49,7 @@ var follow_top := 0
 var limit := PackedInt32Array()   # x1 y1 x2 y2 of the level, empty = no limit
 
 # The map
-var map := -1                # its text in ECLParser.strings, -1 = none
+var map := -1                # its text in ECLScripts.strings, -1 = none
 var tile := 32 * GameBoard.UNIT
 var map_bullets := Bullets.STOP
 var letter_wall := PackedInt32Array()     # per letter: the surface of a wall, -1 = plain, NO_WALL = not one
@@ -94,12 +94,12 @@ class Map:
 	var cells := PackedByteArray()    # letter number + 1, 0 = nothing
 	var things := PackedInt32Array()  # every cell with a letter: column, row, letter number
 
-# The map of a text (kept with it: ECLParser.made_from)
+# The map of a text (kept with it: ECLScripts.made_from)
 static func read_map(text: int) -> Map:
-	if ECLParser.made_from.has(text):
-		return ECLParser.made_from[text]
+	if ECLScripts.made_from.has(text):
+		return ECLScripts.made_from[text]
 	var m := Map.new()
-	var lines := ECLParser.strings[text].split("/")
+	var lines := ECLScripts.strings[text].split("/")
 	m.rows = lines.size()
 	for line in lines:
 		m.columns = maxi(m.columns, line.length())
@@ -110,7 +110,7 @@ static func read_map(text: int) -> Map:
 			if letter >= 0 and letter < MAX_LETTERS:
 				m.cells[row * m.columns + column] = letter + 1
 				m.things.append_array([column, row, letter])
-	ECLParser.made_from[text] = m
+	ECLScripts.made_from[text] = m
 	return m
 
 # What the state's hash counts, as in EnemyState: the map by its text, who its
@@ -118,9 +118,9 @@ static func read_map(text: int) -> Map:
 func hash_value(name: String, value: Variant) -> Variant:
 	match name:
 		"map":
-			return ECLParser.strings[value] if value != -1 else ""
+			return ECLScripts.strings[value] if value != -1 else ""
 		"letter_script":
-			return Array(value).map(ECLParser.packed_key)
+			return Array(value).map(ECLScripts.packed_key)
 	return value
 
 # Starts a map, the camera at a point of it. Its letters mean nothing yet

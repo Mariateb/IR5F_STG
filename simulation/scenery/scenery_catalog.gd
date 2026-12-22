@@ -24,7 +24,7 @@ class_name SceneryCatalog
 
 const DIR := "res://assets/scenery/"
 
-const SURFACES := [   # ECLParser.Surfaces
+const SURFACES := [   # ECLNames.Surfaces
 	"surfaces/stone_floor.png",    # STONE_FLOOR
 	"surfaces/wood_floor.png",     # WOOD_FLOOR
 	"surfaces/brick_wall.png",     # BRICK_WALL
@@ -33,11 +33,11 @@ const SURFACES := [   # ECLParser.Surfaces
 	"surfaces/stars.png",          # STARS
 	"surfaces/water.png",          # WATER
 ]
-const IMAGES := [     # ECLParser.Images
+const IMAGES := [     # ECLNames.Images
 	"images/city_night.png",       # CITY_NIGHT
 	"images/dawn_peaks.png",       # DAWN_PEAKS
 ]
-const PROPS := [      # ECLParser.Props
+const PROPS := [      # ECLNames.Props
 	"props/pillar.png",            # PILLAR
 	"props/lantern.png",           # LANTERN
 	"props/ice_shard.png",         # ICE_SHARD
@@ -47,9 +47,9 @@ const PROPS := [      # ECLParser.Props
 # the four sides (its width is also the depth), and the part shown on the top
 # and bottom. Both must have no transparent pixels
 const BOXES := {
-	ECLParser.Props.PILLAR: { "side": Rect2i(9, 0, 46, 224), "cap": Rect2i(9, 0, 46, 14) },
+	ECLNames.Props.PILLAR: { "side": Rect2i(9, 0, 46, 224), "cap": Rect2i(9, 0, 46, 14) },
 }
-const SPELLS := [     # ECLParser.SpellBacks
+const SPELLS := [     # ECLNames.SpellBacks
 	"spell/sigil.png",             # SIGIL
 	"spell/starfield.png",         # STARFIELD
 ]
@@ -59,7 +59,7 @@ static var cache := {}
 
 # Loads the background art
 static func _static_init() -> void:
-	for pair in [[SURFACES, ECLParser.Surfaces], [IMAGES, ECLParser.Images], [PROPS, ECLParser.Props], [SPELLS, ECLParser.SpellBacks]]:
+	for pair in [[SURFACES, ECLNames.Surfaces], [IMAGES, ECLNames.Images], [PROPS, ECLNames.Props], [SPELLS, ECLNames.SpellBacks]]:
 		if pair[0].size() != pair[1].size():
 			push_error("SceneryCatalog: %d files for %d names (%s)" % [pair[0].size(), pair[1].size(), pair[1].keys()])
 

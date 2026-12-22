@@ -250,7 +250,7 @@ func turn_back(i: int, sideways: bool) -> void:
 func count_bounce(i: int) -> void:
 	edge_count[i] -= 1
 	if i == PLAYER_SLOT:
-		player_events |= 1 << ECLParser.PlayerEvents.PLAYER_BOUNCE
+		player_events |= 1 << ECLNames.PlayerEvents.PLAYER_BOUNCE
 	elif bounce_label[i] >= 0 and dying[i] == 0:
 		start_thread(i, bounce_label[i])
 
@@ -411,7 +411,7 @@ func move_item(i: int) -> void:
 	var to_x := player.x_pos - x_pos[i]
 	var to_y := player.y_pos - y_pos[i]
 	var reach: int = Items.ATTRACT_RADIUS_FOCUS if player.is_focus else Items.ATTRACT_RADIUS
-	var is_pulled := player.y_pos < player.rule[ECLParser.Rules.COLLECT_LINE] or player.collect_timer > 0 or to_x * to_x + to_y * to_y <= reach * reach
+	var is_pulled := player.y_pos < player.rule[ECLNames.Rules.COLLECT_LINE] or player.collect_timer > 0 or to_x * to_x + to_y * to_y <= reach * reach
 	if player.state == PlayerState.State.ALIVE and is_pulled:
 		var distance := maxi(Math.isqrt(to_x * to_x + to_y * to_y), 1)
 		var flight := mini(Items.FLY_SPEED, distance)

@@ -16,7 +16,7 @@ class_name SoundPlayer
 #
 # Your own sounds (or another file for one of these): one line in
 # assets/assets.json (AssetList). Adding a built-in one:
-#   1. its name in ECLParser.Sounds
+#   1. its name in ECLNames.Sounds
 #   2. its line in FILES below (same order)
 # ---------------------------------------------------------------------------
 
@@ -63,8 +63,8 @@ var frame := 0
 
 # Makes one player per sound
 func _ready() -> void:
-	if FILES.size() != ECLParser.Sounds.size():
-		push_error("SoundPlayer: FILES has %d entries, ECLParser.Sounds %d" % [FILES.size(), ECLParser.Sounds.size()])
+	if FILES.size() != ECLNames.Sounds.size():
+		push_error("SoundPlayer: FILES has %d entries, ECLNames.Sounds %d" % [FILES.size(), ECLNames.Sounds.size()])
 	for sound in AssetList.sounds.size():
 		var entry := file_of(sound)
 		var p := AudioStreamPlayer.new()

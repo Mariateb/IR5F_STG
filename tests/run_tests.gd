@@ -473,7 +473,7 @@ func measure_edge(type: int) -> float:
 		sheet.decompress()
 	var cell := BulletCatalog.get_cell_size(type)
 	var far := 0.0
-	for color in ECLParser.BulletColors.size():
+	for color in ECLNames.BulletColors.size():
 		var at := Vector2i(BulletCatalog.get_region(type, color).position)
 		for y in cell:
 			for x in cell:
@@ -484,7 +484,7 @@ func measure_edge(type: int) -> float:
 func test_hitbox(_cards: PackedStringArray) -> void:
 	var pr := PlayerState.new().hitbox_radius
 	check(pr == roundi(2.3 * GameBoard.UNIT), "player hitbox is %d units, not 2.3 px" % pr)
-	var types := ECLParser.BulletTypes.keys()
+	var types := ECLNames.BulletTypes.keys()
 	var checked := 0
 	for t in types.size():
 		var r: int = BulletCatalog.HITBOX[t]
@@ -534,8 +534,8 @@ PAU 999
 		for i in used.size():
 			if used[i]:
 				radii.append(game.bullets.radius[i])
-		var big := BulletCatalog.HITBOX[ECLParser.BulletTypes.BIG_ORB]
-		var rice := BulletCatalog.HITBOX[ECLParser.BulletTypes.RICE]
+		var big := BulletCatalog.HITBOX[ECLNames.BulletTypes.BIG_ORB]
+		var rice := BulletCatalog.HITBOX[ECLNames.BulletTypes.RICE]
 		check(radii == PackedInt32Array([10 * GameBoard.UNIT, rice, 3 * GameBoard.UNIT]),
 				"BST / BHB: radii %s, expected [%d, %d, %d]" % [radii, 10 * GameBoard.UNIT, rice, 3 * GameBoard.UNIT])
 
@@ -569,7 +569,7 @@ PAU 999
 
 	# Getting hit: HIT (deathbomb window), DEAD for RESPAWN_DELAY, back at the spawn point
 	var dg := hitbox_game()
-	still_bullet(dg, ECLParser.BulletTypes.ORB, 0)
+	still_bullet(dg, ECLNames.BulletTypes.ORB, 0)
 	var dp := dg.player
 	dp.infinite_lives = true
 	dg.rules.check_hits()
@@ -752,7 +752,7 @@ func test_stages(_cards: PackedStringArray) -> void:
 	for id in SceneryCatalog.BOXES:
 		for part in ["side", "cap"]:
 			if SceneryCatalog.box_face(id, part).get_image().detect_alpha() != Image.ALPHA_NONE:
-				fail("stages: %s's box has transparent pixels (%s, SceneryCatalog.BOXES)" % [ECLParser.Props.keys()[id], part])
+				fail("stages: %s's box has transparent pixels (%s, SceneryCatalog.BOXES)" % [ECLNames.Props.keys()[id], part])
 	files.sort()
 	if files.is_empty():
 		print("  -- no stage scripts in ", stages_dir)
@@ -1408,7 +1408,7 @@ func check_edge_bounces() -> void:
 					continue
 				var r: int = BulletCatalog.EDGE[b.type[i]] * b.scale[i] / 256
 				# (it grows: up to what it grew since it bounced)
-				if b.type[i] != ECLParser.BulletTypes.ORB and (b.x_pos[i] < r or b.x_pos[i] > GameBoard.FIELD_WIDTH - r or b.y_pos[i] < r or b.y_pos[i] > GameBoard.FIELD_HEIGHT - r):
+				if b.type[i] != ECLNames.BulletTypes.ORB and (b.x_pos[i] < r or b.x_pos[i] > GameBoard.FIELD_WIDTH - r or b.y_pos[i] < r or b.y_pos[i] > GameBoard.FIELD_HEIGHT - r):
 					stays_in = false
 				bounces += int(b.wall_count[i] < turned[i])
 			states[int(core)].append([b.x_pos.slice(0, 70), b.y_pos.slice(0, 70), b.angle.slice(0, 70), b.wall_count.slice(0, 70)])
@@ -1555,17 +1555,17 @@ func test_stg_trails() -> void:
 			if n >= 14:
 				history.append(game.state_hash())
 			if n == 33:
-				seen.append(count.call(ECLParser.BulletColors.BLUE))
+				seen.append(count.call(ECLNames.BulletColors.BLUE))
 				# Half of them, the flipped ones, turn the other way
 				var up := 0
 				for i in GameBoard.MAX_BULLETS:
-					up += int(b.is_used[i] == 1 and b.color[i] == ECLParser.BulletColors.BLUE and b.angle[i] == 3072)
+					up += int(b.is_used[i] == 1 and b.color[i] == ECLNames.BulletColors.BLUE and b.angle[i] == 3072)
 				seen.append(up)
 			elif n == 60:
-				seen.append(count.call(ECLParser.BulletColors.BLUE))
-		seen.append(count.call(ECLParser.BulletColors.BLUE))
-		seen.append(count.call(ECLParser.BulletColors.GREEN) + count.call(ECLParser.BulletColors.PINK))
-		var mixed: bool = count.call(ECLParser.BulletColors.GREEN) > 0 and count.call(ECLParser.BulletColors.PINK) > 0
+				seen.append(count.call(ECLNames.BulletColors.BLUE))
+		seen.append(count.call(ECLNames.BulletColors.BLUE))
+		seen.append(count.call(ECLNames.BulletColors.GREEN) + count.call(ECLNames.BulletColors.PINK))
+		var mixed: bool = count.call(ECLNames.BulletColors.GREEN) > 0 and count.call(ECLNames.BulletColors.PINK) > 0
 		if seen != [120, 6, 120, 0, 30] or not mixed:
 			fail("stg: trails: saw %s, random ones mixed: %s" % [seen, mixed])
 			return
@@ -1635,15 +1635,15 @@ func test_stg_paths_and_areas() -> void:
 				14:
 					seen.warnings = game.enemies.areas.is_used.count(1)
 				20:
-					seen.slow = where.call(ECLParser.BulletColors.CYAN)
+					seen.slow = where.call(ECLNames.BulletColors.CYAN)
 				45:
-					seen.fish = where.call(ECLParser.BulletColors.RED)
-					seen.bent = where.call(ECLParser.BulletColors.BLUE)
-					seen.burst = where.call(ECLParser.BulletColors.WHITE).size()
+					seen.fish = where.call(ECLNames.BulletColors.RED)
+					seen.bent = where.call(ECLNames.BulletColors.BLUE)
+					seen.burst = where.call(ECLNames.BulletColors.WHITE).size()
 					seen.areas = game.enemies.areas.is_used.count(1)
 				55:
-					seen.fish_later = where.call(ECLParser.BulletColors.RED)
-		seen.fall = where.call(ECLParser.BulletColors.GREEN)
+					seen.fish_later = where.call(ECLNames.BulletColors.RED)
+		seen.fall = where.call(ECLNames.BulletColors.GREEN)
 		# 5 px ahead, then the hook (80 px ahead, back to the same side), then ahead again
 		var right: bool = seen.fish == [Vector2i(85, 0), Vector2i(0, 85)] and seen.fish_later == [Vector2i(95, 0), Vector2i(0, 95)]
 		right = right and seen.bent.size() == 2 and seen.bent.has(Vector2i(30, 90)) and seen.bent.has(Vector2i(-30, 90))
@@ -1720,11 +1720,11 @@ func test_stg_bullet_hp() -> void:
 		var history := []
 		for attempt in 2:
 			shoot.call(4)
-			var after_one: int = count.call(ECLParser.BulletColors.YELLOW)
+			var after_one: int = count.call(ECLNames.BulletColors.YELLOW)
 			shoot.call(6)
-			var eggs: int = count.call(ECLParser.BulletColors.YELLOW)
-			var dots: int = count.call(ECLParser.BulletColors.RED)
-			var plain: int = count.call(ECLParser.BulletColors.BLUE)
+			var eggs: int = count.call(ECLNames.BulletColors.YELLOW)
+			var dots: int = count.call(ECLNames.BulletColors.RED)
+			var plain: int = count.call(ECLNames.BulletColors.BLUE)
 			if [after_one, eggs, dots, plain] != [21, 20, 3, 1] or game.enemies.hp[boss] != boss_hp:
 				fail("stg: bullets with HP: eggs %d then %d, dots %d, plain %d, boss %d of %d (C++ %s)" % [after_one, eggs, dots, plain, game.enemies.hp[boss], boss_hp, core])
 				return
@@ -2109,9 +2109,9 @@ func test_assets() -> void:
 			game.play()
 		var e: EnemyManager = game.enemies
 		if e.music != 0 or e.music_serial != 1 or e.music_fade != 30 or not bell in e.sounds \
-				or not e.sprite.has(AssetList.looks.GHOST) or bell != ECLParser.Sounds.size() \
+				or not e.sprite.has(AssetList.looks.GHOST) or bell != ECLNames.Sounds.size() \
 				or SoundPlayer.file_of(bell) != ["res://assets/sfx/horn.wav", -6.0] \
-				or SoundPlayer.file_of(ECLParser.Sounds.GRAZE)[0] != "res://assets/sfx/item.wav" \
+				or SoundPlayer.file_of(ECLNames.Sounds.GRAZE)[0] != "res://assets/sfx/item.wav" \
 				or FieldRenderer.enemy_color(AssetList.looks.GHOST) != Color("#c080ff") \
 				or FieldRenderer.enemy_image(AssetList.looks.PUPPET) == null:
 			fail("assets: wrong: music %d %d %d, sounds %s, looks %s" % [e.music, e.music_serial, e.music_fade, e.sounds, AssetList.looks])
@@ -2607,7 +2607,7 @@ func test_card_types(_cards: PackedStringArray) -> void:
 	]
 	for case in cases:
 		var path := "user://card_type_test.ir5f"
-		ECLParser.clear()   # the same path, another script
+		ECLScripts.clear()   # the same path, another script
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string("class Card : %s { name = 'Test'; %s%s\nvoid on_end() { This.boss.ends++; wait(600f); }\n}\n" % [case[0],
 				"" if case[0] == "LastWord" else "time = 3s;", "" if case[0] == "TimeoutCard" else "hp = 500;"]
@@ -2756,7 +2756,7 @@ func test_same_movement() -> void:
 		e.turn[i] = turn
 		e.turn_frames[i] = 50
 		e.set_gravity(i, roundi(px * 0.02), GameBoard.QUARTER_TURN)
-		e.set_edges(i, BulletState.WallMode.BOUNCE, ECLParser.Walls.ALL, 9)
+		e.set_edges(i, BulletState.WallMode.BOUNCE, ECLNames.Walls.ALL, 9)
 		var path := [Vector2i(100 * px, 100 * px)]
 		for f in FRAMES:
 			e.update_movement(i)

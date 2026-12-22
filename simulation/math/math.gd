@@ -88,7 +88,7 @@ static func velocity(angle: int, speed: int) -> Vector2i:
 	)
 
 # Progress of a movement (0 to 65536) after `elapsed` of `total` frames, for
-# an easing mode (ECLParser.Easing). A movement of 0 frames is already done.
+# an easing mode (ECLNames.Easing). A movement of 0 frames is already done.
 static func easing(elapsed: int, total: int, mode: int) -> int:
 	var s := GameBoard.TRIG_SCALE
 	if total <= 0:
@@ -96,40 +96,40 @@ static func easing(elapsed: int, total: int, mode: int) -> int:
 	var p: int = elapsed * s / total
 	var q: int = s - p
 	match mode:
-		ECLParser.Easing.LINEAR:
+		ECLNames.Easing.LINEAR:
 			return p
-		ECLParser.Easing.IN:
+		ECLNames.Easing.IN:
 			return p * p / s
-		ECLParser.Easing.OUT:
+		ECLNames.Easing.OUT:
 			return s - q * q / s
-		ECLParser.Easing.IN_OUT:
+		ECLNames.Easing.IN_OUT:
 			if p < s / 2:
 				return 2 * p * p / s
 			return s - 2 * q * q / s
-		ECLParser.Easing.IN_CUBIC:
+		ECLNames.Easing.IN_CUBIC:
 			return p * p / s * p / s
-		ECLParser.Easing.OUT_CUBIC:
+		ECLNames.Easing.OUT_CUBIC:
 			return s - q * q / s * q / s
-		ECLParser.Easing.IN_OUT_CUBIC:
+		ECLNames.Easing.IN_OUT_CUBIC:
 			if p < s / 2:
 				return 4 * (p * p / s) * p / s
 			return s - 4 * (q * q / s) * q / s
-		ECLParser.Easing.IN_SINE:
+		ECLNames.Easing.IN_SINE:
 			return s - icos(p * GameBoard.QUARTER_TURN / s)
-		ECLParser.Easing.OUT_SINE:
+		ECLNames.Easing.OUT_SINE:
 			return isin(p * GameBoard.QUARTER_TURN / s)
-		ECLParser.Easing.IN_OUT_SINE:
+		ECLNames.Easing.IN_OUT_SINE:
 			return (s - icos(p * (GameBoard.ANGLE_UNIT / 2) / s)) / 2
-		ECLParser.Easing.IN_BACK:
+		ECLNames.Easing.IN_BACK:
 			var p2 := p * p / s
 			var p3 := p2 * p / s
 			return (BACK_C3 * p3 - BACK_C1 * p2) / s
-		ECLParser.Easing.OUT_BACK:
+		ECLNames.Easing.OUT_BACK:
 			var r := p - s
 			var r2 := r * r / s
 			var r3 := r2 * r / s
 			return s + (BACK_C3 * r3 + BACK_C1 * r2) / s
-		ECLParser.Easing.SMOOTH:
+		ECLNames.Easing.SMOOTH:
 			var p2 := p * p / s
 			var p3 := p2 * p / s
 			return 3 * p2 - 2 * p3

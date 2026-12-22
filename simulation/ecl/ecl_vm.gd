@@ -211,9 +211,9 @@ func arg(enemy: int, kinds: int, index: int) -> int:
 	t_pointer[cur] += 1
 	var raw := cur_code[t_pointer[cur]]
 	match (kinds >> (2 * index)) & 3:
-		ECLParser.ARG_VAR:
+		ECLExpr.ARG_VAR:
 			return get_var(enemy, raw)
-		ECLParser.ARG_EXPR:
+		ECLExpr.ARG_EXPR:
 			return eval_expr(enemy, raw)
 	return raw
 
@@ -221,55 +221,55 @@ func arg(enemy: int, kinds: int, index: int) -> int:
 # Expressions
 # ---------------------------------------------------------------------------
 
-# Evaluates a compiled expression (see ECLParser.Expr) with a small stack
+# Evaluates a compiled expression (see ECLExpr.Expr) with a small stack
 @warning_ignore("integer_division")
 # Computes an expression
 func eval_expr(enemy: int, offset: int) -> int:
-	var code := ECLParser.exprs
+	var code := ECLScripts.exprs
 	var end := offset + 1 + code[offset]
 	var i := offset + 1
 	var sp := 0
 	while i < end:
 		var op := code[i]
 		match op:
-			ECLParser.Expr.E_CONST:
+			ECLExpr.Expr.E_CONST:
 				expr_stack[sp] = code[i + 1]
 				sp += 1
 				i += 2
 				continue
-			ECLParser.Expr.E_VAR:
+			ECLExpr.Expr.E_VAR:
 				expr_stack[sp] = get_var(enemy, code[i + 1])
 				sp += 1
 				i += 2
 				continue
-			ECLParser.Expr.E_ITEM:
+			ECLExpr.Expr.E_ITEM:
 				expr_stack[sp - 1] = code[i + 2 + posmod(expr_stack[sp - 1], code[i + 1])]
 				i += 2 + code[i + 1]
 				continue
-			ECLParser.Expr.E_NEG:
+			ECLExpr.Expr.E_NEG:
 				expr_stack[sp - 1] = -expr_stack[sp - 1]
-			ECLParser.Expr.E_NOT:
+			ECLExpr.Expr.E_NOT:
 				expr_stack[sp - 1] = int(expr_stack[sp - 1] == 0)
-			ECLParser.Expr.E_FN:
+			ECLExpr.Expr.E_FN:
 				sp = call_function(enemy, code[i + 1], sp)
 				i += 2
 				continue
 			# The common binary operators inline (a call to apply_binary costs
 			# more than the operation)
-			ECLParser.Expr.E_ADD:
+			ECLExpr.Expr.E_ADD:
 				sp -= 1
 				expr_stack[sp - 1] += expr_stack[sp]
-			ECLParser.Expr.E_SUB:
+			ECLExpr.Expr.E_SUB:
 				sp -= 1
 				expr_stack[sp - 1] -= expr_stack[sp]
-			ECLParser.Expr.E_MUL:
+			ECLExpr.Expr.E_MUL:
 				sp -= 1
 				expr_stack[sp - 1] *= expr_stack[sp]
 			_:
 				sp -= 1
-				if (op == ECLParser.Expr.E_DIV or op == ECLParser.Expr.E_MOD) and expr_stack[sp] == 0:
+				if (op == ECLExpr.Expr.E_DIV or op == ECLExpr.Expr.E_MOD) and expr_stack[sp] == 0:
 					push_error("ECL: division by zero in an expression (script %d, at %d): result 0" % [scripts[enemy], t_pointer[cur]])
-				expr_stack[sp - 1] = ECLParser.apply_binary(op, expr_stack[sp - 1], expr_stack[sp])
+				expr_stack[sp - 1] = ECLExpr.apply_binary(op, expr_stack[sp - 1], expr_stack[sp])
 		i += 1
 	return expr_stack[0]
 
@@ -277,7 +277,7 @@ func eval_expr(enemy: int, offset: int) -> int:
 @warning_ignore("integer_division")
 # Runs an expression function
 func call_function(enemy: int, fn: int, sp: int) -> int:
-	if fn >= ECLParser.FN_ENEMY:
+	if fn >= ECLExpr.FN_ENEMY:
 		return call_enemy_function(enemy, fn, sp)
 	match fn:
 		0:  # abs(v)
@@ -542,9 +542,9 @@ func run_thread(enemy: int) -> void:
 	if t_counter[cur] > 0:
 		t_counter[cur] -= 1
 		return
-	var code_array: PackedInt32Array = ECLParser.scripts[scripts[enemy]]
+	var code_array: PackedInt32Array = ECLScripts.scripts[scripts[enemy]]
 	cur_code = code_array
-	var locals := ECLParser.script_locals[scripts[enemy]]   # the variables this file uses: a call saves only these
+	var locals := ECLScripts.script_locals[scripts[enemy]]   # the variables this file uses: a call saves only these
 	var executed := 0
 	while true:
 		if t_pointer[cur] >= code_array.size():
@@ -745,11 +745,11 @@ func shape_points(enemy: int, shape: PackedInt32Array, times: PackedInt32Array) 
 		t_active[cur] = 1
 		t_pointer[cur] = shape[Shape.ADDRESS]
 		t_call_depth[cur] = 1
-		t_call_stack[frame] = ECLParser.scripts[shape[Shape.SCRIPT]].size()   # RET leads to the end
+		t_call_stack[frame] = ECLScripts.scripts[shape[Shape.SCRIPT]].size()   # RET leads to the end
 		run_thread(enemy)
 		points.append(t_result[cur])
 		points.append(t_result2[cur])
-	clear_curve_thread(maxi(ECLParser.script_locals[scripts[enemy]], 5))
+	clear_curve_thread(maxi(ECLScripts.script_locals[scripts[enemy]], 5))
 	cur = caller
 	cur_code = caller_code
 	scripts[enemy] = caller_script

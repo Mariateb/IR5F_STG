@@ -70,7 +70,7 @@ func check_health_bars() -> void:
 	var bars := []
 	for i in GameBoard.MAX_ENEMIES:
 		if e.is_used[i] and not e.is_stage[i]:
-			bars.append(ECLParser.HealthBars.find_key(e.health_bar[i]))
+			bars.append(ECLNames.HealthBars.find_key(e.health_bar[i]))
 	if bars != ["BAR_TOP", "BAR_AROUND", "BAR_HIDDEN", "BAR_TOP", "BAR_AROUND", "BAR_ABOVE", "BAR_ABOVE"]:
 		fail("health bars: they are %s" % [bars])
 	# What's drawn: the parts of a bar, the attack going on first
@@ -81,16 +81,16 @@ func check_health_bars() -> void:
 	e.damage(boss, 100)
 	if field.bar_sections(boss) != [[0.75, 0.25, 0], [0.25, 0.0, 1]]:
 		fail("health bars: after 100 damage it's %s" % [field.bar_sections(boss)])
-	if not field.has_health_bar(boss, ECLParser.HealthBars.BAR_TOP) or field.has_health_bar(boss, ECLParser.HealthBars.BAR_AROUND):
+	if not field.has_health_bar(boss, ECLNames.HealthBars.BAR_TOP) or field.has_health_bar(boss, ECLNames.HealthBars.BAR_AROUND):
 		fail("health bars: a boss's isn't at the top")
 	# HP given back: the bar grows again
 	e.hp[boss] += 50
 	if field.bar_sections(boss) != [[0.875, 0.25, 0], [0.25, 0.0, 1]]:
 		fail("health bars: with 50 HP given back it's %s" % [field.bar_sections(boss)])
 	# An entity: a bar if it has HP, over the block it is
-	var crate := e.health_bar.find(ECLParser.HealthBars.BAR_ABOVE)
-	var block := e.health_bar.find(ECLParser.HealthBars.BAR_ABOVE, crate + 1)
-	if not field.has_health_bar(crate, ECLParser.HealthBars.BAR_ABOVE) or field.has_health_bar(block, ECLParser.HealthBars.BAR_ABOVE):
+	var crate := e.health_bar.find(ECLNames.HealthBars.BAR_ABOVE)
+	var block := e.health_bar.find(ECLNames.HealthBars.BAR_ABOVE, crate + 1)
+	if not field.has_health_bar(crate, ECLNames.HealthBars.BAR_ABOVE) or field.has_health_bar(block, ECLNames.HealthBars.BAR_ABOVE):
 		fail("health bars: an entity should have one only when it has HP")
 	if field.half_size(crate) != Vector2(30, 16):
 		fail("health bars: half the size of a block 60 x 20 with a radius of 16 is %s" % field.half_size(crate))
@@ -98,7 +98,7 @@ func check_health_bars() -> void:
 	if field.bar_sections(crate) != [[0.75, 0.0, 0]]:
 		fail("health bars: an entity's after 20 damage is %s" % [field.bar_sections(crate)])
 	# With notches: one part, and a notch where the second attack starts
-	var ringed := e.health_bar.find(ECLParser.HealthBars.BAR_AROUND)
+	var ringed := e.health_bar.find(ECLNames.HealthBars.BAR_AROUND)
 	if field.drawn_sections(ringed) != [[1.0, 0.0, FieldRenderer.NOTCHED_BAR]] or field.bar_notches(ringed) != [0.25]:
 		fail("health bars: with notches it's %s, %s" % [field.drawn_sections(ringed), field.bar_notches(ringed)])
 	if field.drawn_sections(boss) != field.bar_sections(boss) or not field.bar_notches(boss).is_empty():
@@ -419,7 +419,7 @@ func check_shared(kind: String) -> void:
 		play(game, e.spell_timer[0] + 3)
 	expect(title + ", over", look(game), { "cards": PackedStringArray(["", ""]), "bullets": 0, "timers": [false, false] })
 	var points := game.player.score - score
-	if (points > 0) != is_card or points > PlayerRules.capture_bonus(1200, 1200, ECLParser.CardTypes.REGULAR) + 10000:
+	if (points > 0) != is_card or points > PlayerRules.capture_bonus(1200, 1200, ECLNames.CardTypes.REGULAR) + 10000:
 		fail("%s: it gives %d points" % [title, points])
 	play(game, 180)
 	if texts().count("both end") != 1 or texts().count("ended") != 1:

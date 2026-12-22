@@ -279,26 +279,26 @@ func group_step(g: int, step_kind: int, frames: int, a: int, b: int) -> void:
 # Applies a step to one laser, now (LSQ)
 func apply_step(i: int, step_kind: int, frames: int, a: int, b: int) -> void:
 	match step_kind:
-		ECLParser.Steps.SPEED:
+		ECLNames.Steps.SPEED:
 			speed[i] = maxi(a, 0)
-		ECLParser.Steps.TURN:
+		ECLNames.Steps.TURN:
 			angle[i] = (angle[i] + a) & GameBoard.ANGLE_MASK
-		ECLParser.Steps.ANGLE:
+		ECLNames.Steps.ANGLE:
 			angle[i] = a & GameBoard.ANGLE_MASK
-		ECLParser.Steps.AIM:
+		ECLNames.Steps.AIM:
 			angle[i] = aim_angle(i)
 			if a > 0 and kind[i] != Kind.FIXED:
 				speed[i] = a
-		ECLParser.Steps.LOOK:
+		ECLNames.Steps.LOOK:
 			color[i] = b
-		ECLParser.Steps.POP:
+		ECLNames.Steps.POP:
 			queue_event(i, a)
 			is_used[i] = 0
-		ECLParser.Steps.EMIT:
+		ECLNames.Steps.EMIT:
 			queue_event(i, a)
-		ECLParser.Steps.SIZE:
+		ECLNames.Steps.SIZE:
 			tween_scale(i, a, frames)
-		ECLParser.Steps.FADE:
+		ECLNames.Steps.FADE:
 			tween_alpha(i, a, frames)
 
 # ---------------------------------------------------------------------------

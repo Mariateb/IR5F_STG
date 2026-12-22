@@ -89,7 +89,7 @@ var bonus_lost_seen := card_flags()   # the script took the card's bonus away, o
 var spell_failed := card_flags()      # the player died or bombed during it: no bonus
 var spell_serial_seen := card_values()   # EnemyState.spell_serial of the card being followed
 var spell_frames_seen := card_values()   # its timer length
-var spell_type_seen := card_values()     # its type (ECLParser.CardTypes)
+var spell_type_seen := card_values()     # its type (ECLNames.CardTypes)
 var spell_timer_seen := card_values()    # its time left, last frame it ran
 var team_clears_seen := 0   # EnemyState.team_clears, for the bullets it clears
 var is_team_captured := false   # a card was captured since the team's attacks began
@@ -99,7 +99,7 @@ var dissolve_timer := 0     # frames left to show "Dissolve Spell" (hit during a
 var collect_timer := 0      # frames left of collecting every item (after a capture)
 
 # --- What scripts do to the player (P instructions) -------------------------------
-# The rules a script can change (PRL), in the order of ECLParser.Rules. A new
+# The rules a script can change (PRL), in the order of ECLNames.Rules. A new
 # stage, or a restart, starts with these again
 const RULES: Array[int] = [1, 1, 1, 500, Items.COLLECT_LINE, 100]   # can bomb, can shoot, can focus, points of a graze, collection line, power lost when dying
 var rule := PackedInt32Array(RULES)
@@ -138,7 +138,7 @@ func step(p_input: int) -> void:
 	if state == State.GAME_OVER or state == State.DEAD:
 		count_effects()
 		return
-	is_focus = (input & IN_FOCUS) != 0 and rule[ECLParser.Rules.CAN_FOCUS] != 0
+	is_focus = (input & IN_FOCUS) != 0 and rule[ECLNames.Rules.CAN_FOCUS] != 0
 	var speed := speed_now()
 	var dx := input_x()
 	var dy := input_y()

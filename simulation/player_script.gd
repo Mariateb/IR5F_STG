@@ -164,7 +164,7 @@ static func _static_init() -> void:
 static func compile(p_path: String, text: String, names: Dictionary, kind: int) -> PlayerScript:
 	var s := PlayerScript.new()
 	s.path = p_path
-	var all_names := { "UP": Math.UP, "DOWN": GameBoard.QUARTER_TURN, "LEFT": GameBoard.QUARTER_TURN * 2, "RIGHT": 0, "ALL_WALLS": ECLParser.Walls.ALL }
+	var all_names := { "UP": Math.UP, "DOWN": GameBoard.QUARTER_TURN, "LEFT": GameBoard.QUARTER_TURN * 2, "RIGHT": 0, "ALL_WALLS": ECLNames.Walls.ALL }
 	all_names.merge(AssetList.sounds)
 	all_names.merge(names)
 	var labels := {}
@@ -188,17 +188,17 @@ static func compile(p_path: String, text: String, names: Dictionary, kind: int) 
 				ok = false
 			labels[label] = s.code.size()
 			continue
-		var words := ECLParser.split_words(line)
+		var words := ECLExpr.split_words(line)
 		# $A = EXPR, $A += EXPR...
-		if words.size() >= 3 and words[0].begins_with("$") and ECLParser.ASSIGN_OPS.has(words[1]):
+		if words.size() >= 3 and words[0].begins_with("$") and ECLExpr.ASSIGN_OPS.has(words[1]):
 			var dest: int = VARS.get(words[0], -1)
 			if dest == -1 or dest >= LOCAL_VARS:
 				push_error(where + "can only assign to $0-$%d, got '%s'" % [LOCAL_VARS - 1, words[0]])
 				ok = false
 				continue
 			var right := line.substr(line.find(words[1], words[0].length()) + words[1].length()).strip_edges()
-			if ECLParser.ASSIGN_OPS[words[1]] != "":
-				right = "%s %s (%s)" % [words[0], ECLParser.ASSIGN_OPS[words[1]], right]
+			if ECLExpr.ASSIGN_OPS[words[1]] != "":
+				right = "%s %s (%s)" % [words[0], ECLExpr.ASSIGN_OPS[words[1]], right]
 			var error := []
 			var value := s.compile_arg(right, all_names, error)
 			if not error.is_empty():
@@ -275,10 +275,10 @@ func compile_arg(text: String, names: Dictionary, error: Array) -> Array:
 		return [ARG_VAR, VARS[text]]
 	if names.has(text):
 		return [ARG_CONST, names[text]]
-	var expr := ECLParser.compile_expr(text, error, VARS, names, true)
+	var expr := ECLExpr.compile_expr(text, error, VARS, names, true)
 	if not error.is_empty():
 		return []
-	var folded := ECLParser.fold(expr)
+	var folded := ECLExpr.fold(expr)
 	if folded[0]:
 		return [ARG_CONST, folded[1]]
 	var offset := exprs.size()
@@ -300,7 +300,7 @@ func arg(pc: int, i: int, vars: PackedInt32Array) -> int:
 			return eval_expr(raw, vars)
 	return raw
 
-# Computes a compiled expression (ECLParser.Expr), like EclVM.eval_expr
+# Computes a compiled expression (ECLExpr.Expr), like EclVM.eval_expr
 @warning_ignore("integer_division")
 func eval_expr(offset: int, vars: PackedInt32Array) -> int:
 	var st := PackedInt32Array()
@@ -311,25 +311,25 @@ func eval_expr(offset: int, vars: PackedInt32Array) -> int:
 	while i < end:
 		var op := exprs[i]
 		match op:
-			ECLParser.Expr.E_CONST:
+			ECLExpr.Expr.E_CONST:
 				st[sp] = exprs[i + 1]
 				sp += 1
 				i += 2
 				continue
-			ECLParser.Expr.E_VAR:
+			ECLExpr.Expr.E_VAR:
 				st[sp] = vars[exprs[i + 1]]
 				sp += 1
 				i += 2
 				continue
-			ECLParser.Expr.E_ITEM:
+			ECLExpr.Expr.E_ITEM:
 				st[sp - 1] = exprs[i + 2 + posmod(st[sp - 1], exprs[i + 1])]
 				i += 2 + exprs[i + 1]
 				continue
-			ECLParser.Expr.E_NEG:
+			ECLExpr.Expr.E_NEG:
 				st[sp - 1] = -st[sp - 1]
-			ECLParser.Expr.E_NOT:
+			ECLExpr.Expr.E_NOT:
 				st[sp - 1] = int(st[sp - 1] == 0)
-			ECLParser.Expr.E_FN:
+			ECLExpr.Expr.E_FN:
 				match exprs[i + 1]:
 					0: st[sp - 1] = absi(st[sp - 1])
 					1:
@@ -362,6 +362,6 @@ func eval_expr(offset: int, vars: PackedInt32Array) -> int:
 				continue
 			_:
 				sp -= 1
-				st[sp - 1] = ECLParser.apply_binary(op, st[sp - 1], st[sp])
+				st[sp - 1] = ECLExpr.apply_binary(op, st[sp - 1], st[sp])
 		i += 1
 	return st[0]

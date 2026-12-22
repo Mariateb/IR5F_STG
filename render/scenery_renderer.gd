@@ -350,7 +350,7 @@ func update_corridor(fog_color: Color, light: float) -> void:
 		var x: Transform3D = xforms[k]
 		sides[k].transform = x
 		var m := side_materials[k]
-		var upright := k >= ECLParser.Sides.LEFT_WALL
+		var upright := k >= ECLNames.Sides.LEFT_WALL
 		var across := h if upright else w
 		var tex_a := SceneryCatalog.surface(state.side_from[k])
 		var tex_b := SceneryCatalog.surface(state.side_to[k])
@@ -359,7 +359,7 @@ func update_corridor(fog_color: Color, light: float) -> void:
 		m.set_shader_parameter("tex_b", tex_b)
 		m.set_shader_parameter("mix_b", v[P.SIDE_MIX_0 + k] / 256.0)
 		m.set_shader_parameter("upright", upright)
-		m.set_shader_parameter("flip", -1.0 if k == ECLParser.Sides.RIGHT_WALL else 1.0)
+		m.set_shader_parameter("flip", -1.0 if k == ECLNames.Sides.RIGHT_WALL else 1.0)
 		m.set_shader_parameter("across_size", across)
 		m.set_shader_parameter("tile", tile)
 		m.set_shader_parameter("offset", Vector2(fposmod(travel, tile.x) / tile.x, fposmod(travel, tile.y) / tile.y))

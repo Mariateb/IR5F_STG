@@ -5,15 +5,15 @@ class_name BulletCatalog
 # Every bullet type and laser sheet, in one place: which sheet it is drawn
 # from, where, and its default hitbox.
 #
-# Bullet sheets: one row per type, one column per color (ECLParser.BulletColors
+# Bullet sheets: one row per type, one column per color (ECLNames.BulletColors
 # order), cells of CELL_16, CELL_32 or CELL_64 px.
 #
 # Adding a bullet type:
-#   1. its name in ECLParser.BulletTypes (the 16x16 types, then the
+#   1. its name in ECLNames.BulletTypes (the 16x16 types, then the
 #      32x32, then the 64x64 ones: checked at startup)
 #   2. its line in TYPES below: sheet, row, hitbox radius in px
 #   3. its row on the sheet image (the sheet grows a row taller)
-# Adding a color: its name in ECLParser.BulletColors, and a column on every
+# Adding a color: its name in ECLNames.BulletColors, and a column on every
 # bullet and laser sheet. Nothing else: the renderers read the sizes from here.
 # ---------------------------------------------------------------------------
 
@@ -61,8 +61,8 @@ const TYPES := [
 ]
 
 # The first types drawn from the 32x32 and the 64x64 sheets
-const FIRST_32 := ECLParser.BulletTypes.BIG_ORB
-const FIRST_64 := ECLParser.BulletTypes.HUGE_ORB
+const FIRST_32 := ECLNames.BulletTypes.BIG_ORB
+const FIRST_64 := ECLNames.BulletTypes.HUGE_ORB
 
 # Default hitbox radius of every type, in units (for BulletManager.spawn and BulletCore)
 static var HITBOX: PackedInt32Array = make_radii(2)
@@ -94,10 +94,10 @@ static func make_radii(column: int) -> PackedInt32Array:
 
 # Checks that TYPES matches the bullet types, and the sheets fit them
 static func _static_init() -> void:
-	var names: Array = ECLParser.BulletTypes.keys()
+	var names: Array = ECLNames.BulletTypes.keys()
 	if TYPES.size() != names.size():
-		push_error("BulletCatalog: TYPES has %d entries, ECLParser.BulletTypes %d" % [TYPES.size(), names.size()])
-	var colors := ECLParser.BulletColors.size()
+		push_error("BulletCatalog: TYPES has %d entries, ECLNames.BulletTypes %d" % [TYPES.size(), names.size()])
+	var colors := ECLNames.BulletColors.size()
 	for type in mini(TYPES.size(), names.size()):
 		var cell: int = TYPES[type][0]
 		var row: int = TYPES[type][1]

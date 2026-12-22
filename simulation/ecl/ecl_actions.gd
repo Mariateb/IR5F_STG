@@ -537,7 +537,7 @@ func op_bsq(enemy: int, opcode: int, mask: int) -> bool:
 	var frames := arg(enemy, mask, 1)
 	var value_a := arg(enemy, mask, 2)
 	var value_b := arg(enemy, mask, 3)
-	if kind == ECLParser.Steps.FOLLOW:
+	if kind == ECLNames.Steps.FOLLOW:
 		push_error("ECL: the step FOLLOW is written BFL or BFZ")
 		return true
 	add_step(kind, maxi(frames, 0), value_a, value_b)
@@ -1029,7 +1029,7 @@ func op_esp_ebs(enemy: int, opcode: int, mask: int) -> bool:
 func run_setup(enemy: int) -> void:
 	cur = enemy * MAX_THREADS
 	var before := cur_code
-	cur_code = ECLParser.scripts[scripts[enemy]]
+	cur_code = ECLScripts.scripts[scripts[enemy]]
 	while t_pointer[cur] < cur_code.size():
 		var word := cur_code[t_pointer[cur]]
 		if not word & 0xFF in SETUP:
@@ -1163,10 +1163,10 @@ func op_crd(enemy: int, opcode: int, mask: int) -> bool:
 	var name_index := next_value(enemy)
 	var card := card_slot[enemy]
 	spell_active[card] = 1
-	spell_type[card] = ECLParser.CardTypes.REGULAR   # CTY, right after, changes it
+	spell_type[card] = ECLNames.CardTypes.REGULAR   # CTY, right after, changes it
 	spell_serial[card] += 1
 	bar_cards[enemy] += 1
-	spell_name[card] = ECLParser.strings[name_index]
+	spell_name[card] = ECLScripts.strings[name_index]
 	spell_frames[card] = maxi(frames, 0)
 	spell_timer[card] = spell_frames[card]
 	spell_timed_out[card] = 0
@@ -1185,14 +1185,14 @@ func op_cty(enemy: int, opcode: int, mask: int) -> bool:
 	if not spell_active[card]:
 		push_error("ECL: CTY goes right after a spell card (CRD)")
 		return true
-	if type == ECLParser.CardTypes.TIMEOUT and spell_frames[card] <= 0:
+	if type == ECLNames.CardTypes.TIMEOUT and spell_frames[card] <= 0:
 		push_error("ECL: a timeout card needs a time")
 		return true
-	if type == ECLParser.CardTypes.LAST_WORD and spell_frames[card] > 0:
+	if type == ECLNames.CardTypes.LAST_WORD and spell_frames[card] > 0:
 		push_error("ECL: a Last Word has no timer: its time is ignored")
 		spell_frames[card] = 0
 		spell_timer[card] = 0
-	spell_type[card] = clampi(type, 0, ECLParser.CardTypes.size() - 1)
+	spell_type[card] = clampi(type, 0, ECLNames.CardTypes.size() - 1)
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
@@ -1204,7 +1204,7 @@ func op_cen(enemy: int, opcode: int, mask: int) -> bool:
 @warning_ignore("integer_division", "unused_parameter")
 # ENA: boss name
 func op_ena(enemy: int, opcode: int, mask: int) -> bool:
-	boss_name[card_slot[enemy]] = ECLParser.strings[next_value(enemy)]
+	boss_name[card_slot[enemy]] = ECLScripts.strings[next_value(enemy)]
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
@@ -1216,7 +1216,7 @@ func op_ecr(enemy: int, opcode: int, mask: int) -> bool:
 @warning_ignore("integer_division", "unused_parameter")
 # ETB: begins a team of bosses. Its leader isn't on the field
 func op_etb(enemy: int, opcode: int, mask: int) -> bool:
-	var rule := clampi(arg(enemy, mask, 0), 0, ECLParser.TeamRules.size() - 1)
+	var rule := clampi(arg(enemy, mask, 0), 0, ECLNames.TeamRules.size() - 1)
 	if team_size > 0 or count_team() > 0:
 		push_error("ETB (spawn of a BossTeam): there's already a team, only one can fight at a time")
 		delete_enemy(enemy)
@@ -1231,7 +1231,7 @@ func op_etb(enemy: int, opcode: int, mask: int) -> bool:
 	radius[enemy] = 0
 	sprite[enemy] = -1
 	role[enemy] = Role.OBJECT
-	health_bar[enemy] = ECLParser.HealthBars.BAR_HIDDEN
+	health_bar[enemy] = ECLNames.HealthBars.BAR_HIDDEN
 	x_pos[enemy] = GameBoard.FIELD_WIDTH / 2   # inside: it would leave otherwise
 	y_pos[enemy] = GameBoard.FIELD_HEIGHT / 2
 	return true
@@ -1423,8 +1423,8 @@ func op_epo(enemy: int, opcode: int, mask: int) -> bool:
 @warning_ignore("unused_parameter")
 # EHB: where its health bar is, and its style
 func op_ehb(enemy: int, opcode: int, mask: int) -> bool:
-	health_bar[enemy] = clampi(arg(enemy, mask, 0), 0, ECLParser.HealthBars.size() - 1)
-	bar_style[enemy] = clampi(arg(enemy, mask, 1), 0, ECLParser.BarStyles.size() - 1)
+	health_bar[enemy] = clampi(arg(enemy, mask, 0), 0, ECLNames.HealthBars.size() - 1)
+	bar_style[enemy] = clampi(arg(enemy, mask, 1), 0, ECLNames.BarStyles.size() - 1)
 	return true
 
 # ---------------- Sound ----------------
@@ -1474,7 +1474,7 @@ func op_prt(enemy: int, opcode: int, mask: int) -> bool:
 	for k in PRINT_VALUES:
 		values.append(arg(enemy, mask, k))
 	var number := next_value(enemy)
-	var text := ECLParser.strings[number]
+	var text := ECLScripts.strings[number]
 	for k in PRINT_VALUES:
 		var start := text.find("{%d:" % k)
 		if start != -1:
@@ -1485,9 +1485,9 @@ func op_prt(enemy: int, opcode: int, mask: int) -> bool:
 
 # The text of an instruction. "{$32}": the one kept in that variable
 func read_text(enemy: int) -> String:
-	var text := ECLParser.strings[next_value(enemy)]
+	var text := ECLScripts.strings[next_value(enemy)]
 	if text.begins_with("{$") and text.ends_with("}"):
-		return ECLParser.texts.get(get_var(enemy, text.substr(2, text.length() - 3).to_int()), "")
+		return ECLScripts.texts.get(get_var(enemy, text.substr(2, text.length() - 3).to_int()), "")
 	return text
 
 # A value as it's written in an .ir5f script
@@ -1497,7 +1497,7 @@ static func print_value(v: int, type: String) -> String:
 		"Angle": return "%sdeg" % String.num(v * 360.0 / GameBoard.ANGLE_UNIT, 1).trim_suffix(".0")
 		"Frames": return "%df" % v
 		"Scale": return "%sx" % String.num(v / 256.0, 2).trim_suffix(".0")
-		"Text": return ECLParser.texts.get(v, "")
+		"Text": return ECLScripts.texts.get(v, "")
 	if type.contains("="):   # an enum of the script: Phase=CALM,ANGRY
 		var names := type.get_slice("=", 1).split(",")
 		return "%s.%s" % [type.get_slice("=", 0).replace("__", "."), names[v]] if v >= 0 and v < names.size() else str(v)
@@ -1727,7 +1727,7 @@ func op_ecn(enemy: int, opcode: int, mask: int) -> bool:
 @warning_ignore("unused_parameter")
 # CGO: a card's goal
 func op_cgo(enemy: int, opcode: int, mask: int) -> bool:
-	spell_goal[card_slot[enemy]] = ECLParser.strings[next_value(enemy)]
+	spell_goal[card_slot[enemy]] = ECLScripts.strings[next_value(enemy)]
 	goal_reached[card_slot[enemy]] = 0
 	return true
 
@@ -1753,7 +1753,7 @@ func op_bpm(enemy: int, opcode: int, mask: int) -> bool:
 @warning_ignore("unused_parameter")
 # SEC: a section of the stage
 func op_sec(enemy: int, opcode: int, mask: int) -> bool:
-	section = ECLParser.strings[next_value(enemy)]
+	section = ECLScripts.strings[next_value(enemy)]
 	if section == skip_to:
 		stop_skipping()
 	return true
@@ -1932,13 +1932,13 @@ func op_prl(enemy: int, opcode: int, mask: int) -> bool:
 	var what := arg(enemy, mask, 0)
 	var value := arg(enemy, mask, 1)
 	match what:
-		ECLParser.Rules.SET_LIVES:
+		ECLNames.Rules.SET_LIVES:
 			player.lives = clampi(value, 0, PlayerState.MAX_LIVES)
-		ECLParser.Rules.SET_BOMBS:
+		ECLNames.Rules.SET_BOMBS:
 			player.bombs = clampi(value, 0, PlayerState.MAX_BOMBS)
-		ECLParser.Rules.SET_POWER:
+		ECLNames.Rules.SET_POWER:
 			player.power = clampi(value, 0, PlayerState.MAX_POWER)
-		ECLParser.Rules.SET_SCORE:
+		ECLNames.Rules.SET_SCORE:
 			player.score = maxi(value, 0)
 		_:
 			if what >= 0 and what < player.rule.size():
@@ -1948,7 +1948,7 @@ func op_prl(enemy: int, opcode: int, mask: int) -> bool:
 @warning_ignore("unused_parameter")
 # RST: starts the stage again
 func op_rst(enemy: int, opcode: int, mask: int) -> bool:
-	var wanted := ECLParser.strings[next_value(enemy)]
+	var wanted := ECLScripts.strings[next_value(enemy)]
 	next_stage = stage_script
 	next_section = wanted if wanted != "" else section
 	return true

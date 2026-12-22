@@ -101,7 +101,7 @@ var game: GameState      # optional (set by for_game): the frame count, for the 
 const COLLECT_LINE_SHOW := 180      # frames fully shown
 const COLLECT_LINE_FADE := 60       # frames fading out
 const COLLECT_LINE_COLOR := Color(0.75, 0.9, 1.0, 0.7)
-const FOCUS_COLOR := ECLParser.BulletColors.RED   # the focus hitbox's ORB color
+const FOCUS_COLOR := ECLNames.BulletColors.RED   # the focus hitbox's ORB color
 
 var field_xform := Transform2D.IDENTITY   # screen rotation / flip / shake (SCR)
 var background: CanvasItem   # SceneryRenderer (the stage background), or a plain color without one
@@ -195,7 +195,7 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 
 	# The layers, bottom to top
 	layer_effects = LayerEffects.new(self, [[background], [laser_bodies, laser_cores], [shot_layer], [circle_layer, enemy_layer, ring_layer, item_layer],
-			[player_layer], bullet_renderer.body_nodes + bullet_renderer.core_nodes])   # ECLParser.Layers
+			[player_layer], bullet_renderer.body_nodes + bullet_renderer.core_nodes])   # ECLNames.Layers
 	var layers: Array[CanvasItem] = [
 		background,
 		time_veil,
@@ -333,7 +333,7 @@ func draw_collect_line() -> void:
 	var color := COLLECT_LINE_COLOR
 	if game.frame > COLLECT_LINE_SHOW:
 		color.a *= 1.0 - float(game.frame - COLLECT_LINE_SHOW) / COLLECT_LINE_FADE
-	var y := player.rule[ECLParser.Rules.COLLECT_LINE] / float(GameBoard.UNIT)
+	var y := player.rule[ECLNames.Rules.COLLECT_LINE] / float(GameBoard.UNIT)
 	var width := GameBoard.FIELD_WIDTH / float(GameBoard.UNIT)
 	var x := 0.0
 	while x < width:
@@ -457,7 +457,7 @@ func update_focus_marker() -> void:
 	if not on:
 		bullet_renderer.set_marker(false)
 		return
-	var orb := ECLParser.BulletTypes.ORB
+	var orb := ECLNames.BulletTypes.ORB
 	var size := p.hitbox_radius / float(BulletCatalog.HITBOX[orb])   # (both in units)
 	bullet_renderer.set_marker(true, to_pixels(p.x_pos, p.y_pos), orb, FOCUS_COLOR, size)
 
@@ -557,26 +557,26 @@ const ABOVE_SHORTEST := 28.0        # px: the bar is as long as the enemy is wid
 const ABOVE_LONGEST := 64.0
 const ABOVE_EMPTY := Color(0, 0, 0, 0.5)         # behind the bar: seen where the HP is lost
 const ABOVE_BORDER := 1.0           # px of it around the bar
-const NOTCH_COLOR := ECLParser.BulletColors.BLUE
+const NOTCH_COLOR := ECLNames.BulletColors.BLUE
 const NOTCH_WIDTH := 4.0            # px along the bar
 const NOTCH_OUT := 1.0              # px it sticks out of each side of the bar
 const NOTCHED_BAR := 1              # color of a bar with notches (index in BAR_COLORS)
 # Section colors by the attack's order in the bar: non-spell, 1st card, 2nd card
-const BAR_COLORS := [ECLParser.BulletColors.PINK, ECLParser.BulletColors.RED, ECLParser.BulletColors.PURPLE]
+const BAR_COLORS := [ECLNames.BulletColors.PINK, ECLNames.BulletColors.RED, ECLNames.BulletColors.PURPLE]
 
 # Test for an enemy whose health bar is there now. During a timeout card
 # there's nothing to shoot down: the timer is what counts
 func has_health_bar(i: int, where: int) -> bool:
 	var e := enemies
 	return e.is_used[i] and e.health_bar[i] == where and e.mortal[i] and e.hp_max[i] > 0 and not (e.is_boss[i] and e.is_survival(e.card_of(i))) \
-			and not (where == ECLParser.HealthBars.BAR_TOP and is_bar_shown(i))
+			and not (where == ECLNames.HealthBars.BAR_TOP and is_bar_shown(i))
 
 # Test for a boss whose bar at the top is already there: one for a shared attack
 func is_bar_shown(i: int) -> bool:
 	if enemies.is_sharing[i] == 0:
 		return false
 	for other in i:
-		if enemies.is_sharing[other] and enemies.health_bar[other] == ECLParser.HealthBars.BAR_TOP:
+		if enemies.is_sharing[other] and enemies.health_bar[other] == ECLNames.HealthBars.BAR_TOP:
 			return true
 	return false
 
@@ -587,7 +587,7 @@ func is_faded(i: int) -> bool:
 
 # How many bars there are at the top
 func count_top_bars() -> int:
-	return enemies_with_bar(ECLParser.HealthBars.BAR_TOP).size()
+	return enemies_with_bar(ECLNames.HealthBars.BAR_TOP).size()
 
 # The enemies whose health bar is there, among the ones that have it `where`
 func enemies_with_bar(where: int) -> PackedInt32Array:
@@ -624,7 +624,7 @@ func bar_sections(i: int) -> Array:
 
 # Test for a bar with notches instead of colors
 func has_notches(i: int) -> bool:
-	return enemies.bar_style[i] == ECLParser.BarStyles.BAR_NOTCHES
+	return enemies.bar_style[i] == ECLNames.BarStyles.BAR_NOTCHES
 
 # The parts of a bar as they're drawn: with notches, they're a single one
 func drawn_sections(i: int) -> Array:
@@ -645,7 +645,7 @@ func draw_top_bars() -> void:
 	var left := BOSS_BAR_MARGIN + BOSS_BAR_WIDTH / 2.0
 	var width := GameBoard.FIELD_WIDTH / float(GameBoard.UNIT) - left * 2.0
 	var y := BOSS_BAR_Y
-	for i in enemies_with_bar(ECLParser.HealthBars.BAR_TOP):
+	for i in enemies_with_bar(ECLNames.HealthBars.BAR_TOP):
 		for section in drawn_sections(i):
 			if (section[0] - section[1]) * width >= 0.5:
 				LaserRenderer.draw_straight(top_layer, BAR_COLORS[section[2]], Vector2(left + width * section[1], y), Vector2(left + width * section[0], y), BOSS_BAR_WIDTH, Color.WHITE)
@@ -673,7 +673,7 @@ func half_size(i: int) -> Vector2:
 
 # Draws the small bars above the enemies
 func draw_above_bars() -> void:
-	for i in enemies_with_bar(ECLParser.HealthBars.BAR_ABOVE):
+	for i in enemies_with_bar(ECLNames.HealthBars.BAR_ABOVE):
 		var half := half_size(i)
 		var length := clampf(half.x * 2.0, ABOVE_SHORTEST, ABOVE_LONGEST)
 		var left := to_pixels(enemies.x_pos[i], enemies.y_pos[i]) - Vector2(length / 2.0, half.y + ABOVE_GAP)
@@ -688,7 +688,7 @@ func draw_above_bars() -> void:
 
 # Draws the rings
 func draw_ring_bars() -> void:
-	for i in enemies_with_bar(ECLParser.HealthBars.BAR_AROUND):
+	for i in enemies_with_bar(ECLNames.HealthBars.BAR_AROUND):
 		var pos := to_pixels(enemies.x_pos[i], enemies.y_pos[i])
 		var half := half_size(i)
 		var r := maxf(maxf(half.x, half.y) + RING_GAP, RING_SMALLEST)

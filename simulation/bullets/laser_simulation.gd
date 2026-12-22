@@ -226,34 +226,34 @@ func run_steps(i: int) -> void:
 		var b := steps[base + 3]
 		if step_timer[i] == 0:
 			match step_kind:
-				ECLParser.Steps.POP:
+				ECLNames.Steps.POP:
 					queue_event(i, a)
 					is_used[i] = 0
 					return
-				ECLParser.Steps.SPEED:
+				ECLNames.Steps.SPEED:
 					speed[i] = maxi(a, 0)
-				ECLParser.Steps.TURN:
+				ECLNames.Steps.TURN:
 					angle[i] = (angle[i] + a) & GameBoard.ANGLE_MASK
-				ECLParser.Steps.ANGLE:
+				ECLNames.Steps.ANGLE:
 					angle[i] = a & GameBoard.ANGLE_MASK
-				ECLParser.Steps.AIM:
+				ECLNames.Steps.AIM:
 					angle[i] = aim_angle(i)
 					if a > 0:
 						speed[i] = a
-				ECLParser.Steps.SIZE:
+				ECLNames.Steps.SIZE:
 					tween_scale(i, a, frames)
-				ECLParser.Steps.FADE:
+				ECLNames.Steps.FADE:
 					tween_alpha(i, a, frames)
 		if frames > 0:
 			match step_kind:
-				ECLParser.Steps.ACCEL:
+				ECLNames.Steps.ACCEL:
 					speed[i] = maxi(speed[i] + a, 0)
-				ECLParser.Steps.CURVE:
+				ECLNames.Steps.CURVE:
 					angle[i] = (angle[i] + a) & GameBoard.ANGLE_MASK
-				ECLParser.Steps.HOME:
+				ECLNames.Steps.HOME:
 					var diff := ((aim_angle(i) - angle[i] + GameBoard.ANGLE_UNIT / 2) & GameBoard.ANGLE_MASK) - GameBoard.ANGLE_UNIT / 2
 					angle[i] = (angle[i] + clampi(diff, -a, a)) & GameBoard.ANGLE_MASK
-		if step_kind == ECLParser.Steps.EMIT:
+		if step_kind == ECLNames.Steps.EMIT:
 			if step_timer[i] == 0 or (a > 0 and step_timer[i] % a == 0):
 				queue_event(i, b)
 		step_timer[i] += 1

@@ -26,8 +26,8 @@ func _init(p_bullets: BulletManager, p_player: PlayerState, p_seed: int = 1, p_l
 		screen_value.append(0)
 		screen_target.append(0)
 		screen_frames.append(0)
-	screen_value[ECLParser.Screen.DARK] = DARK_OFF
-	for layer in ECLParser.Layers.size():
+	screen_value[ECLNames.Screen.DARK] = DARK_OFF
+	for layer in ECLNames.Layers.size():
 		layer_value.append_array(PackedInt32Array(LAYER_DEFAULTS))
 	layer_target = layer_value.duplicate()
 	layer_frames.resize(layer_value.size())
@@ -364,7 +364,7 @@ func run_events() -> void:
 			t_vars[thread * LOCAL_VARS + 4] = 0
 		# The values it carries, if this script uses them. An event just before
 		# may have changed them (BVS)
-		if (e + 1) * BulletManager.VALUE_COUNT <= carried.size() and ECLParser.script_locals[scripts[enemy]] > EVENT_VARS:
+		if (e + 1) * BulletManager.VALUE_COUNT <= carried.size() and ECLScripts.script_locals[scripts[enemy]] > EVENT_VARS:
 			var source := source_bullet(thread)
 			for k in BulletManager.VALUE_COUNT:
 				t_vars[thread * LOCAL_VARS + EVENT_VARS + k] = carried[e * BulletManager.VALUE_COUNT + k] if source == -1 \

@@ -409,7 +409,7 @@ func draw_spell_name(font: Font, card: int, width: float, shift: float) -> void:
 	var name_w := font.get_string_size(e.spell_name[card], HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
 	var x := width - RIGHT_MARGIN - name_w
 	field_overlay.draw_rect(Rect2(x - 8, y - NAME_SIZE - 2, name_w + 8 + RIGHT_MARGIN - 4, NAME_SIZE + 6), RIBBON)
-	outlined(font, Vector2(x, y), e.spell_name[card], NAME_SIZE, LAST_WORD_COLOR if e.spell_type[card] == ECLParser.CardTypes.LAST_WORD else NAME_COLOR)
+	outlined(font, Vector2(x, y), e.spell_name[card], NAME_SIZE, LAST_WORD_COLOR if e.spell_type[card] == ECLNames.CardTypes.LAST_WORD else NAME_COLOR)
 	if t < 1.0:
 		return
 	var bonus := "Failed"

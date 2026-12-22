@@ -18,7 +18,7 @@ const RIM_WIDTH := 1.5
 const OUTSIDE := Color(0.02, 0.0, 0.08, 0.55)   # where the player can't go
 const OUTSIDE_RIM := Color("c8a0ff")
 
-# Same order as ECLParser.BulletColors
+# Same order as ECLNames.BulletColors
 const COLORS: Array[Color] = [
 	Color("ff7ac8"), Color("3fd0b0"), Color("ff5050"), Color("5a8cff"), Color("ffe05a"),
 	Color("6ae06a"), Color("ffffff"), Color("6ae8ff"), Color("ffa04a"), Color("b070ff"),

@@ -39,7 +39,7 @@ const CURVE_THREAD := GameBoard.MAX_ENEMIES * MAX_THREADS     # a spare thread, 
 const MAX_THRESHOLDS := 6     # ETH per HP bar, quiet ones included (a non-spell + 2 cards needs 2)
 const CHILD_PARAMS := 4
 const THREAD_PARAMS := 4
-static var PLAYER_EVENTS := ECLParser.PlayerEvents.size()
+static var PLAYER_EVENTS := ECLNames.PlayerEvents.size()
 const CALL_DEPTH := 8
 const LOOP_DEPTH := 8
 # Stops a thread stuck in a loop
@@ -155,8 +155,8 @@ var is_anchored: PackedByteArray   # 1: carried by the camera (EAN, TerrainState
 var class_number: PackedInt32Array # its class in the script, for enemy_class() (ECN), 0 = none
 var kinds: PackedInt32Array        # the classes it is, among the ones the scripts look for: one bit each (EKI)
 var bar_cards: PackedInt32Array        # spell cards declared (CRD) since the last EHP: the bar's colors
-var health_bar: PackedByteArray        # where it is (ECLParser.HealthBars, EHB)
-var bar_style: PackedByteArray         # how it shows the next attacks (ECLParser.BarStyles, EHB)
+var health_bar: PackedByteArray        # where it is (ECLNames.HealthBars, EHB)
+var bar_style: PackedByteArray         # how it shows the next attacks (ECLNames.BarStyles, EHB)
 var sprite: PackedInt32Array       # ELK: look for the renderer, -1 = invisible
 var portrait: PackedInt32Array         # number in AssetList.portraits, -1 = none (EPO)
 var is_stage: PackedByteArray      # 1 for stage scripts (invisible, never despawn, not counted)
@@ -267,7 +267,7 @@ var t_is_shape: PackedByteArray   # 1 when t_curve is a CRV
 var t_curve_next: PackedInt32Array   # SPC one by one: the next bullet's number (0 = not drawing)
 var bullet_cfg: PackedInt32Array   # Bullet setup of each thread
 var cur := 0                      # thread being executed
-var player_events := 0            # what just happened to the player (bits, ECLParser.PlayerEvents), for EPL. Set by PlayerRules
+var player_events := 0            # what just happened to the player (bits, ECLNames.PlayerEvents), for EPL. Set by PlayerRules
 var last_spawned := 0             # number of the last enemy a script spawned (0 = it couldn't), $NEW
 var last_laser := 0               # number of the last laser a script fired, $LASER
 var last_task := 0                # number of the last thread a script started, $TASK
@@ -284,7 +284,7 @@ const MAX_CARDS := 3
 var card_slot: PackedByteArray           # (one entry per enemy)
 var spell_active: PackedByteArray
 var spell_name: PackedStringArray
-var spell_type: PackedInt32Array         # ECLParser.CardTypes (CTY)
+var spell_type: PackedInt32Array         # ECLNames.CardTypes (CTY)
 var spell_frames: PackedInt32Array       # total duration, 0 = no timer (also set by TMR without a card)
 var spell_timer: PackedInt32Array        # frames left, read by scripts as $TIME
 var spell_timed_out: PackedByteArray     # set when the timer reaches 0; the game decides what happens
@@ -304,7 +304,7 @@ var in_team: PackedByteArray             # (one entry per enemy) it's a boss of 
 var is_waiting: PackedByteArray          # (one entry per enemy) for the others: it can't be shot
 var team_state: PackedByteArray          # TeamState of the boss with each card
 var team_size := 0                       # 0: there's no team
-var team_rule := 0                       # ECLParser.TeamRules
+var team_rule := 0                       # ECLNames.TeamRules
 var team_leader := 0                     # who runs it (enemy_number)
 var is_team_started := false             # the leader is ready (ETS)
 var team_round := 0                      # how many times they started attacks
@@ -317,7 +317,7 @@ var team_clears := 0                     # +1 when they are: PlayerRules clears 
 
 # Stopped time (STP)
 enum TimeStop { OFF, WORLD, PLAYER_TOO }
-const TIME_STOP_SOUND := ECLParser.Sounds.TIME_STOP
+const TIME_STOP_SOUND := ECLNames.Sounds.TIME_STOP
 var time_stop := TimeStop.OFF
 var time_enemy := -1              # who stopped it: the only enemy that still acts
 var time_thread := -1             # its thread: time goes on if it ends
@@ -355,7 +355,7 @@ var bpm := DEFAULT_BPM            # beats a minute (BPM), counted from first_bea
 var first_beat := 0
 var music_serial := 0             # +1 at each MUS (0: the script never chose one)
 
-# Screen effects (SCR), for the renderer. Indexed by ECLParser.Screen:
+# Screen effects (SCR), for the renderer. Indexed by ECLNames.Screen:
 #   DARK    radius of the visible circle around the player, in units (DARK_OFF or more: no darkness)
 #   ROTATE  rotation of the field, in angle units
 #   FLIP_X / FLIP_Y   0 = normal, 256 = mirrored (in between: the flip animation)
@@ -368,7 +368,7 @@ var screen_target: PackedInt32Array
 var screen_frames: PackedInt32Array
 
 # The effects on the layers of the field (SLE), LAYER_DEFAULTS.size() per layer:
-# ECLParser.Layers, then ECLParser.LayerFx
+# ECLNames.Layers, then ECLNames.LayerFx
 const LAYER_DEFAULTS: Array[int] = [0, 0, 0, 0, 256, 256, 256]
 var layer_value := PackedInt32Array()
 var layer_target := PackedInt32Array()
@@ -502,7 +502,7 @@ func start_thread(enemy: int, address: int, source: int = -1) -> int:
 		t_curve_next[index] = 0
 		t_mirror[index] = 0 if source == -1 else t_mirror[source]
 		t_serial[index] += 1
-		for v in ECLParser.script_locals[scripts[enemy]]:
+		for v in ECLScripts.script_locals[scripts[enemy]]:
 			t_vars[index * LOCAL_VARS + v] = 0
 		# The curve (BEZ): none, or the starting thread's, like the bullet setup
 		for k in CURVE_SIZE:
@@ -611,16 +611,16 @@ func next_random() -> int:
 func hash_value(name: String, value: Variant) -> Variant:
 	match name:
 		"scripts":
-			return Array(value).map(ECLParser.script_key)
+			return Array(value).map(ECLScripts.script_key)
 		"stage_script", "next_stage":
-			return ECLParser.packed_key(value)
+			return ECLScripts.packed_key(value)
 		"t_curve", "move_shape":
 			var keys := Array(value)
 			for at in range(Shape.SCRIPT, keys.size(), CURVE_SIZE):
 				@warning_ignore("integer_division")
 				var n := at / CURVE_SIZE
 				if t_is_shape[n] == 1 if name == "t_curve" else move_mode[n] == Move.SHAPE:
-					keys[at] = ECLParser.script_key(keys[at])
+					keys[at] = ECLScripts.script_key(keys[at])
 			return keys
 	return value
 

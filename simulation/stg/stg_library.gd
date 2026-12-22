@@ -98,7 +98,7 @@ const CLOSED_CLASSES := {
 }
 
 # What an enemy, an attack or a stage does when something happens to the player:
-# in the order of ECLParser.PlayerEvents (EPL)
+# in the order of ECLNames.PlayerEvents (EPL)
 const COMMON_METHODS := ["on_player_hit", "on_player_bomb", "on_graze", "on_player_bounce", "on_player_move", "on_draw"]   # then MOVE_HOOK and DRAW_HOOK
 
 # Methods the engine calls by itself: none of them takes parameters (but get_point
@@ -133,19 +133,19 @@ const MAX_BAR_ATTACKS := 4        # on one bar (the rest of EnemyState.MAX_THRES
 # The type is the prefix itself, unless given: Speed.FAST is a time.
 # AssetList's tables also have the names of assets/assets.json.
 static var NAMES := {
-	"Shape": [ECLParser.BulletTypes, { "PELLET": "BULLET" }],
-	"Color": [ECLParser.BulletColors, {}],
-	"Easing": [ECLParser.Easing, {}],
-	"Rotation": [ECLParser.Rotation, { "SPIN_REVERSE": "SPIN_R" }],
-	"Speed": [ECLParser.SpawnEffects, {}, "Frames"],
-	"Along": [ECLParser.CurveDirections, {}],
-	"Wall": [ECLParser.Walls, {}],
-	"BounceFrom": [{ "BOUNCE": ECLParser.WallModes.BOUNCE, "BOUNCE_EDGE": ECLParser.WallModes.BOUNCE_EDGE }, { "CENTER": "BOUNCE", "EDGE": "BOUNCE_EDGE" }],
-	"Touch": [ECLParser.Targets, {}],
-	"Reaction": [ECLParser.Reactions, {}],
+	"Shape": [ECLNames.BulletTypes, { "PELLET": "BULLET" }],
+	"Color": [ECLNames.BulletColors, {}],
+	"Easing": [ECLNames.Easing, {}],
+	"Rotation": [ECLNames.Rotation, { "SPIN_REVERSE": "SPIN_R" }],
+	"Speed": [ECLNames.SpawnEffects, {}, "Frames"],
+	"Along": [ECLNames.CurveDirections, {}],
+	"Wall": [ECLNames.Walls, {}],
+	"BounceFrom": [{ "BOUNCE": ECLNames.WallModes.BOUNCE, "BOUNCE_EDGE": ECLNames.WallModes.BOUNCE_EDGE }, { "CENTER": "BOUNCE", "EDGE": "BOUNCE_EDGE" }],
+	"Touch": [ECLNames.Targets, {}],
+	"Reaction": [ECLNames.Reactions, {}],
 	"Sound": [AssetList.sounds, {}],
 	"Music": [AssetList.music, {}],
-	"Side": [ECLParser.Sides, { "LEFT": "LEFT_WALL", "RIGHT": "RIGHT_WALL", "ALL": "ALL_SIDES" }],
+	"Side": [ECLNames.Sides, { "LEFT": "LEFT_WALL", "RIGHT": "RIGHT_WALL", "ALL": "ALL_SIDES" }],
 	"Surface": [AssetList.surfaces, {}],
 	"Prop": [AssetList.props, {}],
 	"Image": [AssetList.images, {}],
@@ -156,11 +156,11 @@ static var NAMES := {
 	"Around": [{ "FIRING_POINT": 0, "ENEMY": 1, "BULLET": 2 }, {}],
 	"Look": [AssetList.looks, {}],   # enemies (a plain number works too)
 	"Portrait": [AssetList.portraits, {}],   # in a dialogue
-	"NextAttack": [ECLParser.TeamRules, {}],
-	"HealthBar": [ECLParser.HealthBars, { "HIDDEN": "BAR_HIDDEN", "TOP": "BAR_TOP", "AROUND": "BAR_AROUND", "ABOVE": "BAR_ABOVE" }],
-	"BarStyle": [ECLParser.BarStyles, { "COLORS": "BAR_COLORS", "NOTCHES": "BAR_NOTCHES" }],
+	"NextAttack": [ECLNames.TeamRules, {}],
+	"HealthBar": [ECLNames.HealthBars, { "HIDDEN": "BAR_HIDDEN", "TOP": "BAR_TOP", "AROUND": "BAR_AROUND", "ABOVE": "BAR_ABOVE" }],
+	"BarStyle": [ECLNames.BarStyles, { "COLORS": "BAR_COLORS", "NOTCHES": "BAR_NOTCHES" }],
 	"Face": [AssetList.faces, {}],
-	"Layer": [ECLParser.Layers, { "BACKGROUND": "LAYER_BACKGROUND", "LASERS": "LAYER_LASERS", "SHOTS": "LAYER_SHOTS", "ENEMIES": "LAYER_ENEMIES", "PLAYER": "LAYER_PLAYER", "BULLETS": "LAYER_BULLETS", "EVERYTHING": "LAYER_EVERYTHING" }],
+	"Layer": [ECLNames.Layers, { "BACKGROUND": "LAYER_BACKGROUND", "LASERS": "LAYER_LASERS", "SHOTS": "LAYER_SHOTS", "ENEMIES": "LAYER_ENEMIES", "PLAYER": "LAYER_PLAYER", "BULLETS": "LAYER_BULLETS", "EVERYTHING": "LAYER_EVERYTHING" }],
 	"Key": [{ "UP": 1, "DOWN": 2, "LEFT": 4, "RIGHT": 8, "SHOOT": 16, "FOCUS": 32, "CHARGE": 64, "BOMB": 128 }, {}],   # PlayerState.IN_
 	"WallEffect": [TerrainState.Bullets, {}],   # what a wall does to the bullets
 }

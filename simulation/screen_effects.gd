@@ -47,12 +47,12 @@ func _init() -> void:
 # Rotation, mirroring and shaking of the field
 static func field_transform(em: EnemyManager) -> Transform2D:
 	var center := Vector2(GameBoard.FIELD_WIDTH, GameBoard.FIELD_HEIGHT) / float(GameBoard.UNIT) / 2.0
-	var rotation_rad := em.screen_value[ECLParser.Screen.ROTATE] * TAU / GameBoard.ANGLE_UNIT
+	var rotation_rad := em.screen_value[ECLNames.Screen.ROTATE] * TAU / GameBoard.ANGLE_UNIT
 	# Flips go from 1 to -1: the field squashes flat, then opens mirrored
-	var flip_x := 1.0 - 2.0 * em.screen_value[ECLParser.Screen.FLIP_X] / EnemyManager.FLIP_FULL
-	var flip_y := 1.0 - 2.0 * em.screen_value[ECLParser.Screen.FLIP_Y] / EnemyManager.FLIP_FULL
+	var flip_x := 1.0 - 2.0 * em.screen_value[ECLNames.Screen.FLIP_X] / EnemyManager.FLIP_FULL
+	var flip_y := 1.0 - 2.0 * em.screen_value[ECLNames.Screen.FLIP_Y] / EnemyManager.FLIP_FULL
 	# Shake: a jittery offset (visual only, so it doesn't need the game's random numbers)
-	var shake := em.screen_value[ECLParser.Screen.SHAKE] / float(GameBoard.UNIT)
+	var shake := em.screen_value[ECLNames.Screen.SHAKE] / float(GameBoard.UNIT)
 	var offset := Vector2.ZERO
 	if shake > 0.0:
 		var t := Engine.get_physics_frames()
@@ -61,7 +61,7 @@ static func field_transform(em: EnemyManager) -> Transform2D:
 
 # Shows the darkness around the player
 func update_darkness(em: EnemyManager, center: Vector2) -> void:
-	var radius := em.screen_value[ECLParser.Screen.DARK]
+	var radius := em.screen_value[ECLNames.Screen.DARK]
 	visible = radius < EnemyManager.DARK_OFF
 	if visible:
 		material.set_shader_parameter("center", center)

@@ -37,24 +37,24 @@ func name_of(core: bool) -> String:
 # A bullet that turns into another one takes its hitbox (set_look, Knife.all.set_look)
 func look_changes_hitbox(core: bool) -> void:
 	var game := new_game(core)
-	var huge := ECLParser.BulletTypes.HUGE_ORB
+	var huge := ECLNames.BulletTypes.HUGE_ORB
 	var spec := BulletSpec.new()
-	spec.type = ECLParser.BulletTypes.RICE
-	spec.add_step(ECLParser.Steps.LOOK, 0, huge, 0)
+	spec.type = ECLNames.BulletTypes.RICE
+	spec.add_step(ECLNames.Steps.LOOK, 0, huge, 0)
 	var b := game.bullets
 	var by_step := b.spawn(Vector2i(100 * PX, 100 * PX), 0, 0, spec.to_row())
 	b.step()
 	check(b.radius[by_step] == BulletCatalog.HITBOX[huge], "set_look as a step keeps the old hitbox (%s)" % name_of(core))
 	var by_group := b.spawn(Vector2i(200 * PX, 100 * PX), 0, 0)
-	b.group_step(-1, ECLParser.Steps.LOOK, 0, huge, 0)
+	b.group_step(-1, ECLNames.Steps.LOOK, 0, huge, 0)
 	check(b.radius[by_group] == BulletCatalog.HITBOX[huge], "set_look on a group keeps the old hitbox (%s)" % name_of(core))
-	b.group_step(-1, ECLParser.Steps.LOOK, 0, 999, 0)
+	b.group_step(-1, ECLNames.Steps.LOOK, 0, 999, 0)
 	check(b.radius[by_group] == BulletState.DEFAULT_RADIUS, "set_look to a type that doesn't exist (%s)" % name_of(core))
 
 # However big a bullet is, all of it hits, and it grazes around
 func big_bullets_hit(core: bool) -> void:
 	var spec := BulletSpec.new()
-	spec.type = ECLParser.BulletTypes.HUGE_ORB
+	spec.type = ECLNames.BulletTypes.HUGE_ORB
 	spec.scale = 8 * BulletState.NORMAL_SCALE   # 160 px
 	for far in [150, 170]:
 		var game := new_game(core)
@@ -69,7 +69,7 @@ func wrong_type_bounces(core: bool) -> void:
 	var cfg := BulletSpec.new().to_row()
 	cfg[BulletState.CFG_TYPE] = 999
 	cfg[BulletState.CFG_WALL_MODE] = BulletState.WallMode.BOUNCE_EDGE
-	cfg[BulletState.CFG_WALLS] = ECLParser.Walls.ALL
+	cfg[BulletState.CFG_WALLS] = ECLNames.Walls.ALL
 	cfg[BulletState.CFG_WALL_COUNT] = 1
 	var slot := b.spawn(Vector2i(40 * PX, 100 * PX), Math.LEFT, 4 * PX, cfg)
 	for n in 20:
@@ -81,8 +81,8 @@ func step_lists_are_shared() -> void:
 	var b := new_game().bullets
 	var fire := func(value: int) -> int:
 		var spec := BulletSpec.new()
-		spec.add_step(ECLParser.Steps.HOLD, 1000, 0, 0)
-		spec.add_step(ECLParser.Steps.SPEED, 0, value, 0)
+		spec.add_step(ECLNames.Steps.HOLD, 1000, 0, 0)
+		spec.add_step(ECLNames.Steps.SPEED, 0, value, 0)
 		return b.spawn(Vector2i(100 * PX, 100 * PX), 0, 0, spec.to_row())
 	var first: int = fire.call(1)
 	var second: int = fire.call(1)
@@ -98,11 +98,11 @@ func step_lists_are_shared() -> void:
 # Bullets touch each other with the size they have
 func touching_counts_size() -> void:
 	var b := new_game().bullets
-	var orb := BulletCatalog.HITBOX[ECLParser.BulletTypes.ORB]
+	var orb := BulletCatalog.HITBOX[ECLNames.BulletTypes.ORB]
 	for size in [1, 4]:
 		b.group_clear(-1)
 		var spec := BulletSpec.new()
-		spec.type = ECLParser.BulletTypes.ORB
+		spec.type = ECLNames.BulletTypes.ORB
 		spec.scale = size * BulletState.NORMAL_SCALE
 		var cfg := spec.to_row()
 		cfg[BulletState.CFG_TOUCH_GROUPS] = 1
@@ -169,7 +169,7 @@ func hash_ignores_load_order() -> void:
 	var path := "user://load_order.ir5f"
 	write(path, LEVEL)
 	var first := play_stage(path)
-	ECLParser.loaded_paths.erase(ScriptFolder.find(path).simplify_path())   # as F4 does
+	ECLScripts.loaded_paths.erase(ScriptFolder.find(path).simplify_path())   # as F4 does
 	ECLParser.load_ecl("res://tests/stg/stage.ir5f")
 	var again := play_stage(path)
 	DirAccess.remove_absolute(path)
@@ -179,14 +179,14 @@ func hash_ignores_load_order() -> void:
 
 # Forgetting the scripts forgets their maps
 func maps_go_with_their_scripts() -> void:
-	var saved := [ECLParser.scripts, ECLParser.strings]
-	ECLParser.clear()
-	ECLParser.strings.append("AB/CD")
+	var saved := [ECLScripts.scripts, ECLScripts.strings]
+	ECLScripts.clear()
+	ECLScripts.strings.append("AB/CD")
 	var before := TerrainState.read_map(0).columns
-	ECLParser.clear()
-	ECLParser.strings.append("ABCDE")
+	ECLScripts.clear()
+	ECLScripts.strings.append("ABCDE")
 	check(before == 2 and TerrainState.read_map(0).columns == 5, "a script gets the map of one that was forgotten")
-	ECLParser.clear()
+	ECLScripts.clear()
 	saved.clear()
 
 # What the README says an export can leave out has no class the game uses

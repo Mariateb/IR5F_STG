@@ -328,7 +328,7 @@ const FAMILIES := [
 		["TKI TASK", "kill one thread of this enemy: $TASK right after its TGO, kept in a variable. Nothing happens if it's over; task_running(TASK) says if it isn't"],
 	], "common"],
 	["B: BULLET SETUP (applies to the next shots and lasers of this thread)", [
-		["BST TYPE COLOR [ROTATION VALUE]", "look (rotation defaults to AIMED); also resets BHB to the type's hitbox", { 2: ECLParser.Rotation.AIMED }],
+		["BST TYPE COLOR [ROTATION VALUE]", "look (rotation defaults to AIMED); also resets BHB to the type's hitbox", { 2: ECLNames.Rotation.AIMED }],
 		["BHB RADIUS", "hitbox radius, until the next BST (0 = the type's default)"],
 		["BOF DISTANCE", "spawn this far from the emitter"],
 		["BDL FRAMES", "stay still before moving"],
@@ -671,13 +671,13 @@ static func _static_init() -> void:
 # go out of date)
 static func reference_text() -> String:
 	var guide := GUIDE.format({
-		"sounds": names_text(ECLParser.Sounds),
-		"sides": names_text(ECLParser.Sides),
-		"surfaces": names_text(ECLParser.Surfaces),
-		"images": names_text(ECLParser.Images),
-		"props": names_text(ECLParser.Props),
-		"spells": names_text(ECLParser.SpellBacks),
-		"effects": names_text(ECLParser.Effects),
+		"sounds": names_text(ECLNames.Sounds),
+		"sides": names_text(ECLNames.Sides),
+		"surfaces": names_text(ECLNames.Surfaces),
+		"images": names_text(ECLNames.Images),
+		"props": names_text(ECLNames.Props),
+		"spells": names_text(ECLNames.SpellBacks),
+		"effects": names_text(ECLNames.Effects),
 	})
 	var lines := PackedStringArray([guide])
 	for part in PARTS:

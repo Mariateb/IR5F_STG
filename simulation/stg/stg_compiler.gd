@@ -1558,9 +1558,9 @@ func write_player_reactions(u: Dictionary, line: int) -> void:
 		emit("PCT 0\nTGO %s__loop" % label, line)
 	if not find_method(u.cls, StgLibrary.DRAW_HOOK).is_empty():
 		emit("EDW " + thread_label(u, StgLibrary.DRAW_HOOK), line)
-	for k in ECLParser.PlayerEvents.size():
+	for k in ECLNames.PlayerEvents.size():
 		if not find_method(u.cls, StgLibrary.COMMON_METHODS[k]).is_empty():
-			emit("EPL %s %s" % [ECLParser.PlayerEvents.keys()[k], thread_label(u, StgLibrary.COMMON_METHODS[k])], line)
+			emit("EPL %s %s" % [ECLNames.PlayerEvents.keys()[k], thread_label(u, StgLibrary.COMMON_METHODS[k])], line)
 
 # on_player_move: every frame
 func write_move_loop(label: String, line: int) -> void:
@@ -1958,7 +1958,7 @@ func write_player_shot(cls: String, node: Dictionary) -> void:
 	var settings := class_settings(cls, split.settings, line)
 	if settings.values.sprite == "":
 		err(line, "%s needs a sprite: sprite = Sprite.NEEDLE;" % cls)
-	settings.values.walls = str(ECLParser.Walls.get(settings.values.walls, settings.values.walls))   # LEFT is an angle in a player script
+	settings.values.walls = str(ECLNames.Walls.get(settings.values.walls, settings.values.walls))   # LEFT is an angle in a player script
 	var setup := PackedStringArray()
 	for rule in StgLibrary.SHOT_TOOLS:
 		var name: String = rule[0][0]
@@ -4067,7 +4067,7 @@ func eval_name(node: Dictionary) -> Dictionary:
 			return bad(node.line, "%s has no %s%s" % [prefix, constant, hint if hint != "" else " (it has %s)" % ", ".join(known)])
 		var ecl: String = rule[1].get(constant, constant)
 		# ECL knows its own names; the others are numbers
-		var value := ecl if rule[0] in ECLParser.NAME_TABLES else str(rule[0][ecl])
+		var value := ecl if rule[0] in ECLNames.NAME_TABLES else str(rule[0][ecl])
 		return { "t": rule[2] if rule.size() > 2 else prefix, "x": value, "c": true }
 	if enums.has(prefix):
 		var values: Array = enums[prefix].values
@@ -4525,7 +4525,7 @@ func binary(op: String, a: Dictionary, b: Dictionary, line: int) -> Dictionary:
 # "a op b" in ECL, computed now if both are numbers
 static func join(op: String, a: String, b: String) -> String:
 	if a.is_valid_int() and b.is_valid_int():
-		return str(ECLParser.apply_binary(ECLParser.BINARY_OPS[op][1], a.to_int(), b.to_int()))
+		return str(ECLExpr.apply_binary(ECLExpr.BINARY_OPS[op][1], a.to_int(), b.to_int()))
 	return "(%s %s %s)" % [a, op, b]
 
 # The opposite of a condition, in ECL

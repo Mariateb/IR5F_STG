@@ -24,7 +24,7 @@ const CLEARED_SHOWN := 200                   # bullets cleared in a frame whose 
 # Where bullets were cleared this frame by a bomb (x, y pairs, at most
 # CLEARED_SHOWN): per-frame output for the effects, not game state
 var cleared := PackedInt32Array()
-const EXPLOSION_SOUND := ECLParser.Sounds.ENERGY   # a bomb shot exploding (EXP)
+const EXPLOSION_SOUND := ECLNames.Sounds.ENERGY   # a bomb shot exploding (EXP)
 const DESPAWN_FRAMES := BulletFades.DESPAWN_NORMAL   # bullets fading out at a spell's end / a death
 
 # --- Graze ---
@@ -75,10 +75,10 @@ func before() -> void:
 	if enemies.dialogue.stops_game():   # nobody shoots while they talk (a bomb goes on)
 		shots.run_shot(p, self, false)
 		return
-	if p.pressed(PlayerState.IN_BOMB) and p.rule[ECLParser.Rules.CAN_BOMB] != 0 and not enemies.is_last_word() and p.bombs > 0 and p.bomb_timer == 0 and p.state != PlayerState.State.GAME_OVER and p.state != PlayerState.State.DEAD:
+	if p.pressed(PlayerState.IN_BOMB) and p.rule[ECLNames.Rules.CAN_BOMB] != 0 and not enemies.is_last_word() and p.bombs > 0 and p.bomb_timer == 0 and p.state != PlayerState.State.GAME_OVER and p.state != PlayerState.State.DEAD:
 		bomb()
 	# The shot type's script fires while the button is held
-	shots.run_shot(p, self, p.held(PlayerState.IN_SHOT) and p.rule[ECLParser.Rules.CAN_SHOOT] != 0 and p.state == PlayerState.State.ALIVE)
+	shots.run_shot(p, self, p.held(PlayerState.IN_SHOT) and p.rule[ECLNames.Rules.CAN_SHOOT] != 0 and p.state == PlayerState.State.ALIVE)
 
 # Notes what happened to the player, for the scripts that react to it (EPL)
 func tell_enemies(what: int) -> void:
@@ -89,7 +89,7 @@ func bomb() -> void:
 	var p := player
 	p.bombs -= 1
 	p.bombs_used += 1
-	tell_enemies(ECLParser.PlayerEvents.PLAYER_BOMB)
+	tell_enemies(ECLNames.PlayerEvents.PLAYER_BOMB)
 	p.bomb_timer = p.character.bomb_frames
 	p.invincible = maxi(p.invincible, p.character.bomb_invincible)
 	p.state = PlayerState.State.ALIVE   # a bomb right after a hit saves you (deathbomb)
@@ -107,7 +107,7 @@ func after() -> void:
 	# Sounds of before(): played here, because the enemies' step clears the
 	# frame's sound list (the bomb's own sounds: SFX in its script)
 	if shots.fired > 0:
-		enemies.play_sound(ECLParser.Sounds.PLAYER_SHOT)
+		enemies.play_sound(ECLNames.Sounds.PLAYER_SHOT)
 	if enemies.is_player_stopped():
 		after_stopped()
 		return
@@ -120,14 +120,14 @@ func after() -> void:
 		for k in range(2, shots.bullet_hits.size(), 3):
 			p.score += shots.bullet_hits[k] * SHOT_DOWN_POINTS
 		if dealt > 0:
-			enemies.play_sound(ECLParser.Sounds.DAMAGE)
+			enemies.play_sound(ECLNames.Sounds.DAMAGE)
 		bomb_effects()
 		clear_explosions()
 		check_hits()
 	else:
 		shots.step(enemies)
 	drop_items()
-	items.step(p, p.y_pos < p.rule[ECLParser.Rules.COLLECT_LINE] or p.bomb_timer > 0 or p.collect_timer > 0, take_item)
+	items.step(p, p.y_pos < p.rule[ECLNames.Rules.COLLECT_LINE] or p.bomb_timer > 0 or p.collect_timer > 0, take_item)
 	if p.collect_timer > 0:
 		p.collect_timer -= 1
 	if p.dissolve_timer > 0:
@@ -319,7 +319,7 @@ func check_hits() -> void:
 		hit = graze_and_hit_gd()
 		laser_hit = not hit and lasers.hits(p.x_pos, p.y_pos, p.hitbox_radius)
 	if p.graze > grazed:
-		tell_enemies(ECLParser.PlayerEvents.PLAYER_GRAZE)
+		tell_enemies(ECLNames.PlayerEvents.PLAYER_GRAZE)
 	if not p.is_vulnerable() or enemies.dialogue.stops_game():
 		return
 	if hit or laser_hit or is_struck or enemies.terrain.is_crushed or enemies.enemy_at(p.x_pos, p.y_pos, p.hitbox_radius) != -1:
@@ -328,7 +328,7 @@ func check_hits() -> void:
 			return
 		p.state = PlayerState.State.HIT
 		p.state_timer = p.character.deathbomb_frames
-		enemies.play_sound(ECLParser.Sounds.DEAD)
+		enemies.play_sound(ECLNames.Sounds.DEAD)
 
 # Dissolve Spell: hit during a Last Word. The card ends with no bonus, but no
 # life is lost
@@ -340,7 +340,7 @@ func dissolve_spell() -> void:
 	p.dissolve_timer = SPELL_BONUS_SHOW
 	p.bonus_timer = 0
 	enemies.dissolve_spell()
-	enemies.play_sound(ECLParser.Sounds.DEAD)
+	enemies.play_sound(ECLNames.Sounds.DEAD)
 
 # Grazes and bullet hit, in C++ or GDScript
 func graze_and_hit() -> bool:
@@ -356,8 +356,8 @@ func core_check(p_lasers: LaserManager) -> Vector3i:
 			Math.sin_table, BulletManager.CORE_CONSTANTS)
 	if found.x > 0:
 		p.graze += found.x
-		p.score += found.x * p.rule[ECLParser.Rules.GRAZE_POINTS]
-		enemies.play_sound(ECLParser.Sounds.GRAZE)
+		p.score += found.x * p.rule[ECLNames.Rules.GRAZE_POINTS]
+		enemies.play_sound(ECLNames.Sounds.GRAZE)
 	return found
 
 @warning_ignore("integer_division")
@@ -401,8 +401,8 @@ func graze_and_hit_gd() -> bool:
 		elif graze_mark[i] != gens[i]:
 			graze_mark[i] = gens[i]
 			p.graze += 1
-			p.score += p.rule[ECLParser.Rules.GRAZE_POINTS]
-			enemies.play_sound(ECLParser.Sounds.GRAZE)
+			p.score += p.rule[ECLNames.Rules.GRAZE_POINTS]
+			enemies.play_sound(ECLNames.Sounds.GRAZE)
 	return hit
 
 # Die
@@ -410,8 +410,8 @@ func die() -> void:
 	var p := player
 	p.deaths += 1
 	p.spell_failed.fill(1)
-	tell_enemies(ECLParser.PlayerEvents.PLAYER_HIT)
-	var lost := mini(p.power, p.rule[ECLParser.Rules.DEATH_POWER_LOSS])
+	tell_enemies(ECLNames.PlayerEvents.PLAYER_HIT)
+	var lost := mini(p.power, p.rule[ECLNames.Rules.DEATH_POWER_LOSS])
 	p.power -= lost
 	if lost > 0:
 		items.drop(Items.Kind.POWER, DEATH_DROP, p.x_pos, p.y_pos - 32 * GameBoard.UNIT)
@@ -460,7 +460,7 @@ func drop_items() -> void:
 # Checks for the effect of an item
 func take_item(kind: int, full: bool, y: int) -> void:
 	var p := player
-	enemies.play_sound(ECLParser.Sounds.ITEM)
+	enemies.play_sound(ECLNames.Sounds.ITEM)
 	match kind:
 		Items.Kind.POWER:
 			add_power(POWER_SMALL)
@@ -472,7 +472,7 @@ func take_item(kind: int, full: bool, y: int) -> void:
 			p.bombs = mini(p.bombs + 1, PlayerState.MAX_BOMBS)
 		Items.Kind.LIFE:
 			p.lives = mini(p.lives + 1, PlayerState.MAX_LIVES)
-			enemies.play_sound(ECLParser.Sounds.ONE_UP)
+			enemies.play_sound(ECLNames.Sounds.ONE_UP)
 		Items.Kind.LIFE_PIECE:
 			# LIFE_PIECES of them make a life (none collected while the lives are full)
 			if p.lives < PlayerState.MAX_LIVES:
@@ -480,7 +480,7 @@ func take_item(kind: int, full: bool, y: int) -> void:
 				if p.life_pieces >= PlayerState.LIFE_PIECES:
 					p.life_pieces = 0
 					p.lives += 1
-					enemies.play_sound(ECLParser.Sounds.ONE_UP)
+					enemies.play_sound(ECLNames.Sounds.ONE_UP)
 		Items.Kind.POINT:
 			p.score += point_value(full, y)
 
@@ -495,13 +495,13 @@ func add_power(amount: int) -> void:
 	p.power = mini(p.power + amount, PlayerState.MAX_POWER)
 	# A new milestone (every full 1.00, where a new option appears)
 	if p.power / PlayerState.POWER_PER_OPTION > before / PlayerState.POWER_PER_OPTION:
-		enemies.play_sound(ECLParser.Sounds.POWER_UP)
+		enemies.play_sound(ECLNames.Sounds.POWER_UP)
 
 # Full value above the collection line, down to half at the bottom; in tens
 @warning_ignore("integer_division")
 # Checks value of a point item
 func point_value(full: bool, y: int) -> int:
-	var line := player.rule[ECLParser.Rules.COLLECT_LINE]
+	var line := player.rule[ECLNames.Rules.COLLECT_LINE]
 	if full or y <= line or line >= GameBoard.FIELD_HEIGHT:
 		return POINT_MAX
 	var below := clampi(y - line, 0, GameBoard.FIELD_HEIGHT - line)
@@ -517,7 +517,7 @@ func point_value(full: bool, y: int) -> int:
 @warning_ignore("integer_division")
 # Spell capture checks
 static func capture_bonus(timer: int, frames: int, type := 0) -> int:
-	if type != ECLParser.CardTypes.REGULAR:
+	if type != ECLNames.CardTypes.REGULAR:
 		return FIXED_BONUS
 	var bonus := SPELL_BONUS_BASE
 	if frames > 0:
@@ -554,7 +554,7 @@ func follow_card(card: int, is_team: bool) -> bool:
 			p.spell_failed[card] = 0
 			p.spell_serial_seen[card] = e.spell_serial[card]
 			p.spell_frames_seen[card] = e.spell_frames[card]
-			if e.spell_type[card] == ECLParser.CardTypes.LAST_WORD:
+			if e.spell_type[card] == ECLNames.CardTypes.LAST_WORD:
 				p.bomb_timer = 0   # a bomb still going can't help here
 				shots.stop_bomb()
 		p.spell_type_seen[card] = e.spell_type[card]
@@ -567,7 +567,7 @@ func follow_card(card: int, is_team: bool) -> bool:
 			return is_captured
 		e.end_spell(card)   # survived: captured right now
 	if p.spell_seen[card]:
-		is_captured = end_card(card, e.spell_timed_out[card] == 1 and p.spell_type_seen[card] == ECLParser.CardTypes.REGULAR, is_team)
+		is_captured = end_card(card, e.spell_timed_out[card] == 1 and p.spell_type_seen[card] == ECLNames.CardTypes.REGULAR, is_team)
 	return is_captured
 
 # End of a spell card. Whether it's captured
@@ -582,7 +582,7 @@ func end_card(card: int, timed_out: bool, is_team: bool) -> bool:
 	p.collect_timer = CAPTURE_COLLECT
 	p.last_bonus = bonus
 	p.bonus_timer = SPELL_BONUS_SHOW
-	enemies.play_sound(ECLParser.Sounds.BONUS)
+	enemies.play_sound(ECLNames.Sounds.BONUS)
 	return true
 
 # Every bullet fades out and the lasers go; how many bullets there were
@@ -598,4 +598,4 @@ func extends_check() -> void:
 		p.next_extend += 1
 		if p.lives < PlayerState.MAX_LIVES:
 			p.lives += 1
-		enemies.play_sound(ECLParser.Sounds.ONE_UP)
+		enemies.play_sound(ECLNames.Sounds.ONE_UP)

@@ -7,11 +7,11 @@ class_name BulletSpec
 # what the bullet should be, then fire it.
 #
 #   var spec := BulletSpec.new()
-#   spec.type = ECLParser.BulletTypes.RICE
-#   spec.color = ECLParser.BulletColors.RED
+#   spec.type = ECLNames.BulletTypes.RICE
+#   spec.color = ECLNames.BulletColors.RED
 #   spec.accel = 8
 #   spec.accel_frames = 30
-#   spec.add_step(ECLParser.Steps.AIM, 0, 3 * GameBoard.UNIT)
+#   spec.add_step(ECLNames.Steps.AIM, 0, 3 * GameBoard.UNIT)
 #   bullets.spawn_spec(pos, angle, speed, spec)
 #
 # The enemy manager doesn't need this: its threads keep their setup in rows,
@@ -26,9 +26,9 @@ class_name BulletSpec
 # ---------------------------------------------------------------------------
 
 # A bullet setup with named fields
-var type: int = ECLParser.BulletTypes.SMALL_ORB
-var color: int = ECLParser.BulletColors.WHITE
-var rot_mode: int = ECLParser.Rotation.AIMED
+var type: int = ECLNames.BulletTypes.SMALL_ORB
+var color: int = ECLNames.BulletColors.WHITE
+var rot_mode: int = ECLNames.Rotation.AIMED
 var rot_value := 0
 var radius := 0                       # hitbox radius, 0 = the type's default (BulletCatalog.HITBOX)
 var group := 0
@@ -57,8 +57,8 @@ var random_speed := 0
 var event := 0                        # event label address + 1, 0 = none
 var orbit_mode: int = BulletState.OrbitMode.NONE
 var orbit_spin := 0
-var react_kind := 0                   # ECLParser.Reactions + 1, 0 = none
-var react_target := 0                 # ECLParser.Targets
+var react_kind := 0                   # ECLNames.Reactions + 1, 0 = none
+var react_target := 0                 # ECLNames.Targets
 var react_group := 0
 var react_value := 0
 

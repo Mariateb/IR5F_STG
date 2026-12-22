@@ -162,7 +162,7 @@ func build_group_members() -> void:
 # Checks a bullet against lasers or bullets (BRC)
 func react(i: int) -> void:
 	var g := react_group[i]
-	if react_target[i] == ECLParser.Targets.LASERS:
+	if react_target[i] == ECLNames.Targets.LASERS:
 		if lasers == null:
 			return
 		for l in LaserManager.MAX_LASERS:
@@ -190,7 +190,7 @@ func touch(i: int, px: int, py: int, reach: int) -> bool:
 	var d2 := ddx * ddx + ddy * ddy
 	if d2 > reach * reach:
 		return false
-	if react_kind[i] - 1 == ECLParser.Reactions.BURST:
+	if react_kind[i] - 1 == ECLNames.Reactions.BURST:
 		queue_event(i, react_value[i])
 		is_used[i] = 0
 		return true
@@ -284,7 +284,7 @@ func run_steps(i: int) -> bool:
 		var a := step_lists[base + 2]
 		var b := step_lists[base + 3]
 
-		if kind == ECLParser.Steps.FOLLOW and frames > 0:
+		if kind == ECLNames.Steps.FOLLOW and frames > 0:
 			if step_timer[i] < frames:
 				if step_timer[i] == 0:
 					detach_orbit(i)
@@ -299,41 +299,41 @@ func run_steps(i: int) -> bool:
 
 		if step_timer[i] == 0:
 			match kind:
-				ECLParser.Steps.SPEED:
+				ECLNames.Steps.SPEED:
 					speed[i] = maxi(a, 0)
 					changed = true
-				ECLParser.Steps.TURN:
+				ECLNames.Steps.TURN:
 					angle[i] = (angle[i] + a) & GameBoard.ANGLE_MASK
 					changed = true
-				ECLParser.Steps.ANGLE:
+				ECLNames.Steps.ANGLE:
 					angle[i] = a & GameBoard.ANGLE_MASK
 					changed = true
-				ECLParser.Steps.AIM:
+				ECLNames.Steps.AIM:
 					detach_orbit(i)
 					angle[i] = Math.iatan2(player.x_pos - x_pos[i], player.y_pos - y_pos[i])
 					if a > 0:
 						speed[i] = a
 					changed = true
-				ECLParser.Steps.LOOK:
+				ECLNames.Steps.LOOK:
 					set_look(i, a, b)
-				ECLParser.Steps.POP:
+				ECLNames.Steps.POP:
 					queue_event(i, a)
 					is_used[i] = 0
 					return changed
-				ECLParser.Steps.SIZE:
+				ECLNames.Steps.SIZE:
 					start_tween_scale(i, a, frames)
-				ECLParser.Steps.FADE:
+				ECLNames.Steps.FADE:
 					start_tween_alpha(i, a, frames)
 
 		if frames > 0:
 			match kind:
-				ECLParser.Steps.ACCEL:
+				ECLNames.Steps.ACCEL:
 					speed[i] = maxi(speed[i] + a, 0)
 					changed = true
-				ECLParser.Steps.CURVE:
+				ECLNames.Steps.CURVE:
 					angle[i] = (angle[i] + a) & GameBoard.ANGLE_MASK
 					changed = true
-				ECLParser.Steps.HOME:
+				ECLNames.Steps.HOME:
 					detach_orbit(i)
 					var target := Math.iatan2(player.x_pos - x_pos[i], player.y_pos - y_pos[i])
 					# Shortest turn to the target angle
@@ -342,7 +342,7 @@ func run_steps(i: int) -> bool:
 					changed = true
 
 		# EMIT: an event on the first frame, then every A frames while the step lasts
-		if kind == ECLParser.Steps.EMIT:
+		if kind == ECLNames.Steps.EMIT:
 			if step_timer[i] == 0 or (a > 0 and step_timer[i] % a == 0):
 				queue_event(i, b)
 
@@ -357,7 +357,7 @@ func run_steps(i: int) -> bool:
 
 # Test for a bullet on a path this frame
 func is_following(i: int) -> bool:
-	return step_index[i] < step_count[i] and step_timer[i] > 0 and step_lists[(step_list[i] * MAX_STEPS + step_index[i]) * STEP_SIZE] == ECLParser.Steps.FOLLOW
+	return step_index[i] < step_count[i] and step_timer[i] > 0 and step_lists[(step_list[i] * MAX_STEPS + step_index[i]) * STEP_SIZE] == ECLNames.Steps.FOLLOW
 
 # Velocity of a bullet for one frame of a path, turned to its direction.
 # side: -1 flips it (mirrored shots)

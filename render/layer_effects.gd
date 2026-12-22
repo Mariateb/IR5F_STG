@@ -10,7 +10,7 @@ class_name LayerEffects
 #   var effects := LayerEffects.new(self, [[background], [laser_bodies, laser_cores]...])
 #   ...every frame: effects.update(enemies, frame)
 #
-# The layers: ECLParser.Layers, same order. The last one, EVERYTHING, is
+# The layers: ECLNames.Layers, same order. The last one, EVERYTHING, is
 # everything under `cover`.
 # ---------------------------------------------------------------------------
 
@@ -111,7 +111,7 @@ func update(enemies: EnemyManager, frame: int) -> void:
 			ungroup(layer)
 		if is_on:
 			set_values(groups[layer].material, enemies, layer, frame)
-	var last := ECLParser.Layers.LAYER_EVERYTHING
+	var last := ECLNames.Layers.LAYER_EVERYTHING
 	var is_covered := has_effect(enemies, last)
 	cover.visible = is_covered
 	copy.visible = is_covered
@@ -127,7 +127,7 @@ func has_effect(enemies: EnemyManager, layer: int) -> bool:
 
 # Gives a shader its numbers
 func set_values(material: ShaderMaterial, enemies: EnemyManager, layer: int, frame: int) -> void:
-	var fx := ECLParser.LayerFx
+	var fx := ECLNames.LayerFx
 	var row := layer * EnemyState.LAYER_DEFAULTS.size()
 	var values := enemies.layer_value
 	var unit := float(GameBoard.UNIT)

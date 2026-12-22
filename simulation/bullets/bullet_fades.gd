@@ -88,15 +88,15 @@ func free_slot() -> int:
 # Rotation of a bullet's sprite (integers, it's game state)
 func sprite_rotation(b: BulletManager, i: int) -> int:
 	match b.rot_mode[i]:
-		ECLParser.Rotation.AIMED:
+		ECLNames.Rotation.AIMED:
 			if b.gvx[i] == 0 and b.gvy[i] == 0:
 				return b.angle[i] & GameBoard.ANGLE_MASK
 			return Math.iatan2(b.dx[i] * BulletManager.GRAVITY_SHIFT + b.gvx[i], b.dy[i] * BulletManager.GRAVITY_SHIFT + b.gvy[i])
-		ECLParser.Rotation.FIXED:
+		ECLNames.Rotation.FIXED:
 			return b.rot_value[i] & GameBoard.ANGLE_MASK
-		ECLParser.Rotation.SPIN:
+		ECLNames.Rotation.SPIN:
 			return (b.rot_value[i] * b.age[i] - GameBoard.QUARTER_TURN) & GameBoard.ANGLE_MASK
-		ECLParser.Rotation.SPIN_R:
+		ECLNames.Rotation.SPIN_R:
 			return (-b.rot_value[i] * b.age[i] - GameBoard.QUARTER_TURN) & GameBoard.ANGLE_MASK
 	return 0
 

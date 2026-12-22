@@ -31,7 +31,7 @@ static var CELL_U: PackedFloat32Array
 static var CELL_V: PackedFloat32Array
 # Part of each cell the sprite uses
 static var CELL_BOX: PackedFloat32Array
-static var COLOR_COUNT: int = ECLParser.BulletColors.size()
+static var COLOR_COUNT: int = ECLNames.BulletColors.size()
 
 var bullets: BulletManager
 var body_nodes: Array[MultiMeshInstance2D] = []
@@ -85,7 +85,7 @@ static func build_tables() -> void:
 		var r := a * TAU / GameBoard.ANGLE_UNIT + SPRITE_OFFSET
 		ROT_COS[a] = cos(r)
 		ROT_SIN[a] = sin(r)
-	var type_count := ECLParser.BulletTypes.size()
+	var type_count := ECLNames.BulletTypes.size()
 	CELL_U.resize(type_count * COLOR_COUNT)
 	CELL_V.resize(type_count * COLOR_COUNT)
 	for type in type_count:
@@ -271,7 +271,7 @@ func fill_fades_gd(counts: Vector3i) -> Vector3i:
 		var k := f.scale[i] / float(BulletManager.NORMAL_SCALE) * (1.0 + (SPAWN_SCALE - 1.0) * (1.0 - t))
 		var c := ROT_COS[f.rot[i]] * k
 		var s := ROT_SIN[f.rot[i]] * k
-		if f.type[i] < 0 or f.type[i] >= ECLParser.BulletTypes.size() or f.color[i] < 0 or f.color[i] >= COLOR_COUNT or f.total[i] <= 0:
+		if f.type[i] < 0 or f.type[i] >= ECLNames.BulletTypes.size() or f.color[i] < 0 or f.color[i] >= COLOR_COUNT or f.total[i] <= 0:
 			continue   # nothing sensible to draw
 		var cell := f.type[i] * COLOR_COUNT + f.color[i]
 		var x := f.x_pos[i] / unit
@@ -356,7 +356,7 @@ func fill_buffers() -> Vector3i:
 	var first_32: int = BulletCatalog.FIRST_32
 	var first_64: int = BulletCatalog.FIRST_64
 	var color_count := COLOR_COUNT
-	var type_count := ECLParser.BulletTypes.size()
+	var type_count := ECLNames.BulletTypes.size()
 	var cell_u := CELL_U
 	var cell_v := CELL_V
 	var cell_box := CELL_BOX
@@ -383,7 +383,7 @@ func fill_buffers() -> Vector3i:
 		var c := 1.0
 		var s := 0.0
 		match b.rot_mode[i]:
-			ECLParser.Rotation.AIMED:
+			ECLNames.Rotation.AIMED:
 				if b.gvx[i] == 0 and b.gvy[i] == 0:
 					var a: int = b.angle[i] & GameBoard.ANGLE_MASK
 					c = rot_cos[a]
@@ -393,15 +393,15 @@ func fill_buffers() -> Vector3i:
 					var r := atan2(b.dy[i] + b.gvy[i] / gravity_shift, b.dx[i] + b.gvx[i] / gravity_shift) + SPRITE_OFFSET
 					c = cos(r)
 					s = sin(r)
-			ECLParser.Rotation.FIXED:
+			ECLNames.Rotation.FIXED:
 				var a: int = b.rot_value[i] & GameBoard.ANGLE_MASK
 				c = rot_cos[a]
 				s = rot_sin[a]
-			ECLParser.Rotation.SPIN:
+			ECLNames.Rotation.SPIN:
 				var a: int = (b.rot_value[i] * b.age[i] - GameBoard.QUARTER_TURN) & GameBoard.ANGLE_MASK   # minus a quarter turn: no sprite offset
 				c = rot_cos[a]
 				s = rot_sin[a]
-			ECLParser.Rotation.SPIN_R:
+			ECLNames.Rotation.SPIN_R:
 				var a: int = (-b.rot_value[i] * b.age[i] - GameBoard.QUARTER_TURN) & GameBoard.ANGLE_MASK
 				c = rot_cos[a]
 				s = rot_sin[a]

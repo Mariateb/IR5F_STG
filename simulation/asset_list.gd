@@ -97,11 +97,11 @@ static func table(kind: String) -> Dictionary:
 # so everything that points to them sees the change. False if it has mistakes
 static func load_text(text: String, path := "assets.json") -> bool:
 	var built_in := {
-		"sounds": ECLParser.Sounds, "music": {},
+		"sounds": ECLNames.Sounds, "music": {},
 		"looks": { "INVISIBLE": -1, "FAIRY_BLUE": 0, "FAIRY_RED": 1, "FAIRY_BIG": 2 },
 		"portraits": {},
-		"surfaces": ECLParser.Surfaces, "images": ECLParser.Images,
-		"props": ECLParser.Props, "backdrops": ECLParser.SpellBacks,
+		"surfaces": ECLNames.Surfaces, "images": ECLNames.Images,
+		"props": ECLNames.Props, "backdrops": ECLNames.SpellBacks,
 	}
 	for kind in KEYS:
 		table(kind).clear()

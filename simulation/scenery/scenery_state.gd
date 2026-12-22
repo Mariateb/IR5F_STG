@@ -30,7 +30,7 @@ enum Param {
 	IMAGE_SWAP,            # crossfade from image_from to image_to
 	SPELL_MIX,             # spell card background's opacity
 	SIDE_MIX_0, SIDE_MIX_1, SIDE_MIX_2, SIDE_MIX_3,   # crossfade of each side's surface
-	FX_BLUR,               # effects (GFX), in ECLParser.Effects order: blur radius in units
+	FX_BLUR,               # effects (GFX), in ECLNames.Effects order: blur radius in units
 	FX_GLOW,               # glow intensity, 256 = full, up to 4x
 	FX_GLOW_LEVEL,         # brightness that starts glowing, 0-256
 	FX_GLOW_SIZE,          # glow radius in units
@@ -55,15 +55,15 @@ const MAX_FX_SPEED := 8 * 256  # wobble / haze speed limit, either way
 const MAX_BLUR := 24 * 256  # px: blur and glow radius limit
 const FULL := 256          # a mix all the way
 const NONE := -1           # no image / no spell background
-const SIDES := 4           # floor, ceiling, left wall, right wall (ECLParser.Sides order)
+const SIDES := 4           # floor, ceiling, left wall, right wall (ECLNames.Sides order)
 
 const MAX_OBJECTS := 64    # single objects and boxes (GOB, GBX) at once
 const MAX_ROWS := 8        # rows of them (GOR, GBR) at once
 const BEHIND := 300 * 256  # objects this far behind the camera are removed
 
 const DEFAULT_SURFACES := [   # floor, ceiling, left wall, right wall
-	ECLParser.Surfaces.STONE_FLOOR, ECLParser.Surfaces.BEAM_CEILING,
-	ECLParser.Surfaces.BRICK_WALL, ECLParser.Surfaces.BRICK_WALL,
+	ECLNames.Surfaces.STONE_FLOOR, ECLNames.Surfaces.BEAM_CEILING,
+	ECLNames.Surfaces.BRICK_WALL, ECLNames.Surfaces.BRICK_WALL,
 ]
 
 # Default background values
@@ -169,17 +169,17 @@ func set_param(p: int, target: int, frames: int = 0, easing: int = 0) -> void:
 
 # GFX: changes a background effect
 func set_effect(effect: int, amount: int, frames: int, easing: int) -> void:
-	if effect < 0 or effect >= ECLParser.Effects.size():
+	if effect < 0 or effect >= ECLNames.Effects.size():
 		return
-	if effect == ECLParser.Effects.BLUR or effect == ECLParser.Effects.GLOW_SIZE:
+	if effect == ECLNames.Effects.BLUR or effect == ECLNames.Effects.GLOW_SIZE:
 		amount = clampi(amount, 0, MAX_BLUR)
-	elif effect in [ECLParser.Effects.GLOW_LEVEL, ECLParser.Effects.VIGNETTE, ECLParser.Effects.VIGNETTE_SIZE, ECLParser.Effects.HAZE]:
+	elif effect in [ECLNames.Effects.GLOW_LEVEL, ECLNames.Effects.VIGNETTE, ECLNames.Effects.VIGNETTE_SIZE, ECLNames.Effects.HAZE]:
 		amount = clampi(amount, 0, FULL)
-	elif effect == ECLParser.Effects.GLOW:
+	elif effect == ECLNames.Effects.GLOW:
 		amount = clampi(amount, 0, MAX_GLOW)
-	elif effect == ECLParser.Effects.WOBBLE:
+	elif effect == ECLNames.Effects.WOBBLE:
 		amount = clampi(amount, 0, MAX_WOBBLE)
-	elif effect == ECLParser.Effects.WOBBLE_SPEED or effect == ECLParser.Effects.HAZE_SPEED:
+	elif effect == ECLNames.Effects.WOBBLE_SPEED or effect == ECLNames.Effects.HAZE_SPEED:
 		amount = clampi(amount, -MAX_FX_SPEED, MAX_FX_SPEED)
 	else:
 		amount = maxi(amount, 0)
@@ -204,9 +204,9 @@ func set_surface(side: int, surface: int, frames: int) -> void:
 		push_error("ECL: GTX: unknown surface %d" % surface)
 		return
 	var which: Array = [side]
-	if side == ECLParser.Sides.WALLS:
-		which = [ECLParser.Sides.LEFT_WALL, ECLParser.Sides.RIGHT_WALL]
-	elif side == ECLParser.Sides.ALL_SIDES:
+	if side == ECLNames.Sides.WALLS:
+		which = [ECLNames.Sides.LEFT_WALL, ECLNames.Sides.RIGHT_WALL]
+	elif side == ECLNames.Sides.ALL_SIDES:
 		which = range(SIDES)
 	elif side < 0 or side >= SIDES:
 		push_error("ECL: GTX: unknown side %d" % side)

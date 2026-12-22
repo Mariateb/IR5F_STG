@@ -41,8 +41,8 @@ func spawn(p_pos: Vector2i, p_hp: int, p_angle: int, p_radius: int, p_speed: int
 	clear_thresholds(slot)
 	clear_player_code(slot)
 	bar_cards[slot] = 0
-	health_bar[slot] = ECLParser.HealthBars.BAR_TOP if p_is_boss else ECLParser.HealthBars.BAR_HIDDEN
-	bar_style[slot] = ECLParser.BarStyles.BAR_COLORS
+	health_bar[slot] = ECLNames.HealthBars.BAR_TOP if p_is_boss else ECLNames.HealthBars.BAR_HIDDEN
+	bar_style[slot] = ECLNames.BarStyles.BAR_COLORS
 	sprite[slot] = 0
 	portrait[slot] = -1
 	kinds[slot] = 0
@@ -108,7 +108,7 @@ func delete_slaves(enemy: int) -> void:
 func end_spell(card: int) -> void:
 	spell_active[card] = 0
 	spell_name[card] = ""
-	spell_type[card] = ECLParser.CardTypes.REGULAR
+	spell_type[card] = ECLNames.CardTypes.REGULAR
 	spell_frames[card] = 0
 	spell_timer[card] = 0
 	clear_alarms(card)
@@ -116,7 +116,7 @@ func end_spell(card: int) -> void:
 # Dissolve Spell: a Last Word ends as if its boss had been shot down
 func dissolve_spell() -> void:
 	for card in MAX_CARDS:
-		if spell_type[card] != ECLParser.CardTypes.LAST_WORD:
+		if spell_type[card] != ECLNames.CardTypes.LAST_WORD:
 			continue
 		end_spell(card)
 		for i in GameBoard.MAX_ENEMIES:
@@ -133,8 +133,8 @@ func end_attack(enemy: int) -> void:
 # Spawns an enemy running another script (ESP / EBS)
 func spawn_scripted(packed: int, pos: Vector2i, p_hp: int, params: Array[int], boss: bool) -> int:
 	@warning_ignore("integer_division")
-	var script_id := packed / ECLParser.SCRIPT_SHIFT
-	var start := packed % ECLParser.SCRIPT_SHIFT
+	var script_id := packed / ECLScripts.SCRIPT_SHIFT
+	var start := packed % ECLScripts.SCRIPT_SHIFT
 	var e := spawn(pos, p_hp, 0, CHILD_RADIUS, 0, boss)
 	if e == -1:
 		push_error("ECL: no free enemy slot (max %d)" % GameBoard.MAX_ENEMIES)
@@ -159,11 +159,11 @@ func can_be_shot(enemy: int) -> bool:
 
 # Test for a timeout card: captured by surviving it
 func is_survival(card: int) -> bool:
-	return spell_type[card] == ECLParser.CardTypes.TIMEOUT
+	return spell_type[card] == ECLNames.CardTypes.TIMEOUT
 
 # Test for a Last Word, by any of the bosses: no timer, no bombs, and a hit ends it
 func is_last_word() -> bool:
-	return spell_type.has(ECLParser.CardTypes.LAST_WORD)
+	return spell_type.has(ECLNames.CardTypes.LAST_WORD)
 
 # First enemy touching a circle
 func enemy_at(x: int, y: int, r: int) -> int:
@@ -223,7 +223,7 @@ func put_down(enemy: int, was_last: bool) -> void:
 	team_state[card_slot[enemy]] = TeamState.OUT if was_last else TeamState.DOWN
 	stop_moving(enemy)
 	is_waiting[enemy] = int(not was_last)
-	if team_rule != ECLParser.TeamRules.ONE_DOWN:
+	if team_rule != ECLNames.TeamRules.ONE_DOWN:
 		return
 	for other in GameBoard.MAX_ENEMIES:
 		if is_used[other] and in_team[other] and is_sharing[other] == 0 and team_state[card_slot[other]] == TeamState.FIGHTING \
@@ -442,7 +442,7 @@ func run_touch_code() -> void:
 
 # An item is picked up: its on_collect runs alone, then it's gone
 func pick_up(enemy: int) -> void:
-	play_sound(ECLParser.Sounds.ITEM)
+	play_sound(ECLNames.Sounds.ITEM)
 	if touch_label[enemy] < 0:
 		delete_enemy(enemy)
 		return
@@ -534,7 +534,7 @@ func start_stage(path: String) -> bool:
 	var id := ECLParser.load_ecl(path)
 	if id == -1:
 		return false
-	return start_stage_script(id * ECLParser.SCRIPT_SHIFT)
+	return start_stage_script(id * ECLScripts.SCRIPT_SHIFT)
 
 # The same from a script already loaded: its number and where it starts
 @warning_ignore("integer_division")
@@ -545,7 +545,7 @@ func start_stage_script(packed: int) -> bool:
 	stage_script = packed
 	is_stage[e] = 1
 	sprite[e] = -1
-	set_ecl_script(e, packed / ECLParser.SCRIPT_SHIFT, packed % ECLParser.SCRIPT_SHIFT)
+	set_ecl_script(e, packed / ECLScripts.SCRIPT_SHIFT, packed % ECLScripts.SCRIPT_SHIFT)
 	stage_enemy = e
 	stage_gen = generation[e]
 	return true
@@ -608,25 +608,25 @@ func mirror_cfg() -> PackedInt32Array:
 		cfg[key] = -cfg[key]
 	cfg[BulletManager.CFG_GRAVITY_ANGLE] = mirror_angle(cfg[BulletManager.CFG_GRAVITY_ANGLE])
 	match cfg[BulletManager.CFG_ROT_MODE]:
-		ECLParser.Rotation.FIXED:
+		ECLNames.Rotation.FIXED:
 			cfg[BulletManager.CFG_ROT_VALUE] = mirror_angle(cfg[BulletManager.CFG_ROT_VALUE])
-		ECLParser.Rotation.AIMED:
+		ECLNames.Rotation.AIMED:
 			cfg[BulletManager.CFG_ROT_VALUE] = -cfg[BulletManager.CFG_ROT_VALUE]
-		ECLParser.Rotation.SPIN:
-			cfg[BulletManager.CFG_ROT_MODE] = ECLParser.Rotation.SPIN_R
-		ECLParser.Rotation.SPIN_R:
-			cfg[BulletManager.CFG_ROT_MODE] = ECLParser.Rotation.SPIN
+		ECLNames.Rotation.SPIN:
+			cfg[BulletManager.CFG_ROT_MODE] = ECLNames.Rotation.SPIN_R
+		ECLNames.Rotation.SPIN_R:
+			cfg[BulletManager.CFG_ROT_MODE] = ECLNames.Rotation.SPIN
 	var walls := cfg[BulletManager.CFG_WALLS]
-	if (walls & ECLParser.Walls.SIDES) in [ECLParser.Walls.LEFT, ECLParser.Walls.RIGHT]:
-		cfg[BulletManager.CFG_WALLS] = walls ^ ECLParser.Walls.SIDES
+	if (walls & ECLNames.Walls.SIDES) in [ECLNames.Walls.LEFT, ECLNames.Walls.RIGHT]:
+		cfg[BulletManager.CFG_WALLS] = walls ^ ECLNames.Walls.SIDES
 	for s in cfg[BulletManager.CFG_STEP_COUNT]:
 		var step := BulletManager.CFG_STEPS + s * BulletManager.STEP_SIZE
 		match cfg[step]:
-			ECLParser.Steps.CURVE, ECLParser.Steps.TURN:
+			ECLNames.Steps.CURVE, ECLNames.Steps.TURN:
 				cfg[step + 2] = -cfg[step + 2]
-			ECLParser.Steps.ANGLE:
+			ECLNames.Steps.ANGLE:
 				cfg[step + 2] = mirror_angle(cfg[step + 2])
-			ECLParser.Steps.FOLLOW:
+			ECLNames.Steps.FOLLOW:
 				cfg[step + 3] = -cfg[step + 3]
 	return cfg
 
@@ -793,7 +793,7 @@ func add_step(kind: int, frames: int, a: int, b: int) -> void:
 func add_path_step(curve: Array, frames: int) -> void:
 	var path := store_path(curve)
 	if path != -1:
-		add_step(ECLParser.Steps.FOLLOW, maxi(frames, 1), path, 1)
+		add_step(ECLNames.Steps.FOLLOW, maxi(frames, 1), path, 1)
 
 # The number of a curve among the bullets' paths: the same one again if it's
 # there, or the place of one that nothing follows anymore. -1 if there's no room
@@ -838,7 +838,7 @@ func store_path(curve: Array) -> int:
 func note_paths(steps: PackedInt32Array, from: int, count: int, used: Dictionary) -> void:
 	for k in count:
 		var step := from + k * BulletState.STEP_SIZE
-		if steps[step] == ECLParser.Steps.FOLLOW:
+		if steps[step] == ECLNames.Steps.FOLLOW:
 			used[steps[step + 2]] = true
 
 # Fires bullet n of amount, spaced evenly by length along a sampled curve.
@@ -878,21 +878,21 @@ func fire_on_curve(enemy: int, curve: Array, n: int, amount: int, bullet_speed: 
 	y += oy
 	var bullet_angle := turn
 	match direction:
-		ECLParser.CurveDirections.ACROSS:
+		ECLNames.CurveDirections.ACROSS:
 			bullet_angle += tangent + GameBoard.QUARTER_TURN
-		ECLParser.CurveDirections.ALONG:
+		ECLNames.CurveDirections.ALONG:
 			bullet_angle += tangent
-		ECLParser.CurveDirections.OUTWARD, ECLParser.CurveDirections.EXPAND:
+		ECLNames.CurveDirections.OUTWARD, ECLNames.CurveDirections.EXPAND:
 			if x != ox or y != oy:
 				bullet_angle += Math.iatan2(x - ox, y - oy)
 			else:
 				bullet_angle += tangent + GameBoard.QUARTER_TURN
-			if direction == ECLParser.CurveDirections.EXPAND:
+			if direction == ECLNames.CurveDirections.EXPAND:
 				# The farthest point flies at SPEED, the others in proportion: the shape grows
 				var far: int = curve[3]
 				var d := Math.isqrt((x - ox) * (x - ox) + (y - oy) * (y - oy))
 				bullet_speed = bullet_speed * d / far if far > 0 else 0
-		ECLParser.CurveDirections.AT_PLAYER:
+		ECLNames.CurveDirections.AT_PLAYER:
 			bullet_angle += Math.iatan2(player.x_pos - x, player.y_pos - y)
 	fire(enemy, Vector2i(x, y), bullet_angle, bullet_speed)
 
@@ -902,11 +902,11 @@ func fire_on_curve(enemy: int, curve: Array, n: int, amount: int, bullet_speed: 
 
 # Changes an effect on a layer (SLE)
 func set_layer_effect(layer: int, effect: int, value: int, frames: int) -> void:
-	if layer < 0 or layer >= ECLParser.Layers.size() or effect < 0 or effect >= LAYER_DEFAULTS.size():
+	if layer < 0 or layer >= ECLNames.Layers.size() or effect < 0 or effect >= LAYER_DEFAULTS.size():
 		push_error("ECL: SLE: unknown layer %d or effect %d" % [layer, effect])
 		return
 	var k := layer * LAYER_DEFAULTS.size() + effect
-	if effect != ECLParser.LayerFx.FX_HUE:
+	if effect != ECLNames.LayerFx.FX_HUE:
 		value = maxi(value, 0)
 	layer_target[k] = value
 	layer_frames[k] = maxi(frames, 0)
@@ -927,11 +927,11 @@ func set_screen(effect: int, value: int, frames: int) -> void:
 	if effect < 0 or effect >= SCREEN_EFFECTS:
 		push_error("ECL: SCR: unknown effect %d" % effect)
 		return
-	if effect == ECLParser.Screen.DARK:
+	if effect == ECLNames.Screen.DARK:
 		value = DARK_OFF if value <= 0 else value
-	elif effect == ECLParser.Screen.FLIP_X or effect == ECLParser.Screen.FLIP_Y:
+	elif effect == ECLNames.Screen.FLIP_X or effect == ECLNames.Screen.FLIP_Y:
 		value = FLIP_FULL if value != 0 else 0
-	if effect == ECLParser.Screen.SHAKE:
+	if effect == ECLNames.Screen.SHAKE:
 		# Starts at full strength at once, then dies down over FRAMES (0: keeps shaking)
 		screen_value[effect] = maxi(value, 0)
 		screen_target[effect] = 0
