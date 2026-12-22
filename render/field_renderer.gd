@@ -25,13 +25,13 @@ class_name FieldRenderer
 #   terrain: the map and the walls (TerrainRenderer)
 #   areas: zones and warnings (AreaRenderer)
 #   effects back: the spell card cut-in (EffectsRenderer)
-#   laser bodies
-#   laser cores    white parts only: crossing lasers merge
 #   player shots   (shot_layer, sprites from the player's sheet)
 #   enemies, the health bars around them, items
 #   drawings of the scripts (DrawingRenderer; on_top=true: over the bullets)
 #   player: her sprite, its options (blinks while invincible); a bomb's look is its shots
 #   effects front: rings, sparks, flashes (EffectsRenderer, additive)
+#   laser bodies   over the player and the enemies: what can hit is never hidden
+#   laser cores    white parts only: crossing lasers merge
 #   bullet bodies: 64x64 sheet, 32x32 sheet, then 16x16 sheet
 #   bullet cores   white parts only: overlapping bullets merge
 #               (the focus hitbox is the last bullet: an ORB scaled to the
@@ -111,7 +111,7 @@ var bullet_renderer: BulletRenderer
 var laser_bodies: LaserRenderer
 var laser_cores: LaserRenderer
 var screen: ScreenEffects
-var player_layer: Node2D   # the player, its options, under the bullets
+var player_layer: Node2D   # the player, its options, under the lasers and the bullets
 var effects: EffectsRenderer   # feedback effects (drawing only): cut-in behind, bursts in front
 var shot_layer: Node2D     # the player's shots, under the enemies
 var top_layer: Node2D      # the boss bar, above the darkness
@@ -202,8 +202,6 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 		terrain_layer,
 		area_layer,
 		effects.back,
-		laser_bodies,
-		laser_cores,
 		shot_layer,
 		circle_layer,
 		enemy_layer,
@@ -212,6 +210,8 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 		drawings_under,
 		player_layer,
 		effects.front,
+		laser_bodies,
+		laser_cores,
 		bullet_renderer.body_nodes[0],
 		bullet_renderer.body_nodes[1],
 		bullet_renderer.body_nodes[2],
@@ -423,7 +423,7 @@ func draw_enemy_sprites() -> void:
 		var pos := to_pixels(e.x_pos[i], e.y_pos[i]) - size / 2 + Vector2(0, bob)
 		enemy_layer.draw_texture_rect(tex, Rect2(pos, size), false, Color(1, 1, 1, 0.35 if is_faded(i) else 1.0))
 
-# On player_layer (under the bullets: they always show over her; the layer
+# On player_layer (under the lasers and the bullets: they always show over her; the layer
 # itself carries field_xform)
 @warning_ignore("integer_division")
 # Draws the player and options

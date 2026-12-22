@@ -29,7 +29,7 @@ class_name EffectsRenderer
 # Two layers (FieldRenderer puts them in its list, with the field transform):
 #   back   the cut-in: over the background, under enemies and bullets
 #   front  rings, sparks, flashes: additive, over the enemies and the player,
-#          under the bullets (bullets always stay readable)
+#          under the lasers and the bullets (they always stay readable)
 # ---------------------------------------------------------------------------
 
 const FIELD := Vector2(ScreenLayout.FIELD_SIZE)   # px
