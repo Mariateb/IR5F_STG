@@ -73,6 +73,7 @@ func _init(p_bullets: BulletManager, p_player: PlayerState, p_seed: int = 1, p_l
 	threshold_quiet.resize(n * MAX_THRESHOLDS)
 	bar_cards.resize(n)
 	health_bar.resize(n)
+	bar_style.resize(n)
 	card_slot.resize(n)
 	in_team.resize(n)
 	is_sharing.resize(n)

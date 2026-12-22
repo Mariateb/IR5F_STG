@@ -420,7 +420,7 @@ const FAMILIES := [
 		["EWA WIDTH HEIGHT", "it's a wall this big (see TWA); 0 0: not anymore"],
 		["EAN ON", "1: it belongs to the level, the camera carries it (what comes from a map already does). 0: it stays where it is on the screen"],
 		["ECN CLASS", "which class of the script it is (a number), for enemy_class()"],
-		["EHB WHERE", "its health bar: BAR_TOP (over the field, as a boss has), BAR_AROUND (a ring around it) or BAR_HIDDEN (as the other enemies have)"],
+		["EHB WHERE [STYLE]", "its health bar: BAR_TOP (over the field, as a boss has), BAR_AROUND (a ring around it) or BAR_HIDDEN (as the other enemies have). STYLE, for the attacks that share a bar: BAR_COLORS (default, a color each) or BAR_NOTCHES (a red bar, with a blue notch where the next one starts)"],
 	], "enemy"],
 	["SPELL CARDS", [
 		["CRD FRAMES NAME", "name (rest of the line) and timer ($TIME)"],

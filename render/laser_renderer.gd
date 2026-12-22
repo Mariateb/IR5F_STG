@@ -423,6 +423,35 @@ static func draw_straight(canvas: CanvasItem, color: int, a: Vector2, b: Vector2
 	add_cap(out, Rect2(x, cell * 2.0, w, cell / 2.0), true, a, a - b, width, tint)
 	out.draw(canvas, texture)
 
+const RING_STEP := TAU / 96   # the longest piece of a ring
+
+# Draws a part of a ring as a laser, from an angle to a bigger one (radians).
+# Its ends are flat. Same filtering and material as draw_straight
+static func draw_ring(canvas: CanvasItem, color: int, center: Vector2, radius: float, from: float, to: float, width: float) -> void:
+	if to <= from:
+		return
+	var texture := BulletCatalog.laser_sheet(width)
+	var cell := float(texture.get_width()) / ECLParser.BulletColors.size()
+	var out := Batch.new()
+	out.inv_size = Vector2.ONE / texture.get_size()
+	var u0 := (color * cell + 0.5) * out.inv_size.x
+	var u1 := ((color + 1) * cell - 0.5) * out.inv_size.x
+	var pieces := ceili((to - from) / RING_STEP)
+	for k in pieces + 1:
+		var angle := lerpf(from, to, k / float(pieces))
+		var outward := Vector2.from_angle(angle)
+		var v := 2.0 + (angle - from) * radius / width   # the body pattern, wrapped by the shader (add_strip)
+		out.points.append(center + outward * (radius + width / 2.0))
+		out.points.append(center + outward * (radius - width / 2.0))
+		out.uvs.append(Vector2(u0, v))
+		out.uvs.append(Vector2(u1, v))
+		out.colors.append(Color.WHITE)
+		out.colors.append(Color.WHITE)
+		if k > 0:
+			var o := (k - 1) * 2
+			out.indices.append_array([o, o + 1, o + 3, o, o + 3, o + 2])
+	out.draw(canvas, texture)
+
 # Laser body material (antialias on: smooth, off: plain)
 static func body_material() -> Material:
 	return SpriteShaders.material(SpriteShaders.LASER_BODY if RenderSettings.shared.antialias else SpriteShaders.LASER_PLAIN)

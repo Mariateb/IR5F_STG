@@ -174,6 +174,7 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	drawings_over = DrawingRenderer.new(enemies, true)
 	ring_layer = Node2D.new()
 	ring_layer.draw.connect(draw_ring_bars)
+	ring_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # a laser too
 	enemy_layer = Node2D.new()
 	enemy_layer.draw.connect(draw_enemy_sprites)
 	enemy_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -260,6 +261,7 @@ static func for_game(game: GameState, with_scenery: bool = true) -> FieldRendere
 # Applies the render settings
 func apply_settings() -> void:
 	top_layer.material = LaserRenderer.body_material()
+	ring_layer.material = LaserRenderer.body_material()
 	var aa := RenderSettings.shared.antialias
 	for layer in [shot_layer, item_layer, player_layer]:
 		layer.material = SpriteShaders.material(SpriteShaders.SPRITE) if aa else null
@@ -523,17 +525,26 @@ func draw_hitbox(x: int, y: int, r: int) -> void:
 
 # Health bars. At the top (on top_layer, not affected by the screen effects): a
 # red laser along the top of the field, shrinking from the right as HP falls;
-# several are one under the other. Or a ring around the enemy (ring_layer).
+# several are one under the other. Or a ring around the enemy (ring_layer), the
+# same laser bent into a circle: it empties clockwise from the top, and thin
+# lines show the part that's lost. Where the next attacks start is shown by
+# the colors, or by blue notches on a red bar (bar_style).
 const BOSS_BAR_Y := 8.0
 const BOSS_BAR_WIDTH := 6.0         # px, the laser's thickness
 const BOSS_BAR_MARGIN := 8.0        # px from the field's sides (caps included)
 const BOSS_BAR_STEP := 9.0          # px from a bar to the next one under it
-const RING_WIDTH := 3.0             # px, the ring's thickness
-const RING_GAP := 8.0               # px between the enemy and its ring
-const RING_TRACK := Color(0, 0, 0, 0.35)   # under the ring: what's lost
+const RING_WIDTH := 4.0             # px, the ring's thickness
+const RING_GAP := 24.0              # px between the enemy and its ring
+const RING_SMALLEST := 52.0         # px, the radius of the ring around a small enemy
+const RING_LINE := Color(0.75, 0.1, 0.16, 0.9)   # the two lines along the whole ring
+const RING_LINE_WIDTH := 0.75       # px
+const RING_EMPTY := Color(0, 0, 0, 0.35)         # between them, where the HP is lost
+const NOTCH_COLOR := ECLParser.BulletColors.BLUE
+const NOTCH_WIDTH := 4.0            # px along the bar
+const NOTCH_OUT := 1.0              # px it sticks out of each side of the bar
+const NOTCHED_BAR := 1              # color of a bar with notches (index in BAR_COLORS)
 # Section colors by the attack's order in the bar: non-spell, 1st card, 2nd card
 const BAR_COLORS := [ECLParser.BulletColors.PINK, ECLParser.BulletColors.RED, ECLParser.BulletColors.PURPLE]
-const RING_COLORS := [Color(1.0, 0.55, 0.8), Color(1.0, 0.25, 0.25), Color(0.7, 0.35, 1.0)]
 
 # Test for an enemy whose health bar is there now. During a timeout card
 # there's nothing to shoot down: the timer is what counts
@@ -586,6 +597,23 @@ func bar_sections(i: int) -> Array:
 		from = to
 	return sections
 
+# Test for a bar with notches instead of colors
+func has_notches(i: int) -> bool:
+	return enemies.bar_style[i] == ECLParser.BarStyles.BAR_NOTCHES
+
+# The parts of a bar as they're drawn: with notches, they're a single one
+func drawn_sections(i: int) -> Array:
+	var sections := bar_sections(i)
+	if has_notches(i) and not sections.is_empty():
+		return [[sections[0][0], sections[-1][1], NOTCHED_BAR]]
+	return sections
+
+# Where the notches are: the HP where each attack to come starts
+func bar_notches(i: int) -> Array:
+	if not has_notches(i):
+		return []
+	return bar_sections(i).slice(0, -1).map(func(section): return section[1])
+
 # Draws the bars at the top
 func draw_top_bars() -> void:
 	# The caps stick out half the width past each end
@@ -595,12 +623,23 @@ func draw_top_bars() -> void:
 	for i in GameBoard.MAX_ENEMIES:
 		if not has_health_bar(i, ECLParser.HealthBars.BAR_TOP):
 			continue
-		for section in bar_sections(i):
+		for section in drawn_sections(i):
 			if (section[0] - section[1]) * width >= 0.5:
 				LaserRenderer.draw_straight(top_layer, BAR_COLORS[section[2]], Vector2(left + width * section[1], y), Vector2(left + width * section[0], y), BOSS_BAR_WIDTH, Color.WHITE)
+		for notch in bar_notches(i):
+			draw_notch(top_layer, Vector2(left + width * notch, y), Vector2.DOWN, BOSS_BAR_WIDTH)
 		y += BOSS_BAR_STEP
 
-# Draws the rings, each from the top and clockwise
+# Draws a notch across a bar this thick
+func draw_notch(layer: Node2D, at: Vector2, across: Vector2, thickness: float) -> void:
+	var reach := across * (thickness / 2.0 + NOTCH_OUT - NOTCH_WIDTH / 2.0)   # (then its round ends)
+	LaserRenderer.draw_straight(layer, NOTCH_COLOR, at - reach, at + reach, NOTCH_WIDTH, Color.WHITE)
+
+# Where some HP is on a ring (1 = full): it empties clockwise from the top
+static func ring_angle(amount: float) -> float:
+	return (1.0 - amount) * TAU - PI / 2
+
+# Draws the rings
 func draw_ring_bars() -> void:
 	for i in GameBoard.MAX_ENEMIES:
 		if not has_health_bar(i, ECLParser.HealthBars.BAR_AROUND):
@@ -611,7 +650,12 @@ func draw_ring_bars() -> void:
 		if image != null:
 			var size: Vector2 = image.get_size() * AssetList.entry_of("looks", enemies.sprite[i]).scale
 			r = maxf(r, maxf(size.x, size.y) / 2.0)
-		r += RING_GAP
-		ring_layer.draw_arc(pos, r, 0.0, TAU, 64, RING_TRACK, RING_WIDTH, true)
-		for section in bar_sections(i):
-			ring_layer.draw_arc(pos, r, section[1] * TAU - PI / 2, section[0] * TAU - PI / 2, 64, RING_COLORS[section[2]], RING_WIDTH, true)
+		r = maxf(r + RING_GAP, RING_SMALLEST)
+		ring_layer.draw_arc(pos, r, 0.0, TAU, 96, RING_EMPTY, RING_WIDTH, true)
+		for side in [-0.5, 0.5]:
+			ring_layer.draw_arc(pos, r + RING_WIDTH * side, 0.0, TAU, 96, RING_LINE, RING_LINE_WIDTH, true)
+		for section in drawn_sections(i):
+			LaserRenderer.draw_ring(ring_layer, BAR_COLORS[section[2]], pos, r, ring_angle(section[0]), ring_angle(section[1]), RING_WIDTH)
+		for notch in bar_notches(i):
+			var out := Vector2.from_angle(ring_angle(notch))
+			draw_notch(ring_layer, pos + out * r, out, RING_WIDTH)

@@ -42,6 +42,7 @@ func spawn(p_pos: Vector2i, p_hp: int, p_angle: int, p_radius: int, p_speed: int
 	clear_player_code(slot)
 	bar_cards[slot] = 0
 	health_bar[slot] = ECLParser.HealthBars.BAR_TOP if p_is_boss else ECLParser.HealthBars.BAR_HIDDEN
+	bar_style[slot] = ECLParser.BarStyles.BAR_COLORS
 	sprite[slot] = 0
 	portrait[slot] = -1
 	kinds[slot] = 0

@@ -1374,7 +1374,20 @@ health_bar = HealthBar.AROUND;
 
 > A boss shows no bar during a `TimeoutCard`: there's nothing to shoot down.
 
-See: HealthBar, setting.hp
+See: HealthBar, setting.bar_style, setting.hp
+
+## bar_style
+How the health bar of a boss shows where its next attacks start, when several share it. One of `BarStyle`. Without it, it's `COLORS`.
+
+```
+class Clockmaker : Boss {
+	health_bar = HealthBar.AROUND;
+	bar_style = BarStyle.NOTCHES;
+	bars = [[Opening, SilverClockwork]];
+}
+```
+
+See: BarStyle, setting.health_bar, bars
 
 ## next_attack
 A setting of `BossTeam`: when its bosses go to their next attacks. With `NextAttack.ALL_DOWN`, which it has without it, the ones still fighting go on until they are all down, and no bullet is cleared before that. With `NextAttack.ONE_DOWN`, one boss down ends the attacks of all of them, and only its card gives a bonus.

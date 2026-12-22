@@ -799,6 +799,11 @@ Where a health bar is. `TOP`: a bar over the field; several are one under the ot
 
 See: setting.health_bar
 
+## BarStyle
+How a health bar shows the attacks that share it. `COLORS`: each has its color, pink for a non-spell, then red and purple for the cards. `NOTCHES`: the bar is red, with a blue notch where each attack to come starts.
+
+See: setting.bar_style
+
 ## BounceFrom
 What part of a bullet bounces. `CENTER`: its middle. `EDGE`: the edge of its picture.
 

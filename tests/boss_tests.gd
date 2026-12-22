@@ -52,7 +52,7 @@ func step(game: GameState, frames: int, keys := 0) -> void:
 const BARS := """class First : NonSpell { hp = 300; time = 20s; void main() { wait(1000f); } }
 class Second : SpellCard { name = 'Two'; hp = 100; time = 20s; void main() { wait(1000f); } }
 class Usual : Boss { name = 'U'; bars = [[First, Second]]; }
-class Ringed : Boss { name = 'R'; health_bar = HealthBar.AROUND; bars = [[First, Second]]; }
+class Ringed : Boss { name = 'R'; health_bar = HealthBar.AROUND; bar_style = BarStyle.NOTCHES; bars = [[First, Second]]; }
 class Plain : Enemy { hp = 50; void main() { wait(1000f); } }
 class Shown : Plain { health_bar = HealthBar.TOP; }
 class Level : Stage { void main() { spawn(Usual); spawn(Ringed); spawn(Plain, at=Field.center); spawn(Shown, at=Field.center);
@@ -80,6 +80,16 @@ func check_health_bars() -> void:
 		fail("health bars: after 100 damage it's %s" % [field.bar_sections(boss)])
 	if not field.has_health_bar(boss, ECLParser.HealthBars.BAR_TOP) or field.has_health_bar(boss, ECLParser.HealthBars.BAR_AROUND):
 		fail("health bars: a boss's isn't at the top")
+	# With notches: one part, and a notch where the second attack starts
+	var ringed := e.health_bar.find(ECLParser.HealthBars.BAR_AROUND)
+	if field.drawn_sections(ringed) != [[1.0, 0.0, FieldRenderer.NOTCHED_BAR]] or field.bar_notches(ringed) != [0.25]:
+		fail("health bars: with notches it's %s, %s" % [field.drawn_sections(ringed), field.bar_notches(ringed)])
+	if field.drawn_sections(boss) != field.bar_sections(boss) or not field.bar_notches(boss).is_empty():
+		fail("health bars: there are notches on a bar with colors")
+	e.damage(ringed, 300)
+	step(game, 2)
+	if not field.bar_notches(ringed).is_empty():
+		fail("health bars: the notch stays after its attack started: %s" % [field.bar_notches(ringed)])
 	field.free()
 
 # --- Teams ----------------------------------------------------------------------

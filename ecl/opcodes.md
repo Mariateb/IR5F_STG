@@ -267,7 +267,7 @@ EDW LABEL                        # (Enemy DraWs) LABEL runs at the end of every 
 EWA WIDTH HEIGHT                 # (Enemy WAll) it's a wall this big (see TWA); 0 0: not anymore
 EAN ON                           # (Enemy ANchored) 1: it belongs to the level, the camera carries it (what comes from a map already does). 0: it stays where it is on the screen
 ECN CLASS                        # (Enemy Class Number) which class of the script it is (a number), for enemy_class()
-EHB WHERE                        # (Enemy Health Bar) its health bar: BAR_TOP (over the field, as a boss has), BAR_AROUND (a ring around it) or BAR_HIDDEN (as the other enemies have)
+EHB WHERE [STYLE]                # (Enemy Health Bar) its health bar: BAR_TOP (over the field, as a boss has), BAR_AROUND (a ring around it) or BAR_HIDDEN (as the other enemies have). STYLE, for the attacks that share a bar: BAR_COLORS (default, a color each) or BAR_NOTCHES (a red bar, with a blue notch where the next one starts)
 
 # ----- SPELL CARDS -----
 CRD FRAMES Name of the card      # (spell CaRD) name (rest of the line) and timer ($TIME)

@@ -1421,9 +1421,10 @@ func op_epo(enemy: int, opcode: int, mask: int) -> bool:
 	return true
 
 @warning_ignore("unused_parameter")
-# EHB: where its health bar is
+# EHB: where its health bar is, and its style
 func op_ehb(enemy: int, opcode: int, mask: int) -> bool:
 	health_bar[enemy] = clampi(arg(enemy, mask, 0), 0, ECLParser.HealthBars.size() - 1)
+	bar_style[enemy] = clampi(arg(enemy, mask, 1), 0, ECLParser.BarStyles.size() - 1)
 	return true
 
 # ---------------- Sound ----------------

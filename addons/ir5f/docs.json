@@ -11348,6 +11348,27 @@
 			"see": "health_bar (setting)"
 		}
 	],
+	"BarStyle": [
+		{
+			"sig": "BarStyle.NAME",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"How a health bar shows the attacks that share it. `COLORS`: each has its color, pink for a non-spell, then red and purple for the cards. `NOTCHES`: the bar is red, with a blue notch where each attack to come starts."
+				],
+				[
+					"text",
+					"Names: COLORS, NOTCHES"
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "bar_style (setting)"
+		}
+	],
 	"BounceFrom": [
 		{
 			"sig": "BounceFrom.NAME",
@@ -12994,7 +13015,29 @@
 			"notes": [
 				"A boss shows no bar during a `TimeoutCard`: there's nothing to shoot down."
 			],
-			"see": "HealthBar, hp (setting)"
+			"see": "HealthBar, bar_style (setting), hp (setting)"
+		}
+	],
+	"=bar_style": [
+		{
+			"sig": "BarStyle bar_style = BarStyle.COLORS",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"How the health bar of a boss shows where its next attacks start, when several share it. One of `BarStyle`. Without it, it's `COLORS`."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class Clockmaker : Boss {\n    health_bar = HealthBar.AROUND;\n    bar_style = BarStyle.NOTCHES;\n    bars = [[Opening, SilverClockwork]];\n}"
+				]
+			],
+			"notes": [],
+			"see": "BarStyle, health_bar (setting), bars"
 		}
 	],
 	"=next_attack": [

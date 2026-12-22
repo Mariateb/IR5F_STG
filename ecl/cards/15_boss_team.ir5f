@@ -2,7 +2,8 @@
 //    Two sisters fight together: each has her health bars, her cards, her timer
 //    and her bonus. Shooting one down leaves the other one's attack going on.
 //    Shows: BossTeam, bosses, next_attack, bosses with their own positions,
-//    find_nearest with a Boss, a helper that belongs to one of the bosses
+//    health_bar around a boss, bar_style, find_nearest with a Boss, a helper that
+//    belongs to one of the bosses
 
 // ---------------------------------------------------------------------------
 // The first sister: slow and wide
@@ -51,6 +52,8 @@ class Moon : Boss {
 	name = "Moon";
 	look = Look.FAIRY_BIG;
 	position = (110px, 100px);
+	health_bar = HealthBar.AROUND;                   // a ring around her, not a bar at the top
+	bar_style = BarStyle.NOTCHES;                    // a blue notch where her card starts
 	bars = [[HalfMoon, Tide]];
 }
 
@@ -118,6 +121,8 @@ class Sun : Boss {
 	name = "Sun";
 	look = Look.FAIRY_BIG;
 	position = (274px, 100px);
+	health_bar = HealthBar.AROUND;                   // a ring around her, not a bar at the top
+	bar_style = BarStyle.COLORS;                     // a color for each attack
 	bars = [[Noon, Flare]];
 }
 
