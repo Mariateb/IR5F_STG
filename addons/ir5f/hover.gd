@@ -12,11 +12,13 @@ const DOCS := "res://addons/ir5f/docs.json"
 const PACKS := "res://ecl/packs"
 const WIDTH := 88            # characters in a line of the tooltip
 const CALL_LINES := 30       # how far above a word its function can start
+const VISIBILITY := "(?:(?:public|protected|private|pack_private)\\s+)?"
 
 var docs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DOCS))
 var word_at := RegEx.create_from_string("[A-Za-z_]\\w*")
-var class_at := RegEx.create_from_string("^\\s*class\\s+(\\w+)\\s*:\\s*([\\w.]+)")
-var method_at := RegEx.create_from_string("^\\s*(?!else\\b)[A-Za-z]\\w*(?:\\[\\])?\\s+(\\w+)\\s*\\([^;{]*\\)\\s*(?:\\{|$)")
+var class_at := RegEx.create_from_string("^\\s*" + VISIBILITY + "class\\s+(\\w+)\\s*:\\s*([\\w.]+)")
+var method_at := RegEx.create_from_string("^\\s*" + VISIBILITY + "(?!else\\b)[A-Za-z]\\w*(?:\\[\\])?\\s+(\\w+)\\s*\\([^;{]*\\)\\s*(?:\\{|$)")
+var visibility_at := RegEx.create_from_string("^" + VISIBILITY)
 
 # The tooltip of a place of a script, "" for nothing
 func find(lines: PackedStringArray, line: int, column: int) -> String:
@@ -44,7 +46,7 @@ func entries(lines: PackedStringArray, line: int, word: String, start: int, end:
 		if word == word.to_upper() and docs.has(path.get_slice(".", 0)):   # Color.RED
 			return docs[path.get_slice(".", 0)]
 		var first := find_declaration(lines, path.get_slice(".", 0))
-		if first.get("sig", "").begins_with("enum "):   # Phase.CALM
+		if visibility_at.sub(first.get("sig", ""), "").begins_with("enum "):   # Phase.CALM
 			return [first]
 		var packed := find_declaration(read_pack(lines, path.get_slice(".", 0)), path.get_slice(".", 1))
 		if not packed.is_empty() and path.get_slice_count(".") == 2:   # Petals.Flower
@@ -75,7 +77,7 @@ func find_after_dot(lines: PackedStringArray, path: String, word: String, place:
 	var of_laser := list.filter(func(e): return e.get("for", "") == "laser")
 	if of_laser.is_empty():
 		return choose(list, place)
-	if declared.begins_with("Laser "):
+	if visibility_at.sub(declared, "").begins_with("Laser "):
 		return of_laser
 	var others := list.filter(func(e): return not e in of_laser)
 	return choose(others, place) if not others.is_empty() else choose(docs[word], place) if docs.has(word) else of_laser
@@ -157,29 +159,30 @@ func read_pack(lines: PackedStringArray, name: String) -> PackedStringArray:
 
 # Where the script declares a class, an enum, a method or a variable, {} if it doesn't
 func find_declaration(lines: PackedStringArray, word: String) -> Dictionary:
-	var declared := RegEx.create_from_string("^\\s*(?:(?:class|enum|struct)\\s+%s\\b|(?:const\\s+)?(?!return\\b|class\\b|enum\\b|struct\\b)[A-Za-z]\\w*(?:\\[\\])?\\s+%s\\s*[=(;])" % [word, word])
+	var declared := RegEx.create_from_string("^\\s*" + VISIBILITY + "(?:(?:class|enum|struct)\\s+%s\\b|(?:const\\s+)?(?!return\\b|class\\b|enum\\b|struct\\b)[A-Za-z]\\w*(?:\\[\\])?\\s+%s\\s*[=(;])" % [word, word])
 	for n in lines.size():
 		if declared.search(lines[n]) == null:
 			continue
 		var code := lines[n].get_slice("//", 0)
+		var bare := visibility_at.sub(code.strip_edges(), "")   # without private...
 		var notes := PackedStringArray()
 		var above := n - 1
 		while above >= 0 and lines[above].strip_edges().begins_with("//"):
 			notes.insert(0, lines[above].strip_edges().trim_prefix("//").strip_edges())
 			above -= 1
-		if code != lines[n]:
+		if code != lines[n] and not StgParser.ok_comment.search(lines[n].substr(code.length()).strip_edges()):
 			notes.append(lines[n].substr(code.length() + 2).strip_edges())
 		var fields := []   # a pattern's are its settings: they're shown with it
-		if code.contains(":") and code.strip_edges().begins_with("class "):
+		if code.contains(":") and bare.begins_with("class "):
 			for k in range(n + 1, lines.size()):
 				var text := lines[k].strip_edges()
 				if text == "" or text.begins_with("//"):
 					continue
 				if not text.contains("=") or not text.contains(";") or text.contains("(") and text.find("(") < text.find("="):
 					break
-				if text.get_slice("=", 0).strip_edges().contains(" "):
+				if text.get_slice("=", 0).strip_edges().contains(" ") and not text.begins_with("private "):
 					fields.append([text.get_slice(";", 0), text.substr(text.find("//") + 2).strip_edges() if text.contains("//") else ""])
-		if code.strip_edges().begins_with("enum ") or code.strip_edges().begins_with("struct "):   # with its values, maybe on several lines
+		if bare.begins_with("enum ") or bare.begins_with("struct "):   # with its values, maybe on several lines
 			for k in range(n + 1, lines.size()):
 				if code.contains("}"):
 					break

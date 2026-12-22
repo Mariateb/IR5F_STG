@@ -27,9 +27,172 @@
 			],
 			"notes": [
 				"A setting has no type in front of it, a field always has one. That's how you tell a change from something new. A field can't have the name of a setting of the same class.",
-				"The order of the classes in a file doesn't matter, except that the last one is what the file plays."
+				"The order of the classes in a file doesn't matter, except that the last one is what the file plays.",
+				"Everyone can use a class's fields and methods. To keep some of them for the class, see `private`."
 			],
-			"see": "Enemy, Boss, SpellCard, Bullet, Pattern, super"
+			"see": "Enemy, Boss, SpellCard, Bullet, Pattern, super, private"
+		}
+	],
+	"public": [
+		{
+			"sig": "public TYPE name = value;  or  public void method() { }",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Everyone can use this field, constant or method. It's what having no word means, so it's only there to say it out loud."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class Guardian : Enemy {\n    public int phase = 0;        // the same as int phase = 0;\n\n    void main() { This.phase += 1; }\n}"
+				]
+			],
+			"notes": [
+				"The four words, from the most open: `public`, `protected` and `pack_private`, `private`. They go before a field, a constant or a method of a class.",
+				"A setting (`hp = 20;`) and a method that the engine calls (`main`, `on_death`...) take none."
+			],
+			"see": "private, protected, pack_private"
+		}
+	],
+	"private": [
+		{
+			"sig": "private TYPE name = value;  or  private void method() { }",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Only the methods of this class can use this field, constant or method. It's for what would break if something else changed it, and for what nobody else needs to know."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class Guardian : Enemy {\n    private int anger = 0;\n\n    void main() { This.get_angry(); }\n\n    private void get_angry() { This.anger += 1; }\n}\n\nclass BigGuardian : Guardian {\n    int anger = 5;               // its own, not Guardian's\n}"
+				],
+				[
+					"text",
+					"What counts is where the code is written. A `BigGuardian` still runs the `main` it has from `Guardian`, which uses `Guardian`'s `anger`; a method written in `BigGuardian` can't."
+				]
+			],
+			"notes": [
+				"It's kept for the class, not for the object: a `Guardian` can read the `anger` of another `Guardian`.",
+				"A card isn't a class that extends its boss: a field of the boss that its cards use (`This.boss.phase`) can't be private.",
+				"`Guardian(anger=3)` can't give a private field, except in `Guardian` itself. Without names, `Guardian(3)` skips it."
+			],
+			"see": "protected, pack_private, public, class"
+		}
+	],
+	"protected": [
+		{
+			"sig": "protected TYPE name = value;  or  protected void method() { }",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Only this class and the classes that extend it can use this field, constant or method, even when they're in another pack. It's for what a class leaves for others to build on."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class Guardian : Enemy {\n    protected Length reach = 40px;\n\n    void main() { This.attack(); }\n\n    protected void attack() { Rice.fire_ring(12, speed=2px); }\n}\n\nclass Archer : Guardian {\n    reach = 90px;\n\n    protected void attack() { Rice.fire(angle_to(Player), speed=This.reach / 30); }\n}"
+				]
+			],
+			"notes": [
+				"A method that replaces a parent's can be more visible, never less: here `attack` can be `protected` or `public`, not `private`."
+			],
+			"see": "private, pack_private, public, class"
+		}
+	],
+	"pack_private": [
+		{
+			"sig": "pack_private TYPE name = value;  or  pack_private class Name : Parent { }",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Only the scripts of the same pack can use it. It's for the parts of a pack that aren't what it offers: they can change in its next version without breaking anyone's scripts."
+				],
+				[
+					"text",
+					"It goes before a member of a class like the other words, and also before what's outside the classes: a class, an enum, a struct, a constant or a method."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"pack_private const int LAYERS = 3;\n\nclass Flower : Pattern {\n    int petals = 5;\n    pack_private int opened = 0;\n\n    void main() { run(Layer(petals=This.petals)); }\n}\n\npack_private class Layer : Pattern { ... }       // Petals.Layer is an error elsewhere"
+				]
+			],
+			"notes": [
+				"It only means something in a pack: in a script on its own it's an error.",
+				"The card tester doesn't list a pack's `pack_private` patterns and cards."
+			],
+			"see": "pack, private, protected, public"
+		}
+	],
+	"warnings": [
+		{
+			"sig": "// ok: NAME  or  // ok in this file: NAME",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"A warning is about something allowed, but probably not meant. It's shown in yellow over the game and in Godot's Output, with its file and its line, and never stops a script. Its name is at the end, between `[ ]`:"
+				],
+				[
+					"text",
+					"When it's what you want, say so at the end of the line, or once for the whole file on a line of its own:"
+				]
+			],
+			"params": [
+				[
+					"unused",
+					"A variable or a parameter never used, a field nothing reads, a method nothing calls."
+				],
+				[
+					"unreachable",
+					"Code after a `return`, a `break`, a `continue`, or a `forever` with no `break`."
+				],
+				[
+					"switch",
+					"A `switch` on an enum without a case for each of its values, and with no `default`."
+				],
+				[
+					"shadow",
+					"A variable with the name of a field."
+				],
+				[
+					"redundant",
+					"`x = x`, the same thing on both sides of a comparison, a condition that's always true or always false."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"int seed = random(1, 100);       // ok: unused"
+				],
+				[
+					"code",
+					"// ok in this file: shadow, unused"
+				]
+			],
+			"notes": [
+				"While a script has errors its warnings aren't shown: fix those first.",
+				"The warnings of a pack are for its author. They show when the pack's own patterns and cards are played, not in the scripts that use it."
+			],
+			"see": "private, switch"
 		}
 	],
 	"const": [
@@ -181,9 +344,10 @@
 				"The card tester plays the patterns of every installed pack, after the cards.",
 				"A stage of a pack can be played directly, by giving the stage player `res://ecl/packs/petals#GardenStage`. The card tester lists the cards and patterns of every pack.",
 				"Open the project in Godot once after copying a pack that has images or sounds: it has to import them.",
+				"What the others shouldn't use can be `pack_private`: it stays inside the pack.",
 				"Every name, the packs' ones too, gets a number in the order of the packs' folders: two players (or a replay) need the same packs."
 			],
-			"see": "use, Pattern, run"
+			"see": "use, pack_private, Pattern, run"
 		}
 	],
 	"void": [
@@ -9417,14 +9581,14 @@
 				],
 				[
 					"text",
-					"Everything that belongs to it is written after `This.`: what the engine knows (`This.hp`, `This.x`), the fields and methods of its class (`This.phase`, `This.fire_spiral(2px)`), and who it belongs to (`This.boss`, `This.parent`, `This.stage`). A name alone is always a variable of the method, a parameter, a constant or something built in, so the two never get mixed up."
+					"Everything that belongs to it is written after `This.`: what the engine knows (`This.hp`, `This.x`), the fields and methods of its class (`This.phase`, `This.fire_spiral(2px)`), and who it belongs to (`This.boss`, `This.parent`, `This.stage`). A name alone is always a variable of the method, a parameter, a constant or something built in, so the two never get mixed up. A variable with the name of a field still gives a warning, which `// ok: shadow` silences (see `warnings`)."
 				]
 			],
 			"params": [],
 			"more": [
 				[
 					"code",
-					"class Fairy : Enemy {\n    int anger = 0;                                   // a field\n\n    void main() {\n        int anger = 3;                               // a variable of main: another one\n        This.anger += anger;                         // the field gets 3\n        This.fire_spiral(2px);                       // a method of the class\n        move_to(This + (40px, 0px), 30f);            // where it is\n    }\n\n    void fire_spiral(Length speed) {\n        Rice.fire_ring(8, speed=speed, at=This + (0px, 20px));\n    }\n}"
+					"class Fairy : Enemy {\n    int anger = 0;                                   // a field\n\n    void main() {\n        // A variable of main: another one\n        int anger = 3;                               // ok: shadow\n        This.anger += anger;                         // the field gets 3\n        This.fire_spiral(2px);                       // a method of the class\n        move_to(This + (40px, 0px), 30f);            // where it is\n    }\n\n    void fire_spiral(Length speed) {\n        Rice.fire_ring(8, speed=speed, at=This + (0px, 20px));\n    }\n}"
 				]
 			],
 			"notes": [

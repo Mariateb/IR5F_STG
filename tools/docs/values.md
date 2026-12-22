@@ -3,14 +3,15 @@
 ## This
 The object of the class being written: the enemy running the script, the boss in an attack, the bullet in a `Bullet` class, the pattern in a `Pattern`. Written alone it's a point, the place where it is.
 
-Everything that belongs to it is written after `This.`: what the engine knows (`This.hp`, `This.x`), the fields and methods of its class (`This.phase`, `This.fire_spiral(2px)`), and who it belongs to (`This.boss`, `This.parent`, `This.stage`). A name alone is always a variable of the method, a parameter, a constant or something built in, so the two never get mixed up.
+Everything that belongs to it is written after `This.`: what the engine knows (`This.hp`, `This.x`), the fields and methods of its class (`This.phase`, `This.fire_spiral(2px)`), and who it belongs to (`This.boss`, `This.parent`, `This.stage`). A name alone is always a variable of the method, a parameter, a constant or something built in, so the two never get mixed up. A variable with the name of a field still gives a warning, which `// ok: shadow` silences (see `warnings`).
 
 ```
 class Fairy : Enemy {
 	int anger = 0;                                   // a field
 
 	void main() {
-		int anger = 3;                               // a variable of main: another one
+		// A variable of main: another one
+		int anger = 3;                               // ok: shadow
 		This.anger += anger;                         // the field gets 3
 		This.fire_spiral(2px);                       // a method of the class
 		move_to(This + (40px, 0px), 30f);            // where it is

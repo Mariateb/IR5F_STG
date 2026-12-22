@@ -1,0 +1,14 @@
+// A pack with things nothing uses (FOR TESTING)
+class Ring : Pattern {
+	int arms = 8;
+	int offered = 3;                       // for others: not reported
+
+	void main() { int count = 0; Dot.fire_ring(This.arms, speed=2px); }
+
+	void offer() { wait(1f); }             // for others too
+	private void hide() { wait(1f); }
+}
+
+pack_private int count_twice(int n) { return n * 2; }
+
+class Dot : Bullet { shape = Shape.RICE; color = Color.RED; }

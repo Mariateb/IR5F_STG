@@ -18,7 +18,8 @@ const PRIORITY := {
 }
 # Words that can't be names
 const KEYWORDS := ["class", "enum", "struct", "void", "const", "use", "if", "else", "for", "in", "while", "repeat", "forever",
-	"switch", "case", "default", "stop_time", "break", "continue", "return", "this", "super", "true", "false"]
+	"switch", "case", "default", "stop_time", "break", "continue", "return", "this", "super", "true", "false",
+	"public", "protected", "private", "pack_private"]
 # Words of other languages, and what to write here
 const NOT_HERE := {
 	"func": "a function is a method of a class, and starts with void: void spiral() { }",
@@ -34,6 +35,9 @@ var pos := 0
 var error := ""         # the first error ("" = none) and its line
 var error_line := 0
 var first_line := 1     # number of the text's first line (StgCompiler: tells the files apart)
+var silenced := {}      # line -> the warnings its // ok: comment names (see StgWarnings)
+var silenced_in_file := {}   # the ones of // ok in this file: -> the comment's line
+static var ok_comment := RegEx.create_from_string("^//\\s*ok( in this file)?\\s*:(.*)$")
 
 # Records the first error and jumps to the end, so every loop stops
 func fail(line: int, message: String) -> void:
@@ -68,7 +72,9 @@ func tokenize(text: String) -> void:
 			i += 1
 		elif text.substr(i, 2) == "//":
 			var stop := text.find("\n", i)
-			i = size if stop == -1 else stop
+			stop = size if stop == -1 else stop
+			read_ok_comment(text.substr(i, stop - i).strip_edges(), line)
+			i = stop
 		elif text.substr(i, 2) == "/*":
 			var stop := text.find("*/", i + 2)
 			if stop == -1:
@@ -123,6 +129,18 @@ func tokenize(text: String) -> void:
 		else:
 			fail(line, "comments start with //, not #" if c == "#" else "unexpected '%s'" % c)
 	tokens.append({ "k": "end", "t": "the end of the file", "line": line })
+
+# // ok: unused, shadow   and   // ok in this file: shadow
+func read_ok_comment(comment: String, line: int) -> void:
+	var found := ok_comment.search(comment)
+	if found == null:
+		return
+	var names := Array(found.get_string(2).split(",")).map(func(n): return n.strip_edges())
+	if found.get_string(1) == "":
+		silenced[line] = names
+	else:
+		for name in names:
+			silenced_in_file[name] = line
 
 # Current token
 func tok() -> Dictionary:
@@ -195,8 +213,31 @@ func parse_tokens() -> Array:
 		list.append(node)
 	return list
 
-# use, const, enum, class, a curve, or a bullet in one line
+# Takes public, protected, private or pack_private, "" if there's none
+func take_visibility() -> String:
+	return take().t if tok().k == "name" and tok().t in StgVisibility.MEMBER_WORDS else ""
+
+# Fails if one of these words is here, where it means nothing
+func refuse_visibility(why: String) -> void:
+	if tok().k == "name" and tok().t in StgVisibility.MEMBER_WORDS:
+		fail(tok().line, "%s goes before a field, a constant or a method of a class: %s" % [tok().t, why])
+
+# A declaration outside the classes, with who can use it
 func parse_declaration() -> Dictionary:
+	var line: int = tok().line
+	var word := take_visibility()
+	if word != "" and not word in StgVisibility.OUTSIDE_WORDS:
+		fail(line, "outside the classes, only public and pack_private: %s is for the members of a class" % word)
+		return {}
+	if word != "" and is_word("use"):
+		fail(line, "use takes no %s: it only concerns this file" % word)
+		return {}
+	var node := parse_plain_declaration()
+	node["visibility"] = word
+	return node
+
+# use, const, enum, class, a curve, or a bullet in one line
+func parse_plain_declaration() -> Dictionary:
 	var line: int = tok().line
 	if is_word("use"):
 		take()
@@ -270,6 +311,7 @@ func parse_struct() -> Dictionary:
 	var node := { "n": "struct", "name": expect_name("struct"), "fields": [], "line": line }
 	expect("{", "after the name of the struct")
 	while tok().k != "end" and not is_op("}"):
+		refuse_visibility("the values of a struct are always public")
 		if not starts_with_type() or next_tok().k != "name":
 			fail(tok().line, "a struct only holds values, each with its type: struct %s { int count; Length speed; }" % node.name)
 			return {}
@@ -298,7 +340,7 @@ func parse_class() -> Dictionary:
 			fail(line, "class %s is never closed with }" % node.name)
 			return {}
 		parse_member(node)
-	take()
+	node["last_line"] = take().line
 	accept(";")
 	return node
 
@@ -308,6 +350,7 @@ func parse_member(node: Dictionary) -> void:
 	if tok().k != "name":
 		fail(line, "expected a setting, a field or a method of %s, found %s" % [node.name, tok().t])
 		return
+	var word := take_visibility()
 	if NOT_HERE.has(tok().t):
 		fail(line, NOT_HERE[tok().t])
 		return
@@ -315,15 +358,18 @@ func parse_member(node: Dictionary) -> void:
 		fail(line, "an enum or a struct goes outside the classes")
 		return
 	if is_word("const"):
-		node.fields.append(parse_const("const int ARMS = 4;"))
+		add_field(node, parse_const("const int ARMS = 4;"), word)
 		return
 	if is_word("void"):
 		take()
-		parse_method(node, "void", line)
+		parse_method(node, "void", line, word)
 		return
 	if next_tok().k == "op" and next_tok().t == "=":
 		var setting: String = take().t
 		take()
+		if word != "":
+			fail(line, "a setting takes no %s: %s = ...; (a new field needs its type: %s int %s = ...;)" % [word, setting, word, setting])
+			return
 		if node.settings.has(setting):
 			fail(line, "%s is set twice in %s" % [setting, node.name])
 		node.settings[setting] = { "value": parse_expr(), "line": line }
@@ -336,13 +382,21 @@ func parse_member(node: Dictionary) -> void:
 		fail(line, "expected a setting (hp = 20;), a field (int count = 0;) or a method (void main() { }), found %s" % tok().t)
 		return
 	if next_tok().k == "name" and ahead(2).t == "(":   # length wave_height(int i) { return ...; }
-		parse_method(node, take().t, line)
+		parse_method(node, take().t, line, word)
 		return
-	node.fields.append(parse_variable())
+	add_field(node, parse_variable(), word)
+
+# Adds a field or a constant to its class
+func add_field(node: Dictionary, field: Dictionary, word: String) -> void:
+	field["visibility"] = word
+	field["cls"] = node.name
+	node.fields.append(field)
 
 # A method, from its name. type: what it gives back, or void
-func parse_method(node: Dictionary, type: String, line: int) -> void:
+func parse_method(node: Dictionary, type: String, line: int, word: String) -> void:
 	var method := parse_function(type, line)
+	method["visibility"] = word
+	method["cls"] = node.name
 	if error == "" and node.methods.has(method.name):
 		fail(line, "%s has two methods called %s" % [node.name, method.name])
 	node.methods[method.name] = method
@@ -357,6 +411,7 @@ func parse_params(method: String) -> Array:
 	var params := []
 	expect("(", "after the method's name")
 	while tok().k != "end" and not is_op(")"):
+		refuse_visibility("a parameter only exists in its method")
 		if tok().k != "name" or next_tok().k != "name":
 			fail(tok().line, "a parameter needs a type and a name: void %s(Length speed, Angle turn)" % method)
 			return params
@@ -469,6 +524,7 @@ func parse_statement() -> Dictionary:
 	if tok().k != "name":
 		fail(line, "expected a statement, found %s" % tok().t)
 		return {}
+	refuse_visibility("a variable only exists in its method")
 	# These two are names elsewhere: every=3f
 	if is_word("every") and not (next_tok().k == "op" and next_tok().t in ASSIGNS + [".", "++", "--"]):
 		take()

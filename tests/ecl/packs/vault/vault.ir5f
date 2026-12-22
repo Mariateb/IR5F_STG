@@ -1,0 +1,17 @@
+// A pack with something of every visibility (FOR TESTING)
+pack_private const int SECRET = 7;
+const int KNOWN = 3;
+
+class Guard : Enemy {
+	int open_count = 1;
+	protected int kept_count = 2;
+	pack_private int pack_count = 3;
+	private int own_count = 4;
+	hp = 20;
+
+	void main() { This.count(); This.count_in_pack(); }
+
+	void count() { This.own_count += SECRET + KNOWN; This.open_count = This.own_count; }
+	protected void count_kept() { This.kept_count += 1; }
+	pack_private void count_in_pack() { This.pack_count += This.kept_count; }
+}

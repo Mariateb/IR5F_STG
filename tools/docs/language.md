@@ -28,8 +28,130 @@ class BigFairy : Fairy {         // a Fairy, with changes
 
 > A setting has no type in front of it, a field always has one. That's how you tell a change from something new. A field can't have the name of a setting of the same class.
 > The order of the classes in a file doesn't matter, except that the last one is what the file plays.
+> Everyone can use a class's fields and methods. To keep some of them for the class, see `private`.
 
-See: Enemy, Boss, SpellCard, Bullet, Pattern, super
+See: Enemy, Boss, SpellCard, Bullet, Pattern, super, private
+
+## public
+`public TYPE name = value;  or  public void method() { }`
+
+Everyone can use this field, constant or method. It's what having no word means, so it's only there to say it out loud.
+
+```
+class Guardian : Enemy {
+	public int phase = 0;        // the same as int phase = 0;
+
+	void main() { This.phase += 1; }
+}
+```
+
+> The four words, from the most open: `public`, `protected` and `pack_private`, `private`. They go before a field, a constant or a method of a class.
+> A setting (`hp = 20;`) and a method that the engine calls (`main`, `on_death`...) take none.
+
+See: private, protected, pack_private
+
+## private
+`private TYPE name = value;  or  private void method() { }`
+
+Only the methods of this class can use this field, constant or method. It's for what would break if something else changed it, and for what nobody else needs to know.
+
+```
+class Guardian : Enemy {
+	private int anger = 0;
+
+	void main() { This.get_angry(); }
+
+	private void get_angry() { This.anger += 1; }
+}
+
+class BigGuardian : Guardian {
+	int anger = 5;               // its own, not Guardian's
+}
+```
+
+What counts is where the code is written. A `BigGuardian` still runs the `main` it has from `Guardian`, which uses `Guardian`'s `anger`; a method written in `BigGuardian` can't.
+
+> It's kept for the class, not for the object: a `Guardian` can read the `anger` of another `Guardian`.
+> A card isn't a class that extends its boss: a field of the boss that its cards use (`This.boss.phase`) can't be private.
+> `Guardian(anger=3)` can't give a private field, except in `Guardian` itself. Without names, `Guardian(3)` skips it.
+
+See: protected, pack_private, public, class
+
+## protected
+`protected TYPE name = value;  or  protected void method() { }`
+
+Only this class and the classes that extend it can use this field, constant or method, even when they're in another pack. It's for what a class leaves for others to build on.
+
+```
+class Guardian : Enemy {
+	protected Length reach = 40px;
+
+	void main() { This.attack(); }
+
+	protected void attack() { Rice.fire_ring(12, speed=2px); }
+}
+
+class Archer : Guardian {
+	reach = 90px;
+
+	protected void attack() { Rice.fire(angle_to(Player), speed=This.reach / 30); }
+}
+```
+
+> A method that replaces a parent's can be more visible, never less: here `attack` can be `protected` or `public`, not `private`.
+
+See: private, pack_private, public, class
+
+## pack_private
+`pack_private TYPE name = value;  or  pack_private class Name : Parent { }`
+
+Only the scripts of the same pack can use it. It's for the parts of a pack that aren't what it offers: they can change in its next version without breaking anyone's scripts.
+
+It goes before a member of a class like the other words, and also before what's outside the classes: a class, an enum, a struct, a constant or a method.
+
+```text
+pack_private const int LAYERS = 3;
+
+class Flower : Pattern {
+	int petals = 5;
+	pack_private int opened = 0;
+
+	void main() { run(Layer(petals=This.petals)); }
+}
+
+pack_private class Layer : Pattern { ... }       // Petals.Layer is an error elsewhere
+```
+
+> It only means something in a pack: in a script on its own it's an error.
+> The card tester doesn't list a pack's `pack_private` patterns and cards.
+
+See: pack, private, protected, public
+
+## warnings
+`// ok: NAME  or  // ok in this file: NAME`
+
+A warning is about something allowed, but probably not meant. It's shown in yellow over the game and in Godot's Output, with its file and its line, and never stops a script. Its name is at the end, between `[ ]`:
+
+- unused: a variable or a parameter never used, a field nothing reads, a method nothing calls.
+- unreachable: code after a `return`, a `break`, a `continue`, or a `forever` with no `break`.
+- switch: a `switch` on an enum without a case for each of its values, and with no `default`.
+- shadow: a variable with the name of a field.
+- redundant: `x = x`, the same thing on both sides of a comparison, a condition that's always true or always false.
+
+When it's what you want, say so at the end of the line, or once for the whole file on a line of its own:
+
+```
+int seed = random(1, 100);       // ok: unused
+```
+
+```text
+// ok in this file: shadow, unused
+```
+
+> While a script has errors its warnings aren't shown: fix those first.
+> The warnings of a pack are for its author. They show when the pack's own patterns and cards are played, not in the scripts that use it.
+
+See: private, switch
 
 ## const
 `const TYPE NAME = value;`
@@ -168,9 +290,10 @@ go_to(Petals.GardenStage);
 
 > A stage of a pack can be played directly, by giving the stage player `res://ecl/packs/petals#GardenStage`. The card tester lists the cards and patterns of every pack.
 > Open the project in Godot once after copying a pack that has images or sounds: it has to import them.
+> What the others shouldn't use can be `pack_private`: it stays inside the pack.
 > Every name, the packs' ones too, gets a number in the order of the packs' folders: two players (or a replay) need the same packs.
 
-See: use, Pattern, run
+See: use, pack_private, Pattern, run
 
 ## void
 `void name(type parameter, ...) { }`

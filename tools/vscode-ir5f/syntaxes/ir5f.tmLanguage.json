@@ -54,7 +54,7 @@
 		},
 		{
 			"name": "keyword.other.ir5f",
-			"match": "\\b(?:class|enum|struct|timeline|beat|const|use|void|This|super|true|false|null|stop_time|mirrored|pack)\\b"
+			"match": "\\b(?:class|enum|struct|timeline|beat|const|use|void|This|super|true|false|null|stop_time|mirrored|pack|public|protected|private|pack_private)\\b"
 		},
 		{
 			"name": "storage.type.ir5f",

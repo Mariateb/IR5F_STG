@@ -1009,6 +1009,7 @@ guards.clear();</pre>
 <p>The card tester plays the patterns of every installed pack, after the cards.</p>
 <p>A stage of a pack can be played directly, by giving the stage player <code>res://ecl/packs/petals#GardenStage</code>. The card tester lists the cards and patterns of every pack.</p>
 <p>Open the project in Godot once after copying a pack that has images or sounds: it has to import them.</p>
+<p>What the others shouldn't use can be <code>pack_private</code>: it stays inside the pack.</p>
 <p>Every name, the packs' ones too, gets a number in the order of the packs' folders: two players (or a replay) need the same packs.</p>
 <h5>Example</h5>
 <pre class="example"><span class="kw">use</span> <span class="kw">pack</span> <span class="st">"petals"</span>;
@@ -1030,6 +1031,7 @@ go_to(Petals.GardenStage);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><code>use</code></td><td>Gives this script what another file declares: its classes, constants and methods.</td></tr>
+<tr><td><code>pack_private</code></td><td>Only the scripts of the same pack can use it.</td></tr>
 <tr><td><code>Pattern</code></td><td>A piece of an attack to use again: a flower, a spiral, a rain.</td></tr>
 <tr><td><a href="#run"><code>run</code></a></td><td>Runs a pattern, and goes on when it's done.</td></tr>
 </table>
@@ -6534,7 +6536,7 @@ Background.set_texture(<span class="ty">Side</span>.FLOOR, <span class="ty">Surf
 <h2 id="values"><span class="num">10.</span>Values and math</h2>
 <table>
 <tr><th>Value</th><th>Type</th><th></th></tr>
-<tr><td><code>This</code></td><td><var>Point</var></td><td>The object of the class being written: the enemy running the script, the boss in an attack, the bullet in a <code>Bullet</code> class, the pattern in a <code>Pattern</code>. Written alone it's a point, the place where it is. Everything that belongs to it is written after <code>This.</code>: what the engine knows (<code>This.hp</code>, <code>This.x</code>), the fields and methods of its class (<code>This.phase</code>, <code>This.fire_spiral(2px)</code>), and who it belongs to (<code>This.boss</code>, <code>This.parent</code>, <code>This.stage</code>). A name alone is always a variable of the method, a parameter, a constant or something built in, so the two never get mixed up. In a pattern, <code>This.x</code> and <code>This.y</code> are where whoever runs it is.</td></tr>
+<tr><td><code>This</code></td><td><var>Point</var></td><td>The object of the class being written: the enemy running the script, the boss in an attack, the bullet in a <code>Bullet</code> class, the pattern in a <code>Pattern</code>. Written alone it's a point, the place where it is. Everything that belongs to it is written after <code>This.</code>: what the engine knows (<code>This.hp</code>, <code>This.x</code>), the fields and methods of its class (<code>This.phase</code>, <code>This.fire_spiral(2px)</code>), and who it belongs to (<code>This.boss</code>, <code>This.parent</code>, <code>This.stage</code>). A name alone is always a variable of the method, a parameter, a constant or something built in, so the two never get mixed up. A variable with the name of a field still gives a warning, which <code>// ok: shadow</code> silences (see <code>warnings</code>). In a pattern, <code>This.x</code> and <code>This.y</code> are where whoever runs it is.</td></tr>
 <tr><td><code>This.x</code></td><td><var>Length</var></td><td>Where it is across the field. 0px is the left side, and 384px the right one. It can only be read: to move, use <code>move_to</code>.</td></tr>
 <tr><td><code>This.y</code></td><td><var>Length</var></td><td>Where it is down the field. 0px is the top, and 448px the bottom.</td></tr>
 <tr><td><code>This.hp</code></td><td><var>int</var></td><td>The HP it has left. In an attack of a boss it's the attack's own, even when it shares a health bar. It can only be read: <code>set_hp</code> changes it.</td></tr>

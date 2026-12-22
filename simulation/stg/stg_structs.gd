@@ -333,5 +333,9 @@ func declare(node: Dictionary) -> Array:
 		lists[node.name] = structs[type].map(func(f): return f.name)
 	var made := []
 	for field in structs[type]:
-		made.append({ "n": node.n, "type": field.type, "list": node.list, "name": node.name + "." + field.name, "value": parts[field.name], "line": node.line })
+		var one := { "n": node.n, "type": field.type, "list": node.list, "name": node.name + "." + field.name, "value": parts[field.name], "line": node.line }
+		for key in ["visibility", "cls"]:   # a field's: who can use it
+			if node.has(key):
+				one[key] = node[key]
+		made.append(one)
 	return made

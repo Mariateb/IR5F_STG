@@ -70,6 +70,7 @@ func _init() -> void:
 	var cards := card_files()
 	print("%d cards in %s, BulletCore %s" % [cards.size(), cards_dir, "loaded" if BulletManager.HAS_CORE else "NOT loaded (core and draw tests skipped)"])
 
+	StgCompiler.shows_warnings = false   # the small scripts in here are full of unused things (see warning_tests.gd)
 	var start := Time.get_ticks_msec()
 	for test in tests:
 		if not only.is_empty() and not test in only:
@@ -997,6 +998,12 @@ func test_stg(_cards: PackedStringArray) -> void:
 		fail("stg: " + problem)
 	if stage_problems.is_empty():
 		print("  ok %d stage features" % load("res://tests/feature_tests.gd").CASES.size())
+	for part in ["visibility", "warning"]:   # who can use a class's members; StgWarnings
+		var problems: PackedStringArray = load("res://tests/%s_tests.gd" % part).new().run()
+		for problem in problems:
+			fail("stg: " + problem)
+		if problems.is_empty():
+			print("  ok %s rules" % part)
 	test_patterns()
 	test_curves()
 	test_packs()
@@ -2026,8 +2033,8 @@ func test_syntax() -> void:
 
 const HOVER_SCRIPT := """use pack "petals";
 // Goes around
-class Puppet : Enemy {
-	int anger = 0;   // how much
+public class Puppet : Enemy {
+	private int anger = 0;   // how much
 	hp = This.hp;
 	void attack(int n) { Rice.fire_ring(n, color=Color.RED, speed=2px); }
 }

@@ -8,6 +8,9 @@ class_name StgCompiler
 #
 #   StgParser    text -> tree
 #   StgLibrary   every built-in class, setting, name and function
+#   StgWarnings  what's allowed, but probably a mistake
+#   StgThis, StgVisibility   This., and who can use a class's members
+#   StgStructs   structs -> their values
 #   this file    checks names and types, writes the instructions
 #
 # Classes only exist here. The class of everything is known while compiling,
@@ -69,16 +72,22 @@ const MAX_KINDS := 31                # classes that can be looked for, one bit e
 const MOVES_WITH_WAIT := ["move_to", "move_along", "move_randomly"]   # they take wait=true
 enum Side { ENEMY, SHOT, BOMB }      # what is being compiled
 
+static var shows_warnings := true    # false: the warnings stay in `warnings` (tests)
+
 var quiet := false                   # keeps the errors in `errors` only (tests)
 var errors := PackedStringArray()
+var warnings := PackedStringArray()  # shown when there are no errors (StgWarnings)
 var out := PackedStringArray()       # the result, line by line
 var ecl_lines := PackedInt32Array()  # the .ir5f line of each line of it
 
 var files := PackedStringArray()     # this script, then the files it uses
-var classes := {}      # name -> { name, parent, kind, settings, fields, methods, line }
+var silenced := {}     # line -> the warnings its // ok: names, and file number -> the ones of the whole file
+var silenced_in_file := {}
+var classes := {}      # name -> { name, parent, kind, settings, fields, methods, line, last_line }
+var visibility := StgVisibility.new(classes, pack_at)   # who can use their members
 var functions := {}    # methods outside the classes: name -> method
 var enums := {}        # enum -> { values: its names, in order, line }
-var packs := {}        # pack -> { prefix, names (of what it declares) }
+var packs := {}        # pack -> { prefix, names (of what it declares) -> true if it's pack_private }
 var scopes := {}       # class -> its constants
 var globals := { "names": {}, "up": null }
 var setting_names := {}   # every name= in the script (see StgLibrary.STYLE_KEPT)
@@ -145,13 +154,24 @@ func emit(text: String, line: int) -> void:
 # Records an error
 static var this_path := RegEx.create_from_string("\\bthis(?=\\.\\w|\\s*[-+),;\\]]|$)")   # this.hp, at=this: the compiler's own spelling
 func err(line: int, message: String) -> void:
-	message = this_path.sub(message, "This", true)   # what the script writes
+	var text := located(line, message)
+	if not errors.has(text):
+		errors.append(text)
+
+# Records a warning. name: what silences it
+func warn(line: int, name: String, message: String) -> void:
+	var text := "%s [%s]" % [located(line, message), name]
+	if not warnings.has(text):
+		warnings.append(text)
+
+# A message with its file and line, its names as the script writes them
+func located(line: int, message: String) -> String:
+	message = StgVisibility.plain_name(this_path.sub(message, "This", true))
 	@warning_ignore("integer_division")
 	var text := "%s:%d: %s" % [files[line / LINES_PER_FILE], line % LINES_PER_FILE, message]
 	for pack in packs.values():
 		text = text.replace(pack.prefix + "__", pack.prefix + ".")
-	if not errors.has(text):
-		errors.append(text)
+	return text
 
 # The value after an error: fits everywhere, so one mistake gives one message
 func bad(line := 0, message := "") -> Dictionary:
@@ -168,7 +188,8 @@ func new_label(what: String) -> String:
 static func did_you_mean(name: String, list: Array) -> String:
 	var best := ""
 	var lowest := maxi(1, name.length() / 3) + 1   # at most a third of it mistyped
-	for other in list:
+	for inner in list:
+		var other := StgVisibility.plain_name(inner)
 		var d := typo_distance(name.to_lower(), other.to_lower())
 		if d < lowest:
 			lowest = d
@@ -192,11 +213,14 @@ static func typo_distance(a: String, b: String) -> int:
 		rows.append(row)
 	return rows[-1][-1]
 
-# Shows the errors. True if there are none
+# Shows the errors, or the warnings. True if there are no errors
 func finish() -> bool:
 	if not quiet:
 		for e in errors:
 			push_error("STG " + e)
+		if errors.is_empty() and shows_warnings:
+			for w in warnings:
+				push_warning("STG " + w)
 	return errors.is_empty()
 
 # ---------------------------------------------------------------------------
@@ -243,6 +267,7 @@ func compile_again(path: String, text: String, play: String) -> bool:
 	again.tagged = tagged
 	var ok := again.compile(path, text, play)
 	errors = again.errors
+	warnings = again.warnings
 	out = again.out
 	ecl_lines = again.ecl_lines
 	return ok
@@ -299,8 +324,11 @@ func other_value(other: Dictionary, line: int) -> Dictionary:
 		var rule: Array = StgLibrary.OTHER_VALUES[other.member]
 		return { "t": rule[0], "x": rule[1], "c": false }
 	var fields := [] if other.cls == "Bullet" else class_fields(other.cls)
+	var member := visibility.find(other.cls, other.member, "fields", line)
+	if member.get("hidden", "") != "":
+		return bad(line, member.hidden)
 	for k in fields.size():
-		if fields[k].name == other.member:
+		if fields[k].name == member.get("name"):
 			return { "t": var_type(fields[k].type, line), "x": "other_bullet(%d)" % (StgLibrary.OTHER_VALUES.size() + k), "c": false }
 	var known := StgLibrary.OTHER_VALUES.keys() + fields.map(func(f): return f.name)
 	return bad(line, "the other bullet has no .%s%s (it has: %s)" % [other.member, did_you_mean(other.member, known), ", ".join(known)])
@@ -376,7 +404,9 @@ func read_classes(path: String, text: String) -> bool:
 	for node in tree:
 		if node.n == "struct" and is_taken(node.name):
 			err(node.line, "%s is a built-in name: pick another one" % node.name)
-	StgThis.new().check(tree, classes, err)
+	if errors.is_empty():   # before StgThis and StgStructs change what the script says
+		StgWarnings.new().check(tree, self, home_pack(path))
+	StgThis.new().check(tree, classes, err, pack_at)
 	structs.expand(tree, err)
 	for node in tree:
 		if node.n == "class":
@@ -398,9 +428,10 @@ func read_classes(path: String, text: String) -> bool:
 		if classes.has(name) or enums.has(name):
 			err(1, "%s is a struct and something else: pick another name" % name)
 	scan_tokens(tokens)
-	for name in structs.lists:   # waves.add(...) changes the lists it's made of
+	for inner in structs.lists:   # waves.add(...) changes the lists it's made of
+		var name := StgVisibility.plain_name(inner)
 		if changed_lists.has(name):
-			for field in structs.lists[name]:
+			for field in structs.lists[inner]:
 				changed_lists["%s.%s" % [name, field]] = true
 	for node in tree:
 		if node.n == "const" or (node.n == "var" and node.type != "Bullet"):
@@ -430,7 +461,10 @@ func read_file(path: String, text: String, tree: Array, tokens: Array, pack := "
 		for i in parser.tokens.size() - 2:
 			if parser.tokens[i].t == "use" and parser.tokens[i + 1].t == "pack" and parser.tokens[i + 2].k == "str":
 				prefixes.append(read_pack(parser.tokens[i + 2].t, parser.tokens[i].line, tree, tokens))
+		check_pack_names(parser.tokens, prefixes)
 		parser.tokens = rename_tokens(parser.tokens, prefixes, packs.get(pack, {}))
+	silenced.merge(parser.silenced)
+	silenced_in_file[number] = parser.silenced_in_file
 	var nodes := parser.parse_tokens()
 	if parser.error != "":
 		err(parser.error_line, parser.error)
@@ -449,6 +483,25 @@ func read_file(path: String, text: String, tree: Array, tokens: Array, pack := "
 			read_file(other, FileAccess.get_file_as_string(other), tree, tokens, pack)
 	tree.append_array(nodes)
 	tokens.append_array(parser.tokens)
+
+# The pack a line is in: the folder its file is in, "" for none
+func pack_at(line: int) -> String:
+	@warning_ignore("integer_division")
+	var folder := files[line / LINES_PER_FILE].get_base_dir()
+	return folder.get_file() if folder.get_base_dir() == ScriptFolder.packs() else ""
+
+# The pack a script plays: vault for .../packs/vault#Opening, "" for a script
+static func home_pack(path: String) -> String:
+	return path.get_slice("#", 0).get_file() if path.contains("#") else ""
+
+# Checks that Petals.Something isn't a pack_private name of another pack
+func check_pack_names(tokens: Array, prefixes: Array) -> void:
+	for i in tokens.size() - 2:
+		if not tokens[i].t in prefixes or tokens[i].k != "name" or tokens[i + 1].t != "." or (i > 0 and tokens[i - 1].t == "."):
+			continue
+		var pack: String = packs.keys().filter(func(p): return packs[p].prefix == tokens[i].t)[0]
+		if packs[pack].names.get(tokens[i + 2].t, false) and pack_at(tokens[i].line) != pack:
+			err(tokens[i].line, "%s is pack_private in %s: only the scripts of its pack can use it" % [tokens[i + 2].t, tokens[i].t])
 
 # Reads a pack's files (once), and gives back what goes before its names ("" if
 # it can't be read). Its folder: scripts, and pack.json (its name, author...)
@@ -469,8 +522,7 @@ func read_pack(pack: String, line: int, tree: Array, tokens: Array) -> String:
 		texts[file] = FileAccess.get_file_as_string(dir + "/" + file)
 		var parser := StgParser.new()
 		parser.tokenize(texts[file])
-		for name in declared_names(parser.tokens):
-			packs[pack].names[name] = true
+		packs[pack].names.merge(declared_names(parser.tokens))
 	for file in texts:
 		if not files.has(dir + "/" + file):
 			read_file(dir + "/" + file, texts[file], tree, tokens, pack)
@@ -505,28 +557,35 @@ static func pack_patterns(pack: String) -> Array:
 	return pack_classes(pack, StgLibrary.PATTERNS)
 
 # The classes of a pack of some kinds, by name: its patterns, cards, stages...
+# (not the pack_private ones: they're parts of the others)
 static func pack_classes(pack: String, kinds: Array) -> Array:
 	var reader := StgCompiler.new()
 	if not reader.read_classes(pack, "use pack \"%s\";" % pack):
 		reader.finish()
 		return []
 	var start: String = reader.packs[pack].prefix + "__"
-	return reader.classes.keys().filter(func(c): return c.begins_with(start) and reader.classes[c].kind in kinds).map(func(c): return c.trim_prefix(start))
+	return reader.classes.keys().filter(func(c): return c.begins_with(start) and reader.classes[c].kind in kinds \
+			and StgVisibility.word_of(reader.classes[c]) != "pack_private").map(func(c): return c.trim_prefix(start))
 
-# The names a file declares outside its classes
-static func declared_names(tokens: Array) -> Array:
-	var names := []
+# The names a file declares outside its classes -> true if they're pack_private
+static func declared_names(tokens: Array) -> Dictionary:
+	var names := {}
 	var depth := 0
+	var is_hidden := false   # pack_private is before the declaration being read
 	for i in tokens.size() - 1:
 		var t: Dictionary = tokens[i]
 		if t.k == "op" and t.t in ["{", "("]:
 			depth += 1
 		elif t.k == "op" and t.t in ["}", ")"]:
 			depth -= 1
+		elif depth == 0 and t.k == "name" and t.t == "pack_private":
+			is_hidden = true
 		elif depth == 0 and t.k == "name" and i > 0 and tokens[i - 1].t in ["enum", "struct"]:
-			names.append(t.t)
+			names[t.t] = is_hidden
+			is_hidden = false
 		elif depth == 0 and t.k == "name" and i > 0 and tokens[i + 1].t in [":", "=", "("] + ([";"] if tokens[i - 1].t == "Group" else []) and (tokens[i - 1].k == "name" or tokens[i - 1].t == "]"):
-			names.append(t.t)
+			names[t.t] = is_hidden
+			is_hidden = false
 	return names
 
 # Gives the names of packs the ones they have here: Petals.Flower becomes
@@ -649,7 +708,7 @@ func add_one_line_bullet(node: Dictionary) -> void:
 	var given := bind_nodes(StgLibrary.BULLET_SETTINGS, value.args, node.line, parent)
 	for name in given:
 		settings[name] = { "value": given[name], "line": node.line }
-	add_class({ "n": "class", "name": node.name, "parent": parent, "settings": settings, "fields": [], "methods": {}, "line": node.line })
+	add_class({ "n": "class", "name": node.name, "parent": parent, "settings": settings, "fields": [], "methods": {}, "line": node.line, "visibility": node.visibility })
 
 # The built-in class a class comes from
 func find_kind(cls: String) -> String:
@@ -779,6 +838,10 @@ func check_members(cls: String) -> void:
 	if c.kind == "Map":
 		known.append("rows")
 	for name in c.settings:
+		var field := visibility.find(cls, name.get_slice(".", 0), "fields", c.settings[name].line)
+		if not name in known and field.get("hidden", "") != "":
+			err(c.settings[name].line, field.hidden)
+			continue
 		if name in known or name in fields or (c.kind == "Map" and name.length() == 1):
 			continue
 		if name == "hp" and c.kind == "Boss":
@@ -792,13 +855,13 @@ func check_members(cls: String) -> void:
 	for i in fields.size():
 		if fields.find(fields[i]) != i:
 			err(field_list[i].line, "%s has two fields called %s" % [cls, fields[i]])
-		elif fields[i] in known:
+		elif StgVisibility.plain_name(fields[i]) in known:
 			err(field_list[i].line, "%s is a setting of every %s: give it a value without a type" % [fields[i], c.kind])
 	if c.kind == "Bullet":
 		if fields.size() > BulletState.VALUE_COUNT:
 			err(field_list[BulletState.VALUE_COUNT].line, "a bullet carries %d values at most" % BulletState.VALUE_COUNT)
 		for f in field_list:
-			if f.name in bullet_names():
+			if StgVisibility.plain_name(f.name) in bullet_names():
 				err(f.line, "%s is already something of every bullet, or of its shots: pick another name" % f.name)
 	elif not fields.is_empty() and c.kind in ["PlayerShot", "ShotType"]:
 		err(field_list[0].line, "a %s can't have fields that change: use const, or variables in main" % c.kind)
@@ -840,7 +903,7 @@ static func bullet_names() -> Array:
 
 # Checks a method's name and types
 func check_method(m: Dictionary) -> void:
-	if is_built_in(m.name):
+	if is_built_in(StgVisibility.plain_name(m.name)):
 		err(m.line, "%s() is already a built-in function: pick another name" % m.name)
 	if m.params.size() > MAX_PARAMS:
 		err(m.line, "%s has %d parameters: a method takes %d at most" % [m.name, m.params.size(), MAX_PARAMS])
@@ -933,6 +996,7 @@ func declare_list(node: Dictionary) -> void:
 
 # Checks that a new name doesn't hide something built in
 func check_name(name: String, line: int) -> void:
+	name = StgVisibility.plain_name(name)
 	if classes.has(name):
 		err(line, "%s is a class: pick another name" % name)
 	elif enums.has(name):
@@ -1427,6 +1491,7 @@ func write_bars(cls: String) -> void:
 		for i in bars[b].size():
 			line = classes[bars[b][i]].line
 			var u := make_unit(bars[b][i], "%s__%d_%d" % [cls, b + 1, i + 1], boss.slots)
+			u.boss = cls
 			u.bottom = tops[i + 1]
 			for f in boss.fields:   # the boss's own fields: boss.name
 				u.scope.names["boss." + f.name] = boss.scope.names[f.name]
@@ -1600,10 +1665,10 @@ func write_player_shot(cls: String, node: Dictionary) -> void:
 	emit(ecl_call(["SHT"] if at.base == "" else ["SHO", at.base], [s.sprite, at.x, at.y, values.angle, values.speed, s.damage, s.hitbox]), line)
 
 # Splits a shot's arguments: its own (signature), the settings of its class
-# it changes, and at=. fields: the fields of its class
-func split_settings(node: Dictionary, signature: String, settings: String, fields := []) -> Dictionary:
+# it changes, and at=. fields: the fields of its class (given_fields)
+func split_settings(node: Dictionary, signature: String, settings: String, fields := {}) -> Dictionary:
 	var own := StgLibrary.signature(signature).map(func(p): return p.name)
-	var changed := StgLibrary.signature(settings).map(func(p): return p.name) + fields
+	var changed := StgLibrary.signature(settings).map(func(p): return p.name) + fields.keys()
 	var split := { "args": [], "settings": {}, "at": {} }
 	for a in node.args:
 		if a.name == "" or a.name in own:
@@ -1611,7 +1676,7 @@ func split_settings(node: Dictionary, signature: String, settings: String, field
 		elif a.name == "at":
 			split.at = a.value
 		elif a.name in changed:
-			split.settings[a.name] = { "value": a.value, "line": node.line, "scope": scope }
+			split.settings[fields[a.name].name if fields.has(a.name) else a.name] = { "value": a.value, "line": node.line, "scope": scope }
 		else:
 			err(node.line, "%s has no %s=%s" % [node.path, a.name, did_you_mean(a.name, own + changed + ["at"])])
 	return split
@@ -1688,8 +1753,21 @@ func free_temps(kept: int) -> void:
 		free_slots.append(temps.pop_back())
 	free_slots.sort()
 
+# Test for a boss's field that this code can't use: boss.phase in one of its attacks
+func is_hidden_in_boss(node: Dictionary) -> bool:
+	var path: String = node.get("path", "")
+	if not path.begins_with("boss.") or not unit.has("boss"):
+		return false
+	var field := visibility.find(unit.boss, path.get_slice(".", 1), "fields", node.line)
+	if field.get("hidden", "") == "" or StgLibrary.ENEMY_VALUES.has(path.get_slice(".", 1)):
+		return false
+	err(node.line, field.hidden)
+	return true
+
 # Writes one statement
 func write(node: Dictionary) -> void:
+	if is_hidden_in_boss(node):
+		return
 	var kept := temps.size()
 	write_statement(node)
 	free_temps(kept)
@@ -1833,9 +1911,9 @@ func write_enemy_field(node: Dictionary) -> bool:
 	if other.is_empty():
 		return false
 	var member: String = node.path.get_slice(".", node.path.get_slice_count(".") - 1)
-	var field := enemy_field(other, member)
+	var field := enemy_field(other, member, node.line)
 	if field.is_empty():
-		if StgLibrary.ENEMY_VALUES.has(member):
+		if StgLibrary.ENEMY_VALUES.has(member) and hidden_member(other, member, node.line) == "":
 			err(node.line, "%s can only be read%s" % [node.path, ": use %s(...)" % node.path.replace(".hp", ".set_hp") if member == "hp" else ""])
 		else:
 			no_enemy_member(other, member, node.line)
@@ -2153,7 +2231,7 @@ func check_sections() -> void:
 # ---------------------------------------------------------------------------
 
 # Test for a break of this loop (not of one inside it)
-func has_break(body: Array) -> bool:
+static func has_break(body: Array) -> bool:
 	for node in body:
 		if node.n == "break":
 			return true
@@ -2425,11 +2503,15 @@ func write_order(other: Dictionary, node: Dictionary) -> void:
 		if cls == "":
 			err(line, "to start a method of its class, say which class it is: Puppet left = summon(Puppet, ...);")
 			return
-		var found := find_method(cls, name)
+		var member := visibility.find(cls, name, "methods", line)
+		if member.get("hidden", "") != "":
+			err(line, member.hidden)
+			return
+		var found := find_method(cls, member.name) if not member.is_empty() else []
 		if found.is_empty():
 			err(line, "start needs a method of %s%s" % [cls, did_you_mean(name, method_names(cls))])
 			return
-		emit(ecl_call(["ETG", other.x, thread_label(unit_of(cls), name)], method_args(name, found, what.get("args", []), line)), line)
+		emit(ecl_call(["ETG", other.x, thread_label(unit_of(cls), member.name)], method_args(name, found, what.get("args", []), line)), line)
 	elif method in StgLibrary.ENEMY_ORDERS:
 		var rule: Array = StgLibrary.FUNCTIONS[method]
 		mover = "enemy_x(%s)" % other.x
@@ -2440,6 +2522,8 @@ func write_order(other: Dictionary, node: Dictionary) -> void:
 		write_template(template_of(rule, values), values, node.args, rule[0], line, "EOR %s\n" % other.x)
 	elif cls != "" and not find_method(cls, method).is_empty():
 		err(line, "another enemy runs its methods by itself: %s(%s(...))" % [node.path.trim_suffix(method) + "start", method])
+	elif cls != "" and visibility.find(cls, method, "methods", line).get("hidden", "") != "":
+		err(line, visibility.find(cls, method, "methods", line).hidden)
 	else:
 		err(line, "an enemy can't be told to %s()%s (it can: start, %s)" % [method, did_you_mean(method, ["start"] + StgLibrary.ENEMY_ORDERS), ", ".join(StgLibrary.ENEMY_ORDERS)])
 
@@ -2601,8 +2685,8 @@ func write_template(template: String, values: Dictionary, args: Array, signature
 func write_shot(cls: String, method: String, node: Dictionary) -> void:
 	var line: int = node.line
 	var rule: Array = StgLibrary.SHOTS[method]
-	var fields := class_fields(cls)
-	if method in StgLibrary.LASERS and not fields.is_empty():
+	var fields := given_fields(cls, line)
+	if method in StgLibrary.LASERS and not class_fields(cls).is_empty():
 		err(line, "a laser can't carry values: %s has fields" % cls)
 	if method in StgLibrary.LASERS and str(find_method(cls, "main")).contains('"path": "follow"'):
 		err(line, "a laser can't follow a curve: %s does" % cls)
@@ -2610,7 +2694,7 @@ func write_shot(cls: String, method: String, node: Dictionary) -> void:
 		err(line, "a laser leaves no trail: %s has one" % cls)
 	if method in StgLibrary.LASERS and not get_setting(cls, "hp").is_empty():
 		err(line, "a laser can't be shot down: %s has an hp" % cls)
-	var split := split_settings(node, rule[0], StgLibrary.BULLET_SETTINGS, fields.map(func(f): return f.name))
+	var split := split_settings(node.merged({ "args": open_args(cls, node.args, line) }, true), rule[0], StgLibrary.BULLET_SETTINGS, fields)
 	var at := {}
 	if not split.at.is_empty():
 		at = eval_as("Point", split.at)
@@ -2717,15 +2801,16 @@ func pattern_names() -> Array:
 # Flower(petals=7): { label, args (the values that change during the game) }
 func read_pattern(cls: String, target: Dictionary, line: int) -> Dictionary:
 	var types := {}
-	for f in class_fields(cls):
-		types[f.name] = var_type(f.type, f.line)
+	var fields := given_fields(cls, line)
+	for name in fields:
+		types[name] = var_type(fields[name].type, fields[name].line)
 	var given := []
 	var args := []
-	var nodes := bind_nodes(", ".join(types.keys().map(func(n): return "%s %s" % [types[n], n])), target.get("args", []), line, cls)
+	var nodes := bind_nodes(", ".join(types.keys().map(func(n): return "%s %s" % [types[n], n])), open_args(cls, target.get("args", []), line), line, cls)
 	for name in nodes:
 		var v := eval_as(types[name], nodes[name])
 		need(types[name], v, line, name)
-		given.append({ "name": name, "x": v.x if v.c else "$%d" % args.size() })
+		given.append({ "name": fields[name].name, "x": v.x if v.c else "$%d" % args.size() })
 		if not v.c:
 			args.append(v.x)
 	if args.size() > MAX_PARAMS:
@@ -2802,12 +2887,13 @@ func write_spawn(node: Dictionary) -> String:
 	return "Enemy" if classes[cls].kind in StgLibrary.ATTACKS else "Enemy:" + cls
 
 # The values given to a class that comes in, Fairy(turn=3deg): its settings by
-# name, its fields also in order. { hp, given (see entry_label), params }
+# name, its fields also in order (the ones that can be used here). { hp, given (see entry_label), params }
 func spawn_values(cls: String, args: Array, line: int) -> Dictionary:
 	var kind: String = classes[cls].kind
 	var types := {}
-	for f in class_fields(cls):
-		types[f.name] = var_type(f.type, f.line)
+	var fields := given_fields(cls, line)
+	for name in fields:
+		types[name] = var_type(fields[name].type, fields[name].line)
 	var order := types.keys()
 	for p in StgLibrary.signature(StgLibrary.CLASSES[kind]):
 		types[p.name] = p.type
@@ -2815,7 +2901,7 @@ func spawn_values(cls: String, args: Array, line: int) -> Dictionary:
 	var given := []
 	var params := []
 	var next := 0
-	for a in args:
+	for a in open_args(cls, args, line):
 		var name: String = a.name
 		if name == "":
 			if next >= order.size():
@@ -2834,9 +2920,9 @@ func spawn_values(cls: String, args: Array, line: int) -> Dictionary:
 		if name == "hp":
 			hp = v.x
 		elif v.c or v.t == "text":
-			given.append({ "name": name, "x": v.x })
+			given.append({ "name": fields[name].name if fields.has(name) else name, "x": v.x })
 		else:
-			given.append({ "name": name, "x": "$%d" % params.size() })
+			given.append({ "name": fields[name].name if fields.has(name) else name, "x": "$%d" % params.size() })
 			params.append(v.x)
 	if params.size() > MAX_PARAMS:
 		err(line, "%d values that change during the game: %d at most" % [params.size(), MAX_PARAMS])
@@ -3156,11 +3242,12 @@ func read_steps(cls: String, body: Array, list: Array) -> void:
 func shape_ecl(curve: Dictionary, line: int) -> String:
 	var cls: String = curve.cls
 	var types := {}
-	for f in class_fields(cls):
-		types[f.name] = var_type(f.type, f.line)
+	var fields := given_fields(cls, line)
+	for name in fields:
+		types[name] = var_type(fields[name].type, fields[name].line)
 	var settings: String = StgLibrary.CLASSES.Curve
 	var signature := ", ".join(types.keys().map(func(n): return "%s %s" % [types[n], n]) + [settings])
-	var nodes := bind_nodes(signature, curve.args, line, cls)
+	var nodes := bind_nodes(signature, open_args(cls, curve.args, line), line, cls)
 	var changed := {}
 	for p in StgLibrary.signature(settings):
 		if nodes.has(p.name):
@@ -3174,7 +3261,7 @@ func shape_ecl(curve: Dictionary, line: int) -> String:
 	for name in nodes:
 		var v := eval_as(types[name], nodes[name])
 		need(types[name], v, line, name)
-		given.append({ "name": name, "x": v.x if v.c else "$%d" % args.size() })
+		given.append({ "name": fields[name].name, "x": v.x if v.c else "$%d" % args.size() })
 		if not v.c:
 			args.append(v.x)
 	scope = here
@@ -3321,6 +3408,8 @@ func place_of(v: Dictionary) -> Dictionary:
 
 # The value of an expression
 func eval(node: Dictionary) -> Dictionary:
+	if is_hidden_in_boss(node):
+		return bad()
 	match node.n:
 		"ecl": return node.v   # already a value (on_hp(50%))
 		"number": return eval_number(node)
@@ -3629,8 +3718,9 @@ func the_stage(member: String, line: int) -> Dictionary:
 	for c in classes:
 		if classes[c].kind != "Stage":
 			continue
+		var name: String = visibility.find(c, member, "fields", line).get("name", "")
 		for f in unit_of(c).fields:
-			if f.name != member:
+			if f.name != name:
 				continue
 			if slot != -1 and f.slot != slot:
 				return bad(line, "several stages have a field %s: put it in one class that they all extend" % member)
@@ -3643,18 +3733,47 @@ func the_stage(member: String, line: int) -> Dictionary:
 	return { "t": "Enemy:" + cls, "x": "$STAGE", "c": false }
 
 # A field of an enemy kept in a variable: { type, slot }, {} if there's none
-func enemy_field(other: Dictionary, name: String) -> Dictionary:
+# that this line can use
+func enemy_field(other: Dictionary, name: String, line: int) -> Dictionary:
 	if other.t.contains(":"):
-		for f in unit_of(other.t.get_slice(":", 1)).fields:
-			if f.name == name:
+		var cls: String = other.t.get_slice(":", 1)
+		var member := visibility.find(cls, name, "fields", line)
+		if member.get("hidden", "") != "":
+			return {}
+		for f in unit_of(cls).fields:
+			if f.name == member.get("name"):
 				return f
 	return {}
+
+# Why this line can't use a member of an enemy kept in a variable, "" if it
+# can or if there's none
+func hidden_member(other: Dictionary, name: String, line: int) -> String:
+	if not other.t.contains(":"):
+		return ""
+	return visibility.find(other.t.get_slice(":", 1), name, "fields", line).get("hidden", "")
+
+# The fields of a class that this line can give: Guardian(anger=3), by the
+# name the script says
+func given_fields(cls: String, line: int) -> Dictionary:
+	var list := {}
+	for f in class_fields(cls):
+		if visibility.refusal(f, line) == "":
+			list[StgVisibility.plain_name(f.name)] = f
+	return list
+
+# The arguments of Guardian(anger=3), without the fields this line can't use
+func open_args(cls: String, args: Array, line: int) -> Array:
+	return args.filter(func(a):
+		var why: String = visibility.find(cls, a.name.get_slice(".", 0), "fields", line).get("hidden", "") if a.name != "" else ""
+		if why != "":
+			err(line, why)
+		return why == "")
 
 # What can be read from it: left.hp, and its class's fields
 func enemy_value(other: Dictionary, name: String, line: int) -> Dictionary:
 	if other.t == "?":
 		return bad()
-	var field := enemy_field(other, name)
+	var field := enemy_field(other, name, line)
 	if not field.is_empty():
 		return { "t": field.type, "x": "enemy_var(%s, %d)" % [other.x, field.slot], "c": false }
 	if StgLibrary.ENEMY_VALUES.has(name):
@@ -3666,6 +3785,9 @@ func enemy_value(other: Dictionary, name: String, line: int) -> Dictionary:
 func no_enemy_member(other: Dictionary, name: String, line: int) -> Dictionary:
 	if other.t == "?":
 		return bad()
+	var why := hidden_member(other, name, line)
+	if why != "":
+		return bad(line, why)
 	var known := StgLibrary.ENEMY_VALUES.keys()
 	if other.t.contains(":"):
 		known += unit_of(other.t.get_slice(":", 1)).fields.map(func(f): return f.name)
@@ -4001,7 +4123,7 @@ func note_changed_list(tokens: Array, at: int) -> void:
 
 # Test for a list that starts empty, or that the script changes
 func is_changing_list(node: Dictionary) -> bool:
-	return node.n == "var" and node.list and node.value.get("n") == "list" and (node.value.items.is_empty() or changed_lists.has(node.name))
+	return node.n == "var" and node.list and node.value.get("n") == "list" and (node.value.items.is_empty() or changed_lists.has(StgVisibility.plain_name(node.name)))
 
 # A list that can change: its entry in a scope. Numbers from THREAD_LISTS on
 # are shared by the tasks of the enemy (the fields). A list of points is two

@@ -72,8 +72,9 @@ class Final : LastWord {
 class Tester : Boss {
 	name = "Tester";
 	bars = [[Opening, RedSign, BlueSign], [Waiting], [Ending], [Final]];
-	int ended = 0;
-	int defeated = 0;
+	// Read by the tests
+	int ended = 0;       // ok: unused
+	int defeated = 0;    // ok: unused
 
 	void on_start() {
 		play_sound(Sound.HORN);

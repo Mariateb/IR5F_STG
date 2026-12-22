@@ -1,0 +1,19 @@
+// Its other file, which uses what's pack_private (FOR TESTING)
+class Opening : NonSpell {
+	int seen = 0;
+
+	void main() {
+		Guard guard = summon(Guard(pack_count=5), at=This);
+		This.seen = guard.pack_count + SECRET;
+		guard.start(count_in_pack());
+		run(Hidden());
+		wait(This.seen * 1f);
+	}
+}
+
+pack_private class Hidden : Pattern {
+	void main() { Dust.fire_ring(8, speed=2px); }
+}
+
+pack_private Bullet dust_look = Bullet(Shape.RICE, Color.RED);
+class Dust : Bullet { shape = Shape.RICE; color = Color.RED; }

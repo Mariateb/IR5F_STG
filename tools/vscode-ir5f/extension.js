@@ -9,8 +9,10 @@ const docs = require("./docs.json");
 const has = (key) => Object.prototype.hasOwnProperty.call(docs, key);
 
 const CALL_LINES = 30;   // how far above a word its function can start
-const CLASS = /^\s*class\s+(\w+)\s*:\s*([\w.]+)/;
-const METHOD = /^\s*(?!else\b)[A-Za-z]\w*(?:\[\])?\s+(\w+)\s*\([^;{]*\)\s*(?:\{|$)/;
+const CLASS = /^\s*(?:(?:public|protected|private|pack_private)\s+)?class\s+(\w+)\s*:\s*([\w.]+)/;
+const VISIBILITY = /^(?:public|protected|private|pack_private)\s+/;
+const OK_COMMENT = /^\s*ok( in this file)?\s*:/;   // it silences a warning
+const METHOD = /^\s*(?:(?:public|protected|private|pack_private)\s+)?(?!else\b)[A-Za-z]\w*(?:\[\])?\s+(\w+)\s*\([^;{]*\)\s*(?:\{|$)/;
 
 // What's known about a word: [{ sig, intro, params... }] (tools/hover_docs.gd)
 function entries(lines, line, start, end, folder = "") {
@@ -26,7 +28,7 @@ function entries(lines, line, start, end, folder = "") {
 		if (has(whole)) return choose(docs[whole], place);
 		if (word === word.toUpperCase() && has(first)) return docs[first];   // Color.RED
 		const start = findDeclaration(lines, first);
-		if (start && start.sig.startsWith("enum ")) return [start];   // Phase.CALM
+		if (start && start.sig.replace(VISIBILITY, "").startsWith("enum ")) return [start];   // Phase.CALM
 		const packed = third === undefined && findDeclaration(readPack(lines, first, folder), second);   // Petals.Flower
 		if (packed) return [packed];
 		const afterDot = findAfterDot(lines, whole, word, place);
@@ -51,7 +53,7 @@ function findAfterDot(lines, whole, word, place) {
 	if (ofList.length && own && own.sig.includes("[]")) return ofList;
 	const ofLaser = list.filter(e => e.for === "laser");
 	if (!ofLaser.length) return choose(list, place);
-	if (own && own.sig.startsWith("Laser ")) return ofLaser;
+	if (own && own.sig.replace(VISIBILITY, "").startsWith("Laser ")) return ofLaser;
 	const others = list.filter(e => e.for !== "laser");
 	return others.length ? choose(others, place) : has(word) ? choose(docs[word], place) : ofLaser;
 }
@@ -138,27 +140,28 @@ function readPack(lines, name, folder) {
 
 // Where the script declares a class, an enum, a method or a variable
 function findDeclaration(lines, word) {
-	const declared = new RegExp(`^\\s*(?:(?:class|enum|struct)\\s+${word}\\b|(?:const\\s+)?(?!return\\b|class\\b|enum\\b|struct\\b)[A-Za-z]\\w*(?:\\[\\])?\\s+${word}\\s*[=(;])`);
+	const declared = new RegExp(`^\\s*(?:(?:public|protected|private|pack_private)\\s+)?(?:(?:class|enum|struct)\\s+${word}\\b|(?:const\\s+)?(?!return\\b|class\\b|enum\\b|struct\\b)[A-Za-z]\\w*(?:\\[\\])?\\s+${word}\\s*[=(;])`);
 	const n = lines.findIndex((l) => declared.test(l));
 	if (n === -1) return null;
 	const [code, ...comment] = lines[n].split("//");
+	const bare = code.trim().replace(VISIBILITY, "");   // without private...
 	const notes = [];
 	for (let above = n - 1; above >= 0 && lines[above].trim().startsWith("//"); above--) {
 		notes.unshift(lines[above].trim().slice(2).trim());
 	}
-	if (comment.length) notes.push(comment.join("//").trim());
-	if (/^\s*(enum|struct) /.test(code)) {   // with its values, maybe on several lines
+	if (comment.length && !OK_COMMENT.test(comment.join("//"))) notes.push(comment.join("//").trim());
+	if (/^(enum|struct) /.test(bare)) {   // with its values, maybe on several lines
 		let sig = code.trim();
 		for (let k = n + 1; k < lines.length && !sig.includes("}"); k++) sig += " " + lines[k].split("//")[0].trim();
 		return { sig, in: "", intro: [["text", notes.join(" ")]], params: [], line: n };
 	}
 	const fields = [];   // a pattern's are its settings: they're shown with it
-	if (/^\s*class .*:/.test(code)) {
+	if (/^class .*:/.test(bare)) {
 		for (const line of lines.slice(n + 1)) {
 			const text = line.trim();
 			if (!text || text.startsWith("//")) continue;
 			if (!/^[^(=]*=.*;/.test(text)) break;
-			if (text.split("=")[0].trim().includes(" ")) fields.push([text.split(";")[0], text.includes("//") ? text.slice(text.indexOf("//") + 2).trim() : ""]);
+			if (text.split("=")[0].trim().includes(" ") && !text.startsWith("private ")) fields.push([text.split(";")[0], text.includes("//") ? text.slice(text.indexOf("//") + 2).trim() : ""]);
 		}
 	}
 	return { sig: code.split("{")[0].trim(), in: "", intro: [["text", notes.join(" ")]], params: fields, fields: true, line: n };

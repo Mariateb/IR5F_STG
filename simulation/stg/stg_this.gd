@@ -16,32 +16,88 @@ class_name StgThis
 # This checks the parsed script before it's compiled, and turns This.boss,
 # This.parent and This.stage into the names the compiler reads (boss...).
 # (The parser turns This into this: the compiler's own spelling.)
+#
+# It also checks who can use a member written with This, super or alone
+# (StgVisibility), and gives the private ones their inner name. Those of
+# another object (left.anger) need its type: StgCompiler checks them.
 # ---------------------------------------------------------------------------
 
 const RELATIVES := ["boss", "parent", "stage"]           # This.boss: whose the object is
 const BLOCKS := ["body", "other"]                        # keys of a node that hold statements
 const PATHS := ["name", "assign", "index", "set_item"]   # nodes whose path names a variable
-const CAPITALS := "^[A-Z][A-Z0-9_]*$"
+const CAPITALS := "^(\\w+?__)?[A-Z][A-Z0-9_]*$"   # a pack's are Petals__ARMS in here
 
 var fail: Callable          # StgCompiler.err
 var cls := ""               # the class being checked
 var fields := {}            # its fields and its parents': name -> true
 var methods := {}           # its methods and its parents'
 var scopes := []            # local variables and parameters, the innermost last
+var visibility: StgVisibility
+var outside := {}           # the constants outside the classes
 var capitals := RegEx.create_from_string(CAPITALS)
 
 # Checks a parsed script. known: classes already read (from packs)
-func check(tree: Array, known: Dictionary, p_fail: Callable) -> void:
+# pack_at: the pack a line is in
+func check(tree: Array, known: Dictionary, p_fail: Callable, pack_at: Callable) -> void:
 	fail = p_fail
 	var classes := known.duplicate()
+	visibility = StgVisibility.new(classes, pack_at)
 	for node in tree:
 		if node.n == "class":
 			classes[node.name] = node
 		elif node.n == "const":
 			check_constant(node)
+			outside[node.name] = true
+		if node.n != "use":
+			check_pack(node)
 	for node in tree:
 		if node.n == "class":
 			check_class(node, classes)
+	for node in tree:
+		if node.n == "class":
+			name_private_members(node)
+
+# pack_private needs a pack
+func check_pack(member: Dictionary) -> void:
+	if StgVisibility.word_of(member) == "pack_private" and visibility.pack_at.call(member.line) == "":
+		fail.call(member.line, "pack_private is for the scripts of a pack: this one isn't in a pack")
+
+# The words of a class's own members: the ones the engine calls take none, and
+# a method can't be less visible than the one it replaces
+func check_words(node: Dictionary) -> void:
+	var above := visibility.parents(node.name).slice(1)
+	var kind: String = visibility.classes[visibility.parents(node.name)[-1]].parent
+	for member in node.fields + node.methods.values():
+		check_pack(member)
+		var is_method: bool = member.n == "function"
+		if is_method and member.visibility != "" and (member.name in StgLibrary.ENGINE_METHODS.get(kind, []) or (kind == "Curve" and member.name == "get_point")):
+			fail.call(member.line, "%s is called by the engine: it takes no %s" % [member.name, member.visibility])
+			continue
+		for c in above:
+			var same: Array = visibility.classes[c].methods.values() if is_method else visibility.classes[c].fields
+			same = same.filter(func(m): return m.name == member.name and StgVisibility.word_of(m) != "private")
+			if same.is_empty():
+				continue
+			if is_method:
+				var problem := StgVisibility.override_problem(member, same[0])
+				if problem != "":
+					fail.call(member.line, problem)
+			elif StgVisibility.word_of(member) == "private":   # the compiler sees the others
+				fail.call(member.line, "%s already has a field %s, from %s: pick another name" % [node.name, member.name, c])
+			break
+
+# anger -> anger__private_Guardian, for the private members of a class
+func name_private_members(node: Dictionary) -> void:
+	for f in node.fields:
+		if StgVisibility.word_of(f) == "private":
+			f.name = StgVisibility.inner_name(f.name, node.name)
+	var renamed := {}
+	for name in node.methods:
+		var m: Dictionary = node.methods[name]
+		if StgVisibility.word_of(m) == "private":
+			m.name = StgVisibility.inner_name(m.name, node.name)
+		renamed[m.name] = m
+	node.methods = renamed
 
 func check_class(node: Dictionary, classes: Dictionary) -> void:
 	cls = node.name
@@ -52,11 +108,13 @@ func check_class(node: Dictionary, classes: Dictionary) -> void:
 	while classes.has(c) and not c in seen:   # its own fields and methods, and its parents'
 		seen.append(c)
 		for f in classes[c].fields:
-			if f.n != "const":
+			if f.n != "const" and (c == node.name or StgVisibility.word_of(f) != "private"):
 				fields[f.name.get_slice(".", 0)] = true   # a pack's struct fields are already w.count
 		for m in classes[c].methods:
-			methods[m] = true
+			if c == node.name or StgVisibility.word_of(classes[c].methods[m]) != "private":
+				methods[m] = true
 		c = classes[c].parent
+	check_words(node)
 	for f in node.fields:
 		if f.n == "const":
 			check_constant(f)
@@ -156,7 +214,14 @@ func check_path(node: Dictionary) -> void:
 	if first == "this" and path.get_slice(".", 1) in RELATIVES:
 		node.path = path.substr(5)   # This.boss.hp: the compiler's boss.hp
 		return
+	if first in ["this", "super"]:
+		var is_called: bool = kind in ["call", "hook"] and path.get_slice_count(".") == 2
+		use_member(node, first + ".", path.get_slice(".", 1), ["methods", "fields"] if is_called or first == "super" else ["fields", "methods"], line)
+		return
 	if is_local(first):
+		return
+	if capitals.search(first) != null and not fields.has(first):   # a constant of the class
+		use_member(node, "", first, ["fields"], line)
 		return
 	var called: bool = kind in ["call", "hook"] and not path.contains(".")
 	if first in RELATIVES and (path.contains(".") or not called):
@@ -165,6 +230,23 @@ func check_path(node: Dictionary) -> void:
 		fail.call(line, "%s is a field of %s: write This.%s" % [first, cls, first])
 	elif methods.has(first) and not path.contains("."):
 		fail.call(line, "%s is a method of %s: write This.%s%s" % [first, cls, first, "(...)" if called else ""])
+
+# Checks that the class being checked can use one of its members (name, after
+# `before` in the path), and writes its inner name if it's private.
+# tables: where to look first, a field and a method can have the same name
+func use_member(node: Dictionary, before: String, name: String, tables: Array, line: int) -> void:
+	var from: String = cls if before != "super." else visibility.classes[cls].parent
+	var hidden := ""
+	for table in tables:
+		var found := visibility.find(from, name, table, line)
+		if found.is_empty():
+			continue
+		if found.hidden == "":
+			node.path = before + found.name + node.path.substr(before.length() + name.length())
+			return
+		hidden = hidden if hidden != "" else found.hidden
+	if hidden != "" and not (before == "" and outside.has(name)):   # a constant outside has this name too
+		fail.call(line, hidden)
 
 # left.start(attack(3)): what's started is a method of left
 static func is_order(node: Dictionary) -> bool:

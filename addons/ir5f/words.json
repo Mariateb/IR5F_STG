@@ -15,7 +15,11 @@
 		"null",
 		"stop_time",
 		"mirrored",
-		"pack"
+		"pack",
+		"public",
+		"protected",
+		"private",
+		"pack_private"
 	],
 	"control": [
 		"if",
