@@ -6,7 +6,8 @@ class_name StgWarnings
 # script, as it was written, before it's compiled; a warning never stops it.
 #
 #   unused        a variable or a parameter never used, a field never read, a
-#                 method nothing calls
+#                 method nothing calls, a class, a struct, an enum, an interface
+#                 or a bullet that nothing names
 #   unreachable   code after a return, a break, a continue or an endless forever
 #   switch        a switch on an enum that forgets some of its values
 #   shadow        a variable with the name of a field
@@ -66,12 +67,49 @@ func check(tree: Array, p_compiler: StgCompiler, p_home: String) -> void:
 				if not is_offered(node) and not read.has(node.name):
 					warn(node.line, "unused", "%s is never used" % node.name)
 
+	note_unused_names(tree)
+
+# Finds the classes, structs, enums, interfaces and one-line bullets that no
+# other part of the script names. The compiler reports them (warn_unused): it
+# knows which class is the one being played
+func note_unused_names(tree: Array) -> void:
+	var parts := {}   # word -> how many parts of the script have it, the one it's the name of included
+	for node in tree:
+		var texts := {}
+		gather_texts(node, texts)
+		var words := {}
+		for text: String in texts:
+			for found in WORD.search_all(text):
+				words[found.get_string()] = true
+		for word in words:
+			parts[word] = parts.get(word, 0) + 1
+	for node in tree:
+		if node.n in ["class", "struct", "enum", "interface", "var"] and not is_offered(node) and parts[node.name] < 2 and not is_silenced(node.line, "unused"):
+			compiler.unused[node.name] = node.line
+
+static var WORD := RegEx.create_from_string("[A-Za-z_]\\w*")
+
+# Every text in a part of the script: names, paths, types...
+static func gather_texts(value: Variant, texts: Dictionary) -> void:
+	if value is String:
+		texts[value] = true
+	elif value is Array:
+		for item in value:
+			gather_texts(item, texts)
+	elif value is Dictionary:
+		for key in value:
+			gather_texts(key, texts)
+			gather_texts(value[key], texts)
+
 # Reports something, unless its line or its file says it's ok
 func warn(line: int, name: String, message: String) -> void:
-	@warning_ignore("integer_division")
-	var file := line / StgCompiler.LINES_PER_FILE
-	if is_reported(line) and not name in compiler.silenced.get(line, []) and not compiler.silenced_in_file.get(file, {}).has(name):
+	if not is_silenced(line, name):
 		compiler.warn(line, name, message)
+
+# Test for a warning that isn't shown: its line, its file or its pack says so
+@warning_ignore("integer_division")
+func is_silenced(line: int, name: String) -> bool:
+	return not is_reported(line) or name in compiler.silenced.get(line, []) or compiler.silenced_in_file.get(line / StgCompiler.LINES_PER_FILE, {}).has(name)
 
 # Test for a line of the script's own files, not of a pack it uses
 func is_reported(line: int) -> bool:

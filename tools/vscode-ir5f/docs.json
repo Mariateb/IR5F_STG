@@ -256,7 +256,7 @@
 			"params": [
 				[
 					"unused",
-					"A variable or a parameter never used, a field nothing reads, a method nothing calls."
+					"A variable or a parameter never used, a field nothing reads, a method nothing calls, a class, a struct, an enum or an interface nothing else names. The class being played is never one: it's the last one of the file (a stage or a boss goes first)."
 				],
 				[
 					"unreachable",

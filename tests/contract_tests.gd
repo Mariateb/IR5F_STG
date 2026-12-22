@@ -105,7 +105,7 @@ const REFUSED := [
 
 # What StgWarnings says: [script, the only warning, "" for none]
 const WARNED := [
-	["class Door : Entity, Breakable { void crack(int by) { } }\nclass A : Enemy { void main() { Breakable b = find_nearest(Breakable); b.start(crack(1)); } }", ""],
+	["class Door : Entity, Breakable { void crack(int by) { } }\nclass A : Enemy { void main() { summon(Door, at=This); Breakable b = find_nearest(Breakable); b.start(crack(1)); } }", ""],
 	["class Door : Entity, Breakable { void crack(int by) { } }", "nothing starts crack()"],
 ]
 const WARNED_BASE := "interface Breakable { void crack(int by); }\n"

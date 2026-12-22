@@ -85,6 +85,7 @@ var ecl_lines := PackedInt32Array()  # the .ir5f line of each line of it
 var files := PackedStringArray()     # this script, then the files it uses
 var silenced := {}     # line -> the warnings its // ok: names, and file number -> the ones of the whole file
 var silenced_in_file := {}
+var unused := {}       # classes, structs, enums... that nothing names -> line (StgWarnings)
 var classes := {}      # name -> { name, parent, kind, settings, fields, methods, line, last_line }
 var visibility := StgVisibility.new(classes, pack_at)   # who can use their members
 var functions := {}    # methods outside the classes: name -> method
@@ -169,6 +170,12 @@ func warn(line: int, name: String, message: String) -> void:
 	if not warnings.has(text):
 		warnings.append(text)
 
+# Warns about what nothing names, but the class being played
+func warn_unused(played: String) -> void:
+	for name in unused:
+		if name != played:
+			warn(unused[name], "unused", "%s is never used" % name)
+
 # A message with its file and line, its names as the script writes them
 func located(line: int, message: String) -> String:
 	message = team_path.sub(message, "This.bosses[$1]", true)
@@ -239,6 +246,7 @@ func compile(path: String, text: String, play := "") -> bool:
 	side = Side.ENEMY
 	if read_classes(path, text):
 		var first := play if play != "" else main_class(StgLibrary.ENEMY_SIDE + StgLibrary.PATTERNS)
+		warn_unused(first)
 		if classes.has(first) and is_abstract(first):
 			err(classes[first].line, "%s is abstract: it can't be played, only a class that extends it%s" % [first, StgContracts.new(self).examples(first)])
 		elif not classes.has(first):
@@ -379,6 +387,7 @@ func compile_player(path: String, text: String, p_sprites := []) -> Dictionary:
 	var result := {}
 	if read_classes(path, text):
 		var shot := main_class(["ShotType"])
+		warn_unused(shot)
 		if shot == "":
 			err(1, "a character's shot needs a class that extends ShotType")
 		else:

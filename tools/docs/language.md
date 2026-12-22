@@ -228,7 +228,7 @@ See: pack, private, protected, public
 
 A warning is about something allowed, but probably not meant. It's shown in yellow over the game and in Godot's Output, with its file and its line, and never stops a script. Its name is at the end, between `[ ]`:
 
-- unused: a variable or a parameter never used, a field nothing reads, a method nothing calls.
+- unused: a variable or a parameter never used, a field nothing reads, a method nothing calls, a class, a struct, an enum or an interface nothing else names. The class being played is never one: it's the last one of the file (a stage or a boss goes first).
 - unreachable: code after a `return`, a `break`, a `continue`, or a `forever` with no `break`.
 - switch: a `switch` on an enum without a case for each of its values, and with no `default`.
 - shadow: a variable with the name of a field.

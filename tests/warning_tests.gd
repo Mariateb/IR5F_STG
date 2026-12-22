@@ -14,8 +14,8 @@ wait(This.level * 1f); helper(1); }
 void attack(int n) { wait(n * 1f); }
 }
 void helper(int x) { wait(x * 1f); }
-enum Mood { CALM, ANGRY, TIRED }
-Bullet rice = Bullet(Shape.RICE, Color.RED);
+enum Mood { CALM, ANGRY, TIRED }   // ok: unused
+Bullet rice = Bullet(Shape.RICE, Color.RED);   // ok: unused
 """
 
 # [code, the warning's name, what it says]
@@ -67,6 +67,14 @@ const SCRIPTS := [
 	["class A : Enemy { private int count = 2; void main() { wait(This.count * 1f); } }\nclass B : A { void main() { int count = 2; wait(count * 1f); } }", ""],
 	["class A : NonSpell { void main() { Fairy f = summon(Fairy, at=This); f.count = 3; wait(f.count * 1f); } }\nclass Fairy : Enemy { int count = 2; }", ""],
 	["class A : NonSpell { void main() { S.fire(0deg, 1px); } }\nclass S : Bullet { shape = Shape.RICE; color = Color.RED; void on_touch(S other) { This.disappear(); } }", ""],
+	["class S : Bullet { shape = Shape.RICE; color = Color.RED; }\nclass A : NonSpell { void main() { } }", ":1: S is never used [unused]"],
+	["class S : Bullet { shape = Shape.RICE; color = Color.RED; }   // ok: unused\nclass A : NonSpell { void main() { } }", ""],
+	["class A : NonSpell { void main() { } }\nclass F : Enemy { void main() { F other = find_nearest(F); if (other != null) { disappear(); } } }", ":2: F is never used [unused]"],   # only by itself
+	["class A : NonSpell { void main() { } }\nclass B : NonSpell { void main() { } }", ":1: A is never used [unused]"],   # the last one is played
+	["struct P { int a; }\nclass A : NonSpell { void main() { } }", ":1: P is never used [unused]"],
+	["enum Mood { CALM, ANGRY }\nclass A : NonSpell { void main() { } }", ":1: Mood is never used [unused]"],
+	["interface Switchable { }\nclass A : NonSpell { void main() { } }", ":1: Switchable is never used [unused]"],
+	["Bullet rice = Bullet(Shape.RICE, Color.RED);\nclass A : NonSpell { void main() { } }", ":1: rice is never used [unused]"],
 	["use pack \"loose\";\nclass A : NonSpell { void main() { run(Loose.Ring()); } }", ""],   # the pack's own aren't shown here
 ]
 
