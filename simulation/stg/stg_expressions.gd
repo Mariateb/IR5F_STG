@@ -592,7 +592,7 @@ func eval_call(node: Dictionary) -> Dictionary:
 	var found := compiler.call_writer.called_method(name)
 	if not found.is_empty() and found[1].type != "void":
 		return eval_method(found, node)
-	if not found.is_empty() or StgCompiler.is_built_in(name) or not enemy_before_dot(name, line).is_empty():
+	if not found.is_empty() or StgCompiler.is_engine_word(name) or not enemy_before_dot(name, line).is_empty():
 		return compiler.bad(line, "%s() doesn't give back a value" % name)
 	return compiler.bad(line, "unknown function %s()%s" % [name, StgCompiler.did_you_mean(name, StgLibrary.MATH.keys() + StgCompiler.SPECIAL_MATH)])
 

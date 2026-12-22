@@ -263,6 +263,7 @@ static func compile_file(path: String, text: String, line_map := PackedInt32Arra
 	ECLExpr.locals_used = 0
 
 	var code_array: PackedInt32Array
+	var sections := PackedStringArray()   # the names of its SEC
 	var labels: Dictionary = {}
 	# Labels used before they're defined, filled at the end
 	var holes: Array = []
@@ -384,6 +385,8 @@ static func compile_file(path: String, text: String, line_map := PackedInt32Arra
 				had_errors = true
 				continue
 			ECLScripts.strings.append(line.substr(line.find(opcode_name) + 3).strip_edges())
+			if opcode_name == "SEC":
+				sections.append(ECLScripts.strings[-1])
 			code_array.append(Opcodes[opcode_name])
 			code_array.append(ECLScripts.strings.size() - 1)
 			continue
@@ -526,5 +529,6 @@ static func compile_file(path: String, text: String, line_map := PackedInt32Arra
 	ECLScripts.scripts.append(code_array)
 	ECLScripts.script_labels.append(labels)
 	ECLScripts.script_paths.append(ScriptFolder.built_in(path))
+	ECLScripts.script_sections.append(sections)
 	ECLScripts.script_locals.append(clampi(ECLExpr.locals_used, maxi(EnemyManager.EVENT_VARS, EnemyManager.THREAD_PARAMS), EnemyManager.LOCAL_VARS))
 	return ECLScripts.scripts.size() - 1

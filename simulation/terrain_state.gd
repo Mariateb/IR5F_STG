@@ -371,8 +371,8 @@ func solid_near(ax: int, ay: int, bx: int, by: int, enemies: EnemyManager, but :
 	var found := PackedInt32Array()
 	if map != -1:
 		var m := read_map(map)
-		for row in range(Math.floor_div(ay + camera_y, tile), Math.floor_div(by + camera_y, tile) + 1):
-			for column in range(Math.floor_div(ax + camera_x, tile), Math.floor_div(bx + camera_x, tile) + 1):
+		for row in range(maxi(Math.floor_div(ay + camera_y, tile), 0), mini(Math.floor_div(by + camera_y, tile), m.rows - 1) + 1):
+			for column in range(maxi(Math.floor_div(ax + camera_x, tile), 0), mini(Math.floor_div(bx + camera_x, tile), m.columns - 1) + 1):
 				if cell_wall(m, column, row) == 0:
 					continue
 				var closed := int(cell_wall(m, column - 1, row) != 0) + 2 * int(cell_wall(m, column + 1, row) != 0) \

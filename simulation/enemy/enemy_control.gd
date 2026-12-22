@@ -630,6 +630,11 @@ func mirror_cfg() -> PackedInt32Array:
 				cfg[step + 3] = -cfg[step + 3]
 	return cfg
 
+# How many bullets of a volley are worth computing: there's no room for more,
+# whatever number the script gives
+static func volley_size(amount: int) -> int:
+	return clampi(amount, 0, GameBoard.MAX_BULLETS)
+
 @warning_ignore("integer_division")
 # Fires a ring
 func fire_ring(enemy: int, amount: int, offset: int, bullet_speed: int) -> void:
@@ -637,9 +642,9 @@ func fire_ring(enemy: int, amount: int, offset: int, bullet_speed: int) -> void:
 		return
 	var angles := PackedInt32Array()
 	var speeds := PackedInt32Array()
-	angles.resize(amount)
-	speeds.resize(amount)
-	for n in amount:
+	angles.resize(volley_size(amount))
+	speeds.resize(volley_size(amount))
+	for n in volley_size(amount):
 		angles[n] = n * GameBoard.ANGLE_UNIT / amount + offset
 		speeds[n] = bullet_speed
 	fire_many(enemy, Vector2i(origin_x(enemy), origin_y(enemy)), angles, speeds)
@@ -654,9 +659,9 @@ func fire_fan(enemy: int, amount: int, center: int, spread: int, bullet_speed: i
 		var first := center - spread / 2
 		var angles := PackedInt32Array()
 		var speeds := PackedInt32Array()
-		angles.resize(amount)
-		speeds.resize(amount)
-		for n in amount:
+		angles.resize(volley_size(amount))
+		speeds.resize(volley_size(amount))
+		for n in volley_size(amount):
 			angles[n] = first + n * spread / (amount - 1)
 			speeds[n] = bullet_speed
 		fire_many(enemy, from, angles, speeds)
@@ -671,10 +676,12 @@ func fire_outline(enemy: int, points: int, per_side: int, start: int, corner_spe
 		return
 	var angles := PackedInt32Array()
 	var speeds := PackedInt32Array()
-	for side in sides:
+	for side in volley_size(sides):
+		if angles.size() >= GameBoard.MAX_BULLETS:
+			break
 		var a := outline_corner(side, sides, corners, start, corner_speed, inner)
 		var b := outline_corner(side + 1, sides, corners, start, corner_speed, inner)
-		for n in per_side:
+		for n in volley_size(per_side):
 			var x := a.x + (b.x - a.x) * n / per_side
 			var y := a.y + (b.y - a.y) * n / per_side
 			angles.append(Math.iatan2(x, y))
@@ -699,7 +706,7 @@ func fire_wall(enemy: int, amount: int, direction: int, wall_width: int, bullet_
 	var along := Vector2i(Math.icos(direction - GameBoard.QUARTER_TURN), Math.isin(direction - GameBoard.QUARTER_TURN))
 	# Where the gap is on the line, from its middle
 	var hole := ((gap_at.x - from.x) * along.x + (gap_at.y - from.y) * along.y) / GameBoard.TRIG_SCALE
-	for n in amount:
+	for n in volley_size(amount):
 		var at := wall_width * n / (amount - 1) - wall_width / 2 if amount > 1 else 0
 		if absi(at - hole) * 2 >= gap:
 			fire(enemy, from + Vector2i(along.x * at / GameBoard.TRIG_SCALE, along.y * at / GameBoard.TRIG_SCALE), direction, bullet_speed)

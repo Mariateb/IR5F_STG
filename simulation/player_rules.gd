@@ -212,6 +212,7 @@ func laser_box(l: int) -> Rect2i:
 	return box
 
 const CLEAR_CELL := 64 * GameBoard.UNIT   # grid cell for clear_circles (circles are listed in the cells they touch)
+const WIDE_CIRCLE := 16 * CLEAR_CELL      # over this radius, a circle isn't put in the grid: every bullet checks it
 
 # Removes the bullets and lasers inside any of the circles, scoring
 # CANCEL_POINTS per bullet. The circles are sorted into a grid first, so each
@@ -219,7 +220,11 @@ const CLEAR_CELL := 64 * GameBoard.UNIT   # grid cell for clear_circles (circles
 @warning_ignore("integer_division")
 func clear_circles(xs: PackedInt32Array, ys: PackedInt32Array, rs: PackedInt32Array) -> void:
 	var grid := {}   # cell -> circles touching it
+	var wide := []   # the circles too big for the grid
 	for k in xs.size():
+		if rs[k] > WIDE_CIRCLE:
+			wide.append(k)
+			continue
 		for cy in range(floori(float(ys[k] - rs[k]) / CLEAR_CELL), floori(float(ys[k] + rs[k]) / CLEAR_CELL) + 1):
 			for cx in range(floori(float(xs[k] - rs[k]) / CLEAR_CELL), floori(float(xs[k] + rs[k]) / CLEAR_CELL) + 1):
 				var cell := cx * 65536 + cy
@@ -232,15 +237,15 @@ func clear_circles(xs: PackedInt32Array, ys: PackedInt32Array, rs: PackedInt32Ar
 		var bx := bullets.x_pos[i]
 		var by := bullets.y_pos[i]
 		var cell := floori(float(bx) / CLEAR_CELL) * 65536 + floori(float(by) / CLEAR_CELL)
-		if grid.has(cell):
-			for k: int in grid[cell]:
-				if (bx - xs[k]) * (bx - xs[k]) + (by - ys[k]) * (by - ys[k]) <= rs[k] * rs[k]:
-					bullets.is_used[i] = 0
-					count += 1
-					if cleared.size() < CLEARED_SHOWN * 2:
-						cleared.append(bx)
-						cleared.append(by)
-					break
+		var near: Array = grid.get(cell, wide) if wide.is_empty() else grid.get(cell, []) + wide
+		for k: int in near:
+			if (bx - xs[k]) * (bx - xs[k]) + (by - ys[k]) * (by - ys[k]) <= rs[k] * rs[k]:
+				bullets.is_used[i] = 0
+				count += 1
+				if cleared.size() < CLEARED_SHOWN * 2:
+					cleared.append(bx)
+					cleared.append(by)
+				break
 		i = bullets.is_used.find(1, i + 1)
 	player.score += count * CANCEL_POINTS
 	# Lasers: few, checked against every circle near their bounding box

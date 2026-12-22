@@ -969,7 +969,7 @@ static func bullet_names() -> Array:
 
 # Checks a method's name and types
 func check_method(m: Dictionary) -> void:
-	if is_built_in(StgVisibility.plain_name(m.name)):
+	if is_engine_word(StgVisibility.plain_name(m.name)):
 		err(m.line, "%s() is already a built-in function: pick another name" % m.name)
 	if m.params.size() > MAX_PARAMS:
 		err(m.line, "%s has %d parameters: a method takes %d at most" % [m.name, m.params.size(), MAX_PARAMS])
@@ -979,7 +979,7 @@ func check_method(m: Dictionary) -> void:
 		m.type = var_type(m.type, m.line)
 
 # Test for a built-in function
-static func is_built_in(name: String) -> bool:
+static func is_engine_word(name: String) -> bool:
 	return StgLibrary.FUNCTIONS.has(name) or StgLibrary.BOMB_FUNCTIONS.has(name) or StgLibrary.MATH.has(name) \
 			or name in SPECIAL or name in SPECIAL_MATH or StgLibrary.HOOKS.has(name) or name in StgLibrary.TALK or name == "circle"
 

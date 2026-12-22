@@ -15,7 +15,12 @@ func run() -> PackedStringArray:
 		wrong_type_bounces(core)
 		volleys_note_their_triggers(core)
 		nothing_starts_too_far(core)
+		reactions_know_their_groups(core)
 	huge_laser_speeds()
+	amounts_have_an_end()
+	gone_bullets_disappear_again()
+	curves_only_compute()
+	missing_sections_are_refused()
 	step_lists_are_shared()
 	touching_counts_size()
 	camera_carries_everything()
@@ -65,6 +70,64 @@ func volleys_note_their_triggers(core: bool) -> void:
 	var game := new_game(core)
 	game.bullets.spawn_many(Vector2i.ZERO, angles, angles, cfg)
 	check(game.bullets.triggers_used, "a volley doesn't note its bounce event (%s)" % name_of(core))
+
+# A script played by an enemy in the middle of the field, for some frames
+func play_script(text: String, frame_count: int, core := true) -> GameState:
+	var id := ECLParser.compile_file("regression", text)
+	var game := new_game(core)
+	if id == -1:
+		problems.append("doesn't compile: " + text)
+		return game
+	game.enemies.set_ecl_script(game.enemies.spawn(Vector2i(192 * PX, 100 * PX), 1000, 0, 0, 0, true), id)
+	for f in frame_count:
+		game.advance()
+	return game
+
+# A bullet that reacts to a group that doesn't exist (BRC): it crashed the game
+func reactions_know_their_groups(core: bool) -> void:
+	for group in [64, 1 << 20]:
+		var game := play_script("BST RICE RED\nBRC BULLETS %d BURST 1\nSPR 8 0 px(1)\nPAU 1000" % group, 5, core)
+		check(game.bullets.is_used.count(1) == 8, "BRC with group %d (%s)" % [group, name_of(core)])
+
+# Numbers that make no sense don't stop the game: there's only room for so many
+# bullets and items, and a map is only as big as it is
+func amounts_have_an_end() -> void:
+	const HUGE := 2147483647
+	for shot in ["SPR %d 0 px(1)", "SPF %d 1024 deg(90) px(1)", "SPL 3 %d 0 px(1) px(2)", "SPG 3 %d 0 px(1)", "SPG %d 3 0 px(1)", "SPW %d 1024 px(300) px(1)",
+			"BEZ 0 0 0 0 0 0 px(50) 0\nSPC %d px(1) 0"]:
+		var game := play_script("BST RICE RED\n" + shot % HUGE + "\nPAU 1000", 1)
+		check(game.bullets.is_used.count(1) > GameBoard.MAX_BULLETS / 2, "%s fires %d bullets" % [shot % HUGE, game.bullets.is_used.count(1)])
+	var game := new_game()
+	game.items.drop(0, HUGE, 100 * PX, 100 * PX)
+	check(game.items.is_used.count(1) == Items.MAX_ITEMS, "a huge drop doesn't fill the items")
+	game.bullets.spawn(Vector2i(100 * PX, 100 * PX), 0, 0)
+	game.bullets.spawn(Vector2i(300 * PX, 400 * PX), 0, 0)
+	game.rules.clear_circles(PackedInt32Array([0]), PackedInt32Array([0]), PackedInt32Array([400 * PX]))
+	check(game.bullets.is_used.count(1) == 1, "a circle clears what it doesn't reach")
+	game.rules.clear_circles(PackedInt32Array([0]), PackedInt32Array([0]), PackedInt32Array([99999 * PX]))
+	check(game.bullets.is_used.count(1) == 0, "a very wide circle doesn't clear everything")
+	game = play_script("TMP px(16) 0 0 0 | A.A/.A.\nTLW 0 0\nPAU 1000", 1)
+	var solid := game.enemies.terrain.solid_near(-HUGE, -HUGE, HUGE, HUGE, game.enemies)
+	check(solid.size() == 3 * TerrainState.SOLID_SIZE, "a box over a whole map finds %d values" % solid.size())
+
+# this.disappear() twice in an event: the second one read half of itself, and
+# the script went on in the middle of an instruction
+func gone_bullets_disappear_again() -> void:
+	var game := play_script("BST RICE RED\nBEV burst\nBSQ POP 2 0\nSPR 1 0 px(1)\nPAU 1000\nburst:\nBVA 0 16\nBVA 0 16\n$0 = 5\nTEN", 10)
+	check(game.enemies.variables[0] == 5, "an event stops when its bullet is already gone")
+
+# The label of a CRV that shoots: it wrote outside of the setups of the tasks
+func curves_only_compute() -> void:
+	var game := play_script("BST RICE RED\nCRV shape 0 100\nSPC 4 px(1) 0\n$0 = 5\nPAU 1000\nshape:\nBGP 3\nSPR 8 0 px(1)\nRET $32 0", 2)
+	check(game.enemies.variables[0] == 5 and game.bullets.is_used.count(1) == 4, "a curve that shoots: %d bullets" % game.bullets.is_used.count(1))
+
+# The game looked for a section that isn't there for half an hour of the stage
+func missing_sections_are_refused() -> void:
+	var game := new_game()
+	game.enemies.start_stage_script(ECLParser.compile_file("regression", "SEC start\nREP\nPAU 1\nEND") * ECLScripts.SCRIPT_SHIFT)
+	var before := game.enemies.music_time
+	check(not game.skip_to("nowhere") and game.enemies.music_time == before, "skip_to plays the stage to find a section it doesn't have")
+	check(game.skip_to("start"), "skip_to doesn't find a section")
 
 # Things fired from absurdly far, or lasers absurdly long, stop at a limit:
 # near 32 bits, a position comes around to the other side

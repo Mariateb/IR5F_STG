@@ -25,6 +25,8 @@ const STG_MISTAKES := [
 	["start(spiral);", "start needs a method of this class"],
 	["helper;", "call it with helper()"],
 	["int a = This.helper(1, 2);", "doesn't give back a value"],
+	["int a = play_sound(Sound.HORN);", "play_sound() doesn't give back a value"],
+	["int a = count_everything(3);", "unknown function count_everything()"],
 	["return 3;", "a void method doesn't give back a value"],
 	["Angle a = This.twice(3);", "90deg"],
 	["int a = This.twice();", "x"],

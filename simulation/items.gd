@@ -71,7 +71,7 @@ func spawn(p_kind: int, x: int, y: int, p_x_speed: int = 0) -> int:
 @warning_ignore("integer_division")
 # Spawns several items around a point
 func drop(p_kind: int, count: int, x: int, y: int) -> void:
-	for k in count:
+	for k in mini(count, MAX_ITEMS):
 		# A spiral of points: the first item in the middle, the others around it
 		var a := k * 1500                        # angle units: about 132 degrees apart
 		var r := (0 if k == 0 else 8 + 4 * k) if count > 1 else 0

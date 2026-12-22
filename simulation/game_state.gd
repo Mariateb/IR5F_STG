@@ -101,7 +101,11 @@ func change_stage(script: int, section: String) -> void:
 # what the stage does is done (background, music, variables), but nobody comes
 # in and nothing is fired. Right after start_stage. False if it isn't reached
 const SKIP_LIMIT := 60 * 60 * 30   # frames
+@warning_ignore("integer_division")
 func skip_to(section: String) -> bool:
+	if not section in ECLScripts.script_sections[enemies.stage_script / ECLScripts.SCRIPT_SHIFT]:
+		push_error("ECL: the stage has no section \"%s\"" % section)
+		return false
 	enemies.start_skipping(section)
 	for k in SKIP_LIMIT:
 		if enemies.stage_finished():

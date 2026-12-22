@@ -22,6 +22,8 @@ static var script_labels: Array[Dictionary]
 static var script_paths: PackedStringArray
 # How many of the $32-$63 each script uses, indexed the same (what a CAL saves)
 static var script_locals := PackedInt32Array()
+# The sections each script names (SEC), indexed the same
+static var script_sections: Array[PackedStringArray]
 # Files already loaded (full path -> script ID), and files being loaded (to catch USE loops)
 static var loaded_paths: Dictionary = {}
 static var loading_paths: Dictionary = {}
@@ -39,6 +41,7 @@ static func clear() -> void:
 	script_labels.clear()
 	script_paths.clear()
 	script_locals.clear()
+	script_sections.clear()
 	loaded_paths.clear()
 	loading_paths.clear()
 

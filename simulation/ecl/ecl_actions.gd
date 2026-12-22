@@ -507,9 +507,9 @@ func op_bwl(enemy: int, opcode: int, mask: int) -> bool:
 @warning_ignore("integer_division", "unused_parameter")
 # BRC: reaction to lasers or bullets
 func op_brc(enemy: int, opcode: int, mask: int) -> bool:
-	var target := arg(enemy, mask, 0)
-	var g := arg(enemy, mask, 1)
-	var reaction := arg(enemy, mask, 2)
+	var target := clampi(arg(enemy, mask, 0), 0, ECLNames.Targets.size() - 1)
+	var g := clampi(arg(enemy, mask, 1), -1, BulletManager.MAX_GROUPS - 1)
+	var reaction := clampi(arg(enemy, mask, 2), 0, ECLNames.Reactions.size() - 1)
 	var value := arg(enemy, mask, 3)
 	set_cfg(BulletManager.CFG_REACT_TARGET, target)
 	set_cfg(BulletManager.CFG_REACT_GROUP, g)
@@ -901,7 +901,9 @@ func op_spl(enemy: int, opcode: int, mask: int) -> bool:
 	if layers == 1:
 		fire_ring(enemy, amount, offset, speed_min)
 	elif layers > 1:
-		for l in layers:
+		for l in volley_size(layers):
+			if l * amount >= GameBoard.MAX_BULLETS:
+				break
 			fire_ring(enemy, amount, offset, speed_min + (speed_max - speed_min) * l / (layers - 1))
 	return true
 
@@ -959,7 +961,7 @@ func op_spc(enemy: int, opcode: int, mask: int) -> bool:
 		return true
 	var curve := sample_curve(enemy) if t_is_shape[cur] == 0 else sample_shape(enemy)
 	if interval <= 0:
-		for n in amount:
+		for n in volley_size(amount):
 			fire_on_curve(enemy, curve, n, amount, bullet_speed, direction, turn)
 		return true
 	var n := t_curve_next[cur]
@@ -2059,8 +2061,9 @@ func op_btc(enemy: int, opcode: int, mask: int) -> bool:
 # BVA: one bullet disappears
 func op_bva(enemy: int, opcode: int, mask: int) -> bool:
 	var bullet := event_bullet(arg(enemy, mask, 0))
+	var frames := arg(enemy, mask, 1)
 	if bullet != -1:
-		bullet_manager.remove(bullet, arg(enemy, mask, 1))
+		bullet_manager.remove(bullet, frames)
 	return true
 
 @warning_ignore("unused_parameter")

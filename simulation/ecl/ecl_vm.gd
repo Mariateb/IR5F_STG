@@ -21,6 +21,10 @@ static func make_is_control() -> PackedByteArray:
 		table[op] = 1
 	return table
 
+# What the label of a CRV may do: it only computes
+const ON_CURVE := [ECLInstructions.Opcodes.JMP, ECLInstructions.Opcodes.CAL, ECLInstructions.Opcodes.CAK, ECLInstructions.Opcodes.RET,
+	ECLInstructions.Opcodes.REP, ECLInstructions.Opcodes.END, ECLInstructions.Opcodes.SET]
+
 # ---------------------------------------------------------------------------
 # Variables
 # ---------------------------------------------------------------------------
@@ -545,6 +549,7 @@ func run_thread(enemy: int) -> void:
 	var code_array: PackedInt32Array = ECLScripts.scripts[scripts[enemy]]
 	cur_code = code_array
 	var locals := ECLScripts.script_locals[scripts[enemy]]   # the variables this file uses: a call saves only these
+	var is_curve := cur == CURVE_THREAD
 	var executed := 0
 	while true:
 		if t_pointer[cur] >= code_array.size():
@@ -560,6 +565,11 @@ func run_thread(enemy: int) -> void:
 		# Opcode in 8 bits, then 2 bits per argument kind
 		var opcode := word & 0xFF
 		var mask := word >> 8
+
+		if is_curve and not opcode in ON_CURVE:
+			push_error("ECL: a curve only computes: %s can't be in the label of a CRV (at %d)" % [ECLInstructions.Opcodes.keys()[opcode], t_pointer[cur]])
+			t_active[cur] = 0
+			return
 
 		# Most instructions aren't control flow: straight to run_action
 		if opcode >= IS_CONTROL.size() or IS_CONTROL[opcode] == 0:

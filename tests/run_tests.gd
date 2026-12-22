@@ -40,6 +40,9 @@ extends SceneTree
 #   bomb       Fantasy Seal: its orbs speed up, hurt only by exploding, wait without an enemy
 #   stg        the .ir5f language: every script in tests/stg works, a boss goes through
 #              its attacks, mistakes get the right message
+#   damaged    real scripts broken at random (tests/damage_tests.gd): the compiler
+#              says what's wrong, or what's left plays (--seeds, --first-seed too)
+#   absurd     every ECL instruction with numbers that make no sense (--seeds)
 #   docs       every example of the documentation works, the editors' files are up to date
 #   time_stop  stopped time: who moves and who doesn't, and that it goes on by itself
 #   regressions  bugs that were fixed once (tests/regression_tests.gd)
@@ -50,13 +53,14 @@ extends SceneTree
 # The tests, in order -> the file they're in (tests/..._tests.gd)
 const TESTS := {
 	"compile": "engine", "golden": "engine", "core": "engine", "random": "random", "lasers": "engine", "draw": "engine", "rollback": "engine",
-	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "docs": "docs",
+	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "damaged": "damage", "absurd": "damage", "docs": "docs",
 	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression",
 }
 
 const CARDS_DIR := "res://ecl/cards"   # default cards folder (--cards to change)
 const STAGES_DIR := "res://ecl/stages" # default stages folder (--stages to change)
 
+const CodeCheck := preload("res://tests/code_check.gd")
 var failures := PackedStringArray()
 var quick := false
 var cards_dir := CARDS_DIR
@@ -117,6 +121,7 @@ func _init() -> void:
 		play(group, test, cards)
 		for error in catcher.caught.slice(0, 5):
 			fail("%s: script error: %s" % [test, error])
+		check_code(test)
 
 	print("")
 	if failures.is_empty():
@@ -131,6 +136,18 @@ func _init() -> void:
 # Plays one test. On its own: a mistake in the call stops this, not the others
 func play(group: Object, test: String, cards: PackedStringArray) -> void:
 	group.call("test_" + test, cards)
+
+var checked := 0   # scripts of ECLScripts whose code was checked
+
+# Whatever a test compiled, its code is right (tests/code_check.gd)
+func check_code(test: String) -> void:
+	if ECLScripts.scripts.size() < checked:
+		checked = 0   # they were forgotten: these are others
+	for id in range(checked, ECLScripts.scripts.size()):
+		var problem := CodeCheck.enemy_problems(id)
+		if problem != "":
+			fail("%s: wrong code in %s: %s" % [test, ECLScripts.script_paths[id], problem])
+	checked = ECLScripts.scripts.size()
 
 # The number after an option, or the usual one
 func number_after(option: String, usual: int) -> int:
