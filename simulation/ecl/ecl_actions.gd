@@ -1849,7 +1849,8 @@ func op_tmp(enemy: int, opcode: int, mask: int) -> bool:
 @warning_ignore("unused_parameter")
 # TLW: a letter of the map is a wall
 func op_tlw(enemy: int, opcode: int, mask: int) -> bool:
-	terrain.letter_wall[clampi(arg(enemy, mask, 0), 0, TerrainState.MAX_LETTERS - 1)] = maxi(arg(enemy, mask, 1), -1)
+	var letter := clampi(arg(enemy, mask, 0), 0, TerrainState.MAX_LETTERS - 1)   # on its own line: values are read in order
+	terrain.letter_wall[letter] = maxi(arg(enemy, mask, 1), -1)
 	return true
 
 @warning_ignore("unused_parameter")

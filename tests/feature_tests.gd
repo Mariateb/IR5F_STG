@@ -126,6 +126,10 @@ class Level : Stage { void main() {
 	place_wall((100px, 0px), (120px, 448px)); wait(80f); print(Player.x); clear_walls(); wait(5f); if (Player.x < 120px) { print(1); }
 } }""", ["124px", "1"]],
 
+	["the walls of a map", 90, [[0, LEFT]], """
+class Hall : Map { tile = 32px; wall = Surface.BRICK_WALL; W = Surface.WOOD_FLOOR;
+	rows = ["...#........", "...#........", "...#........", "...#........", "...#........", "...#........", "...#........", "...#........", "...#........", "...#........", "...#........", "...#........", "...#........", "...W........"]; }
+class Level : Stage { void main() { load_map(Hall); wait(80f); print(Player.x > 128px); print(Player.x < 140px); } }""", ["1", "1"]],
 	["walls and bullets", 90, [], """
 class Level : Stage { void main() {
 	place_wall((200px, 0px), (220px, 200px), bullets=WallEffect.BOUNCE);
