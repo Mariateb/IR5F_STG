@@ -8,7 +8,8 @@ class_name StagePlayer
 # Pause: Esc, F8 or the pause action (p1_pause). It only pauses: the game
 # and its sounds stop, a dim veil and PAUSED go over the field.
 # While paused, or once it's over (game over, stage clear, or it couldn't be
-# loaded): R plays the stage again, Q goes back to the menu.
+# loaded): R plays the stage again, with the edits made to its files, Q goes
+# back to the menu.
 # Music: the scripts choose it (play_music), or set `music` in the inspector to
 # have one from the start. Looped, paused with the game.
 
@@ -41,6 +42,7 @@ var choices: Label         # what the keys do while paused, or once it's over
 
 # Starts the stage
 func _ready() -> void:
+	ECLScripts.clear()   # compile again: R picks up edits to the files
 	game = GameState.new(random_seed, PlayerState.new(Character.load_id(character, shot_type)))
 	game.enemies.level = level
 	if full_power:
