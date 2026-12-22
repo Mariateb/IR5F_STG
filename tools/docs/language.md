@@ -99,7 +99,7 @@ class Lever : Entity {
 }
 ```
 
-> Enemies, bosses, entities and items can have interfaces.
+> Enemies, bosses, entities and items can have interfaces. The language has one for the attacks of a boss: `TeamCard`.
 > It has no fields, no settings and no code: for those, use an abstract class. Its methods are `void`, because a method that's started gives its value to nobody, and everyone can use them.
 > `find_nearest`, `find_all` and `count_enemies` take an interface. As the type of a variable, it holds everything that has it.
 > An interface can extend others: `interface Trap : Switchable, Breakable { void arm(); }`.
@@ -925,6 +925,42 @@ class Guide : Dialogue {
 
 See: say, draw_text, struct
 
+## This.bosses
+`This.bosses[0].name`
+
+A boss of the team, in the attacks and the methods of its bosses, and in the `BossTeam` itself. The number is its place in `bosses`, from 0. Each one is of its own class: its fields can be read and changed, its methods started, and it can be given orders like any enemy kept in a variable.
+
+```
+class Moon : Boss {
+	int anger = 0;
+	bars = [[Duet]];
+}
+
+class Sun : Boss {
+	bars = [[Duet]];
+}
+
+class Sisters : BossTeam {
+	bosses = [Moon, Sun];
+}
+
+class Duet : SpellCard, TeamCard {
+	name = "Duet";
+	void main() {
+		Sun sun = This.bosses[1];
+		This.bosses[0].anger += 1;
+		every 30f {
+			Orb.fire(angle_to_player, speed=2px, at=sun);
+		}
+	}
+}
+```
+
+> The number is written there, not kept in a variable: the class depends on it.
+> A boss that left has `is_alive` false. If one of them is fought without the team, it's the only one there.
+
+See: BossTeam, TeamCard, This.boss
+
 ## This.stage
 `This.stage.name`
 
@@ -1614,11 +1650,55 @@ class LanternKeeper : Boss {
 }
 ```
 
-> Give them different positions: they both go to the middle otherwise. Their attacks find each other with `find_nearest(LanternKeeper)`.
+> Give them different positions: they both go to the middle otherwise. Their attacks reach each other with `This.bosses[1]`.
+
+> For an attack they do together, with one name, one timer and one health bar, see `TeamCard`.
 
 > Only one team can fight at a time.
 
-See: Boss, bosses, setting.next_attack, NextAttack, spawn, on_start, on_defeat
+See: Boss, bosses, TeamCard, This.bosses, setting.next_attack, NextAttack, spawn, on_start, on_defeat
+
+## TeamCard
+`class Name : SpellCard, TeamCard { }`
+
+An attack that all the bosses of a `BossTeam` do together. It goes after the type of the attack, which can be any of them: `NonSpell`, `SpellCard`, `TimeoutCard` or `LastWord`. It has one `main`, one name, one timer, one bonus and one health bar. Shooting any of the bosses lowers that bar, and they all go down with it, whatever `next_attack` says.
+
+Every boss of the team has it in its `bars`, at the same place, on a bar of its own.
+
+```
+class Eclipse : SpellCard, TeamCard {
+	name = 'Eclipse "Two Lights"';
+	hp = 3000;
+	time = 50s;
+
+	void main() {
+		This.bosses[0].move_to((100px, 80px), 60f);
+		every 40f {
+			Orb.fire_ring(16, random_angle(), speed=2px, at=This.bosses[1]);
+		}
+	}
+}
+
+class Moon : Boss {
+	position = (100px, 100px);
+	bars = [[Opening], [Eclipse]];
+}
+
+class Sun : Boss {
+	position = (280px, 100px);
+	bars = [[Opening], [Eclipse]];
+}
+
+class Sisters : BossTeam {
+	bosses = [Moon, Sun];
+}
+```
+
+> In it, `This` is the point midway between the bosses: what's fired without `at` starts there, and its items drop there.
+> It has no `position`: each boss goes to its own. How it moves (`gravity`, `bounces`...) is for each of them.
+> A boss with a `TeamCard` can't be fought without its team.
+
+See: BossTeam, This.bosses, bars, SpellCard, NonSpell, TimeoutCard, LastWord
 
 ## NonSpell
 `class Name : NonSpell { }`
@@ -2148,7 +2228,7 @@ class Clockmaker : Boss {
 
 > The stars under the boss's name are the bars left after this one.
 
-See: Boss, NonSpell, SpellCard
+See: Boss, NonSpell, SpellCard, TeamCard
 
 ## bosses
 `bosses = [Boss, Boss];`
@@ -2161,7 +2241,7 @@ class Sisters : BossTeam {
 }
 ```
 
-See: BossTeam, Boss
+See: BossTeam, Boss, This.bosses
 
 ## bomb
 `bomb = BombClass;`

@@ -31,6 +31,7 @@ func spawn(p_pos: Vector2i, p_hp: int, p_angle: int, p_radius: int, p_speed: int
 	is_boss[slot] = int(p_is_boss)
 	card_slot[slot] = 0
 	in_team[slot] = 0
+	is_sharing[slot] = 0
 	is_waiting[slot] = 0
 	age[slot] = 0
 	hp_max[slot] = p_hp
@@ -91,8 +92,9 @@ func delete_enemy(enemy: int) -> void:
 	is_used[enemy] = 0
 	if in_team[enemy]:
 		team_state[card_slot[enemy]] = TeamState.OUT
-	if is_boss[enemy] and spell_active[card_slot[enemy]]:
+	if is_boss[enemy] and spell_active[card_slot[enemy]] and is_sharing[enemy] == 0:   # (a shared card isn't theirs: step_host)
 		end_spell(card_slot[enemy])
+	is_sharing[enemy] = 0
 	delete_slaves(enemy)
 
 # Deletes an enemy's slaves
@@ -123,6 +125,7 @@ func dissolve_spell() -> void:
 # Ends a boss's attack: its HP falls to the end of it (the next threshold, or
 # 0), so what comes after runs (EDT / ETH, Card.on_end)
 func end_attack(enemy: int) -> void:
+	enemy = bar_owner(enemy)
 	mortal[enemy] = 1   # also a boss that was never given HP
 	hp[enemy] = mini(hp[enemy], next_attack_hp(enemy))
 
@@ -151,7 +154,7 @@ func is_hittable(enemy: int) -> bool:
 # Test for an enemy that takes damage: a boss doesn't during a timeout card
 # (it still hurts to touch), and nobody does while they talk
 func can_be_shot(enemy: int) -> bool:
-	return is_hittable(enemy) and not dialogue.stops_game() and not (is_boss[enemy] == 1 and is_survival(card_slot[enemy]))
+	return is_hittable(enemy) and not dialogue.stops_game() and not (is_boss[enemy] == 1 and is_survival(card_of(enemy)))
 
 # Test for a timeout card: captured by surviving it
 func is_survival(card: int) -> bool:
@@ -180,7 +183,7 @@ func enemy_at(x: int, y: int, r: int) -> int:
 # Damages an enemy
 func damage(enemy: int, amount: int) -> void:
 	if can_be_shot(enemy):
-		hp[enemy] -= amount
+		hp[bar_owner(enemy)] -= amount
 		if shot_label[enemy] >= 0:
 			shot_damage[enemy] += amount
 
@@ -210,6 +213,7 @@ func count_team() -> int:
 
 # A boss's attack ends this frame: another one can't end it anymore
 func note_fall(enemy: int) -> void:
+	is_sharing[enemy] = 0
 	if in_team[enemy] and team_state[card_slot[enemy]] == TeamState.FIGHTING:
 		team_state[card_slot[enemy]] = TeamState.FALLING
 
@@ -221,7 +225,7 @@ func put_down(enemy: int, was_last: bool) -> void:
 	if team_rule != ECLParser.TeamRules.ONE_DOWN:
 		return
 	for other in GameBoard.MAX_ENEMIES:
-		if is_used[other] and in_team[other] and team_state[card_slot[other]] == TeamState.FIGHTING \
+		if is_used[other] and in_team[other] and is_sharing[other] == 0 and team_state[card_slot[other]] == TeamState.FIGHTING \
 				and hp[other] > next_attack_hp(other):   # (or else it was shot down too)
 			cut_attack(other)
 
@@ -237,6 +241,7 @@ func cut_attack(enemy: int) -> void:
 # When all the attacks are over, what they left goes; when every boss is
 # ready, the next ones start together
 func step_team() -> void:
+	step_host()
 	if team_size == 0 or team_state.has(TeamState.FIGHTING) or team_state.has(TeamState.FALLING):
 		return
 	if is_round_on:
@@ -257,6 +262,70 @@ func step_team() -> void:
 		if is_used[i] and in_team[i] and team_state[card_slot[i]] == TeamState.READY:
 			team_state[card_slot[i]] = TeamState.FIGHTING
 			is_waiting[i] = 0
+
+# A boss's next attack is one the whole team shares (ETA): the first one there
+# brings who runs it
+func share_attack(enemy: int, address: int) -> void:
+	if in_team[enemy] == 0:
+		push_error("ETA (a TeamCard): this boss isn't in a team")
+		return
+	if find_enemy(team_host) == -1:
+		var host := spawn(Vector2i(x_pos[enemy], y_pos[enemy]), maxi(hp[enemy], 1), 0, 0, 0)
+		if host == -1:
+			push_error("ECL: no free enemy slot (max %d)" % GameBoard.MAX_ENEMIES)
+			return
+		set_ecl_script(host, scripts[enemy], address)
+		role[host] = Role.OBJECT
+		sprite[host] = -1
+		team_host = enemy_number(host)
+	is_sharing[enemy] = 1
+
+# Who runs the shared attack stays midway between the bosses, and goes if they
+# all left. Its end runs even once they fell
+func step_host() -> void:
+	var host := find_enemy(team_host)
+	if host == -1 or dying[host] == 1:
+		return
+	var count := is_sharing.count(1)
+	if count == 0:
+		end_spell(card_slot[host])
+		delete_enemy(host)
+		return
+	var sum_x := 0
+	var sum_y := 0
+	for i in GameBoard.MAX_ENEMIES:
+		if is_sharing[i]:
+			sum_x += x_pos[i]
+			sum_y += y_pos[i]
+	@warning_ignore("integer_division")
+	x_pos[host] = sum_x / count
+	@warning_ignore("integer_division")
+	y_pos[host] = sum_y / count
+
+# The HP of the shared attack, 0 once it's over
+func shared_hp() -> int:
+	var host := find_enemy(team_host)
+	return 0 if host == -1 else hp[host]
+
+# Whose HP an enemy's health bar is: its own, or the shared attack's
+func bar_owner(enemy: int) -> int:
+	var host := find_enemy(team_host) if is_sharing[enemy] else -1
+	return enemy if host == -1 else host
+
+# The card an enemy's attack has
+func card_of(enemy: int) -> int:
+	return card_slot[bar_owner(enemy)]
+
+# The number of the team's boss with a card. For a boss who isn't in a team:
+# itself (is_own), or nobody
+func team_boss(enemy: int, card: int, is_own: bool) -> int:
+	var number := enemy_number(enemy)
+	if in_team[enemy] == 0 and number != team_leader and number != team_host:
+		return number if is_own else 0
+	for i in GameBoard.MAX_ENEMIES:
+		if is_used[i] and in_team[i] and card_slot[i] == card:
+			return enemy_number(i)
+	return 0
 
 # Stops every effect on the player (PCL)
 func stop_all_player_effects() -> void:

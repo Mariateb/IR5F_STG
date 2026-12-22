@@ -1,0 +1,129 @@
+// 16. One attack for two bosses
+//    Two sisters start with an attack each, then share a spell card, then a
+//    timeout card. A shared attack has one name, one timer, one health bar and
+//    one bonus: shooting either sister lowers the bar, and it ends for both.
+//    Shows: TeamCard with a SpellCard and with a TimeoutCard, This.bosses
+
+class DarkOrb : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.PURPLE;
+	spawn_time = Speed.NORMAL;
+}
+
+class Ray : Bullet {
+	shape = Shape.DART;
+	color = Color.ORANGE;
+	spawn_time = Speed.FAST;
+}
+
+class Rice : Bullet {
+	shape = Shape.RICE;
+	color = Color.CYAN;
+	spawn_time = Speed.FAST;
+}
+
+// ---------------------------------------------------------------------------
+// What each of them does alone
+// ---------------------------------------------------------------------------
+
+class HalfMoon : NonSpell {
+	hp = 1200;
+	time = 25s;
+
+	void main() {
+		every 90f {
+			play_sound(Sound.ATTACK_DARK);
+			DarkOrb.fire_ring(8 | 10 | 12 | 14, random_angle(), speed=1.3px);
+		}
+	}
+}
+
+class Noon : NonSpell {
+	hp = 1200;
+	time = 25s;
+
+	void main() {
+		every 70f {
+			play_sound(Sound.ATTACK_BRIGHT);
+			Ray.fire_fan(3 | 5 | 5 | 7, angle_to_player, spread=60deg, speed=2.2px);
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// What they do together. SpellCard says what it is, TeamCard that they share it
+// ---------------------------------------------------------------------------
+
+class Eclipse : SpellCard, TeamCard {
+	name = 'Example "Two Lights"';
+	hp = 3000;
+	time = 50s;
+
+	// They trade places while each keeps firing
+	void main() {
+		start(This.moonlight());
+		start(This.sunlight());
+		forever {
+			wait(180f);
+			This.bosses[0].move_to((274px, 100px), 90f, ease=Easing.IN_OUT_SINE);
+			This.bosses[1].move_to((110px, 100px), 90f, ease=Easing.IN_OUT_SINE);
+			wait(270f);
+			This.bosses[0].move_to((110px, 100px), 90f, ease=Easing.IN_OUT_SINE);
+			This.bosses[1].move_to((274px, 100px), 90f, ease=Easing.IN_OUT_SINE);
+			wait(90f);
+		}
+	}
+
+	void moonlight() {
+		Angle first = 0deg;
+		every 40f {
+			play_sound(Sound.ATTACK_MID);
+			Rice.fire_ring(12 | 14 | 16 | 20, first, speed=1.5px, at=This.bosses[0]);
+			first += 9deg;
+		}
+	}
+
+	void sunlight() {
+		every 100f {
+			play_sound(Sound.ATTACK_BRIGHT);
+			Ray.fire_fan(3 | 5 | 5 | 7, angle_to_player, spread=40deg, speed=2.2px, at=This.bosses[1]);
+		}
+	}
+}
+
+// Without at=, it's fired from the point midway between them
+class LongDance : TimeoutCard, TeamCard {
+	name = 'Example "Long Dance"';
+	time = 30s;
+
+	void main() {
+		Angle first = 0deg;
+		every 24f {
+			play_sound(Sound.TWINKLE_SHORT);
+			DarkOrb.fire_ring(5 | 6 | 7 | 8, first, speed=1.4px);
+			first += 13deg;
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// A TeamCard is at the same place in the bars of every sister
+// ---------------------------------------------------------------------------
+
+class Moon : Boss {
+	name = "Moon";
+	look = Look.FAIRY_BIG;
+	position = (110px, 100px);
+	bars = [[HalfMoon], [Eclipse], [LongDance]];
+}
+
+class Sun : Boss {
+	name = "Sun";
+	look = Look.FAIRY_BIG;
+	position = (274px, 100px);
+	bars = [[Noon], [Eclipse], [LongDance]];
+}
+
+class Sisters : BossTeam {
+	bosses = [Moon, Sun];
+}

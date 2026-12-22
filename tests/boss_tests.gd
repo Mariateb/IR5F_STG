@@ -16,6 +16,13 @@ func run() -> PackedStringArray:
 	check_time_out()
 	check_alone()
 	check_mistakes()
+	for kind in ["NonSpell", "SpellCard", "TimeoutCard", "LastWord"]:
+		check_shared(kind)
+	check_shared_time_out()
+	check_last_word_hit()
+	check_shared_left()
+	check_bosses()
+	check_shared_mistakes()
 	return problems
 
 func fail(text: String) -> void:
@@ -303,3 +310,191 @@ func check_mistakes() -> void:
 		var found := " / ".join(compiler.errors)
 		if (case[1] == "") != (found == "") or (case[1] != "" and not found.contains(case[1])):
 			fail("teams: %s says: %s" % [case[0], found])
+
+# --- Shared attacks (TeamCard) ----------------------------------------------------
+
+# Both: the shared attack, of any type
+const SHARED := """class Dot : Bullet { shape = Shape.ORB; color = Color.RED; }
+class MoonOne : NonSpell { hp = 100; time = 90s; void main() { wait(9000f); } }
+class SunOne : NonSpell { hp = 100; time = 90s; void main() { wait(9000f); } }
+class Both : %s, TeamCard { %s void main() { print("both", This.x / 1px, This.y / 1px, This.hp); start(This.rain()); This.bosses[0].move_to((60px, 140px), 30f); This.bosses[1].anger += 5; wait(40f); print("moved", This.x / 1px, This.y / 1px); wait(9000f); }
+	void rain() { Dot.fire_ring(10, 0deg, speed=0.1px); Dot.fire_ring(10, 0deg, speed=0.1px, at=This.bosses[1]); wait(9000f); } void on_end() { print("both end"); wait(40f); print("ended"); } }
+class Moon : Boss { name = 'Moon'; position = (100px, 100px); bars = [[MoonOne], [Both], [MoonOne]]; }
+class Sun : Boss { name = 'Sun'; int anger = 1; position = (280px, 100px); bars = [[SunOne], [Both], [SunOne]]; void on_defeat() { print("anger", This.anger); } }
+class Sisters : BossTeam { bosses = [Moon, Sun]; next_attack = NextAttack.%s; }
+class Level : Stage { void main() { Sisters both = spawn(Sisters); wait_until(!both.is_alive); print("over"); wait(1000f); } }"""
+
+# What the scripts printed, without the lines
+func texts() -> Array:
+	return said.map(func(p): return p[1])
+
+# Plays until the shared attack is going on
+func start_shared(title: String, kind: String, settings := "", rule := "ONE_DOWN") -> GameState:
+	said.clear()
+	if kind != "NonSpell":
+		settings += " name = 'Both';"
+	if kind != "TimeoutCard":
+		settings += " hp = 500;"
+	var game := start(title, SHARED % [kind, settings, rule])
+	if game == null:
+		return null
+	play(game, 120)
+	shoot_down(game, MOON)
+	if rule == "ALL_DOWN":
+		shoot_down(game, SUN)
+	play(game, 180)
+	if not "both 190 100 %d" % (1000 if kind == "TimeoutCard" else 500) in texts():
+		fail("%s: it doesn't start between them: %s" % [title, said])
+	if not "moved 170 120" in texts():
+		fail("%s: This doesn't follow the bosses: %s" % [title, said])
+	return game
+
+func check_shared(kind: String) -> void:
+	var title := "TeamCard, a " + kind
+	var game := start_shared(title, kind, "time = 20s;" if kind != "LastWord" else "", "ALL_DOWN" if kind == "SpellCard" else "ONE_DOWN")
+	if game == null:
+		return
+	var e := game.enemies
+	var is_card := kind != "NonSpell"
+	expect(title, look(game), { "cards": PackedStringArray(["Both" if is_card else "", ""]), "round": 2, "bullets": 20, "moon": "fights", "sun": "fights",
+			"timers": [kind != "LastWord", false] })
+	var moon := e.boss_with(MOON)
+	var sun := e.boss_with(SUN)
+	var field := FieldRenderer.for_game(game, false)
+	var can_shoot := kind != "TimeoutCard"
+	if field.count_top_bars() != int(can_shoot):
+		fail("%s: %d bars at the top" % [title, field.count_top_bars()])
+	for boss in [moon, sun]:
+		if e.can_be_shot(boss) != can_shoot:
+			fail("%s: boss %d can be shot: %s" % [title, boss, e.can_be_shot(boss)])
+		e.damage(boss, 50)
+	game.rules.damage_around(100, 100, 0)   # a bomb: only once for both
+	play(game, 1)
+	var left := 300 if can_shoot else 1000
+	if e.hp[moon] != left or e.hp[sun] != left:
+		fail("%s: after shooting both they have %d and %d, not %d" % [title, e.hp[moon], e.hp[sun], left])
+	if can_shoot and field.bar_sections(moon) != field.bar_sections(sun) or can_shoot and field.bar_sections(sun)[0][0] != 0.6:
+		fail("%s: their bars are %s and %s" % [title, field.bar_sections(moon), field.bar_sections(sun)])
+	field.free()
+	# A snapshot in the middle of it
+	var before := game.snapshot()
+	play(game, 30)
+	var hash_after := game.state_hash()
+	game.restore(before)
+	play(game, 30)
+	if game.state_hash() != hash_after:
+		fail("%s: it isn't the same after a rollback" % title)
+	var score := game.player.score
+	if can_shoot:
+		e.damage(sun, 1000)
+		play(game, 3)
+	else:
+		play(game, e.spell_timer[0] + 3)
+	expect(title + ", over", look(game), { "cards": PackedStringArray(["", ""]), "bullets": 0, "timers": [false, false] })
+	var points := game.player.score - score
+	if (points > 0) != is_card or points > PlayerRules.capture_bonus(1200, 1200, ECLParser.CardTypes.REGULAR) + 10000:
+		fail("%s: it gives %d points" % [title, points])
+	play(game, 180)
+	if texts().count("both end") != 1 or texts().count("ended") != 1:
+		fail("%s: on_end: %s" % [title, said])
+	expect(title + ", the next ones", look(game), { "round": 3, "moon": "fights", "sun": "fights", "names": ["Moon", "Sun"] })
+	if e.is_sharing.has(1) or e.find_enemy(e.team_host) != -1:
+		fail("%s: it's still there" % title)
+	shoot_down(game, MOON)
+	shoot_down(game, SUN)
+	play(game, 260)
+	if not "anger 6" in texts() or not "over" in texts():
+		fail("%s: the fight doesn't end: %s" % [title, said])
+
+func check_shared_time_out() -> void:
+	var game := start_shared("TeamCard, out of time", "SpellCard", "time = 6s;")
+	if game == null:
+		return
+	var score := game.player.score
+	play(game, 260)
+	if game.player.score != score or texts().count("both end") != 1:
+		fail("TeamCard, out of time: %d points, %s" % [game.player.score - score, said])
+
+func check_last_word_hit() -> void:
+	var game := start_shared("TeamCard, a hit", "LastWord")
+	if game == null:
+		return
+	var lives := game.player.lives
+	game.player.never_hit = false
+	game.bullets.x_pos[game.bullets.is_used.find(1)] = game.player.x_pos
+	game.bullets.y_pos[game.bullets.is_used.find(1)] = game.player.y_pos
+	play(game, 30)
+	expect("TeamCard, a hit", look(game), { "cards": PackedStringArray(["", ""]), "bullets": 0 })
+	if game.player.lives != lives or texts().count("both end") != 1:
+		fail("TeamCard, a hit: %d lives of %d, %s" % [game.player.lives, lives, said])
+
+# A boss leaves in the middle of it, then the other one
+func check_shared_left() -> void:
+	var game := start_shared("TeamCard, one leaves", "SpellCard", "time = 20s;")
+	if game == null:
+		return
+	var e := game.enemies
+	e.delete_enemy(e.boss_with(MOON))
+	play(game, 2)
+	var host := e.find_enemy(e.team_host)
+	var sun := e.boss_with(SUN)
+	if host == -1 or e.x_pos[host] != e.x_pos[sun] or e.spell_active[0] == 0:
+		fail("TeamCard, one leaves: the card doesn't go on with the other")
+	e.delete_enemy(sun)
+	play(game, 60)
+	if e.find_enemy(e.team_host) != -1 or e.spell_active[0] == 1 or not "over" in texts():
+		fail("TeamCard: it stays without its bosses: %s" % [said])
+
+# This.bosses in the bosses' own attacks and in the team
+const BOSSES := """class One : NonSpell { hp = 100; time = 90s; void main() { Moon moon = This.bosses[0]; print("one", moon.is_alive, moon.anger, This.bosses[1].is_alive); This.bosses[0].start(shout(7)); wait(9000f); } }
+class Two : NonSpell { hp = 100; time = 90s; void main() { print("two", This.bosses[0].anger, This.bosses[1].x / 1px); wait(9000f); } }
+class Moon : Boss { int anger = 3; position = (100px, 100px); bars = [[One]]; void shout(int n) { print("shout", n); } }
+class Sun : Boss { position = (280px, 100px); bars = [[Two]]; }
+class Sisters : BossTeam { bosses = [Moon, Sun]; void on_start() { This.bosses[0].anger = 4; } }
+class Level : Stage { void main() { spawn(%s); wait(9000f); } }"""
+
+func check_bosses() -> void:
+	for case in [["Sisters", ["one 1 4 1", "shout 7", "two 4 280"]], ["Moon", ["one 1 3 0", "shout 7"]], ["Sun", ["two 0 280"]]]:
+		said.clear()
+		var game := start("This.bosses", BOSSES % case[0])
+		if game == null:
+			return
+		play(game, 150)
+		var found := texts()
+		found.sort()
+		if found != case[1]:
+			fail("This.bosses, %s: %s" % [case[0], said])
+
+func check_shared_mistakes() -> void:
+	var team := "class T : BossTeam { bosses = [A, B]; } "
+	var both := "class E : SpellCard, TeamCard { name = 'E'; void main() { %s } } class N : NonSpell { } "
+	var pair := "class A : Boss { bars = [[N], [E]]; } class B : Boss { bars = [[N], [E]]; } "
+	for case in [
+			[both % "" + pair + team, ""],
+			["class E : TeamCard { } ", "say which type of attack it is too"],
+			["class E : Enemy, TeamCard { } ", "TeamCard is for the attacks of a boss"],
+			["interface TeamCard { void a(); } class F : Enemy { }", "built-in name"],
+			[both % "" + "class A : Boss { bars = [[N], [E]]; } class B : Boss { bars = [[N]]; } " + team, "A has E, but B doesn't"],
+			[both % "" + "class A : Boss { bars = [[N], [E]]; } class B : Boss { bars = [[E], [N]]; } " + team, "attack number 2 of A, and number 1 of B"],
+			[both % "" + "class A : Boss { bars = [[N, E]]; } class B : Boss { bars = [[N, E]]; } " + team, "E needs a health bar to itself"],
+			[both % "" + pair + team + "class S : Stage { void main() { spawn(A); } }", "can't be fought alone"],
+			[both % "" + pair + team + "class S : Stage { void main() { spawn(E); } }", "E is a TeamCard"],
+			[both % "" + "class A : Boss { bars = [[N], [E]]; } ", "it needs a team"],
+			[both % "" + "class S : Stage { void main() { } }", "in no boss's bars"],
+			[both % "move_to(Field.center, 60f);" + pair + team, "This.bosses[0].move_to"],
+			[both % "print(This.boss.x);" + pair + team, "say which one, like This.bosses[0]"],
+			[both % "print(This.bosses[2].x);" + pair + team, "T has 2 bosses: This.bosses[0] to This.bosses[1]"],
+			[both % "int i = 0; print(This.bosses[i].x);" + pair + team, "the number of This.bosses is written there"],
+			[both % "print(This.bosses);" + pair + team, "one boss at a time"],
+			[both % "print(This.bosses[0].nope);" + pair + team, "no .nope"],
+			[both % "B b = This.bosses[0];" + pair + team, "b"],
+			["class E : SpellCard, TeamCard { name = 'E'; position = Field.center; } class N : NonSpell { } " + pair + team, "a TeamCard has no position"],
+			["class F : Enemy { void main() { print(This.bosses[0].x); } }", "This.bosses is for a BossTeam"],
+			["class F : Enemy { int bosses = 0; }", "bosses is a built-in name"],
+			["class N : NonSpell { void main() { print(This.bosses[0].x); } } class A : Boss { bars = [[N]]; }", "A is in no team"]]:
+		var compiler := StgCompiler.new()
+		compiler.quiet = true
+		compiler.compile("team", case[0])
+		var found := " / ".join(compiler.errors)
+		if (case[1] == "") != (found == "") or (case[1] != "" and not found.contains(case[1])):
+			fail("TeamCard: %s says: %s" % [case[0], found])

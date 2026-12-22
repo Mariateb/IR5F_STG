@@ -266,14 +266,16 @@ func clear_circles(xs: PackedInt32Array, ys: PackedInt32Array, rs: PackedInt32Ar
 # (0 = anywhere); bosses take boss_amount
 func damage_around(amount: int, boss_amount: int, radius: int) -> void:
 	var p := player
+	var is_shared_hit := false   # the bosses who share an attack: only once
 	var e := enemies.is_used.find(1)
 	while e != -1:
-		if enemies.can_be_shot(e):
+		if enemies.can_be_shot(e) and not (is_shared_hit and enemies.is_sharing[e]):
 			var reach := radius + enemies.radius[e]
 			var dx := enemies.x_pos[e] - p.x_pos
 			var dy := enemies.y_pos[e] - p.y_pos
 			if radius <= 0 or dx * dx + dy * dy <= reach * reach:
 				enemies.damage(e, boss_amount if enemies.is_boss[e] else amount)
+				is_shared_hit = is_shared_hit or enemies.is_sharing[e] == 1
 		e = enemies.is_used.find(1, e + 1)
 
 # Clears every bullet

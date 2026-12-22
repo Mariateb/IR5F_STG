@@ -37,7 +37,7 @@ enum Opcodes {
 	XCL, XFZ, XSQ, XAT, XZN, XAR, WAR, WLN,
 	ENM, EDL, ELK, EDT, EHP, EIT, ETH, EHS, EOR, ETG, EPL, EMS, MSG, EKI, ERO, ETC, ESH, EDW, EWA, EAN, ECN, EHB,
 	CRD, CTY, CGO, CGD, CFL, CEN, TMR, ETT, ENA, ECR,
-	ETB, ETJ, ETS, ETD, ETW,
+	ETB, ETJ, ETS, ETD, ETW, ETA,
 	SET, ARA, ARR, ARD, ARS, ARC, ARP,
 	PPU, PPL, PSP, PAR, PCT, PCL, PMB, PHI, PIN, PRL,
 	TMP, TLW, TLE, TEX, TWA, TWX, TCM, TCS, TCF,
@@ -187,6 +187,7 @@ const MEANINGS := {
 	"ETS": "Enemy Team: Start",
 	"ETD": "Enemy Team: Down",
 	"ETW": "Enemy Team: Wait",
+	"ETA": "Enemy Team: Attack together",
 	"SET": "SET a variable",
 	"ARA": "ARray: Add",
 	"ARR": "ARray: Remove",
@@ -439,6 +440,7 @@ const FAMILIES := [
 		["ETS", "the leader is ready: the first attacks start when every boss is (ETW)"],
 		["ETD LAST", "a boss's attack is over: it waits where it is and can't be shot. Its bullets stay until every boss is down. LAST 1: it was its last attack. Nothing happens outside of a team ($INTEAM)"],
 		["ETW", "a boss is ready for its next attack: it starts when they all are, and $WAITING is 1 until then"],
+		["ETA LABEL", "a boss of the team shares its next attack with the others: each one runs this at the same time. An enemy nobody sees runs LABEL (CRD, EHP, EDT...) midway between them; shots at any of them lower its HP, and they all go down with it. $SHARED is 1 until it is gone"],
 	], "enemy"],
 	["V: VARIABLES", [
 		["SET $A VALUE", "same as $A = VALUE"],
@@ -553,7 +555,7 @@ const GUIDE := """# Full documentation: ecl/ecl_reference.html (open it in a bro
 #                       $SAYING (1 while the bubble of a DSY of this thread is there)
 #                       $STAGE (the stage's number, 0 if none is running)
 #                       $SKIPPING (1 while the stage is played in fast forward, up to a section)
-#                       $TEAM (the bosses still in the team), $INTEAM (1 for a boss of the team), $WAITING (1 while it waits for the others)
+#                       $TEAM (the bosses still in the team), $INTEAM (1 for a boss of the team), $WAITING (1 while it waits for the others), $SHARED (1 while the attack they share is there)
 #                       $CAMX (where the camera is in the level)
 #                       $CAMY (and its Y)
 #                       $MAPW (the width of the level (TMP), the field's without a map)
@@ -593,6 +595,7 @@ const GUIDE := """# Full documentation: ecl/ecl_reference.html (open it in a bro
 #   count_enemies(kinds) how many there are
 #   enemy_class(e) its class (ECN), 0 if it's gone
 #   entity_angle(e) entity_speed(e) on_ground(e) is_moving(e) how one moves: e a number, -1 this one, -2 the player (EOR -2)
+#   team_boss(n, own) the number of boss n of its team (0 the first), 0 if it's gone. Outside of a team: itself if own is 1, else 0
 #   count_bullets(x, y, radius) how many bullets are there (slow with a lot of them: not every frame)
 #   beat_time(beats) how long some beats last, in frames; beats in 256ths (256 = one)
 #   to_beat(beats) frames until the next beat (256), half beat (128), group of 4 (1024)...; 1 or more

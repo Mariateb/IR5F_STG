@@ -127,6 +127,8 @@ func get_var(enemy: int, slot: int) -> int:
 			return count_team()
 		VAR_IN_TEAM:
 			return in_team[enemy]
+		VAR_SHARED:
+			return int(find_enemy(team_host) != -1)
 		VAR_WAITING:
 			return is_waiting[enemy]
 		VAR_STAGE:
@@ -445,6 +447,8 @@ func call_more_function(enemy: int, fn: int, sp: int) -> int:
 			var who := find_entity(enemy, expr_stack[sp - 1])
 			expr_stack[sp - 1] = 0 if who == -1 else movement_value(who, fn)
 			return sp
+		50:  # team_boss(n, is_own) boss number n of this one's team (its card's number), 0 if it's gone
+			expr_stack[sp - 2] = team_boss(enemy, expr_stack[sp - 2], expr_stack[sp - 1] != 0)
 	return sp - 1
 
 # Test for an enemy of one of these kinds (EKI; 0: any), still alive

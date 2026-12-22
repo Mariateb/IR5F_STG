@@ -91,6 +91,7 @@ const VAR_SAYING := 139   # 1 while a line of a dialogue waits to be passed
 const VAR_TEAM := 152
 const VAR_IN_TEAM := 153
 const VAR_WAITING := 154
+const VAR_SHARED := 155    # 1 while the team's shared attack is there (ETA)
 const VAR_SCORE := 151
 const VAR_ANSWER := 150
 const VAR_GROUND := 149
@@ -307,6 +308,10 @@ var team_leader := 0                     # who runs it (enemy_number)
 var is_team_started := false             # the leader is ready (ETS)
 var team_round := 0                      # how many times they started attacks
 var is_round_on := false                 # those attacks aren't all over
+# An attack they all share (ETA): an enemy nobody sees runs it, midway between
+# them. It has the card, the timer and the HP: theirs only follow
+var is_sharing: PackedByteArray          # (one entry per enemy) a boss whose attack is that one
+var team_host := 0                       # who runs it (enemy_number)
 var team_clears := 0                     # +1 when they are: PlayerRules clears the bullets
 
 # Stopped time (STP)

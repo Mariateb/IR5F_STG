@@ -85,6 +85,7 @@ const CLASSES := {
 const RENAMED := { "curve_path": "curve", "follow": "move_along" }
 const ATTACKS := ["NonSpell", "SpellCard", "TimeoutCard", "LastWord"]
 const ENEMY_SIDE := ["Enemy", "Entity", "Item", "Boss", "BossTeam", "NonSpell", "SpellCard", "TimeoutCard", "LastWord", "Stage"]
+const TEAM_CARD := "TeamCard"   # an interface of the language: class Eclipse : SpellCard, TeamCard. Any type of attack, for a whole BossTeam
 const PATTERNS := ["Pattern", "Dialogue"]   # what run() takes
 const PLAYER_SIDE := ["ShotType", "Bomb"]
 const THINGS := ["Enemy", "Entity", "Item"]   # what stands on the field, besides bosses
@@ -216,6 +217,8 @@ const ENEMY_ORDERS := ["move_to", "move_along", "move", "curve", "accelerate", "
 	"set_gravity", "set_bounces", "move_randomly", "set_move_area", "set_solid", "set_anchored",
 	"orbit", "orbit_parent", "stop_moving", "set_look", "set_drops", "set_hp", "die", "disappear"]
 
+const TEAM_CARD_ORDERS := ["set_hp", "set_drops", "die"]   # the ones of ENEMY_ORDERS a TeamCard can give itself: it isn't on the field
+
 # What the player can be told to do: Player.move_to(...)
 const PLAYER_ORDERS := ["move_to", "move_along", "move", "curve", "accelerate", "turn", "set_angle", "set_gravity", "set_bounces",
 	"move_randomly", "orbit", "stop_moving"]
@@ -293,6 +296,7 @@ static func compiler_name(name: String) -> String:
 	return name
 
 const SPEAKERS := { "": DialogueState.SELF, "this": DialogueState.SELF, "Player": DialogueState.PLAYER, "boss": DialogueState.BOSS, "parent": DialogueState.PARENT }
+const TEAM_BOSS := "bosses__"   # This.bosses[1] is bosses__1 in the compiler (StgParser.parse_path)
 const MAX_ANSWERS := 4
 const MAX_SAY := 140   # letters in a bubble
 

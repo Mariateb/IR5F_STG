@@ -539,7 +539,17 @@ const RING_COLORS := [Color(1.0, 0.55, 0.8), Color(1.0, 0.25, 0.25), Color(0.7, 
 # there's nothing to shoot down: the timer is what counts
 func has_health_bar(i: int, where: int) -> bool:
 	var e := enemies
-	return e.is_used[i] and e.health_bar[i] == where and e.mortal[i] and e.hp_max[i] > 0 and not (e.is_boss[i] and e.is_survival(e.card_slot[i]))
+	return e.is_used[i] and e.health_bar[i] == where and e.mortal[i] and e.hp_max[i] > 0 and not (e.is_boss[i] and e.is_survival(e.card_of(i))) \
+			and not (where == ECLParser.HealthBars.BAR_TOP and is_bar_shown(i))
+
+# Test for a boss whose bar at the top is already there: one for a shared attack
+func is_bar_shown(i: int) -> bool:
+	if enemies.is_sharing[i] == 0:
+		return false
+	for other in i:
+		if enemies.is_sharing[other] and enemies.health_bar[other] == ECLParser.HealthBars.BAR_TOP:
+			return true
+	return false
 
 # Whether an enemy is half transparent: its death code runs, or it's a boss that
 # is down and waits for the others (not the ones waiting for the fight to start)
@@ -559,7 +569,8 @@ func count_top_bars() -> int:
 # left of it. Each is [from, to, index of its color]: 1 = full HP, 0 = none
 func bar_sections(i: int) -> Array:
 	var e := enemies
-	var full := float(e.hp_max[i])
+	i = e.bar_owner(i)
+	var full := maxf(e.hp_max[i], 1.0)
 	var current := e.bar_cards[i] if e.spell_active[e.card_slot[i]] else 0
 	var base := i * EnemyState.MAX_THRESHOLDS
 	var starts := [0.0]   # where each attack ends

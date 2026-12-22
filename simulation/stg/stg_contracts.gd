@@ -65,9 +65,9 @@ func own_interfaces(node: Dictionary) -> Array:
 				list.append(kind)
 	return list
 
-# The interfaces a script declares
+# The interfaces a script declares, and the language's
 static func interfaces_in(tree: Array) -> Dictionary:
-	var list := {}
+	var list := { StgLibrary.TEAM_CARD: { "n": "interface", "name": StgLibrary.TEAM_CARD, "interfaces": [], "methods": {}, "line": 0 } }
 	for node in tree:
 		if node.n == "interface":
 			list[node.name] = node
@@ -140,7 +140,9 @@ func check_names(node: Dictionary) -> void:
 		elif node.n == "interface" and node.name in kinds_of(name, {}, interfaces):
 			compiler.err(node.line, "%s extends itself" % node.name)
 		seen.append(name)
-	if node.n == "class" and not node.interfaces.is_empty() and not node.kind in StgLibrary.ENEMY_KINDS:
+	if StgLibrary.TEAM_CARD in node.interfaces and (node.n != "class" or not node.kind in StgLibrary.ATTACKS):
+		compiler.err(node.line, "TeamCard is for the attacks of a boss: class %s : SpellCard, TeamCard" % node.name)
+	elif node.n == "class" and node.interfaces.any(func(i): return i != StgLibrary.TEAM_CARD) and not node.kind in StgLibrary.ENEMY_KINDS:
 		compiler.err(node.line, "a %s can't have an interface: only what a script can start a method of (Enemy, Boss, Entity, Item)" % node.kind)
 
 # Two interfaces that ask for one method in two ways

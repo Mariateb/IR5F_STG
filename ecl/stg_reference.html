@@ -258,7 +258,7 @@ footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; col
 <p>Something a class can do, whatever it is. An interface only says which methods there are; each class that has it writes them. A script can then find those things and start those methods without knowing what they are.</p>
 <p>A class extends one class, first, then has as many interfaces as needed: <code>class Door : Entity, Switchable, Breakable</code>.</p>
 <h5>Notes</h5>
-<p>Enemies, bosses, entities and items can have interfaces.</p>
+<p>Enemies, bosses, entities and items can have interfaces. The language has one for the attacks of a boss: <code>TeamCard</code>.</p>
 <p>It has no fields, no settings and no code: for those, use an abstract class. Its methods are <code>void</code>, because a method that's started gives its value to nobody, and everyone can use them.</p>
 <p><code>find_nearest</code>, <code>find_all</code> and <code>count_enemies</code> take an interface. As the type of a variable, it holds everything that has it.</p>
 <p>An interface can extend others: <code>interface Trap : Switchable, Breakable { void arm(); }</code>.</p>

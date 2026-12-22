@@ -783,6 +783,14 @@ func parse_path() -> String:
 	while is_op(".") and next_tok().k == "name":
 		take()
 		path += "." + take().t
+		if path == "this.bosses" and is_op("["):   # This.bosses[1]: each one has its class, so its number is part of the name
+			var line: int = take().line
+			var number := take()
+			if number.k != "num" or number.unit != "" or number.v != floorf(number.v) or not is_op("]"):
+				fail(line, "the number of This.bosses is written there, like This.bosses[0]: each boss has a class of its own")
+				return path
+			take()
+			path = "this.%s%d" % [StgLibrary.TEAM_BOSS, int(number.v)]
 	return path
 
 # (value, name=value, ...): [{ name ("" = by position), value }]

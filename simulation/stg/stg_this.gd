@@ -31,6 +31,7 @@ var fail: Callable          # StgCompiler.err
 var cls := ""               # the class being checked
 var fields := {}            # its fields and its parents': name -> true
 var methods := {}           # its methods and its parents'
+var is_team_card := false  # it's one, or its parent is
 var scopes := []            # local variables and parameters, the innermost last
 var visibility: StgVisibility
 var outside := {}           # the constants outside the classes
@@ -114,13 +115,14 @@ func check_class(node: Dictionary, classes: Dictionary) -> void:
 			if c == node.name or StgVisibility.word_of(classes[c].methods[m]) != "private":
 				methods[m] = true
 		c = classes[c].parent
+	is_team_card = seen.any(func(p): return StgLibrary.TEAM_CARD in classes[p].get("interfaces", []))
 	check_words(node)
 	for f in node.fields:
 		if f.n == "const":
 			check_constant(f)
 		elif node.settings.has(f.name):
 			fail.call(f.line, "%s is a field and a setting of %s: give the field another name" % [f.name, cls])
-		if f.name in RELATIVES:
+		if f.name in RELATIVES + ["bosses"]:
 			fail.call(f.line, "%s is a built-in name (This.%s): pick another one" % [f.name, f.name])
 	scopes = [{}]
 	for f in node.fields:
@@ -211,6 +213,14 @@ func check_path(node: Dictionary) -> void:
 		return
 	var first: String = path.get_slice(".", 0)
 	var line: int = node.get("line", 0)
+	if first == "this" and path.get_slice(".", 1).begins_with(StgLibrary.TEAM_BOSS):
+		node.path = path.substr(5)
+		return
+	if first == "this" and path.get_slice(".", 1) == "bosses" and not fields.has("bosses"):
+		fail.call(line, "This.bosses is read one boss at a time: This.bosses[0]")
+		return
+	if first == "this" and path.get_slice(".", 1) == "boss" and is_team_card:
+		fail.call(line, "%s is an attack of several bosses: say which one, like This.bosses[0]" % cls)
 	if first == "this" and path.get_slice(".", 1) in RELATIVES:
 		node.path = path.substr(5)   # This.boss.hp: the compiler's boss.hp
 		return

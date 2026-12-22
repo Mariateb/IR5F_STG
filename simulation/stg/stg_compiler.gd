@@ -156,6 +156,7 @@ func emit(text: String, line: int) -> void:
 		ecl_lines.append(line % LINES_PER_FILE)
 
 # Records an error
+static var team_path := RegEx.create_from_string("\\bbosses__(\\d+)")   # This.bosses[1]
 static var this_path := RegEx.create_from_string("\\bthis(?=\\.\\w|\\s*[-+),;\\]]|$)")   # this.hp, at=this: the compiler's own spelling
 func err(line: int, message: String) -> void:
 	var text := located(line, message)
@@ -170,6 +171,7 @@ func warn(line: int, name: String, message: String) -> void:
 
 # A message with its file and line, its names as the script writes them
 func located(line: int, message: String) -> String:
+	message = team_path.sub(message, "This.bosses[$1]", true)
 	message = StgVisibility.plain_name(this_path.sub(message, "This", true))
 	@warning_ignore("integer_division")
 	var text := "%s:%d: %s" % [files[line / LINES_PER_FILE], line % LINES_PER_FILE, message]
@@ -242,6 +244,7 @@ func compile(path: String, text: String, play := "") -> bool:
 		elif not classes.has(first):
 			err(1, "this script has nothing to run: it needs a class that extends SpellCard, Boss, Enemy, Stage, Pattern or Dialogue" if play == "" else "there's no %s" % play)
 		else:
+			check_fought_alone(first, classes[first].line)
 			entry_label(preview_class(first) if is_pattern(first) else first, [], true)
 		for cls in classes.keys():
 			check_class(cls)
@@ -574,7 +577,7 @@ static func pack_classes(pack: String, kinds: Array) -> Array:
 		reader.finish()
 		return []
 	var start: String = reader.packs[pack].prefix + "__"
-	return reader.classes.keys().filter(func(c): return c.begins_with(start) and reader.classes[c].kind in kinds and not reader.is_abstract(c) \
+	return reader.classes.keys().filter(func(c): return c.begins_with(start) and reader.classes[c].kind in kinds and not reader.is_abstract(c) and not reader.needs_team(c) \
 			and StgVisibility.word_of(reader.classes[c]) != "pack_private").map(func(c): return c.trim_prefix(start))
 
 # The names a file declares outside its classes -> true if they're pack_private
@@ -636,7 +639,7 @@ func main_class(kinds: Array) -> String:
 	var best := ""
 	var best_rank := 99
 	for cls in classes:
-		if classes[cls].line >= LINES_PER_FILE or not classes[cls].kind in kinds or is_abstract(cls):
+		if classes[cls].line >= LINES_PER_FILE or not classes[cls].kind in kinds or is_abstract(cls) or needs_team(cls):
 			continue
 		var rank: int = { "Stage": 0, "Boss": 1, "BossTeam": 1, "Enemy": 3, "Pattern": 4, "Dialogue": 5, "Entity": 6, "Item": 6 }.get(classes[cls].kind, 2)
 		if rank <= best_rank:
@@ -655,7 +658,7 @@ func scan_tokens(tokens: Array) -> void:
 			uses_areas = true
 		if tokens[i].t == "place_wall":
 			uses_walls = true
-		if tokens[i + 1].t == "." and tokens[i + 2].t == "start":
+		if tokens[i + 1].t == "." and tokens[i + 2].t == "start" or tokens[i].t == "bosses" and tokens[i + 1].t == "[":
 			tests_kinds = true
 		if tokens[i].t == "is":
 			tests_kinds = true
@@ -688,7 +691,7 @@ func scan_tokens(tokens: Array) -> void:
 
 # Test for a name the language already has
 static func is_taken(name: String) -> bool:
-	return StgLibrary.CLASSES.has(name) or StgLibrary.NAMES.has(name) or name in OBJECT_TYPES \
+	return StgLibrary.CLASSES.has(name) or StgLibrary.NAMES.has(name) or name in OBJECT_TYPES or name == StgLibrary.TEAM_CARD \
 			or name in StgLibrary.VALUE_TYPES + ["Point", "Player", "Field", "Background", "Screen", "Panel", "Camera", "Rules", "Sprite", "Option", "Task", "Laser", "Text", "Object"]
 
 # enum Phase { CALM, ANGRY }: a type, whose values are 0, 1, 2...
@@ -734,6 +737,9 @@ func find_kind(cls: String) -> String:
 			return "Enemy"
 		seen.append(at)
 		var parent: String = classes[at].parent
+		if parent == StgLibrary.TEAM_CARD:
+			err(classes[at].line, "say which type of attack it is too: class %s : SpellCard, TeamCard (or NonSpell, TimeoutCard, LastWord)" % at)
+			return "SpellCard"
 		if interfaces.has(parent) and not StgLibrary.CLASSES.has(parent):
 			err(classes[at].line, "%s is an interface: the class it extends goes first, like class %s : Entity, %s" % [parent, at, parent])
 			return "Entity"
@@ -971,6 +977,9 @@ func check_class(cls: String) -> void:
 			var bars: Dictionary = classes[other].settings.get("bars", {})
 			if str(bars.get("value", "")).contains("\"%s\"" % cls):
 				return
+		if is_team_card(cls):
+			err(classes[cls].line, "%s is in no boss's bars: a TeamCard is listed by every boss of a team" % cls)
+			return
 		entry_label(cls, [])
 	elif kind in StgLibrary.ENEMY_SIDE:
 		if not entries.keys().any(func(key): return key.begins_with(cls + " ")):
@@ -1139,6 +1148,8 @@ func pattern_unit(cls: String) -> Dictionary:
 		u.is_checked = unit.is_empty()   # only compiled for its mistakes
 		if context != "":
 			u.context = context
+			if unit.has("is_shared"):
+				u.is_shared = true
 			u.bottom = unit.bottom
 			u.has_clock = unit.get("has_clock", classes[unit.cls].kind != "LastWord")
 		units[key] = u
@@ -1571,6 +1582,9 @@ func read_bars(cls: String) -> Array:
 				err(a.get("line", given.line), "bars needs attacks (classes that extend NonSpell, SpellCard, TimeoutCard or LastWord)%s" % did_you_mean(name, classes.keys()))
 				continue
 			bar.append(name)
+		var shared := bar.filter(is_team_card)
+		if not shared.is_empty() and bar.size() > 1:
+			err(item.get("line", given.line), "%s needs a health bar to itself: [%s]" % [shared[0], shared[0]])
 		if bar.size() > StgLibrary.MAX_BAR_ATTACKS:
 			err(item.line, "a bar holds %d attacks at most" % StgLibrary.MAX_BAR_ATTACKS)
 		elif not bar.is_empty():
@@ -1597,6 +1611,8 @@ func write_bars(cls: String) -> void:
 	if bars.is_empty():
 		emit(cls + "__bar1:\nTEN", line)
 		return
+	if needs_team(cls) and teams_with([cls]).is_empty():
+		err(line, "%s has a TeamCard, so it needs a team: class Name : BossTeam { bosses = [%s, ...]; }" % [cls, cls])
 	var previous := {}
 	for b in bars.size():
 		var tops := ["0"]      # the HP when each attack starts, then 0
@@ -1619,8 +1635,11 @@ func write_bars(cls: String) -> void:
 				for k in range(1, bars[b].size()):
 					emit("ETH %s %s__%d_%d" % [tops[k], cls, b + 1, k + 1], line)
 				emit("EDT %s__bar%d" % [cls, b + 2], line)   # the next bar, or the end
-			write_attack_start(u, cls, tops[i], i > 0)
 			previous = u
+			if is_team_card(u.cls):
+				write_shared_part(u, cls)
+				continue
+			write_attack_start(u, cls, tops[i], i > 0)
 			for name in method_names(u.cls):   # even the ones nothing calls, for their mistakes
 				method_label(u, find_method(u.cls, name)[0], name)
 	line = classes[cls].line
@@ -1642,6 +1661,27 @@ func write_attack_start(u: Dictionary, boss: String, top: String, set_hp: bool) 
 	var kind: String = classes[cls].kind
 	var line: int = classes[cls].line
 	begin_routine(u, cls, u.scope, "TEN")
+	write_card(cls)
+	var at := setting_value(boss if get_setting(cls, "position").is_empty() else cls, "position")
+	if read_attacks(boss).any(sets_movement):
+		write_movement([cls, boss], {}, line, true)
+	emit("MOV %s %s %d OUT_SINE\nPAU %d" % [at.x, at.y, StgLibrary.ATTACK_INTRO, StgLibrary.ATTACK_INTRO], line)
+	if set_hp:
+		emit("EHS %s" % top, line)   # shots during the pause don't count
+	write_attack_code(u, line)
+
+# What an attack does once its boss is there
+func write_attack_code(u: Dictionary, line: int) -> void:
+	write_clock(line)
+	write_fields(u)
+	write_player_reactions(u, line)
+	write_engine_call(u, "main", line)
+	emit("TEN", line)
+
+# Declares an attack: its card, its timer, and what it drops
+func write_card(cls: String) -> void:
+	var kind: String = classes[cls].kind
+	var line: int = classes[cls].line
 	if kind == "NonSpell":
 		emit("TMR %s" % setting_value(cls, "time").x, line)
 	else:
@@ -1658,17 +1698,111 @@ func write_attack_start(u: Dictionary, boss: String, top: String, set_hp: bool) 
 			emit("CGO " + goal, line)
 		emit("SFX SPELL_CARD", line)
 	emit("EIT %s %s %s" % [setting_value(cls, "power_items").x, setting_value(cls, "point_items").x, setting_value(cls, "life_pieces").x], line)
-	var at := setting_value(boss if get_setting(cls, "position").is_empty() else cls, "position")
+
+# ---------------------------------------------------------------------------
+# An attack for a whole team: class Eclipse : SpellCard, TeamCard
+# ---------------------------------------------------------------------------
+
+# Test for an attack that all the bosses of a team do together
+func is_team_card(cls: String) -> bool:
+	return parents(cls).any(func(c): return StgLibrary.TEAM_CARD in classes[c].get("interfaces", []))
+
+# Test for a boss or an attack that only works in a team
+func needs_team(cls: String) -> bool:
+	return is_team_card(cls) or (classes[cls].kind == "Boss" and read_attacks(cls).any(is_team_card))
+
+func check_fought_alone(cls: String, line: int) -> void:
+	if is_team_card(cls):
+		err(line, "%s is a TeamCard: play the team of the bosses who have it" % cls)
+	elif needs_team(cls):
+		err(line, "%s has a TeamCard (%s), so it can't be fought alone: spawn its team" % [cls, read_attacks(cls).filter(is_team_card)[0]])
+
+# The bosses of a team, without what's wrong with them (read_bosses says it)
+func team_list(team: String) -> Array:
+	var given: Dictionary = get_setting(team, "bosses").get("value", {})
+	return given.get("items", []).map(func(i): return i.get("path", "")).filter(func(b): return classes.has(b) and classes[b].kind == "Boss")
+
+# The teams that one of these is, or is in: a team, a boss, or the attack of one
+func teams_with(list: Array) -> Array:
+	return classes.keys().filter(func(team): return classes[team].kind == "BossTeam" and not is_abstract(team) \
+			and (team in list or team_list(team).any(func(b): return b in list or read_attacks(b).any(func(a): return a in list))))
+
+# A team's bosses have their TeamCards at the same places: they go from one
+# attack to the next together
+func check_team_cards(team: String, line: int) -> void:
+	var bosses := team_list(team)
+	var attacks := bosses.map(read_attacks)
+	for b in bosses.size():
+		for k in attacks[b].size():
+			var card: String = attacks[b][k]
+			if not is_team_card(card):
+				continue
+			for other in bosses.size():
+				if not card in attacks[other]:
+					err(line, "%s has %s, but %s doesn't: every boss of the team needs it in its bars" % [bosses[b], card, bosses[other]])
+				elif k >= attacks[other].size() or attacks[other][k] != card:
+					err(line, "%s is attack number %d of %s, and number %d of %s: it has to be at the same place" % [card, k + 1, bosses[b], attacks[other].find(card) + 1, bosses[other]])
+
+# What each boss does for it: go to its place. Another enemy runs the attack
+func write_shared_part(u: Dictionary, boss: String) -> void:
+	var line: int = classes[u.cls].line
+	u.is_shared = true
+	begin_routine(u, u.cls, u.scope, "TEN")
+	if not get_setting(u.cls, "position").is_empty():
+		err(get_setting(u.cls, "position").line, "a TeamCard has no position: each boss goes to its own")
+	emit("EIT 0 0 0", line)
+	emit("ETA " + shared_label(u.cls), line)
 	if read_attacks(boss).any(sets_movement):
-		write_movement([cls, boss], {}, line, true)
-	emit("MOV %s %s %d OUT_SINE\nPAU %d" % [at.x, at.y, StgLibrary.ATTACK_INTRO, StgLibrary.ATTACK_INTRO], line)
-	if set_hp:
-		emit("EHS %s" % top, line)   # shots during the pause don't count
-	write_clock(line)
-	write_fields(u)
-	write_player_reactions(u, line)
-	write_engine_call(u, "main", line)
+		write_movement([u.cls, boss], {}, line, true)
+	var at := setting_value(boss, "position")
+	emit("MOV %s %s %d OUT_SINE\nTEN" % [at.x, at.y, StgLibrary.ATTACK_INTRO], line)
+
+# The label where the enemy who runs it starts
+func shared_label(cls: String) -> String:
+	var label := cls + "__shared"
+	if not entries.has(label):
+		entries[label] = label
+		queue.append(write_shared_attack.bind(label, cls))
+	return label
+
+# Writes a TeamCard, once for all the bosses
+func write_shared_attack(label: String, cls: String) -> void:
+	var line: int = classes[cls].line
+	var u := make_unit(cls, label)
+	u.is_shared = true
+	u.bottom = "0"
+	begin_routine(u, cls, u.scope, "TEN")
+	emit("%s:\nEHP %s\nEDT %s__end" % [label, attack_hp(cls), label], line)
+	write_card(cls)
+	emit("PAU %d" % StgLibrary.ATTACK_INTRO, line)
+	write_attack_code(u, line)
+	emit("%s__end:\nCEN" % label, line)
+	begin_routine(u, cls, u.scope, "TEN")
+	write_engine_call(u, "on_end", line)
 	emit("TEN", line)
+	for name in method_names(cls):
+		method_label(u, find_method(cls, name)[0], name)
+
+# This.bosses[1], written bosses__1: a boss of the team, of its own class
+func team_boss(name: String, line: int) -> Dictionary:
+	var number := name.trim_prefix(StgLibrary.TEAM_BOSS).to_int()
+	var cls: String = unit.get("cls", "")
+	var own: String = unit.get("boss", cls)
+	var teams := teams_with([own])
+	if teams.is_empty():
+		teams = teams_with([cls])   # one of its attacks, played alone
+	if teams.is_empty():
+		return bad(line, "This.bosses is for a BossTeam, its bosses and their attacks%s" % (": %s is in no team" % own if classes.has(own) and classes[own].kind == "Boss" else ""))
+	var found := ""
+	for team in teams:
+		var bosses := team_list(team)
+		if number >= bosses.size():
+			return bad(line, "%s has %d bosses: This.bosses[0] to This.bosses[%d]" % [team, bosses.size(), bosses.size() - 1])
+		if found != "" and found != bosses[number]:
+			return bad(line, "This.bosses[%d] is a %s in one team and a %s in %s: it has to be the same class" % [number, found, bosses[number], team])
+		found = bosses[number]
+	var is_own: bool = team_list(teams[0]).find(own) == number   # fought alone, it's the only one there
+	return { "t": enemy_type(found), "x": "team_boss(%d, %d)" % [number, int(is_own)], "c": false }
 
 # Starts the thread that ends the attack when its time is over
 func write_clock(line: int) -> void:
@@ -1714,6 +1848,7 @@ func write_team(u: Dictionary, line: int) -> void:
 	emit("ETB %s" % setting_value(u.cls, "next_attack").x, line)
 	for boss in read_bosses(u.cls):
 		emit("EBS %s %s -8192 1000\nETJ $NEW" % [entry_label(boss, []), setting_value(boss, "position").x], line)
+	check_team_cards(u.cls, get_setting(u.cls, "bosses").get("line", line))
 	write_engine_call(u, "on_start", line)
 	var wait := new_label("team_fight")
 	emit("ETS\n%s:\nPAU 1\nJMP %s ($TEAM > 0)" % [wait, wait], line)
@@ -1725,6 +1860,11 @@ func write_team(u: Dictionary, line: int) -> void:
 func write_attack_end(u: Dictionary, is_last := false) -> void:
 	var line: int = classes[u.cls].line
 	begin_routine(u, u.cls, u.scope, "TEN")
+	if u.has("is_shared"):   # the one who ran it ends the card, and runs on_end
+		var wait := new_label("shared_end")
+		var go := new_label("shared_over")
+		emit("ETD %d\n%s:\nJMP %s ($SHARED == 0)\nPAU 1\nJMP %s\n%s:" % [int(is_last), wait, go, wait, go], line)
+		return
 	emit("CEN", line)
 	var in_team := new_label("in_team") if has_team() else ""
 	if in_team != "":
@@ -2571,6 +2711,8 @@ func write_call(node: Dictionary) -> void:
 		err(line, "%s goes in void on_draw() { }, which runs every frame" % name)
 	elif name == "complete_goal" and classes[unit.cls].kind in StgLibrary.ATTACKS and text_setting(unit.cls, "goal").trim_prefix("\"").trim_suffix("\"") == "":
 		err(line, "complete_goal() is for a card with a goal: goal = \"Graze 100 bullets\";")
+	elif unit.has("is_shared") and name in StgLibrary.ENEMY_ORDERS and not name in StgLibrary.TEAM_CARD_ORDERS:
+		err(line, "a TeamCard isn't on the field, its bosses are: This.bosses[0].%s(...)" % name)
 	elif StgLibrary.FUNCTIONS.has(name):
 		var rule: Array = StgLibrary.FUNCTIONS[name]
 		var values := bind(rule[0], node.args, line, name)
@@ -3089,6 +3231,7 @@ func write_spawn(node: Dictionary) -> String:
 		err(line, "%s needs a class that extends Enemy or Boss, like %s(Fairy, at=(60px, -16px))%s" % [node.path, node.path, did_you_mean(cls, classes.keys())])
 		return "?"
 	var is_boss: bool = not classes[cls].kind in StgLibrary.THINGS
+	check_fought_alone(cls, line)
 	if is_boss and node.path == "summon":
 		err(line, "a boss can't be summoned: use spawn")
 		return "?"
@@ -3842,6 +3985,8 @@ func eval_number(node: Dictionary) -> Dictionary:
 # A variable, constant or built-in value
 func eval_name(node: Dictionary) -> Dictionary:
 	var name: String = node.path
+	if name.begins_with(StgLibrary.TEAM_BOSS) and not name.contains("."):
+		return team_boss(name, node.line)
 	var entry := find_name(name)
 	if not entry.is_empty():
 		match entry.k:
@@ -3977,6 +4122,8 @@ func enemy_before_dot(path: String, line: int) -> Dictionary:
 	if dot == -1 or side != Side.ENEMY:
 		return {}
 	var before := path.left(dot)
+	if before.begins_with(StgLibrary.TEAM_BOSS) and not before.contains("."):
+		return team_boss(before, line)
 	var entry := find_name(before)
 	if entry.get("k") == "var" and is_enemy(entry.type):
 		return eval_name({ "path": before, "line": line })

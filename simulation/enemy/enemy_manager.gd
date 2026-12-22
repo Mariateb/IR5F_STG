@@ -75,6 +75,7 @@ func _init(p_bullets: BulletManager, p_player: PlayerState, p_seed: int = 1, p_l
 	health_bar.resize(n)
 	card_slot.resize(n)
 	in_team.resize(n)
+	is_sharing.resize(n)
 	is_waiting.resize(n)
 	team_state.resize(MAX_CARDS)
 	spell_active.resize(MAX_CARDS)
@@ -244,6 +245,9 @@ func step() -> void:
 			terrain.stop_entity(self, i)
 		age[i] += 1
 
+		if is_sharing[i]:
+			hp[i] = shared_hp()
+
 		# Death: its HP ran out (damage() during the last frame), or its death code ended
 		if mortal[i] and dying[i] == 0 and hp[i] <= 0:
 			kill(i)
@@ -258,7 +262,7 @@ func step() -> void:
 
 		# Leaving the field: only once it has been inside (enemies usually
 		# appear off-screen), or after 10 seconds without ever coming in
-		if is_boss[i] or is_stage[i]:
+		if is_boss[i] or is_stage[i] or enemy_number(i) == team_host:
 			continue
 		var r := radius[i] + GameBoard.DESPAWN_MARGIN
 		var inside := x_pos[i] >= 0 and x_pos[i] <= GameBoard.FIELD_WIDTH and y_pos[i] >= 0 and y_pos[i] <= GameBoard.FIELD_HEIGHT

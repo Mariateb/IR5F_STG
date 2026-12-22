@@ -190,6 +190,7 @@ const BUILTIN_VARS := {
 	"$TEAM": EnemyManager.VAR_TEAM,
 	"$INTEAM": EnemyManager.VAR_IN_TEAM,
 	"$WAITING": EnemyManager.VAR_WAITING,
+	"$SHARED": EnemyManager.VAR_SHARED,
 }
 
 # ---------------------------------------------------------------------------
@@ -244,6 +245,7 @@ const FUNCTIONS := {
 	"kept": [43, 2],
 	"other_bullet": [44, 1],
 	"enemy_class": [45, 1], "entity_angle": [46, 1], "entity_speed": [47, 1], "on_ground": [48, 1], "is_moving": [49, 1],
+	"team_boss": [50, 2],
 }
 const FN_RAND := 4
 const FN_ENEMY := 12   # from here on: only for enemies

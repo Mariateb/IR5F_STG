@@ -184,6 +184,7 @@ func build_actions() -> void:
 	actions[O.ETS] = op_ets
 	actions[O.ETD] = op_etd
 	actions[O.ETW] = op_etw
+	actions[O.ETA] = op_eta
 	actions[O.TMR] = op_tmr
 	actions[O.ETT] = op_ett
 	actions[O.EPL] = op_epl
@@ -1059,7 +1060,7 @@ func op_ehp(enemy: int, opcode: int, mask: int) -> bool:
 	# HP > 0: back to life (next boss phase), mortal from now on.
 	# HP 0 on a mortal enemy: it dies at the end of the frame (EDT runs).
 	var new_hp := arg(enemy, mask, 0)
-	var who := target(enemy)
+	var who := bar_owner(target(enemy))
 	hp[who] = new_hp
 	clear_thresholds(who)   # a new bar: set its thresholds (ETH) after
 	bar_cards[who] = 0
@@ -1074,7 +1075,7 @@ func op_ehp(enemy: int, opcode: int, mask: int) -> bool:
 func op_ehs(enemy: int, opcode: int, mask: int) -> bool:
 	# HP only: the bar keeps its full length (a non-spell timing out drops
 	# to its threshold; 0 kills)
-	hp[target(enemy)] = arg(enemy, mask, 0)
+	hp[bar_owner(target(enemy))] = arg(enemy, mask, 0)
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
@@ -1272,6 +1273,12 @@ func op_etd(enemy: int, opcode: int, mask: int) -> bool:
 func op_etw(enemy: int, opcode: int, mask: int) -> bool:
 	if in_team[enemy] and team_state[card_slot[enemy]] == TeamState.DOWN:
 		team_state[card_slot[enemy]] = TeamState.READY
+	return true
+
+@warning_ignore("unused_parameter")
+# ETA: the team's bosses share an attack
+func op_eta(enemy: int, opcode: int, mask: int) -> bool:
+	share_attack(enemy, next_value(enemy))
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
