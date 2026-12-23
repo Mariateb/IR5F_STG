@@ -3,10 +3,11 @@ extends "res://tests/test_group.gd"
 
 const BOTH_FRAMES := 600
 const HASH_EVERY := 60
+const LOADED_FIRST := "res://ecl/stages/pillar_hall.ir5f"   # so no script has the number it had alone
 
 # Each pair is played one alone, then the second after the first with its
-# scripts still loaded, then both at once, a frame each in turn: neither
-# changes the other
+# scripts still loaded, then both at once, a frame each in turn, with other
+# scripts loaded first: neither changes the other, nor do the scripts' numbers
 func test_two_games(cards: PackedStringArray) -> void:
 	var pairs := [["res://ecl/stages/lantern_road.ir5f", "res://ecl/stages/pillar_hall.ir5f"],
 			["res://ecl/stages/lantern_road.ir5f", "res://ecl/stages/lantern_road.ir5f"]]   # the same one, with another player
@@ -21,6 +22,7 @@ func test_two_games(cards: PackedStringArray) -> void:
 		play_together([start_game(pair[0], 0)], [0], HASH_EVERY)
 		compare(pair, "after the other", alone[1], play_together([start_game(pair[1], 1)], [1])[0], 1)
 		ECLScripts.clear()
+		ECLParser.load_ecl(LOADED_FIRST)
 		var both := play_together([start_game(pair[0], 0), start_game(pair[1], 1)], [0, 1])
 		for who in 2:
 			compare(pair, "at once", alone[who], both[who], who)

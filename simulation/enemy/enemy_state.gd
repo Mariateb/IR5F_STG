@@ -636,6 +636,8 @@ func hash_value(name: String, value: Variant) -> Variant:
 				var n := at / CURVE_SIZE
 				if t_is_shape[n] == 1 if name == "t_curve" else move_mode[n] == Move.SHAPE:
 					keys[at] = ECLScripts.script_key(keys[at])
+				elif name == "move_shape":   # left by a move that's over: nothing reads it
+					keys[at] = 0
 			return keys
 	return value
 
