@@ -54,6 +54,9 @@ extends SceneTree
 #   long       100 restarts of the spell test and of a stage, then 10 minutes in one
 #              go: memory is flat, and the pools end up empty (--minutes 60)
 #   two_games  two games at once, and one after the other: neither changes the other
+#   replays    a game saved in a file and watched again is the same (tests/replay_tests.gd)
+#   replay_files  a damaged or changed one is refused or says so (--seeds too), and
+#              the scenes save and watch
 #
 # Exits with code 1 if anything failed.
 # ---------------------------------------------------------------------------
@@ -62,7 +65,7 @@ extends SceneTree
 const TESTS := {
 	"compile": "engine", "golden": "engine", "core": "engine", "random": "random", "lasers": "engine", "heavy": "engine", "draw": "engine", "rollback": "engine",
 	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "frames": "stg", "errors": "stg", "damaged": "damage", "absurd": "damage", "docs": "docs",
-	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression", "long": "long", "two_games": "pair",
+	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression", "long": "long", "two_games": "pair", "replays": "replay", "replay_files": "replay",
 }
 
 const CARDS_DIR := "res://ecl/cards"   # default cards folder (--cards to change)

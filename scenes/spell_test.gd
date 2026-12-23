@@ -19,6 +19,8 @@ class_name SpellTest
 #   F10          lives: infinite (dying costs nothing) / invincible (nothing
 #                hits: no death clears, for profiling) / normal (game over)
 #   F11          show hitboxes: a red circle on every bullet, enemy and the player
+#   S            save a replay of the card, from its start (Replay). F7 and F10
+#                restart it: a replay has one difficulty and one lives setting
 #   Esc          back to the menu
 # The player moves, shoots and bombs with its usual actions (p1_...).
 #
@@ -32,9 +34,6 @@ const STRESS_TESTS := ["res://tests/cards/stress_test.txt", "res://tests/cards/s
 const PRINT_LINES := 8    # how many print(...) are shown
 const START_CARD := ""    # the card shown first with F6 ("" = the first in the folder)
 const DEMO_STAGE := "res://ecl/stages/pillar_hall.ir5f"   # F5's third background, if that stage exists
-const BOSS_X := 192
-const BOSS_Y := -32
-const BOSS_HP := 500
 const START_POWER := PlayerState.MAX_POWER   # the player starts every card at full power
 
 enum Background { PLAIN, CORRIDOR, DEMO_STAGE_SHOW }
@@ -63,6 +62,8 @@ var cards := PackedStringArray()   # paths; a pack's pattern: res://ecl/packs/pe
 var printed := {}                  # number of a print(...) -> its latest text
 var card := 0
 var card_ok := false
+var replay: Replay                 # the card being played, S saves it
+var saved := ""                    # what S did
 var background := Background.CORRIDOR
 var render_mode := 0
 var use_core := BulletManager.HAS_CORE
@@ -128,9 +129,9 @@ func _ready() -> void:
 		"F2 / F3  previous / next card or pattern",
 		"F4  restart (reloads the card)",
 		"F5  background     F6  C++ / GDScript",
-		"F7  difficulty",
+		"F7  difficulty (restarts)     S  save a replay",
 		"F8 / pause  pause     F9 / render  render mode",
-		"F10  lives: infinite / invincible / normal",
+		"F10  lives: infinite / invincible / normal (restarts)",
 		"F11  show hitboxes     F12  character / shot type",
 		"Esc  back to the menu",
 	])
@@ -154,13 +155,20 @@ func start() -> void:
 		hi_score = screen.hi_score
 		remove_child(screen)   # now: nothing of it is drawn once its scripts are forgotten
 		screen.queue_free()
-	ECLScripts.clear()   # compile again: picks up edits to the files (and their USE files)
-	game = GameState.new(1, PlayerState.new(Character.load_id(character, shot_type)))
+	saved = ""
+	replay = Replay.new()
+	replay.is_card = true
+	replay.script_path = cards[card] if not cards.is_empty() else ""
+	if background == Background.DEMO_STAGE_SHOW and FileAccess.file_exists(ScriptFolder.find(DEMO_STAGE)):
+		replay.show_stage = DEMO_STAGE
+	replay.level = level
+	replay.character = character
+	replay.shot_type = shot_type
+	replay.power = START_POWER
+	replay.infinite_lives = infinite_lives
+	replay.never_hit = invincible
+	game = replay.make_game()   # compiles again: picks up edits to the files (and their USE files)
 	game.bullets.use_core = use_core
-	game.enemies.level = level
-	game.player.infinite_lives = infinite_lives
-	game.player.never_hit = invincible
-	game.player.power = START_POWER
 	field = FieldRenderer.for_game(game, background != Background.PLAIN)
 	field.show_hitboxes = show_hitboxes
 	screen = GameScreen.new(game, field)
@@ -168,20 +176,14 @@ func start() -> void:
 	add_child(screen)
 	move_child(screen, 0)   # under the HUD
 
-	if background == Background.DEMO_STAGE_SHOW and FileAccess.file_exists(ScriptFolder.find(DEMO_STAGE)):
-		game.enemies.start_stage(DEMO_STAGE)
-
 	card_ok = false
 	printed.clear()
 	errors.clear_errors()
 	if cards.is_empty():
 		return
 	chosen_card = cards[card]   # Esc: the menu opens on it
-	var script_id := ECLParser.load_ecl(cards[card])
-	if script_id == -1:
+	if not replay.start_script(game):
 		return   # the errors are in the Output panel
-	var boss := game.enemies.spawn(Vector2i(BOSS_X * GameBoard.UNIT, BOSS_Y * GameBoard.UNIT), BOSS_HP, Math.DOWN, 10 * GameBoard.UNIT, 0, true)
-	game.enemies.set_ecl_script(boss, script_id)
 	card_ok = true
 	screen.refresh()
 
@@ -221,7 +223,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				game.bullets.use_core = use_core
 			KEY_F7:
 				level = (level + 1) % 4
-				game.enemies.level = level
+				start()
 			KEY_F8:
 				toggle_pause()        # the same as the pause action
 			KEY_F9:
@@ -235,8 +237,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					invincible = true
 				else:
 					infinite_lives = true
-				game.player.infinite_lives = infinite_lives
-				game.player.never_hit = invincible
+				start()
+			KEY_S:
+				var path := replay.save(game) if card_ok else ""
+				saved = "replay saved: " + path.get_file().get_basename() if path != "" else "replay not saved: " + (replay.error if card_ok else "the card has mistakes")
 			KEY_F11:
 				show_hitboxes = not show_hitboxes
 				field.show_hitboxes = show_hitboxes
@@ -269,8 +273,11 @@ func next_render_mode() -> void:
 func _physics_process(_delta: float) -> void:
 	if not paused:
 		var t := Time.get_ticks_usec()
-		game.step(PlayerInput.read(prefix))
+		var input := PlayerInput.read(prefix)
+		game.step(input)
 		sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0, 0.1)
+		if card_ok:
+			replay.add(input, game)
 		for p in game.enemies.prints:
 			printed[p[0]] = p[1]
 		sfx.play(game.enemies.sounds, game.enemies.sound_settings)
@@ -314,6 +321,8 @@ func update_hud() -> void:
 			lines.append("finished: F4 to play it again")
 		if not game.player.is_playing():
 			lines.append("game over: F4 to try again")
+	if saved != "":
+		lines.append(saved)
 	for number in printed.keys().slice(-PRINT_LINES):
 		lines.append("> " + printed[number])
 	hud.text = "\n".join(lines).strip_edges(true, false)

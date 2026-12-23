@@ -243,6 +243,7 @@ static func load_ecl(path: String) -> int:
 		return -1
 	ECLScripts.loading_paths[path] = true
 	var text := file.get_as_text()
+	ECLScripts.note_file(path, text)
 	var id := -1
 	if path.get_extension() == "ir5f":
 		# The class language: translated to ECL first (see StgCompiler)

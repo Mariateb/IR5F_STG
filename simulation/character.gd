@@ -17,7 +17,7 @@ class_name Character
 # stays integer-only. Any key left out keeps the default below (Reimu's);
 # an unknown key is reported (likely a typo).
 #
-# Not game state: same file = same character. A replay must store which
+# Not game state: same file = same character. A replay stores which
 # character and shot type were played, next to the seed.
 #
 # The rules shared by every character (max lives / bombs / power, respawn,
@@ -135,7 +135,9 @@ static func load_file(path: String, p_shot := 0) -> Character:
 		push_error("Character: no file %s, using the default character" % path)
 		return c
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+	var text := FileAccess.get_file_as_string(path)
+	ECLScripts.note_file(path, text)
+	if json.parse(text) != OK:
 		push_error("Character: %s line %d: %s, using the default character" % [path, json.get_error_line(), json.get_error_message()])
 		return c
 	if typeof(json.data) != TYPE_DICTIONARY:

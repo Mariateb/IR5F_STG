@@ -2,22 +2,25 @@ extends Node2D
 
 # The first scene: choose what to run. Up / down to choose, shoot (Z) or Enter
 # to start. "Stages" and "Spells" each open a list: every stage or card of
-# ecl/, then the packs'; bomb (X) or Esc goes back. Drawn over the screen art
+# ecl/, then the packs'. "Replays": the ones saved with S, the last one first.
+# Bomb (X) or Esc goes back. Drawn over the screen art
 # (ScreenLayout.FRAME), like the other scenes, the menu itself where the field goes.
 
 const STAGES_DIR := "res://ecl/stages"
 const STAGE_PLAYER := "res://scenes/stage_player.tscn"
 const SPELL_TEST := "res://scenes/spell_test.tscn"
 
-enum Page { FIRST, STAGES, SPELLS }
+enum Page { FIRST, STAGES, SPELLS, REPLAYS }
 
 # The first page: [the list it opens, a line about it]
 const CHOICES := [
 	[Page.STAGES, "Plays a stage of ecl/stages or of a pack"],
 	[Page.SPELLS, "Tests a card of ecl/cards or of a pack, F1 for the keys"],
+	[Page.REPLAYS, "Watches a game you saved with S"],
 ]
-const NAMES := { Page.STAGES: "Stages", Page.SPELLS: "Spells" }
-const NOTHING := { Page.STAGES: "No stage in ecl/stages", Page.SPELLS: "No card in ecl/cards" }
+const NAMES := { Page.STAGES: "Stages", Page.SPELLS: "Spells", Page.REPLAYS: "Replays" }
+const NOTHING := { Page.STAGES: "No stage in ecl/stages", Page.SPELLS: "No card in ecl/cards",
+		Page.REPLAYS: "None yet: S saves one, once a stage is paused or over" }
 const TITLE := "IR5F_STG"
 const HINT := "Up/Down: choose    Z: start"
 const LIST_HINT := "Up/Down: choose    Z: play    X: back"
@@ -26,13 +29,16 @@ const LIST_HINT := "Up/Down: choose    Z: play    X: back"
 const TITLE_Y := 150.0
 const FIRST_CHOICE_Y := 240.0
 const CHOICE_STEP := 40.0   # px from a choice to the next one
-const ABOUT_Y := 340.0      # the line about the chosen one
+const ABOUT_Y := 375.0      # the line about the chosen one
 const HINT_Y := 420.0
 const LIST_TITLE_Y := 70.0
 const FIRST_ROW_Y := 120.0
 const ROW_STEP := 28.0
 const ROWS := 9              # how many are shown at once: the list scrolls
 const FILE_Y := 385.0        # the chosen one's file
+const REPLAY_X := 14.0       # a replay: its script from there...
+const REPLAY_NAME := 18      # ...cut to this many letters, its score and date to the other side
+const REPLAY_ERROR := 54    # letters: what fits in the field
 const MORE := "..."          # above or below the list: it goes on
 const MARKER := "> "        # before the chosen one
 
@@ -45,6 +51,7 @@ const OUTLINE := 4   # px of black around the text
 var chosen := 0
 var current := Page.FIRST
 var scripts := PackedStringArray()   # on a list: the paths; in a pack: res://ecl/packs/petals#GardenStage
+var replays := {}        # path -> Replay, the ones already read
 var page: Node2D   # the menu, on the field's rectangle
 
 # Makes the menu
@@ -58,8 +65,10 @@ func _ready() -> void:
 	page.position = ScreenLayout.field_rect().position
 	page.draw.connect(draw_page)
 	add_child(page)
-	# Back from a stage or a card: its list again, on it
-	if StagePlayer.chosen_stage != "":
+	# Back from a stage, a card or a replay: its list again, on it
+	if StagePlayer.chosen_replay != "":
+		open_page(Page.REPLAYS, StagePlayer.chosen_replay)
+	elif StagePlayer.chosen_stage != "":
 		open_page(Page.STAGES, StagePlayer.chosen_stage)
 	elif SpellTest.chosen_card != "":
 		open_page(Page.SPELLS, SpellTest.chosen_card)
@@ -94,6 +103,7 @@ func open_page(to: Page, script := "") -> void:
 	match to:
 		Page.STAGES: scripts = list_stages()
 		Page.SPELLS: scripts = SpellTest.list_cards()
+		Page.REPLAYS: scripts = Replay.list_files()
 		_: scripts = PackedStringArray()
 	chosen = maxi(scripts.find(script), 0)
 	page.queue_redraw()
@@ -117,10 +127,18 @@ func start_chosen() -> void:
 	if current == Page.FIRST:
 		open_page(CHOICES[chosen][0])
 	elif not scripts.is_empty():
-		var is_stage := current == Page.STAGES
-		StagePlayer.chosen_stage = scripts[chosen] if is_stage else ""
-		SpellTest.chosen_card = "" if is_stage else scripts[chosen]
-		get_tree().change_scene_to_file(STAGE_PLAYER if is_stage else SPELL_TEST)
+		if current == Page.REPLAYS and read_replay(scripts[chosen]).error != "":
+			return   # the list says why
+		StagePlayer.chosen_stage = scripts[chosen] if current == Page.STAGES else ""
+		SpellTest.chosen_card = scripts[chosen] if current == Page.SPELLS else ""
+		StagePlayer.chosen_replay = scripts[chosen] if current == Page.REPLAYS else ""
+		get_tree().change_scene_to_file(SPELL_TEST if current == Page.SPELLS else STAGE_PLAYER)
+
+# Reads a replay, once
+func read_replay(path: String) -> Replay:
+	if not replays.has(path):
+		replays[path] = Replay.load_file(path)
+	return replays[path]
 
 # Draws the menu
 func draw_page() -> void:
@@ -149,13 +167,33 @@ func draw_list(width: float) -> void:
 	var last := mini(first + ROWS, scripts.size())
 	for k in range(first, last):
 		var is_chosen := k == chosen
+		var y := FIRST_ROW_Y + (k - first) * ROW_STEP
+		if current == Page.REPLAYS:
+			draw_replay(scripts[k], y, is_chosen, width)
+			continue
 		var text := (MARKER if is_chosen else "") + script_name(scripts[k])
-		draw_centered(text, FIRST_ROW_Y + (k - first) * ROW_STEP, UiFont.LARGE, CHOSEN if is_chosen else DIM, width)
+		draw_centered(text, y, UiFont.LARGE, CHOSEN if is_chosen else DIM, width)
 	if first > 0:
 		draw_centered(MORE, FIRST_ROW_Y - ROW_STEP, UiFont.SMALL, DIM, width)
 	if last < scripts.size():
 		draw_centered(MORE, FIRST_ROW_Y + ROWS * ROW_STEP - UiFont.SMALL, UiFont.SMALL, DIM, width)
-	draw_centered(ScriptFolder.built_in(scripts[chosen]).trim_prefix("res://"), FILE_Y, UiFont.SMALL, TEXT, width)
+	var about := ScriptFolder.built_in(scripts[chosen]).trim_prefix("res://")
+	if current == Page.REPLAYS:
+		var replay := read_replay(scripts[chosen])
+		about = "%s, %s" % [replay.script_path.trim_prefix(ScriptFolder.BUILT_IN + "/"), StagePlayer.time_text(replay.frames)] if replay.error == "" else replay.error.left(REPLAY_ERROR)
+	draw_centered(about, FILE_Y, UiFont.SMALL, TEXT, width)
+
+# Draws a replay of the list: its script, its score, its date. Its file's name if it can't be read
+func draw_replay(path: String, y: float, is_chosen: bool, width: float) -> void:
+	var replay := read_replay(path)
+	var color := CHOSEN if is_chosen else DIM
+	var is_fine := replay.error == ""
+	var name := replay.script_name() if is_fine else path.get_file()
+	if name.length() > REPLAY_NAME:
+		name = name.left(REPLAY_NAME - MORE.length()) + MORE
+	draw_line_at((MARKER if is_chosen else "") + name, REPLAY_X, y, UiFont.SMALL, color)
+	var facts := "%s   %s" % [GameScreen.with_commas(replay.score), replay.date.left(16)] if is_fine else "damaged"
+	draw_line_at(facts, width - REPLAY_X - text_width(facts, UiFont.SMALL), y, UiFont.SMALL, color)
 
 # What a list calls a script: its file, or its class in a pack
 static func script_name(path: String) -> String:
@@ -163,9 +201,15 @@ static func script_name(path: String) -> String:
 
 # Draws a line of text centered across the field, outlined
 func draw_centered(text: String, y: float, size: int, color: Color, width: float) -> void:
-	var font := UiFont.font()
-	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+	if text_width(text, size) > width:
 		size = UiFont.SMALL   # too long for the field
-	var x := (width - font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) / 2.0
+	draw_line_at(text, (width - text_width(text, size)) / 2.0, y, size, color)
+
+func text_width(text: String, size: int) -> float:
+	return UiFont.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+# Draws a line of text from x, outlined
+func draw_line_at(text: String, x: float, y: float, size: int, color: Color) -> void:
+	var font := UiFont.font()
 	page.draw_string_outline(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, OUTLINE, Color.BLACK)
 	page.draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)

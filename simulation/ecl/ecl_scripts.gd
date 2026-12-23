@@ -31,6 +31,10 @@ static var script_sections: Array[PackedStringArray]
 static var loaded_paths: Dictionary = {}
 static var loading_paths: Dictionary = {}
 
+# Every file read for the game: its path (as if it was in res://ecl) -> a
+# fingerprint of its text. What a replay compares (Replay.list_changes)
+static var read_files := {}
+
 # Script ID and start address packed in one int
 const SCRIPT_SHIFT := 1 << 20
 
@@ -48,8 +52,13 @@ static func clear() -> void:
 	script_sections.clear()
 	script_lines.clear()
 	ScriptReport.clear()
+	read_files.clear()
 	loaded_paths.clear()
 	loading_paths.clear()
+
+# Notes a file that was just read. The line endings don't count: git changes them
+static func note_file(path: String, text: String) -> void:
+	read_files[ScriptFolder.built_in(path)] = text.replace("\r\n", "\n").md5_text()
 
 # What a script is, whatever its number: its path ("" for none)
 static func script_key(id: int) -> String:

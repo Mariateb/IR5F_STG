@@ -510,6 +510,8 @@ func read_classes(path: String, text: String) -> bool:
 func read_file(path: String, text: String, tree: Array, tokens: Array, pack := "") -> void:
 	var number := files.size()
 	files.append(path)
+	if not quiet and not path.contains("#"):   # (a pack's class is a text of ours)
+		ECLScripts.note_file(path, text)
 	var parser := StgParser.new()
 	parser.first_line = number * LINES_PER_FILE + 1
 	parser.tokenize(text)
@@ -574,6 +576,8 @@ func read_pack(pack: String, line: int, tree: Array, tokens: Array) -> String:
 		return ""
 	packs[pack] = { "prefix": info.name, "names": {} }
 	var dir := ScriptFolder.packs() + "/" + pack
+	if not quiet:
+		ECLScripts.note_file(dir + "/pack.json", FileAccess.get_file_as_string(dir + "/pack.json"))
 	var texts := {}
 	for file in pack_files(pack):
 		texts[file] = FileAccess.get_file_as_string(dir + "/" + file)

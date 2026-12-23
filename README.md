@@ -38,7 +38,8 @@ class TestSign : SpellCard {
 - **Boss fights**: spell cards, health bars, and teams of two or three bosses
   who fight side by side or share one attack.
 - **A deterministic simulation**: whole numbers only, so the same inputs
-  always give the same game, bit for bit. Ready for replays and rollback.
+  always give the same game, bit for bit. Ready for rollback.
+- **Replays**: a stage or a card saved in a small file, to watch again or share.
 - **Fast bullets**: thousands at once, simulated in C++ (BulletCore, a
   GDExtension) with the same results as its GDScript twin.
 - **Tools**: a card tester that reloads a script as you save it, compile
@@ -55,12 +56,13 @@ class TestSign : SpellCard {
 
 1. Open `project.godot` in Godot.
 2. Run the project (F5): a menu (`scenes/menu.tscn`) lets you choose between
-   two lists, with the arrows and Z or Enter; X goes back. A new file shows up
+   three lists, with the arrows and Z or Enter; X goes back. A new file shows up
    in them by itself.
    - Stages: every stage in `ecl/stages/` and in the packs.
    - Spells: every card in `ecl/cards/` and in the packs, played in the spell
      test (`scenes/spell_test.tscn`). F1 shows its keys; F4 reloads the card
      from disk after you save it.
+   - Replays: the games you saved, the last one first.
    The spell test can also be opened and run on its own (F6). So can the stage
    player (`scenes/stage_player.tscn`): it then plays the stage set by
    `stage_path` in the inspector, from its `start_section` if there's one.
@@ -69,6 +71,19 @@ Controls: arrows to move, Z to shoot, Shift to focus, X to bomb, F to pause
 (or Esc in the stage player). While the stage is paused, or once it's over, R
 plays it again, with your edits to its files, and Q goes back to the menu; in
 the spell test, Esc does.
+
+### Replays
+
+S saves a replay: of a stage while it's paused or once it's over, of a card at any
+time in the spell test. While you watch one, holding Shift plays it 4 times
+faster, and pause works as usual.
+
+They are `.ir5r` files, in the `replays` folder of the game's user folder (in
+Godot: Project > Open User Data Folder). To watch someone else's, put it there. It
+holds the buttons, not the script: you need the same script. If a file has
+changed since, or the engine, the replay says so before it starts, and it stops
+as soon as it isn't the game that was recorded. A replay only plays scripts of
+`ecl/` and characters of `character/`.
 
 ## Writing scripts
 
@@ -154,6 +169,13 @@ by the whole program:
 
 Two games can be played at once, with different scripts, players and
 difficulties: neither changes the other. Step them from the same thread.
+
+### Replays of your own scene
+
+`Replay` (`simulation/replay.gd`) makes the game, so that it starts the same way
+when it's watched: set `script_path` and its other settings, then `make_game()`
+and `start_script(game)`. Each frame, `add(input, game)` after `game.step(input)`;
+`save(game)` writes the file. `scenes/stage_player.gd` does both sides.
 
 ## Running the tests
 

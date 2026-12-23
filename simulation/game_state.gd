@@ -19,7 +19,7 @@ class_name GameState
 #
 # That is what rollback netplay and replays are built on:
 #   - replay: the seed, the character and shot type, and the input of every frame; play
-#     them back with step()
+#     them back with step() (Replay does it, and keeps it in a file)
 #   - rollback: when a late input arrives, restore() the frame it belongs to,
 #     then step() again up to now with the corrected inputs
 #   - desync check: both players compare state_hash() now and then
