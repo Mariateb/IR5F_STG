@@ -28,6 +28,7 @@ func run() -> PackedStringArray:
 	hash_ignores_load_order()
 	maps_go_with_their_scripts()
 	export_keeps_what_the_game_uses()
+	script_folder_needs_nothing()
 	return problems
 
 func check(ok: bool, what: String) -> void:
@@ -357,3 +358,12 @@ func read_folder(folder: String, classes: Dictionary) -> void:
 			for name in classes:
 				if RegEx.create_from_string("\\b%s\\b" % name).search(line.get_slice("#", 0)) != null:
 					check(false, "%s/%s uses %s, in %s: the README leaves it out of an exported game" % [folder, file, name, classes[name]])
+
+# AssetList reads the packs' folder while the classes load: if ScriptFolder
+# needs another class, it could still be empty then ("/packs")
+func script_folder_needs_nothing() -> void:
+	var code := FileAccess.get_file_as_string("res://simulation/script_folder.gd")
+	for line in code.split("\n"):
+		for entry in ProjectSettings.get_global_class_list():
+			var word := RegEx.create_from_string("\\b%s\\b" % entry.class)
+			check(entry.class == "ScriptFolder" or word.search(line.get_slice("#", 0)) == null, "script_folder.gd uses %s" % entry.class)

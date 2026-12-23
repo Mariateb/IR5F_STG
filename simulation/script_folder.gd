@@ -8,9 +8,12 @@ class_name ScriptFolder
 # spell test reloads them). Without that folder, the ones packed in the exe.
 # A pack's images and sounds still have to be imported by Godot: in a folder
 # next to the exe, only its scripts and pack.json are used.
+#
+# It needs no other class of the engine: AssetList reads it while the classes load.
 # ---------------------------------------------------------------------------
 
 const BUILT_IN := "res://ecl"
+const BUILT_IN_PACKS := BUILT_IN + "/packs"
 const FOLDER_NAME := "ecl"   # next to the exe
 
 static var root := BUILT_IN
@@ -36,4 +39,4 @@ static func built_in(path: String) -> String:
 
 # The folder of the packs
 static func packs() -> String:
-	return find(AssetList.PACKS_DIR)
+	return find(BUILT_IN_PACKS)

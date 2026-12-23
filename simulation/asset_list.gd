@@ -33,7 +33,7 @@ class_name AssetList
 
 const PATH := "res://assets/assets.json"
 const DIR := "res://assets/"
-const PACKS_DIR := "res://ecl/packs"
+const PACKS_DIR := ScriptFolder.BUILT_IN_PACKS
 # What scripts call each kind
 const PREFIXES := { "Sound": "sounds", "Music": "music", "Look": "looks", "Portrait": "portraits",
 		"Surface": "surfaces", "Image": "images", "Prop": "props", "Backdrop": "backdrops" }
