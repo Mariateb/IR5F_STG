@@ -1,2 +1,6 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+
+# Not in the source archives of GitHub's releases: only for working on the engine
+/tests export-ignore
+/.github export-ignore

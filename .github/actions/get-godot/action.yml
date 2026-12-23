@@ -1,0 +1,52 @@
+name: Get Godot
+description: Downloads Godot (GODOT_BIN), and the Windows export template if asked
+
+inputs:
+  templates:
+    description: "true: the export template too"
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Download Godot
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then
+          name="Godot_v${GODOT}-stable_win64.exe"; program="Godot_v${GODOT}-stable_win64_console.exe"
+        else
+          name="Godot_v${GODOT}-stable_linux.x86_64"; program="$name"
+        fi
+        url="https://github.com/godotengine/godot/releases/download/${GODOT}-stable"
+        temp="${RUNNER_TEMP//\\//}"
+        cd "$temp"
+        curl -sSfLO "$url/$name.zip"
+        curl -sSfL "$url/SHA512-SUMS.txt" | grep " $name.zip$" | sha512sum -c -
+        unzip -q "$name.zip" -d godot
+        echo "GODOT_BIN=$temp/godot/$program" >> "$GITHUB_ENV"
+
+    - uses: actions/cache@v4
+      if: inputs.templates == 'true'
+      id: templates
+      with:
+        path: export_template
+        key: template-windows-${{ env.GODOT }}
+
+    - name: Download the export template
+      if: inputs.templates == 'true' && steps.templates.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        name="Godot_v${GODOT}-stable_export_templates.tpz"
+        url="https://github.com/godotengine/godot/releases/download/${GODOT}-stable"
+        curl -sSfLO "$url/$name"
+        curl -sSfL "$url/SHA512-SUMS.txt" | grep " $name$" | sha512sum -c -
+        unzip -q -j "$name" templates/windows_release_x86_64.exe -d export_template
+        rm "$name"
+
+    - name: Install the export template
+      if: inputs.templates == 'true'
+      shell: bash
+      run: |
+        folder="$(cygpath "$APPDATA")/Godot/export_templates/${GODOT}.stable"
+        mkdir -p "$folder"
+        cp export_template/windows_release_x86_64.exe "$folder/"

@@ -5,23 +5,17 @@ on: [push, pull_request]
 env:
   GODOT: "4.8"
   GODOT_CPP: "4.5"
+  # The groups that compare BulletCore with GDScript
+  CORE_GROUPS: core,random,lasers,heavy,draw,player
 
 jobs:
-  linux:
-    name: Test suite
+  # BulletCore for Linux, for the test suite: it isn't in the repository
+  build-linux:
+    name: BulletCore for Linux
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
-      - name: Get Godot
-        run: |
-          name="Godot_v${GODOT}-stable_linux.x86_64"
-          url="https://github.com/godotengine/godot/releases/download/${GODOT}-stable"
-          curl -sSfLO "$url/$name.zip"
-          curl -sSfL "$url/SHA512-SUMS.txt" | grep " $name.zip$" | sha512sum -c -
-          unzip -q "$name.zip" -d "$RUNNER_TEMP"
-          echo "GODOT_BIN=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
 
       - name: Get godot-cpp
         run: git clone -q --depth 1 -b "$GODOT_CPP" https://github.com/godotengine/godot-cpp
@@ -40,23 +34,55 @@ jobs:
           cd bullet_core
           scons target=template_release platform=linux -j"$(nproc)"
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bullet_core.linux.x86_64
+          path: bullet_core/bin/libbullet_core.linux.x86_64.so
+          if-no-files-found: error
+
+  # Every test, shared between three computers
+  linux:
+    name: Test suite (${{ matrix.share }})
+    needs: build-linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ["1/3", "2/3", "3/3"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: bullet_core.linux.x86_64
+          path: bullet_core/bin
+
+      - uses: ./.github/actions/get-godot
+
       - name: Import the project
         run: '"$GODOT_BIN" --headless --import'
 
       - name: Run the tests
-        run: '"$GODOT_BIN" --headless -s tests/run_tests.gd -- --need-core'
+        run: python3 tests/run_parallel.py --jobs "$(nproc)" --share ${{ matrix.share }}
 
       - name: Hover help of the VS Code extension
+        if: matrix.share == '1/3'
         run: node tests/hover_test.js
 
+  # The C++ of the source, built on Windows, gives the same game as GDScript
   windows:
     name: BulletCore for Windows
     runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
       - name: Get godot-cpp
-        run: git clone -q --depth 1 -b $env:GODOT_CPP https://github.com/godotengine/godot-cpp
+        run: git clone -q --depth 1 -b "$GODOT_CPP" https://github.com/godotengine/godot-cpp
 
       - uses: actions/cache@v4
         with:
@@ -64,15 +90,50 @@ jobs:
           key: scons-windows-${{ env.GODOT_CPP }}-${{ github.sha }}
           restore-keys: scons-windows-${{ env.GODOT_CPP }}-
 
+      # The .dll of the repository goes away first: if the build makes none, the tests can't use it instead
       - name: Build BulletCore
         env:
           SCONS_CACHE: ${{ runner.temp }}/scons-cache
         run: |
           pip install scons
           cd bullet_core
-          scons target=template_release platform=windows
+          rm bin/bullet_core.windows.x86_64.dll
+          scons target=template_release platform=windows -j"$NUMBER_OF_PROCESSORS"
 
       - uses: actions/upload-artifact@v4
         with:
           name: bullet_core.windows.x86_64
           path: bullet_core/bin/bullet_core.windows.x86_64.dll
+          if-no-files-found: error
+
+      - uses: ./.github/actions/get-godot
+
+      - name: Import the project
+        run: '"$GODOT_BIN" --headless --import'
+
+      - name: Compare it with GDScript
+        run: python tests/run_parallel.py --jobs "$NUMBER_OF_PROCESSORS" --only "$CORE_GROUPS"
+
+  # What people download: the .dll of the repository, and a game exported from the source archive
+  export:
+    name: Exported game
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/get-godot
+        with:
+          templates: "true"
+
+      - name: Export the game and play every script
+        run: python tests/check_export.py
+
+      - name: Import the project
+        run: '"$GODOT_BIN" --headless --import'
+
+      - name: Compare the .dll of the repository with GDScript
+        run: python tests/run_parallel.py --jobs "$NUMBER_OF_PROCESSORS" --only "$CORE_GROUPS" -- --quick

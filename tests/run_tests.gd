@@ -13,6 +13,8 @@ extends SceneTree
 #        (its tests are skipped otherwise)
 #   godot --headless -s tests/run_tests.gd -- --cards res://some/folder
 #        the cards to test (default: CARDS_DIR)
+#   godot --headless -s tests/run_tests.gd -- --cards-part 2/4
+#        a quarter of the cards (tests/run_parallel.py runs everything side by side)
 #
 # Every card in the cards folder is played on a boss with a scripted player
 # (tests/scenario.gd), and checked by:
@@ -173,7 +175,15 @@ func card_files() -> PackedStringArray:
 		if ECLParser.is_script_file(f):
 			files.append(f)
 	files.sort()
-	return files
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--cards-part")
+	if at == -1 or at + 1 >= args.size():
+		return files
+	var part := args[at + 1].split("/")
+	var some := PackedStringArray()
+	for k in range(part[0].to_int() - 1, files.size(), part[1].to_int()):
+		some.append(files[k])
+	return some
 
 # Number of frames (less with --quick)
 func frames(full: int) -> int:

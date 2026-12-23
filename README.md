@@ -190,6 +190,18 @@ node tests/hover_test.js
 `tests/run_tests.gd` lists every test group and option at its top. The last
 line is for the VS Code extension's hover help.
 
+With Python, `tests/run_parallel.py` runs the groups side by side, much faster,
+and `tests/check_export.py` exports the game with the settings above and plays
+every script in it (Windows, with Godot's export templates installed):
+
+```
+python tests/run_parallel.py --godot path/to/godot
+python tests/check_export.py --godot path/to/godot
+```
+
+The `tests/` folder isn't in the source
+archives of the releases: clone the repository to have it.
+
 `tests/golden/` holds how every card plays, frame by frame. After a change that
 is meant to change that, or a new card, record it again with `--update-golden`
 and commit it: a card without its file fails.
@@ -201,7 +213,7 @@ heavy scenes, and what takes the time.
 godot --headless -s tests/benchmark.gd
 ```
 
-GitHub runs the tests on each push (`.github/workflows/tests.yml`), and builds
+GitHub does all of this on each push (`.github/workflows/tests.yml`), and builds
 the Windows `.dll`: it's in the run's artifacts.
 
 ## Building BulletCore

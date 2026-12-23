@@ -3,6 +3,8 @@ extends "res://tests/test_group.gd"
 
 const GOLDEN_DIR := "res://tests/golden"
 const GOLDEN_FRAMES := 1200
+const CORE_SOURCE := "res://bullet_core/src/bullet_core.cpp"
+
 # Every card compiles
 func test_compile(cards: PackedStringArray) -> void:
 	for c in cards:
@@ -63,6 +65,10 @@ func test_core(cards: PackedStringArray) -> void:
 	if not BulletManager.HAS_CORE:
 		print("  skipped: BulletCore not loaded")
 		return
+	# The library is the one of the source: built again, and committed with it
+	var written := RegEx.create_from_string("\\bCORE_VERSION\\s*=\\s*(\\d+);").search(FileAccess.get_file_as_string(CORE_SOURCE))
+	if written == null or written.get_string(1).to_int() != BulletManager.CORE_VERSION:
+		fail("core: BulletCore is version %d, its source is %s: build it again" % [BulletManager.CORE_VERSION, written.get_string(1) if written != null else "?"])
 	for c in cards:
 		var a = Scenario.create(cards_dir + "/" + c, true)
 		var b = Scenario.create(cards_dir + "/" + c, false)
