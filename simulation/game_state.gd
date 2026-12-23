@@ -104,7 +104,7 @@ const SKIP_LIMIT := 60 * 60 * 30   # frames
 @warning_ignore("integer_division")
 func skip_to(section: String) -> bool:
 	if not section in ECLScripts.script_sections[enemies.stage_script / ECLScripts.SCRIPT_SHIFT]:
-		push_error("ECL: the stage has no section \"%s\"" % section)
+		ScriptReport.error_at(enemies.stage_script / ECLScripts.SCRIPT_SHIFT, 0, "the stage has no section \"%s\"" % section)
 		return false
 	enemies.start_skipping(section)
 	for k in SKIP_LIMIT:
@@ -115,7 +115,7 @@ func skip_to(section: String) -> bool:
 		if enemies.skip_to == "":
 			return true
 	enemies.stop_skipping()
-	push_error("ECL: the stage never reaches the section \"%s\"" % section)
+	ScriptReport.error_at(enemies.stage_script / ECLScripts.SCRIPT_SHIFT, 0, "the stage never reaches the section \"%s\"" % section)
 	return false
 
 # (FOR TESTING) Simulates one frame of the game without the player (scripts and bullets)

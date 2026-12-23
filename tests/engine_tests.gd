@@ -13,7 +13,7 @@ func test_compile(cards: PackedStringArray) -> void:
 	# The shot types of every character
 	for choice in Character.list_choices():
 		var c := Character.load_id(choice[0], choice[1])
-		if c.shot_script.path.begins_with("(") or c.bomb_script.path.begins_with("("):
+		if c.shot_script.source.files[0].begins_with("(") or c.bomb_script.source.files[0].begins_with("("):
 			fail("compile: %s's shot type %d has errors (see above)" % choice)
 		else:
 			print("  ok %s: %s" % [c.name, c.shot_type])

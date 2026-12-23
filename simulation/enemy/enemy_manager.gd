@@ -308,7 +308,9 @@ func run_drawings() -> void:
 		if thread == -1:
 			continue
 		cur = thread
+		ScriptReport.vm = self
 		run_thread(e)
+		ScriptReport.vm = null
 		t_active[thread] = 0
 	cur = saved
 
@@ -371,7 +373,9 @@ func run_events() -> void:
 				t_vars[thread * LOCAL_VARS + EVENT_VARS + k] = carried[e * BulletManager.VALUE_COUNT + k] if source == -1 \
 						else bullet_manager.values[source * BulletManager.VALUE_COUNT + k]
 		cur = thread
+		ScriptReport.vm = self
 		run_thread(enemy)
+		ScriptReport.vm = null
 		if is_trail:
 			t_active[thread] = 0
 			fire_trail(enemy, thread, queue, base)

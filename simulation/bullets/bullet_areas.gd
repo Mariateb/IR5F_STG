@@ -46,7 +46,7 @@ func _init() -> void:
 func add(values: PackedInt32Array, p_angle: int, p_time: int, p_visible: bool, p_owner: int, p_owner_gen: int, p_follows: bool) -> int:
 	var slot := is_used.find(0)
 	if slot == -1:
-		push_error("BulletAreas: %d areas at most" % MAX_AREAS)
+		ScriptReport.error("%d areas at most" % MAX_AREAS, "%d zones, attractions and warnings at most: this one is ignored" % MAX_AREAS)
 		return -1
 	is_used[slot] = 1
 	for k in Param.COUNT:

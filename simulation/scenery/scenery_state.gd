@@ -201,7 +201,7 @@ func set_glow_area(x: int, y: int, radius: int, frames: int, easing: int) -> voi
 # GTX: changes a side's surface
 func set_surface(side: int, surface: int, frames: int) -> void:
 	if surface < 0 or surface >= AssetList.surfaces.size():
-		push_error("ECL: GTX: unknown surface %d" % surface)
+		ScriptReport.error("GTX: unknown surface %d" % surface)
 		return
 	var which: Array = [side]
 	if side == ECLNames.Sides.WALLS:
@@ -209,7 +209,7 @@ func set_surface(side: int, surface: int, frames: int) -> void:
 	elif side == ECLNames.Sides.ALL_SIDES:
 		which = range(SIDES)
 	elif side < 0 or side >= SIDES:
-		push_error("ECL: GTX: unknown side %d" % side)
+		ScriptReport.error("GTX: unknown side %d" % side)
 		return
 	for k in which:
 		# Fading already: start the new fade from what shows most now
@@ -246,7 +246,7 @@ func set_spell(id: int, frames: int) -> void:
 # GOB: adds an object
 func add_object(prop: int, x: int, y: int, size: int, distance: int, glow: int = 0) -> void:
 	if prop < 0 or prop >= AssetList.props.size():
-		push_error("ECL: GOB: unknown object %d" % prop)
+		ScriptReport.error("GOB: unknown object %d" % prop)
 		return
 	place(prop, x, y, maxi(size, 1), distance, Vector3i.ZERO, glow)
 
@@ -258,10 +258,10 @@ func add_box(surface: int, x: int, y: int, box: Vector3i, distance: int, glow: i
 # Test for a box that can be made
 func check_box(op: String, surface: int, box: Vector3i) -> bool:
 	if surface < 0 or surface >= AssetList.surfaces.size():
-		push_error("ECL: %s: unknown surface %d" % [op, surface])
+		ScriptReport.error("%s: unknown surface %d" % [op, surface])
 		return false
 	if box.x <= 0 or box.y <= 0:
-		push_error("ECL: %s: WIDTH and HEIGHT must be more than 0" % op)
+		ScriptReport.error("%s: WIDTH and HEIGHT must be more than 0" % op)
 		return false
 	return true
 
@@ -271,7 +271,7 @@ func check_box(op: String, surface: int, box: Vector3i) -> bool:
 func place(prop: int, x: int, y: int, size: int, distance: int, box: Vector3i, glow: int) -> void:
 	var slot := obj_size.find(0)
 	if slot == -1:
-		push_error("ECL: GOB / GBX: more than %d objects at once" % MAX_OBJECTS)
+		ScriptReport.error("GOB / GBX: more than %d objects at once" % MAX_OBJECTS)
 		return
 	obj_prop[slot] = prop
 	obj_x[slot] = x
@@ -286,7 +286,7 @@ func place(prop: int, x: int, y: int, size: int, distance: int, box: Vector3i, g
 # GOR: adds a row of objects
 func add_row(prop: int, x: int, y: int, spacing: int, size: int, glow: int = 0) -> void:
 	if prop < 0 or prop >= AssetList.props.size():
-		push_error("ECL: GOR: unknown object %d" % prop)
+		ScriptReport.error("GOR: unknown object %d" % prop)
 		return
 	place_row(prop, x, y, spacing, maxi(size, 1), Vector3i.ZERO, glow)
 
@@ -299,11 +299,11 @@ func add_box_row(surface: int, x: int, y: int, spacing: int, box: Vector3i, glow
 # Puts a row of objects or boxes in a free slot
 func place_row(prop: int, x: int, y: int, spacing: int, size: int, box: Vector3i, glow: int) -> void:
 	if spacing <= 0:
-		push_error("ECL: GOR / GBR: SPACING must be more than 0")
+		ScriptReport.error("GOR / GBR: SPACING must be more than 0")
 		return
 	var slot := row_size.find(0)
 	if slot == -1:
-		push_error("ECL: GOR / GBR: more than %d rows at once" % MAX_ROWS)
+		ScriptReport.error("GOR / GBR: more than %d rows at once" % MAX_ROWS)
 		return
 	row_prop[slot] = prop
 	row_x[slot] = x

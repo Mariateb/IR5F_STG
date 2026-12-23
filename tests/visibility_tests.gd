@@ -85,7 +85,7 @@ static func try_script(text: String, path := "mistake", play := "") -> PackedStr
 	var compiler := StgCompiler.new()
 	compiler.quiet = true
 	if compiler.compile(path, text, play):
-		if ECLParser.compile_file(path, compiler.ecl_text(), compiler.ecl_lines) == -1:
+		if ECLParser.compile_file(path, compiler.ecl_text(), compiler.source_lines()) == -1:
 			compiler.errors.append("the ECL doesn't compile")
 	return compiler.errors
 

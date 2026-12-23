@@ -42,6 +42,8 @@ extends SceneTree
 #              its attacks, mistakes get the right message
 #   frames     the rules of "What happens in a frame", one by one
 #              (tests/frame_tests.gd)
+#   errors     the mistakes found while playing: each one says its file, its line
+#              and its method (tests/error_tests.gd)
 #   damaged    real scripts broken at random (tests/damage_tests.gd): the compiler
 #              says what's wrong, or what's left plays (--seeds, --first-seed too)
 #   absurd     every ECL instruction with numbers that make no sense (--seeds)
@@ -55,7 +57,7 @@ extends SceneTree
 # The tests, in order -> the file they're in (tests/..._tests.gd)
 const TESTS := {
 	"compile": "engine", "golden": "engine", "core": "engine", "random": "random", "lasers": "engine", "draw": "engine", "rollback": "engine",
-	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "frames": "stg", "damaged": "damage", "absurd": "damage", "docs": "docs",
+	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "frames": "stg", "errors": "stg", "damaged": "damage", "absurd": "damage", "docs": "docs",
 	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression",
 }
 

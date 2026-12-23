@@ -145,7 +145,10 @@ class TestSign : SpellCard {
     }
 }</code></pre>
 <p>Everything is a class that extends one of the engine's: here a <code>Bullet</code> and a <code>SpellCard</code>. Its settings say what it is, and its methods what it does. The engine calls <code>main</code>.</p>
-<p>A file is about its last class: the last <code>Stage</code> if it has one, or else the last <code>Boss</code>, or else the last card, or else the last <code>Enemy</code>. Mistakes are shown in Godot's output with their line.</p>
+<p>A file is about its last class: the last <code>Stage</code> if it has one, or else the last <code>Boss</code>, or else the last card, or else the last <code>Enemy</code>. Mistakes are shown in Godot's output with their file and line.</p>
+<p>The ones that can only be found while playing are too, with the class and the method, and the game goes on:</p>
+<p><code>my_card.ir5f:42: this loop never waits: put a wait(...) in it (Clockwork, throw_knives)</code></p>
+<p>The line is the one where the statement begins. The spell test and the stages also show them over the field. The same one again is only counted: (x12).</p>
 
 <h2 id="language"><span class="num">2.</span>The language</h2>
 <p>It looks like C, Java or C#: blocks in <code>{ }</code>, a <code>;</code> after each statement (not after a <code>}</code>), <code>// comments</code> and <code>/* comments */</code>. Arguments go in order or by name: <code>Orb.fire_ring(12, speed=2px)</code>.</p>

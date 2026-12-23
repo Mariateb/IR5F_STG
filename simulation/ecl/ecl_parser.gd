@@ -234,7 +234,7 @@ static func load_ecl(path: String) -> int:
 		var reader := StgCompiler.new()
 		var number := -1
 		if reader.compile(path, "use pack \"%s\";" % pack, "%s__%s" % [StgCompiler.pack_info(pack).get("name", ""), path.get_slice("#", 1)]):
-			number = compile_file(path, reader.ecl_text(), reader.ecl_lines)
+			number = compile_file(path, reader.ecl_text(), reader.source_lines())
 			ECLScripts.loaded_paths[path] = number
 		return number
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -248,7 +248,7 @@ static func load_ecl(path: String) -> int:
 		# The class language: translated to ECL first (see StgCompiler)
 		var compiler := StgCompiler.new()
 		if compiler.compile(path, text):
-			id = compile_file(path, compiler.ecl_text(), compiler.ecl_lines)
+			id = compile_file(path, compiler.ecl_text(), compiler.source_lines())
 	else:
 		id = compile_file(path, text)
 	ECLScripts.loading_paths.erase(path)
@@ -256,9 +256,12 @@ static func load_ecl(path: String) -> int:
 		ECLScripts.loaded_paths[path] = id
 	return id
 
-# Compiles ECL text. line_map (.ir5f files): the source line of each ECL line,
-# so errors point at the .ir5f file
-static func compile_file(path: String, text: String, line_map := PackedInt32Array()) -> int:
+# Compiles ECL text. source (.ir5f files): where each ECL line comes from, so
+# errors point at the .ir5f file
+static func compile_file(path: String, text: String, source: ScriptLines = null) -> int:
+	if source == null:
+		source = ScriptLines.new()
+		source.files = PackedStringArray([path])
 	var uses: Dictionary = {}  # USE name -> script ID
 	ECLExpr.locals_used = 0
 
@@ -274,7 +277,7 @@ static func compile_file(path: String, text: String, line_map := PackedInt32Arra
 
 	for raw_line in text.split("\n"):
 		line_index += 1
-		line_count = line_index if line_map.is_empty() else line_map[mini(line_index, line_map.size()) - 1]
+		line_count = source.line_of(line_index)
 		var line := raw_line
 		var comment := line.find("#")
 		if comment != -1:
@@ -282,7 +285,7 @@ static func compile_file(path: String, text: String, line_map := PackedInt32Arra
 		line = line.strip_edges()
 		if line.is_empty():
 			continue
-		var where := "ECL %s:%d: " % [path, line_count]
+		var where := "ECL %s: " % source.written(line_count)
 
 		# Label
 		if line.ends_with(":") and not " " in line:
@@ -294,6 +297,7 @@ static func compile_file(path: String, text: String, line_map := PackedInt32Arra
 				labels[label_name] = code_array.size()
 			continue
 
+		source.add(code_array.size(), line_count)
 		var words := ECLExpr.split_words(line)
 
 		# USE name file: load another script, for ESP / EBS
@@ -510,7 +514,7 @@ static func compile_file(path: String, text: String, line_map := PackedInt32Arra
 				ECLExpr.locals_used = maxi(ECLExpr.locals_used, words[1].to_int() + given - 2)
 
 	for loop in open_loops:
-		push_error("ECL %s:%d: REP is never closed with END" % [path, loop.line])
+		push_error("ECL %s: REP is never closed with END" % source.written(loop.line))
 		had_errors = true
 
 	var self_id := ECLScripts.scripts.size()   # the ID this script will get
@@ -518,10 +522,10 @@ static func compile_file(path: String, text: String, line_map := PackedInt32Arra
 		if labels.has(hole.label):
 			code_array[hole.pos] = labels[hole.label] + (self_id * ECLScripts.SCRIPT_SHIFT if hole.has("self") else 0)
 		elif hole.has("self"):
-			push_error("ECL %s:%d: '%s' is neither a USE name nor a label" % [path, hole.line, hole.label])
+			push_error("ECL %s: '%s' is neither a USE name nor a label" % [source.written(hole.line), hole.label])
 			had_errors = true
 		else:
-			push_error("ECL %s:%d: unknown label '%s'" % [path, hole.line, hole.label])
+			push_error("ECL %s: unknown label '%s'" % [source.written(hole.line), hole.label])
 			had_errors = true
 
 	if had_errors:
@@ -530,5 +534,6 @@ static func compile_file(path: String, text: String, line_map := PackedInt32Arra
 	ECLScripts.script_labels.append(labels)
 	ECLScripts.script_paths.append(ScriptFolder.built_in(path))
 	ECLScripts.script_sections.append(sections)
+	ECLScripts.script_lines.append(source)
 	ECLScripts.script_locals.append(clampi(ECLExpr.locals_used, maxi(EnemyManager.EVENT_VARS, EnemyManager.THREAD_PARAMS), EnemyManager.LOCAL_VARS))
 	return ECLScripts.scripts.size() - 1

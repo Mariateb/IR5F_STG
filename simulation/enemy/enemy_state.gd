@@ -43,6 +43,7 @@ static var PLAYER_EVENTS := ECLNames.PlayerEvents.size()
 const CALL_DEPTH := 8
 const LOOP_DEPTH := 8
 # Stops a thread stuck in a loop
+const LOOP_WATCHED_FROM := 5000   # after this many, it looks for the loop that never waits, to say where it is
 const MAX_INSTRUCTIONS_PER_TICK := 10000
 const CHILD_RADIUS := 16 * GameBoard.UNIT
 
@@ -528,7 +529,12 @@ func start_thread(enemy: int, address: int, source: int = -1) -> int:
 			for k in range(BulletManager.CFG_SPAWN, CFG):
 				bullet_cfg[row + k] = bullet_cfg[src + k]
 		return index
-	push_error("ECL: enemy %d has no free thread (max %d)" % [enemy, MAX_THREADS])
+	var message := "no free thread (%d at most for an enemy): this one doesn't start" % MAX_THREADS
+	var in_stg := "this enemy already runs %d methods: one more doesn't start" % MAX_THREADS
+	if ScriptReport.vm != null:
+		ScriptReport.error(message, in_stg)
+	else:   # the engine starts it (on_shot, on_burst...)
+		ScriptReport.error_at(scripts[enemy], address, message, in_stg)
 	return -1
 
 # Resets the bullet behaviors (BRS)

@@ -13,7 +13,7 @@ class_name ECLInstructions
 #   2b. what its name stands for in MEANINGS (capitals = the name: "SPawn Ring"),
 #      and its entry in ecl/ecl_reference.html
 #   3. what it does: its case in EclActions.run_action() (control flow:
-#      EclVM.run_thread())
+#      EclVM.run_thread()). A mistake: ScriptReport.error(), which adds the place
 #
 # Signatures: NAME ARG ARG [OPTIONAL] [OPT1 OPT2]. Argument names with a
 # meaning for the parser:

@@ -176,7 +176,7 @@ func try_script(path: String, text: String) -> String:
 			return check_messages(path, text)
 		if listener.ours.size() > 0:
 			return "accepted, but it said " + listener.ours[0]
-		id = ECLParser.compile_file(path, compiler.ecl_text(), compiler.ecl_lines)
+		id = ECLParser.compile_file(path, compiler.ecl_text(), compiler.source_lines())
 		if id == -1 or listener.ours.size() > 0:
 			return "the .ir5f step let this through: " + (listener.ours[0] if listener.ours.size() > 0 else "no message")
 		var main := compiler.main_class(StgLibrary.ENEMY_SIDE + StgLibrary.PATTERNS)

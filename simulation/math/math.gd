@@ -133,7 +133,7 @@ static func easing(elapsed: int, total: int, mode: int) -> int:
 			var p2 := p * p / s
 			var p3 := p2 * p / s
 			return 3 * p2 - 2 * p3
-	push_error("Math.easing: unknown easing mode %d" % mode)
+	ScriptReport.error("unknown easing %d" % mode)
 	return p
 
 # Division rounded down, below 0 too

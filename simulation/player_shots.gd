@@ -241,6 +241,7 @@ func execute(p: PlayerState, rules: PlayerRules, t: int, s: PlayerScript, loopin
 	var pc := script_pc[t]
 	var from_top := pc == 0   # already ran from the top this frame
 	var steps := 0
+	var loop_at := code.size()   # once it has run for long: the first instruction it goes back to
 	while true:
 		if pc >= code.size():
 			pc = 0
@@ -256,8 +257,14 @@ func execute(p: PlayerState, rules: PlayerRules, t: int, s: PlayerScript, loopin
 			from_top = true
 			continue
 		steps += 1
+		if steps > PlayerScript.LOOP_WATCHED_FROM:
+			loop_at = mini(loop_at, pc)
 		if steps > PlayerScript.MAX_STEPS_PER_FRAME:
-			push_error("PlayerScript %s: more than %d instructions in one frame (a loop without PAU?), stopped at %d" % [s.path, PlayerScript.MAX_STEPS_PER_FRAME, pc])
+			for d in script_loop_depth[t]:
+				if script_loop_start[lbase + d] == loop_at:
+					loop_at -= 1   # its REP is the instruction before
+					break
+			s.error(loop_at, "more than %d instructions in one frame (a loop without PAU?), stopped" % PlayerScript.MAX_STEPS_PER_FRAME, "this loop never waits: put a wait(...) in it")
 			script_wait[t] = 1
 			break
 		var op := code[pc] & 255
@@ -301,7 +308,7 @@ func execute(p: PlayerState, rules: PlayerRules, t: int, s: PlayerScript, loopin
 						depth = d
 						break
 				if depth >= PlayerScript.LOOP_DEPTH:
-					push_error("PlayerScript %s: REP blocks more than %d deep, stopped at %d" % [s.path, PlayerScript.LOOP_DEPTH, pc])
+					s.error(pc, "REP blocks more than %d deep, stopped" % PlayerScript.LOOP_DEPTH, "loops more than %d deep in each other: it stops here" % PlayerScript.LOOP_DEPTH)
 					script_wait[t] = 1
 					break
 				script_loop_start[lbase + depth] = body
@@ -311,7 +318,7 @@ func execute(p: PlayerState, rules: PlayerRules, t: int, s: PlayerScript, loopin
 				continue
 			PlayerScript.Op.END:
 				if script_loop_depth[t] == 0:
-					push_error("PlayerScript %s: END reached outside its REP (jumped into a loop?) at %d" % [s.path, pc])
+					s.error(pc, "END reached outside its REP (jumped into a loop?)")
 					script_wait[t] = 1
 					break
 				var d := lbase + script_loop_depth[t] - 1

@@ -85,7 +85,7 @@ var quiet := false                   # keeps the errors in `errors` only (tests)
 var errors := PackedStringArray()
 var warnings := PackedStringArray()  # shown when there are no errors (StgWarnings)
 var out := PackedStringArray()       # the result, line by line
-var ecl_lines := PackedInt32Array()  # the .ir5f line of each line of it
+var ecl_lines := PackedInt32Array()  # the .ir5f line of each line of it, with its file
 
 var files := PackedStringArray()     # this script, then the files it uses
 var silenced := {}     # line -> the warnings its // ok: names, and file number -> the ones of the whole file
@@ -162,11 +162,28 @@ var evaluator := StgExpressions.new(self)
 func ecl_text() -> String:
 	return "\n".join(out)
 
+# Where each line of it comes from, for the errors found while playing
+func source_lines() -> ScriptLines:
+	var source := ScriptLines.new()
+	source.is_stg = true
+	source.files = files.duplicate()
+	source.ecl_lines = ecl_lines.duplicate()
+	for name in functions:
+		source.places.append([functions[name].line, functions[name].get("last_line", 0), in_script(name)])
+	for cls in classes:
+		if cls.ends_with(PREVIEW):
+			continue
+		source.places.append([classes[cls].line, classes[cls].get("last_line", 0), in_script(cls)])
+		for name in classes[cls].methods:
+			var method: Dictionary = classes[cls].methods[name]
+			source.places.append([method.line, method.get("last_line", 0), in_script("%s, %s" % [cls, name])])
+	return source
+
 # Writes instructions (one or more lines)
 func emit(text: String, line: int) -> void:
 	for l in text.split("\n"):
 		out.append(l if l.ends_with(":") else "\t" + l)
-		ecl_lines.append(line % LINES_PER_FILE)
+		ecl_lines.append(line)
 
 # Records an error
 static var team_path := RegEx.create_from_string("\\bbosses__(\\d+)")   # This.bosses[1]
@@ -188,15 +205,18 @@ func warn_unused(played: String) -> void:
 		if name != played:
 			warn(unused[name], "unused", "%s is never used" % name)
 
-# A message with its file and line, its names as the script writes them
-func located(line: int, message: String) -> String:
+# A text with its names as the script writes them
+func in_script(message: String) -> String:
 	message = team_path.sub(message, "This.bosses[$1]", true)
 	message = StgVisibility.plain_name(this_path.sub(message, "This", true))
-	@warning_ignore("integer_division")
-	var text := "%s:%d: %s" % [files[line / LINES_PER_FILE], line % LINES_PER_FILE, message]
 	for pack in packs.values():
-		text = text.replace(pack.prefix + "__", pack.prefix + ".")
-	return text
+		message = message.replace(pack.prefix + "__", pack.prefix + ".")
+	return message
+
+# A message with its file and line
+func located(line: int, message: String) -> String:
+	@warning_ignore("integer_division")
+	return "%s:%d: %s" % [files[line / LINES_PER_FILE], line % LINES_PER_FILE, in_script(message)]
 
 # The value after an error: fits everywhere, so one mistake gives one message
 func bad(line := 0, message := "") -> Dictionary:
@@ -381,8 +401,9 @@ func write_queue() -> void:
 			write_hook(hooks.pop_front())
 
 # An attack that runs a pattern over and over, to look at it
+const PREVIEW := "__preview"
 func preview_class(pattern: String) -> String:
-	var name := pattern + "__preview"
+	var name := pattern + PREVIEW
 	var node: Dictionary = StgParser.new().parse("class %s : NonSpell { hp = 100000; time = 600s; void main() { forever { run(%s()); wait(60f); } } }" % [name, pattern])[0]
 	node.line = classes[pattern].line
 	node.kind = "NonSpell"
@@ -406,6 +427,7 @@ func compile_player(path: String, text: String, p_sprites := []) -> Dictionary:
 			result = { "name": text_setting(shot, "name", shot), "shot": "", "bomb": "", "duration": 0, "invincibility": 0 }
 			player_writer.write_player_script(shot)
 			result.shot = ecl_text()
+			result.shot_lines = source_lines()
 			var given := get_setting(shot, "bomb")
 			var bomb: String = given.value.get("path", "") if not given.is_empty() else ""
 			if not given.is_empty() and (not classes.has(bomb) or classes[bomb].kind != "Bomb"):
@@ -416,6 +438,7 @@ func compile_player(path: String, text: String, p_sprites := []) -> Dictionary:
 				ecl_lines.clear()
 				player_writer.write_player_script(bomb)
 				result.bomb = ecl_text()
+				result.bomb_lines = source_lines()
 				for name in ["duration", "invincibility"]:
 					var v := setting_value(bomb, name)
 					if not v.x.is_valid_int():
@@ -1245,9 +1268,9 @@ func check_curve_code(first_line: int, line: int) -> void:
 		if text.ends_with(":"):
 			continue
 		if not text.begins_with("$") and not text.get_slice(" ", 0) in ["JMP", "CAL", "CAK", "RET", "REP", "END"]:
-			err(line - line % LINES_PER_FILE + ecl_lines[i], "a curve only computes its points: it can't wait, fire or change anything")
+			err(ecl_lines[i], "a curve only computes its points: it can't wait, fire or change anything")
 		elif of_the_game.search(text) != null:
-			err(line - line % LINES_PER_FILE + ecl_lines[i], "a curve only knows t and its settings: give it the rest when it's used, like Rose(size=this.hp * 1px)")
+			err(ecl_lines[i], "a curve only knows t and its settings: give it the rest when it's used, like Rose(size=this.hp * 1px)")
 
 # The values given to a class, by name. The ones that came as parameters
 # ("$0"...) are put aside first: the fields take their place.
@@ -1355,9 +1378,9 @@ func check_drawing_code(first_line: int, line: int) -> void:
 		if text.ends_with(":"):
 			continue
 		if not text.begins_with("$") and not text.get_slice(" ", 0) in ["JMP", "RET", "REP", "END", "DRL", "DRC", "DRB", "DRS", "DRT"]:
-			err(line - line % LINES_PER_FILE + ecl_lines[i], "on_draw only draws (%s): it can't wait, act or call other methods" % ", ".join(StgLibrary.DRAWING))
+			err(ecl_lines[i], "on_draw only draws (%s): it can't wait, act or call other methods" % ", ".join(StgLibrary.DRAWING))
 		elif changes.search(text) != null:
-			err(line - line % LINES_PER_FILE + ecl_lines[i], "on_draw can't change the game: no fields, no random numbers")
+			err(ecl_lines[i], "on_draw can't change the game: no fields, no random numbers")
 
 # A method with a type gives back a value whatever happens in it
 func check_returns(name: String, m: Dictionary) -> void:

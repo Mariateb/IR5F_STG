@@ -328,7 +328,7 @@ func carry_pool(pool: Object, by: Vector2i, others := []) -> void:
 func place_wall(ax: int, ay: int, bx: int, by: int, p_time: int, p_surface: int, p_bullets: int, p_stops_shots: bool, p_owner: int, p_owner_gen: int) -> void:
 	var w := is_used.find(0)
 	if w == -1:
-		push_error("ECL: %d walls at most" % MAX_WALLS)
+		ScriptReport.error("%d walls at most: this one isn't placed" % MAX_WALLS)
 		return
 	is_used[w] = 1
 	x1[w] = mini(ax, bx)

@@ -357,14 +357,15 @@ func play_rule(case: Array) -> void:
 		return
 	var damage: Dictionary = case[5] if case.size() > 5 else {}
 	listener.forget()
+	var had := ScriptReport.total
 	var lines := []      # of each frame
 	var snapshots := {}  # frame -> the game before it
 	for n: int in case[1]:
 		if n % ROLLBACK_EVERY == 1:
 			snapshots[n] = game.snapshot()
 		lines.append(play_frame(game, n, case[2], damage))
-	if listener.ours.size() != MISTAKES.get(case[0], 0):
-		fail("%s: it reports %s" % [case[0], listener.ours])
+	if maxi(ScriptReport.total - had, listener.ours.size()) != MISTAKES.get(case[0], 0):   # the same one twice is only said once
+		fail("%s: it reports %s, %d in all" % [case[0], listener.ours, ScriptReport.total - had])
 	var end := game.state_hash()
 	for from: int in snapshots:
 		game.restore(snapshots[from])

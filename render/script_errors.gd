@@ -12,7 +12,7 @@ class_name ScriptErrors
 #   errors.clear_errors()             # before loading a script again
 #
 # The engine reports them all with push_error and push_warning, starting with
-# STG or ECL.
+# STG or ECL. The ones found while playing come once, and ScriptReport counts them.
 # ---------------------------------------------------------------------------
 
 const SHOWN := 8             # the last ones
@@ -35,15 +35,16 @@ class Catcher extends Logger:
 			if message.begins_with(prefix):
 				mutex.lock()
 				if error_type == ERROR_TYPE_WARNING:
-					caught_warnings.append(message.trim_prefix(prefix))
+					caught_warnings.append(message)
 				else:
-					caught.append(message.trim_prefix(prefix))
+					caught.append(message)
 				mutex.unlock()
 				return
 
 var catcher := Catcher.new()
 var messages := {}           # error -> how many times
 var warnings := {}           # the same for the warnings
+var total_seen := 0          # ScriptReport.total, last time
 
 # Starts listening
 func _init() -> void:
@@ -69,8 +70,9 @@ func _exit_tree() -> void:
 
 # Shows the new ones
 func _process(_delta: float) -> void:
-	if catcher.caught.is_empty() and catcher.caught_warnings.is_empty():
+	if catcher.caught.is_empty() and catcher.caught_warnings.is_empty() and (total_seen == ScriptReport.total or messages.is_empty()):
 		return
+	total_seen = ScriptReport.total
 	catcher.mutex.lock()
 	var new := catcher.caught
 	var new_warnings := catcher.caught_warnings
@@ -85,7 +87,11 @@ func _process(_delta: float) -> void:
 	add_theme_color_override("font_color", COLOR if not messages.is_empty() else WARNING_COLOR)
 	var lines := PackedStringArray()
 	for message in shown.keys().slice(-SHOWN):
-		lines.append(message + (" (x%d)" % shown[message] if shown[message] > 1 else ""))
+		var times: int = maxi(shown[message], ScriptReport.counts.get(message, 0))
+		for prefix in PREFIXES:
+			if message.begins_with(prefix):
+				lines.append(message.trim_prefix(prefix) + (" (x%d)" % times if times > 1 else ""))
+				break
 	if shown.size() > SHOWN:
 		lines.append("...and %d more" % (shown.size() - SHOWN))
 	text = "\n".join(lines)
@@ -96,4 +102,5 @@ func _process(_delta: float) -> void:
 func clear_errors() -> void:
 	messages.clear()
 	warnings.clear()
+	ScriptReport.clear()
 	visible = false

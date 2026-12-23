@@ -14,7 +14,7 @@ func run_action(enemy: int, opcode: int, mask: int) -> bool:
 	if actions.is_empty():
 		build_actions()
 	if opcode < 0 or opcode >= actions.size() or not actions[opcode].is_valid():
-		push_error("ECL: invalid opcode %d in script %d at %d" % [opcode, scripts[enemy], t_pointer[cur]])
+		ScriptReport.error("invalid opcode %d" % opcode)
 		t_active[cur] = 0
 		return false
 	return actions[opcode].call(enemy, opcode, mask)
@@ -264,7 +264,7 @@ func op_mcr(enemy: int, opcode: int, mask: int) -> bool:
 	var frames := arg(enemy, mask, 0)
 	var easing := arg(enemy, mask, 1)
 	if t_is_shape[cur] == 0:
-		push_error("ECL: MCR needs a CRV before it")
+		ScriptReport.error("MCR needs a CRV before it")
 		return true
 	start_shape_move(target(enemy), t_curve.slice(cur * CURVE_SIZE, (cur + 1) * CURVE_SIZE), frames, easing)
 	return true
@@ -538,7 +538,7 @@ func op_bsq(enemy: int, opcode: int, mask: int) -> bool:
 	var value_a := arg(enemy, mask, 2)
 	var value_b := arg(enemy, mask, 3)
 	if kind == ECLNames.Steps.FOLLOW:
-		push_error("ECL: the step FOLLOW is written BFL or BFZ")
+		ScriptReport.error("the step FOLLOW is written BFL or BFZ")
 		return true
 	add_step(kind, maxi(frames, 0), value_a, value_b)
 	return true
@@ -988,7 +988,9 @@ func op_enm(enemy: int, opcode: int, mask: int) -> bool:
 		params.append(arg(enemy, mask, 4 + p))
 	var child := spawn(Vector2i(child_x, child_y), child_hp, 0, CHILD_RADIUS, 0)
 	last_spawned = enemy_number(child)
-	if child != -1:
+	if child == -1:
+		report_no_room()
+	else:
 		set_ecl_script(child, scripts[enemy], address, cur)
 		parent[child] = enemy
 		card_slot[child] = card_slot[enemy]
@@ -1031,6 +1033,8 @@ func op_esp_ebs(enemy: int, opcode: int, mask: int) -> bool:
 func run_setup(enemy: int) -> void:
 	cur = enemy * MAX_THREADS
 	var before := cur_code
+	var vm_before := ScriptReport.vm
+	ScriptReport.vm = self
 	cur_code = ECLScripts.scripts[scripts[enemy]]
 	while t_pointer[cur] < cur_code.size():
 		var word := cur_code[t_pointer[cur]]
@@ -1039,6 +1043,7 @@ func run_setup(enemy: int) -> void:
 		run_action(enemy, word & 0xFF, word >> 8)
 		t_pointer[cur] += 1
 	cur_code = before
+	ScriptReport.vm = vm_before
 
 @warning_ignore("integer_division", "unused_parameter")
 # ELK: sprite and hitbox
@@ -1111,12 +1116,12 @@ func op_eor(enemy: int, opcode: int, mask: int) -> bool:
 	var word := cur_code[t_pointer[cur]]
 	var next := word & 0xFF
 	if not next in ORDERS:
-		push_error("ECL: EOR only works with %s" % " ".join(ORDERS.map(func(o): return OPCODE_NAMES[o])))
+		ScriptReport.error("EOR only works with %s" % " ".join(ORDERS.map(func(o): return OPCODE_NAMES[o])))
 		t_active[cur] = 0
 		return false
 	if other == PLAYER_SLOT:
 		if not next in PLAYER_ORDERS:
-			push_error("ECL: the player only takes %s" % " ".join(PLAYER_ORDERS.map(func(o): return OPCODE_NAMES[o])))
+			ScriptReport.error("the player only takes %s" % " ".join(PLAYER_ORDERS.map(func(o): return OPCODE_NAMES[o])))
 			t_active[cur] = 0
 			return false
 		lead_player(enemy)
@@ -1141,7 +1146,7 @@ func op_etg(enemy: int, opcode: int, mask: int) -> bool:
 	if other == -1 or dying[other] != 0:
 		return true
 	if scripts[other] != scripts[enemy]:
-		push_error("ECL: ETG: the enemy runs another file")
+		ScriptReport.error("ETG: the enemy runs another file")
 		return true
 	var thread := start_thread(other, address)
 	if thread != -1:
@@ -1185,13 +1190,13 @@ func op_cty(enemy: int, opcode: int, mask: int) -> bool:
 	var type := arg(enemy, mask, 0)
 	var card := card_slot[enemy]
 	if not spell_active[card]:
-		push_error("ECL: CTY goes right after a spell card (CRD)")
+		ScriptReport.error("CTY goes right after a spell card (CRD)")
 		return true
 	if type == ECLNames.CardTypes.TIMEOUT and spell_frames[card] <= 0:
-		push_error("ECL: a timeout card needs a time")
+		ScriptReport.error("a timeout card needs a time")
 		return true
 	if type == ECLNames.CardTypes.LAST_WORD and spell_frames[card] > 0:
-		push_error("ECL: a Last Word has no timer: its time is ignored")
+		ScriptReport.error("a Last Word has no timer: its time is ignored")
 		spell_frames[card] = 0
 		spell_timer[card] = 0
 	spell_type[card] = clampi(type, 0, ECLNames.CardTypes.size() - 1)
@@ -1220,7 +1225,7 @@ func op_ecr(enemy: int, opcode: int, mask: int) -> bool:
 func op_etb(enemy: int, opcode: int, mask: int) -> bool:
 	var rule := clampi(arg(enemy, mask, 0), 0, ECLNames.TeamRules.size() - 1)
 	if team_size > 0 or count_team() > 0:
-		push_error("ETB (spawn of a BossTeam): there's already a team, only one can fight at a time")
+		ScriptReport.error("ETB: there's already a team, only one can fight at a time", "there's already a BossTeam: only one can fight at a time")
 		delete_enemy(enemy)
 		return false
 	team_rule = rule
@@ -1245,7 +1250,7 @@ func op_etj(enemy: int, opcode: int, mask: int) -> bool:
 	if boss == -1:
 		return true
 	if team_size >= MAX_CARDS:
-		push_error("ETJ: a team has %d bosses at most" % MAX_CARDS)
+		ScriptReport.error("ETJ: a team has %d bosses at most" % MAX_CARDS)
 		return true
 	card_slot[boss] = team_size
 	in_team[boss] = 1
@@ -1651,7 +1656,7 @@ func op_ara(enemy: int, opcode: int, mask: int) -> bool:
 	if not lists.has(key):
 		lists[key] = []
 	if lists[key].size() >= MAX_LIST:
-		push_error("ECL: a list holds %d values at most" % MAX_LIST)
+		ScriptReport.error("a list holds %d values at most" % MAX_LIST, "a list holds %d values at most: this one isn't added" % MAX_LIST)
 	else:
 		lists[key].append(value)
 	return true
@@ -1705,7 +1710,7 @@ func op_ems(enemy: int, opcode: int, mask: int) -> bool:
 			message_wanted[k] = message
 			message_label[k] = label
 			return true
-	push_error("ECL: EMS: an enemy waits for %d messages at most" % MAX_MESSAGES)
+	ScriptReport.error("EMS: an enemy waits for %d messages at most" % MAX_MESSAGES, "an enemy has %d on_message at most: this one is ignored" % MAX_MESSAGES)
 	return true
 
 @warning_ignore("unused_parameter")

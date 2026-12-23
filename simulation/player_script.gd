@@ -113,6 +113,7 @@ const VAR_COUNT := LOCAL_VARS + 4
 const BUILTINS := { "$FOCUS": VAR_FOCUS, "$POWER": VAR_POWER, "$OPTIONS": VAR_OPTIONS, "$T": VAR_T }
 
 const LOOP_DEPTH := 8               # REP blocks inside each other, at most
+const LOOP_WATCHED_FROM := 500      # after this many, it looks for the loop that never waits, to say where it is
 const MAX_STEPS_PER_FRAME := 1000   # instructions run in one frame before it's stopped (a loop without PAU)
 
 # Argument kinds (2 bits each, like ECL): a value, a variable, an expression
@@ -126,7 +127,7 @@ static var DEFAULTS := {}     # Op -> { argument index: value }
 static var SIZE := {}         # Op -> ints taken in the code
 static var VARS := {}         # name -> slot, for the expression compiler
 
-var path := ""
+var source: ScriptLines          # where the code comes from
 var end_address := -1            # where END_LABEL is, -1 = nowhere
 var code := PackedInt32Array()   # op | kinds << 8, then one int per argument, then hidden values
 var exprs := PackedInt32Array()  # compiled expressions: at an offset, the length then the code
@@ -161,9 +162,13 @@ static func _static_init() -> void:
 # Compiles a script's text (a Kind: SHOT or BOMB); null (with errors
 # reported) if it has mistakes.
 # names: what the script may write for sprites (name -> number)
-static func compile(p_path: String, text: String, names: Dictionary, kind: int) -> PlayerScript:
+# source (.ir5f files): where each line comes from
+static func compile(p_path: String, text: String, names: Dictionary, kind: int, p_source: ScriptLines = null) -> PlayerScript:
 	var s := PlayerScript.new()
-	s.path = p_path
+	if p_source == null:
+		p_source = ScriptLines.new()
+		p_source.files = PackedStringArray([p_path])
+	s.source = p_source
 	var all_names := { "UP": Math.UP, "DOWN": GameBoard.QUARTER_TURN, "LEFT": GameBoard.QUARTER_TURN * 2, "RIGHT": 0, "ALL_WALLS": ECLNames.Walls.ALL }
 	all_names.merge(AssetList.sounds)
 	all_names.merge(names)
@@ -171,16 +176,18 @@ static func compile(p_path: String, text: String, names: Dictionary, kind: int) 
 	var holes := []        # [code position, label, line]
 	var open_loops := []   # [hidden end slot, line]
 	var ok := true
+	var line_index := 0
 	var line_number := 0
 	for raw in text.split("\n"):
-		line_number += 1
+		line_index += 1
+		line_number = p_source.line_of(line_index)
 		var line := raw
 		if line.find("#") != -1:
 			line = line.left(line.find("#"))
 		line = line.strip_edges()
 		if line.is_empty():
 			continue
-		var where := "PlayerScript %s:%d: " % [p_path, line_number]
+		var where := "PlayerScript %s: " % p_source.written(line_number)
 		if line.ends_with(":") and not " " in line:
 			var label := line.left(-1)
 			if labels.has(label):
@@ -188,6 +195,7 @@ static func compile(p_path: String, text: String, names: Dictionary, kind: int) 
 				ok = false
 			labels[label] = s.code.size()
 			continue
+		p_source.add(s.code.size(), line_number)
 		var words := ECLExpr.split_words(line)
 		# $A = EXPR, $A += EXPR...
 		if words.size() >= 3 and words[0].begins_with("$") and ECLExpr.ASSIGN_OPS.has(words[1]):
@@ -253,13 +261,13 @@ static func compile(p_path: String, text: String, names: Dictionary, kind: int) 
 				else:
 					s.code[open_loops.pop_back()[0]] = s.code.size()
 	for loop in open_loops:
-		push_error("PlayerScript %s:%d: REP is never closed with END" % [p_path, loop[1]])
+		push_error("PlayerScript %s: REP is never closed with END" % p_source.written(loop[1]))
 		ok = false
 	for hole in holes:
 		if labels.has(hole[1]):
 			s.code[hole[0]] = labels[hole[1]]
 		else:
-			push_error("PlayerScript %s:%d: unknown label '%s'" % [p_path, hole[2], hole[1]])
+			push_error("PlayerScript %s: unknown label '%s'" % [p_source.written(hole[2]), hole[1]])
 			ok = false
 	s.end_address = labels.get(END_LABEL, -1)
 	if ok and s.code.is_empty():
@@ -297,12 +305,16 @@ func arg(pc: int, i: int, vars: PackedInt32Array) -> int:
 		ARG_VAR:
 			return vars[raw]
 		ARG_EXPR:
-			return eval_expr(raw, vars)
+			return eval_expr(raw, vars, pc)
 	return raw
+
+# Reports a mistake found at pc
+func error(pc: int, message: String, in_stg := "") -> void:
+	ScriptReport.error_on(source, source.line_at(pc), message, in_stg)
 
 # Computes a compiled expression (ECLExpr.Expr), like EclVM.eval_expr
 @warning_ignore("integer_division")
-func eval_expr(offset: int, vars: PackedInt32Array) -> int:
+func eval_expr(offset: int, vars: PackedInt32Array, pc: int) -> int:
 	var st := PackedInt32Array()
 	st.resize(exprs[offset])   # never deeper than the expression is long
 	var sp := 0
@@ -362,6 +374,8 @@ func eval_expr(offset: int, vars: PackedInt32Array) -> int:
 				continue
 			_:
 				sp -= 1
+				if (op == ECLExpr.Expr.E_DIV or op == ECLExpr.Expr.E_MOD) and st[sp] == 0:
+					error(pc, "division by zero: the result is 0")
 				st[sp - 1] = ECLExpr.apply_binary(op, st[sp - 1], st[sp])
 		i += 1
 	return st[0]

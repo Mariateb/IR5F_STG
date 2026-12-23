@@ -130,6 +130,10 @@ func end_attack(enemy: int) -> void:
 	mortal[enemy] = 1   # also a boss that was never given HP
 	hp[enemy] = mini(hp[enemy], next_attack_hp(enemy))
 
+# Nobody else can come in
+func report_no_room() -> void:
+	ScriptReport.error("no free enemy slot (%d at most)" % GameBoard.MAX_ENEMIES, "there are already %d enemies: this one doesn't come in" % GameBoard.MAX_ENEMIES)
+
 # Spawns an enemy running another script (ESP / EBS)
 func spawn_scripted(packed: int, pos: Vector2i, p_hp: int, params: Array[int], boss: bool) -> int:
 	@warning_ignore("integer_division")
@@ -137,7 +141,7 @@ func spawn_scripted(packed: int, pos: Vector2i, p_hp: int, params: Array[int], b
 	var start := packed % ECLScripts.SCRIPT_SHIFT
 	var e := spawn(pos, p_hp, 0, CHILD_RADIUS, 0, boss)
 	if e == -1:
-		push_error("ECL: no free enemy slot (max %d)" % GameBoard.MAX_ENEMIES)
+		report_no_room()
 		return -1
 	set_ecl_script(e, script_id, start)
 	for p in mini(params.size(), CHILD_PARAMS):
@@ -268,12 +272,12 @@ func step_team() -> void:
 # brings who runs it
 func share_attack(enemy: int, address: int) -> void:
 	if in_team[enemy] == 0:
-		push_error("ETA (a TeamCard): this boss isn't in a team")
+		ScriptReport.error("ETA: this boss isn't in a team", "a TeamCard needs a boss who is in a team")
 		return
 	if find_enemy(team_host) == -1:
 		var host := spawn(Vector2i(x_pos[enemy], y_pos[enemy]), maxi(hp[enemy], 1), 0, 0, 0)
 		if host == -1:
-			push_error("ECL: no free enemy slot (max %d)" % GameBoard.MAX_ENEMIES)
+			report_no_room()
 			return
 		set_ecl_script(host, scripts[enemy], address)
 		role[host] = Role.OBJECT
@@ -475,7 +479,7 @@ func clear_thresholds(enemy: int) -> void:
 func add_threshold(enemy: int, at_hp: int, label: int, quiet := false) -> void:
 	var base := enemy * MAX_THRESHOLDS
 	if threshold_label[base + MAX_THRESHOLDS - 1] >= 0:
-		push_error("ETH (on_hp): more than %d thresholds on one bar" % MAX_THRESHOLDS)
+		ScriptReport.error("ETH: more than %d thresholds on one bar" % MAX_THRESHOLDS, "more than %d on_hp waiting on one health bar, with its next attacks: this one is ignored" % MAX_THRESHOLDS)
 		return
 	var k := MAX_THRESHOLDS - 1
 	while k > 0 and (threshold_label[base + k - 1] < 0 or threshold_hp[base + k - 1] < at_hp):
@@ -503,7 +507,7 @@ func remove_alarm(k: int) -> void:
 # Adds code to run when its timer falls to a time, the most time left first
 func add_alarm(enemy: int, time: int, label: int) -> void:
 	if alarm_card.count(card_slot[enemy]) >= MAX_ALARMS:
-		push_error("ETT (on_time_left): more than %d at once" % MAX_ALARMS)
+		ScriptReport.error("ETT: more than %d at once" % MAX_ALARMS, "more than %d on_time_left waiting: this one is ignored" % MAX_ALARMS)
 		return
 	var k := 0
 	while k < alarm_time.size() and alarm_time[k] >= time:
@@ -787,7 +791,7 @@ static func sample_bezier(p: PackedInt32Array) -> Array:
 func add_step(kind: int, frames: int, a: int, b: int) -> void:
 	var count := get_cfg(BulletManager.CFG_STEP_COUNT)
 	if count >= BulletManager.MAX_STEPS:
-		push_error("ECL: too many BSQ steps (max %d), use BRS to clear them" % BulletManager.MAX_STEPS)
+		ScriptReport.error("too many BSQ steps (%d at most), use BRS to clear them" % BulletManager.MAX_STEPS, "a bullet has %d steps at most: the rest is ignored" % BulletManager.MAX_STEPS)
 		return
 	var base := BulletManager.CFG_STEPS + count * BulletManager.STEP_SIZE
 	set_cfg(base, kind)
@@ -838,7 +842,7 @@ func store_path(curve: Array) -> int:
 			for k in size:
 				b.paths[path * size + k] = points[k]
 			return path
-	push_error("ECL: bullets follow too many different curves at once (max %d)" % BulletState.MAX_PATHS)
+	ScriptReport.error("bullets follow more than %d different curves at once" % BulletState.MAX_PATHS)
 	return -1
 
 # Notes the paths that a list of steps follows
@@ -910,7 +914,7 @@ func fire_on_curve(enemy: int, curve: Array, n: int, amount: int, bullet_speed: 
 # Changes an effect on a layer (SLE)
 func set_layer_effect(layer: int, effect: int, value: int, frames: int) -> void:
 	if layer < 0 or layer >= ECLNames.Layers.size() or effect < 0 or effect >= LAYER_DEFAULTS.size():
-		push_error("ECL: SLE: unknown layer %d or effect %d" % [layer, effect])
+		ScriptReport.error("SLE: unknown layer %d or effect %d" % [layer, effect], "unknown layer %d or effect %d" % [layer, effect])
 		return
 	var k := layer * LAYER_DEFAULTS.size() + effect
 	if effect != ECLNames.LayerFx.FX_HUE:
@@ -932,7 +936,7 @@ func add_drawing(kind: Drawing, values: Array[int], color: int, opacity: int, on
 # Changes a screen effect (SCR)
 func set_screen(effect: int, value: int, frames: int) -> void:
 	if effect < 0 or effect >= SCREEN_EFFECTS:
-		push_error("ECL: SCR: unknown effect %d" % effect)
+		ScriptReport.error("SCR: unknown effect %d" % effect, "unknown screen effect %d" % effect)
 		return
 	if effect == ECLNames.Screen.DARK:
 		value = DARK_OFF if value <= 0 else value
@@ -964,7 +968,7 @@ const FASTEST_SOUND := 1024      # 4x, also the highest pitch
 # is. The pitch doesn't change how long it lasts, nor the speed its pitch
 func play_sound(sound: int, volume := NORMAL_SOUND, pitch := NORMAL_SOUND, speed := NORMAL_SOUND) -> void:
 	if sound < 0 or sound >= AssetList.sounds.size():
-		push_error("ECL: SFX: unknown sound %d" % sound)
+		ScriptReport.error("SFX: unknown sound %d" % sound, "unknown sound %d" % sound)
 		return
 	if not sound in sounds:
 		sounds.append(sound)
@@ -973,7 +977,7 @@ func play_sound(sound: int, volume := NORMAL_SOUND, pitch := NORMAL_SOUND, speed
 # Changes the music (-1 = silence); the one before fades out over some frames
 func play_music(track: int, fade: int) -> void:
 	if track < -1 or track >= AssetList.music.size():
-		push_error("ECL: MUS: unknown music %d" % track)
+		ScriptReport.error("MUS: unknown music %d" % track, "unknown music %d" % track)
 		return
 	music = track
 	music_fade = maxi(fade, 0)

@@ -400,6 +400,14 @@ func test_frames(_cards: PackedStringArray) -> void:
 	if found.is_empty():
 		print("  ok %d rules of what happens in a frame" % rules.count_rules())
 
+func test_errors(_cards: PackedStringArray) -> void:
+	var tests: RefCounted = load("res://tests/error_tests.gd").new()
+	var found: PackedStringArray = tests.run()
+	for problem in found:
+		fail("errors: " + problem)
+	if found.is_empty():
+		print("  ok %d mistakes say where they are" % tests.checked)
+
 # A whole boss (tests/stg/flow.ir5f): its attacks follow each other by
 # themselves when their time is over
 func test_stg_flow() -> void:
@@ -517,7 +525,7 @@ func test_stg_library() -> void:
 	text += "class S : Stage { void main() { spawn(Z); spawn(E(hp=3), at=This); summon(E, at=This); } }\n"
 	var compiler := StgCompiler.new()
 	var ok := compiler.compile("stg_library_test", text) \
-			and ECLParser.compile_file("stg_library_test", compiler.ecl_text(), compiler.ecl_lines) != -1
+			and ECLParser.compile_file("stg_library_test", compiler.ecl_text(), compiler.source_lines()) != -1
 
 	# Shot types and bombs
 	var player_lines := PackedStringArray()

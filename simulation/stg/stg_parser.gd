@@ -434,6 +434,7 @@ func parse_function(type: String, line: int) -> Dictionary:
 		fail(line, "%s needs its code, between { } (abstract class and abstract void %s(); leave it to the classes that extend this one)" % [method.name, method.name])
 		return method
 	method.body = parse_block()
+	method["last_line"] = tokens[maxi(pos - 1, 0)].line
 	return method
 
 # What a method is called with, without its code. said: as the script writes it

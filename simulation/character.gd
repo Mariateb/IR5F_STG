@@ -244,12 +244,12 @@ func compile_script(file: String, quiet: bool) -> Dictionary:
 # Takes the shot and the bomb of a compiled shot type (the default ones stay
 # if something is wrong)
 func use_script(compiled: Dictionary) -> void:
-	var shot := PlayerScript.compile(script_path, compiled.shot, sprite_names, PlayerScript.Kind.SHOT)
+	var shot := PlayerScript.compile(script_path, compiled.shot, sprite_names, PlayerScript.Kind.SHOT, compiled.shot_lines)
 	if shot != null:
 		shot_script = shot
 	if compiled.bomb == "":
 		return
-	var bomb := PlayerScript.compile(script_path, compiled.bomb, sprite_names, PlayerScript.Kind.BOMB)
+	var bomb := PlayerScript.compile(script_path, compiled.bomb, sprite_names, PlayerScript.Kind.BOMB, compiled.bomb_lines)
 	if bomb != null:
 		bomb_script = bomb
 		bomb_frames = clampi(compiled.duration, 1, 3600)

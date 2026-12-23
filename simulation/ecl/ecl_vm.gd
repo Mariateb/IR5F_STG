@@ -100,7 +100,7 @@ func get_var(enemy: int, slot: int) -> int:
 		VAR_BOSSX, VAR_BOSSY, VAR_BOSSHP:
 			var boss := find_boss(enemy)
 			if boss == -1:
-				push_error("ECL: $BOSSX / $BOSSY / $BOSSHP read with no boss there (check $BOSS first): result 0")
+				ScriptReport.error("$BOSSX / $BOSSY / $BOSSHP read with no boss there (check $BOSS first): the result is 0", "there's no boss: its place and its HP are 0 (check This.boss.is_alive first)")
 				return 0
 			if slot == VAR_BOSSHP:
 				return hp[boss]
@@ -272,7 +272,7 @@ func eval_expr(enemy: int, offset: int) -> int:
 			_:
 				sp -= 1
 				if (op == ECLExpr.Expr.E_DIV or op == ECLExpr.Expr.E_MOD) and expr_stack[sp] == 0:
-					push_error("ECL: division by zero in an expression (script %d, at %d): result 0" % [scripts[enemy], t_pointer[cur]])
+					ScriptReport.error("division by zero: the result is 0")
 				expr_stack[sp - 1] = ECLExpr.apply_binary(op, expr_stack[sp - 1], expr_stack[sp])
 		i += 1
 	return expr_stack[0]
@@ -529,6 +529,7 @@ func laser_value(enemy: int, fn: int, number: int) -> int:
 func step_scripts(enemy: int) -> void:
 	if scripts[enemy] == -1:
 		return
+	ScriptReport.vm = self
 	for t in MAX_THREADS:
 		cur = enemy * MAX_THREADS + t
 		if t_active[cur] == 0:
@@ -538,10 +539,11 @@ func step_scripts(enemy: int) -> void:
 			continue
 		run_thread(enemy)
 		if is_used[enemy] == 0:
-			return
+			break
+	ScriptReport.vm = null
 
 @warning_ignore("integer_division")
-# Runs a thread until it waits or ends
+# Runs a thread until it waits or ends (ScriptReport.vm is set around it)
 func run_thread(enemy: int) -> void:
 	if t_counter[cur] > 0:
 		t_counter[cur] -= 1
@@ -551,15 +553,21 @@ func run_thread(enemy: int) -> void:
 	var locals := ECLScripts.script_locals[scripts[enemy]]   # the variables this file uses: a call saves only these
 	var is_curve := cur == CURVE_THREAD
 	var executed := 0
+	var loop_at := -1         # once it has run for long: the first instruction it goes back to...
+	var loop_depth := CALL_DEPTH + 1   # ...outside the methods called in the loop
 	while true:
 		if t_pointer[cur] >= code_array.size():
 			t_active[cur] = 0
 			return
 		executed += 1
-		if executed > MAX_INSTRUCTIONS_PER_TICK:
-			push_error("ECL: thread %d of enemy %d ran too many instructions in one frame (loop without PAU?), stopped at %d" % [cur % MAX_THREADS, enemy, t_pointer[cur]])
-			t_active[cur] = 0
-			return
+		if executed > LOOP_WATCHED_FROM:
+			if t_call_depth[cur] < loop_depth or (t_call_depth[cur] == loop_depth and t_pointer[cur] < loop_at):
+				loop_depth = t_call_depth[cur]
+				loop_at = t_pointer[cur]
+			if executed > MAX_INSTRUCTIONS_PER_TICK:
+				report_endless_loop(loop_at)
+				t_active[cur] = 0
+				return
 
 		var word: int = code_array[t_pointer[cur]]
 		# Opcode in 8 bits, then 2 bits per argument kind
@@ -567,7 +575,7 @@ func run_thread(enemy: int) -> void:
 		var mask := word >> 8
 
 		if is_curve and not opcode in ON_CURVE:
-			push_error("ECL: a curve only computes: %s can't be in the label of a CRV (at %d)" % [ECLInstructions.Opcodes.keys()[opcode], t_pointer[cur]])
+			ScriptReport.error("a curve only computes: %s can't be in the label of a CRV" % ECLInstructions.Opcodes.keys()[opcode])
 			t_active[cur] = 0
 			return
 
@@ -598,7 +606,7 @@ func run_thread(enemy: int) -> void:
 				var given := next_value(enemy)
 				var depth := t_call_depth[cur]
 				if depth >= CALL_DEPTH:
-					push_error("ECL: thread %d of enemy %d nested CAL more than %d deep (recursion without RET?), stopped at %d" % [cur % MAX_THREADS, enemy, CALL_DEPTH, t_pointer[cur]])
+					ScriptReport.error("CAL more than %d deep (recursion without RET?), stopped" % CALL_DEPTH, "methods calling each other more than %d deep: it stops here (does one call itself?)" % CALL_DEPTH)
 					t_active[cur] = 0
 					return
 				# Save the return address, the caller's locals and its loops
@@ -620,7 +628,7 @@ func run_thread(enemy: int) -> void:
 			ECLInstructions.Opcodes.RET:
 				var depth := t_call_depth[cur]
 				if depth == 0:
-					push_error("ECL: RET without CAL in thread %d of enemy %d at %d" % [cur % MAX_THREADS, enemy, t_pointer[cur]])
+					ScriptReport.error("RET without CAL")
 					t_active[cur] = 0
 					return
 				var result := arg(enemy, mask, 0)
@@ -651,7 +659,7 @@ func run_thread(enemy: int) -> void:
 						depth = d
 						break
 				if depth >= LOOP_DEPTH:
-					push_error("ECL: thread %d of enemy %d nested REP more than %d deep, stopped at %d" % [cur % MAX_THREADS, enemy, LOOP_DEPTH, t_pointer[cur]])
+					ScriptReport.error("REP more than %d deep, stopped" % LOOP_DEPTH, "loops more than %d deep in each other: it stops here" % LOOP_DEPTH)
 					t_active[cur] = 0
 					return
 				t_loop_start[cur * LOOP_DEPTH + depth] = body
@@ -663,7 +671,7 @@ func run_thread(enemy: int) -> void:
 			ECLInstructions.Opcodes.END:
 				var depth := t_loop_depth[cur]
 				if depth <= t_loop_base[cur]:
-					push_error("ECL: END reached outside its REP (jumped into a loop?) in thread %d of enemy %d at %d" % [cur % MAX_THREADS, enemy, t_pointer[cur]])
+					ScriptReport.error("END reached outside its REP (jumped into a loop?)")
 					t_active[cur] = 0
 					return
 				var index := cur * LOOP_DEPTH + depth - 1
@@ -733,6 +741,15 @@ func run_thread(enemy: int) -> void:
 func run_action(_enemy: int, _opcode: int, _mask: int) -> bool:
 	return false
 
+# A thread that never waits was stopped. at: the first instruction of the loop
+func report_endless_loop(at: int) -> void:
+	for d in range(t_loop_base[cur], t_loop_depth[cur]):
+		if t_loop_start[cur * LOOP_DEPTH + d] == at:
+			at -= 1   # its REP is the instruction before
+			break
+	ScriptReport.error_at(ScriptReport.running_script(), at, "more than %d instructions in one frame (a loop without PAU?), stopped" % MAX_INSTRUCTIONS_PER_TICK,
+			"this loop never waits: put a wait(...) in it")
+
 # ---------------------------------------------------------------------------
 # Points of a CRV curve
 # ---------------------------------------------------------------------------
@@ -746,6 +763,7 @@ func shape_points(enemy: int, shape: PackedInt32Array, times: PackedInt32Array) 
 	var caller_script := scripts[enemy]
 	cur = CURVE_THREAD
 	scripts[enemy] = shape[Shape.SCRIPT]
+	ScriptReport.curve_script = shape[Shape.SCRIPT]
 	var row := cur * LOCAL_VARS
 	var frame := cur * CALL_DEPTH
 	for t in times:
