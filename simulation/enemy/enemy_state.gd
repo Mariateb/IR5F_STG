@@ -340,7 +340,7 @@ var panel_out_of := PackedInt32Array()   # 0: just the value, else value/out_of
 # Stage (start_stage): the enemy running the stage script
 var section := ""                 # the last section() the stage went past
 var skip_to := ""                 # skipping to this one (GameState.skip_to)
-var stage_script := 0             # where its script starts (spawn_scripted's packed)
+var stage_script := -1            # where its script starts (spawn_scripted's packed), -1 = no stage
 var next_stage := -1              # at the end of the frame, this one starts (NXT, RST), -1 = none
 var next_section := ""            # at this section
 var kept := {}                    # values that go from a stage to the next (KEP): number of a name -> value

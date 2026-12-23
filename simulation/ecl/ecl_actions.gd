@@ -1958,6 +1958,9 @@ func op_prl(enemy: int, opcode: int, mask: int) -> bool:
 # RST: starts the stage again
 func op_rst(enemy: int, opcode: int, mask: int) -> bool:
 	var wanted := ECLScripts.strings[next_value(enemy)]
+	if stage_script == -1:
+		ScriptReport.error("RST: there's no stage to start again", "restart_from: there's no stage to start again")
+		return true
 	next_stage = stage_script
 	next_section = wanted if wanted != "" else section
 	return true

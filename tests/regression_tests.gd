@@ -322,6 +322,14 @@ func hash_ignores_load_order() -> void:
 	if first != null and again != null:
 		check(first.enemies.scripts != again.enemies.scripts, "load order: the script should have another number")
 		check(first.state_hash() == again.state_hash(), "the state's hash depends on the scripts loaded before")
+	# A game with no stage doesn't count the first script loaded as its stage
+	ECLScripts.clear()
+	var no_stage := []
+	for script in ["res://tests/stg/stage.ir5f", "res://tests/stg/boss.ir5f"]:
+		ECLScripts.clear()
+		ECLParser.load_ecl(script)
+		no_stage.append(GameState.new().state_hash())
+	check(no_stage[0] == no_stage[1], "with no stage, the state's hash depends on the first script loaded")
 
 # Forgetting the scripts forgets their maps
 func maps_go_with_their_scripts() -> void:

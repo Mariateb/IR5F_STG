@@ -103,6 +103,9 @@ func change_stage(script: int, section: String) -> void:
 const SKIP_LIMIT := 60 * 60 * 30   # frames
 @warning_ignore("integer_division")
 func skip_to(section: String) -> bool:
+	if enemies.stage_script == -1:
+		push_error("ECL: skip_to: no stage was started")
+		return false
 	if not section in ECLScripts.script_sections[enemies.stage_script / ECLScripts.SCRIPT_SHIFT]:
 		ScriptReport.error_at(enemies.stage_script / ECLScripts.SCRIPT_SHIFT, 0, "the stage has no section \"%s\"" % section)
 		return false
