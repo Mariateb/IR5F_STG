@@ -231,6 +231,9 @@ func step() -> void:
 		run_message_code()
 		run_touch_code()
 
+	# What the enemies fire from here waits, then goes at once (what's in this
+	# loop doesn't look at the bullets, except the scripts' instructions)
+	bullet_manager.open_waiting()
 	var i := -1
 	while true:
 		i = is_used.find(1, i + 1)   # next enemy (skips free slots natively)
@@ -276,6 +279,7 @@ func step() -> void:
 				is_used[i] = 0   # its slaves stay (like a rocket leaving its sparks behind)
 
 	run_events()
+	bullet_manager.close_waiting()
 	step_team()
 	wall_count = 0
 	i = wall_width.size() - wall_width.count(0)

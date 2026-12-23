@@ -172,7 +172,14 @@ line is for the VS Code extension's hover help.
 is meant to change that, or a new card, record it again with `--update-golden`
 and commit it: a card without its file fails.
 
-GitHub runs all of it on each push (`.github/workflows/tests.yml`), and builds
+`tests/benchmark.gd` isn't a test: it says how long the simulation takes in
+heavy scenes, and what takes the time.
+
+```
+godot --headless -s tests/benchmark.gd
+```
+
+GitHub runs the tests on each push (`.github/workflows/tests.yml`), and builds
 the Windows `.dll`: it's in the run's artifacts.
 
 ## Building BulletCore
@@ -192,8 +199,9 @@ On Linux, the same with `scons target=template_release platform=linux` and a C++
 compiler (the `.so` isn't in the repository).
 
 The engine checks `BulletCore.version()`: with a DLL older than version 11, or
-none, everything runs in the GDScript twins, slower but with the same results. The `core` and `draw` tests
-check that both give the same results.
+none, everything runs in the GDScript twins, slower but with the same results.
+With version 11, only what version 12 brought does. The `core`, `heavy` and
+`draw` tests check that both give the same results.
 
 ## Exporting a game
 

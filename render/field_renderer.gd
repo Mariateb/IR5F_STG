@@ -116,6 +116,8 @@ var effects: EffectsRenderer   # feedback effects (drawing only): cut-in behind,
 var shot_layer: Node2D     # the player's shots, under the enemies
 var top_layer: Node2D      # the boss bar, above the darkness
 var circle_layer: Node2D   # enemies without art, the collection line
+var circles: EnemyCircles  # in it
+var line_layer: Node2D     # in it, over them
 var drawings_under: DrawingRenderer   # what the scripts draw (on_draw), under the bullets
 var drawings_over: DrawingRenderer    # and over them
 var layer_effects: LayerEffects       # Screen.blur...
@@ -169,7 +171,12 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	shot_layer = Node2D.new()
 	shot_layer.draw.connect(draw_shots)
 	circle_layer = Node2D.new()
-	circle_layer.draw.connect(draw_circles)
+	circle_layer.draw.connect(draw_debug_rect)
+	circles = EnemyCircles.new()
+	circle_layer.add_child(circles)
+	line_layer = Node2D.new()
+	line_layer.draw.connect(draw_collect_line)
+	circle_layer.add_child(line_layer)
 	drawings_under = DrawingRenderer.new(enemies, false)
 	drawings_over = DrawingRenderer.new(enemies, true)
 	ring_layer = Node2D.new()
@@ -285,6 +292,8 @@ func refresh() -> void:
 	update_focus_marker()
 	bullet_renderer.draw()
 	circle_layer.queue_redraw()
+	line_layer.queue_redraw()
+	update_circles()
 	drawings_under.queue_redraw()
 	drawings_over.queue_redraw()
 	layer_effects.update(enemies, game.frame if game != null else Engine.get_physics_frames())
@@ -318,18 +327,23 @@ func live_enemies() -> PackedInt32Array:
 		i = enemies.is_used.find(1, i + 1)
 	return slots
 
-# Draws enemies without art
-func draw_circles() -> void:
+# Draws the debug rectangle
+func draw_debug_rect() -> void:
 	if debug_rect.size != Vector2.ZERO:
 		circle_layer.draw_rect(debug_rect, Color(1, 1, 1, 0.08))
+
+# Shows the enemies without art
+func update_circles() -> void:
+	circles.start()
 	for i in live_enemies():
 		if enemies.sprite[i] >= 0 and enemy_image(enemies.sprite[i]) == null:
-			draw_enemy(i)
-	if game != null and game.frame < COLLECT_LINE_SHOW + COLLECT_LINE_FADE:
-		draw_collect_line()
+			show_circle(i)
+	circles.finish()
 
 # Draws the item collection line
 func draw_collect_line() -> void:
+	if game == null or game.frame >= COLLECT_LINE_SHOW + COLLECT_LINE_FADE:
+		return
 	var color := COLLECT_LINE_COLOR
 	if game.frame > COLLECT_LINE_SHOW:
 		color.a *= 1.0 - float(game.frame - COLLECT_LINE_SHOW) / COLLECT_LINE_FADE
@@ -337,11 +351,11 @@ func draw_collect_line() -> void:
 	var width := GameBoard.FIELD_WIDTH / float(GameBoard.UNIT)
 	var x := 0.0
 	while x < width:
-		circle_layer.draw_line(Vector2(x, y), Vector2(minf(x + 8.0, width), y), color, 1.0, true)
+		line_layer.draw_line(Vector2(x, y), Vector2(minf(x + 8.0, width), y), color, 1.0, true)
 		x += 14.0
 	var font := UiFont.font()
-	circle_layer.draw_string_outline(font, Vector2(0, y - 6), "ITEM GET BORDER LINE", HORIZONTAL_ALIGNMENT_CENTER, width, UiFont.SMALL, 4, Color(0, 0, 0, color.a))
-	circle_layer.draw_string(font, Vector2(0, y - 6), "ITEM GET BORDER LINE", HORIZONTAL_ALIGNMENT_CENTER, width, UiFont.SMALL, color)
+	line_layer.draw_string_outline(font, Vector2(0, y - 6), "ITEM GET BORDER LINE", HORIZONTAL_ALIGNMENT_CENTER, width, UiFont.SMALL, 4, Color(0, 0, 0, color.a))
+	line_layer.draw_string(font, Vector2(0, y - 6), "ITEM GET BORDER LINE", HORIZONTAL_ALIGNMENT_CENTER, width, UiFont.SMALL, color)
 
 # Draws the player's shots
 func draw_shots() -> void:
@@ -398,16 +412,15 @@ static func enemy_color(look: int) -> Color:
 	var color: String = AssetList.entry_of("looks", look).get("color", "")
 	return Color(color) if color != "" else ENEMY_LOOKS.get(look, Color.WHITE)
 
-# Draws an enemy as a circle
-func draw_enemy(i: int) -> void:
+# Shows an enemy as a circle
+func show_circle(i: int) -> void:
 	var e := enemies
 	var pos := to_pixels(e.x_pos[i], e.y_pos[i])
 	var r := maxf(e.radius[i] / float(GameBoard.UNIT), 6.0)
 	var color := enemy_color(e.sprite[i])
 	if is_faded(i):
 		color.a = 0.35   # shot down, running its death code
-	circle_layer.draw_circle(pos, r, color, true, -1.0, true)
-	circle_layer.draw_arc(pos, r, 0.0, TAU, 48, Color(1, 1, 1, color.a), 1.5, true)
+	circles.add(pos, r, color)
 
 # Draws enemies with art
 func draw_enemy_sprites() -> void:

@@ -15,6 +15,9 @@ static void initialize_bullet_core(ModuleInitializationLevel p_level) {
 }
 
 static void uninitialize_bullet_core(ModuleInitializationLevel p_level) {
+	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		BulletCore::forget_names();
+	}
 }
 
 extern "C" {

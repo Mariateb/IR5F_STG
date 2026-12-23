@@ -1,0 +1,29 @@
+// (FOR MEASURING) 2000 bullets that bounce, and 300 that look for them
+
+class Ball : Bullet {
+	shape = Shape.ORB;
+	color = Color.BLUE;
+	bounces = FOREVER;
+}
+
+class Magnet : Bullet {
+	shape = Shape.STAR;
+	color = Color.RED;
+	bounces = FOREVER;
+
+	void on_touch(Ball other) { play_sound(Sound.TWINKLE_SHORT); }
+}
+
+class ManyTouches : TimeoutCard {
+	name = "Many Touches";
+	time = 60s;
+	position = (Field.center.x, 160px);
+
+	void main() {
+		repeat 20 {
+			Ball.fire_ring(100, random_angle(), speed=1px, random_speed=2px);
+			Magnet.fire_ring(15, random_angle(), speed=1px, random_speed=1px);
+			wait(5f);
+		}
+	}
+}

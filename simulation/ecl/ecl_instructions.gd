@@ -596,7 +596,7 @@ const GUIDE := """# Full documentation: ecl/ecl_reference.html (open it in a bro
 #   enemy_class(e) its class (ECN), 0 if it's gone
 #   entity_angle(e) entity_speed(e) on_ground(e) is_moving(e) how one moves: e a number, -1 this one, -2 the player (EOR -2)
 #   team_boss(n, own) the number of boss n of its team (0 the first), 0 if it's gone. Outside of a team: itself if own is 1, else 0
-#   count_bullets(x, y, radius) how many bullets are there (slow with a lot of them: not every frame)
+#   count_bullets(x, y, radius) how many bullets are there
 #   beat_time(beats) how long some beats last, in frames; beats in 256ths (256 = one)
 #   to_beat(beats) frames until the next beat (256), half beat (128), group of 4 (1024)...; 1 or more
 #   is_pressed(key) 1 on the frame the player presses it: 16 shoot, 32 focus, 64 charge, 128 bomb, 1 2 4 8 up down left right

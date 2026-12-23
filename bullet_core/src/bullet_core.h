@@ -31,6 +31,8 @@ protected:
 public:
 	// Version of this build (BulletManager.CORE_VERSION)
 	static int64_t version();
+	// Before the library is unloaded (register_types.cpp)
+	static void forget_names();
 
 	// bullets: the BulletManager. enemies / lasers / player: may be null.
 	// sin_table / atan_table: Math's tables. constants: BulletManager.CORE_CONSTANTS.
@@ -46,6 +48,19 @@ public:
 			int64_t owner, int64_t owner_gen, int64_t source, int64_t source_gen, int64_t step_list,
 			const PackedInt32Array &sin_table, const PackedInt32Array &constants);
 
+	// The bullet setup rows of the scripts, in EnemyState.bullet_cfg (version 12).
+	// copy_setup: the row at `row` becomes the one at `source`, or `defaults` (-1).
+	// write_setup: values[k] at keys[k], then 0 from zero_from to zero_to
+	static void copy_setup(Variant enemies, int64_t row, int64_t source, const PackedInt32Array &defaults);
+	static void write_setup(Variant enemies, int64_t row, const PackedInt32Array &keys, const PackedInt32Array &values,
+			int64_t zero_from, int64_t zero_to);
+
+	// The same for the volleys that waited (WaitingVolleys, version 12): heads has
+	// VOLLEY_HEAD numbers for each, setups a row for each, angles and speeds one after the other
+	static int64_t spawn_volleys(Variant bullets, const PackedInt32Array &heads, const PackedInt32Array &angles,
+			const PackedInt32Array &speeds, const PackedInt32Array &setups,
+			const PackedInt32Array &sin_table, const PackedInt32Array &constants);
+
 	// Fills renderer.buffer_big / buffer_small (MultiMesh records) from the bullets.
 	// Returns (big count, small count).
 	static Vector3i fill_multimesh(Variant renderer, const Variant &bullets,
@@ -55,6 +70,10 @@ public:
 
 	// What the areas do to the bullets in one frame. rows: BulletAreas.Param, for each
 	static void apply_areas(Variant bullets, const PackedInt32Array &rows, const PackedInt32Array &constants);
+
+	// BulletManager.find_touches and EclVM.count_bullets (version 12)
+	static void find_touches(Variant bullets, const PackedInt32Array &constants);
+	static int64_t count_bullets(const Variant &bullets, int64_t x, int64_t y, int64_t radius, const PackedInt32Array &constants);
 
 	// X instructions on group g (-1: every bullet), as in BulletManager.
 	// group_clear / group_freeze take either pool (bullets or lasers).

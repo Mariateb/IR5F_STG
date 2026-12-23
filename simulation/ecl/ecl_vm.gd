@@ -21,6 +21,20 @@ static func make_is_control() -> PackedByteArray:
 		table[op] = 1
 	return table
 
+# The instructions that don't look at the bullets: the volleys go on waiting
+# (WaitingVolleys). Before any other one, they're fired
+static var KEEPS_WAITING: PackedByteArray = make_keeps_waiting()
+
+static func make_keeps_waiting() -> PackedByteArray:
+	var table := PackedByteArray()
+	table.resize(ECLInstructions.Opcodes.size())
+	var O := ECLInstructions.Opcodes
+	for op in SetupBlock.WRITES.keys() + [O.BRS, O.BVL, O.BTR, O.SPA, O.SPR, O.SPF, O.SET, O.SFX]:
+		table[op] = 1
+	return table
+
+const CALL_PARAMS := 4   # places for parameters in a CAL
+
 # What the label of a CRV may do: it only computes
 const ON_CURVE := [ECLInstructions.Opcodes.JMP, ECLInstructions.Opcodes.CAL, ECLInstructions.Opcodes.CAK, ECLInstructions.Opcodes.RET,
 	ECLInstructions.Opcodes.REP, ECLInstructions.Opcodes.END, ECLInstructions.Opcodes.SET]
@@ -410,11 +424,11 @@ func call_more_function(enemy: int, fn: int, sp: int) -> int:
 			var wanted := expr_stack[sp - 1]
 			expr_stack[sp - 1] = count_enemies(wanted)
 			return sp
-		37:  # count_bullets(x, y, radius) how many bullets are there (slow with a lot of them: not every frame)
+		37:  # count_bullets(x, y, radius) how many bullets are there
 			var near_x := expr_stack[sp - 3]
 			var near_y := expr_stack[sp - 2]
 			var near_radius := expr_stack[sp - 1]
-			expr_stack[sp - 3] = count_bullets(near_x, near_y, near_radius)
+			expr_stack[sp - 3] = bullet_manager.count_in_circle(near_x, near_y, near_radius)
 			return sp - 2
 		38:  # beat_time(beats) how long some beats last, in frames; beats in 256ths (256 = one)
 			var beats := expr_stack[sp - 1]
@@ -497,18 +511,6 @@ func count_enemies(wanted: int) -> int:
 		i = is_used.find(1, i + 1)
 	return count
 
-# How many bullets are in a circle
-func count_bullets(near_x: int, near_y: int, near_radius: int) -> int:
-	var b := bullet_manager
-	var count := 0
-	var i := b.is_used.find(1)
-	while i != -1:
-		var to_x := b.x_pos[i] - near_x
-		var to_y := b.y_pos[i] - near_y
-		count += int(to_x * to_x + to_y * to_y <= near_radius * near_radius)
-		i = b.is_used.find(1, i + 1)
-	return count
-
 # What laser_x()... give
 func laser_value(enemy: int, fn: int, number: int) -> int:
 	var l := lasers.find_laser(number)
@@ -541,6 +543,43 @@ func step_scripts(enemy: int) -> void:
 		if is_used[enemy] == 0:
 			break
 	ScriptReport.vm = null
+
+# Runs a BRS and the instructions after it that only describe the bullet, all at
+# once (see SetupBlock). Returns how many there were, the pointer is on the last one
+func run_setup_block(enemy: int) -> int:
+	var key := scripts[enemy] * ECLScripts.SCRIPT_SHIFT + t_pointer[cur]
+	var block: SetupBlock = ECLScripts.setups.get(key)
+	var row := cur * CFG
+	if block == null:
+		# The first time: one by one, to see what they write
+		block = SetupBlock.find(cur_code, t_pointer[cur])
+		while true:
+			var word := cur_code[t_pointer[cur]]
+			run_action(enemy, word & 0xFF, word >> 8)
+			if t_pointer[cur] >= block.last:
+				break
+			t_pointer[cur] += 1
+		block.read_values(bullet_cfg, row)
+		ECLScripts.setups[key] = block
+		return block.count
+	# (steps past the last one stay 0)
+	if bullet_manager.use_core and BulletManager.CORE_VERSION >= BulletManager.CORE_TOUCHES:
+		ClassDB.class_call_static(&"BulletCore", &"write_setup", self, row, block.keys, block.values, block.steps_end, used_cfg_end(row))
+	else:
+		var old_end := used_cfg_end(row)
+		for k in block.keys.size():
+			bullet_cfg[row + block.keys[k]] = block.values[k]
+		for k in range(block.steps_end, old_end):
+			bullet_cfg[row + k] = 0
+	if not block.live.is_empty():
+		for k in block.live.size():
+			var word := cur_code[block.live[k]]
+			t_pointer[cur] = block.live[k]
+			bullet_cfg[row + BulletManager.CFG_STEP_COUNT] = block.live_steps[k]   # where a BSQ writes
+			run_action(enemy, word & 0xFF, word >> 8)
+		bullet_cfg[row + BulletManager.CFG_STEP_COUNT] = block.step_count
+	t_pointer[cur] = block.last
+	return block.count
 
 @warning_ignore("integer_division")
 # Runs a thread until it waits or ends (ScriptReport.vm is set around it)
@@ -579,8 +618,15 @@ func run_thread(enemy: int) -> void:
 			t_active[cur] = 0
 			return
 
+		if opcode == ECLInstructions.Opcodes.BRS:
+			executed += run_setup_block(enemy) - 1
+			t_pointer[cur] += 1
+			continue
+
 		# Most instructions aren't control flow: straight to run_action
 		if opcode >= IS_CONTROL.size() or IS_CONTROL[opcode] == 0:
+			if bullet_manager.waiting.count > 0 and (opcode >= KEEPS_WAITING.size() or KEEPS_WAITING[opcode] == 0):
+				bullet_manager.fire_waiting()
 			if not run_action(enemy, opcode, mask):
 				return
 			t_pointer[cur] += 1
@@ -599,11 +645,12 @@ func run_thread(enemy: int) -> void:
 				var first := int(opcode == ECLInstructions.Opcodes.CAK)
 				var kept := arg(enemy, mask, 0) if first == 1 else 0
 				var address := next_value(enemy)
-				var p0 := arg(enemy, mask, first + 1)
-				var p1 := arg(enemy, mask, first + 2)
-				var p2 := arg(enemy, mask, first + 3)
-				var p3 := arg(enemy, mask, first + 4)
-				var given := next_value(enemy)
+				# Four places for the parameters, then how many were given
+				var given := cur_code[t_pointer[cur] + CALL_PARAMS + 1]
+				var params := []
+				for p in given:
+					params.append(arg(enemy, mask, first + 1 + p))
+				t_pointer[cur] += CALL_PARAMS - given + 1
 				var depth := t_call_depth[cur]
 				if depth >= CALL_DEPTH:
 					ScriptReport.error("CAL more than %d deep (recursion without RET?), stopped" % CALL_DEPTH, "methods calling each other more than %d deep: it stops here (does one call itself?)" % CALL_DEPTH)
@@ -617,7 +664,6 @@ func run_thread(enemy: int) -> void:
 				for v in locals:
 					t_call_locals[frame * LOCAL_VARS + v] = t_vars[cur * LOCAL_VARS + v]
 				# Parameters overwrite $32, $33... (the others keep the caller's values)
-				var params := [p0, p1, p2, p3]
 				for p in given:
 					t_vars[cur * LOCAL_VARS + kept + p] = params[p]
 				t_loop_base[cur] = t_loop_depth[cur]

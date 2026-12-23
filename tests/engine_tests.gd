@@ -79,6 +79,38 @@ func test_core(cards: PackedStringArray) -> void:
 		if ok:
 			print("  ok ", c)
 
+# heavy: the cards made to be too much, played in C++ up to a loaded moment (pools
+# full, hundreds of mirrors and lasers, bullets touching), then from there in
+# both: GDScript would take minutes to get there by itself
+const HEAVY := {   # card: the frames to compare from
+	"res://tests/cards/stress_test_2.ir5f": [640, 2100],
+	"res://tests/cards/many_touches.ir5f": [60, 200],
+}
+const HEAVY_FRAMES := 25
+
+# C++ and GDScript do the same with the pools full
+func test_heavy(_cards: PackedStringArray) -> void:
+	if not BulletManager.HAS_CORE:
+		print("  skipped: BulletCore not loaded")
+		return
+	for card in HEAVY:
+		var a: GameState = Scenario.create(card, true)
+		var b: GameState = Scenario.create(card, false)
+		if a == null or b == null:
+			fail("heavy: %s does not compile" % card)
+			continue
+		for from in HEAVY[card]:
+			while a.frame < from:
+				a.play()
+			b.restore(a.snapshot())
+			for f in HEAVY_FRAMES:
+				a.play()
+				b.play()
+				if a.state_hash() != b.state_hash():
+					fail("heavy: %s: C++ and GDScript differ at frame %d" % [card.get_file(), a.frame])
+					break
+			print("  ok %s from frame %d: %d bullets, %d lasers" % [card.get_file(), from, a.bullets.is_used.count(1), a.lasers.is_used.count(1)])
+
 # lasers: BulletCore's lasers (laser_step, laser_group_step, the shared
 # group_clear / group_freeze) against the GDScript ones, whole state every
 # frame, on a test card that uses every laser kind, step and X instruction on

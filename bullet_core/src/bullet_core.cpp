@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <unordered_map>
 #include <vector>
 
 using namespace godot;
@@ -57,6 +59,12 @@ enum ConstantIndex {
 // BulletState.EVENT_SIZE
 static const int EVENT_SIZE = 12;
 
+static const int EV_BULLET = 9, EV_LENGTH = 11;   // BulletState.EV_*
+
+// BulletManager.find_touches: the cells of the field
+static const int CELL_SHIFT = 13, CELLS_X = 12, CELLS_Y = 14;
+static const int TOUCH_EVENT = -2;
+
 // BulletAreas.Param
 enum AreaParam { A_KIND, A_X, A_Y, A_RADIUS, A_WIDTH, A_HEIGHT, A_GROUP, A_STRENGTH, A_SPEED, A_COLOR, A_BURST, A_COUNT };
 
@@ -67,7 +75,7 @@ static inline bool has_all_constants(const PackedInt32Array &constants) {
 }
 
 // Version of this build
-static const int64_t CORE_VERSION = 11;
+static const int64_t CORE_VERSION = 12;
 
 // Spawn effect drawing (same as BulletRenderer.SPAWN_SCALE): a bullet starts
 // this many times its size and shrinks to normal while fading in
@@ -132,11 +140,22 @@ static inline bool laser_is_gap(const int32_t *K, i64 kind, i64 ax, i64 ay, i64 
 }
 
 // Reads / writes a GDScript variable
+// The names of the variables read and written here, kept: making a StringName each
+// time was most of the cost of a small call. One thread only, like the whole simulation
+static std::unordered_map<const char *, StringName> kept_names;
+static inline const StringName &name_of(const char *name) {
+	auto found = kept_names.find(name);
+	return found != kept_names.end() ? found->second : kept_names.emplace(name, StringName(name)).first->second;
+}
+void BulletCore::forget_names() {
+	kept_names.clear();
+}
+
 static inline Variant vget(const Variant &object, const char *name) {
-	return object.get(StringName(name));
+	return object.get(name_of(name));
 }
 static inline void vset(Variant &object, const char *name, const Variant &value) {
-	object.set(StringName(name), value);
+	object.set(name_of(name), value);
 }
 
 // Takes an array out of an object (no copy), puts it back after
@@ -209,6 +228,13 @@ struct Sim {
 	IntView l_used, l_kind, l_group, l_age, l_warn, l_active, l_x, l_y, l_angle, l_length,
 			l_travelled, l_width, l_scale, l_px, l_py, l_count, l_head, l_grow;
 
+	// The lasers that can be touched, with a box around each one (list_boxes)
+	struct LaserBox {
+		i64 laser, group, half_width, left, top, right, bottom;
+	};
+	std::vector<LaserBox> laser_boxes;
+	bool boxes_listed = false;
+
 	std::vector<std::vector<int32_t>> group_members;
 
 	// --- Math (same as math.gd) ---
@@ -271,9 +297,9 @@ struct Sim {
 		}
 		const int32_t values[EVENT_SIZE] = { owner[i], owner_gen[i], address - 1, x_pos[i], y_pos[i],
 			angle[i], speed[i], (int32_t)param, color[i], (int32_t)i, generation[i], 0 };
-		for (int k = 0; k < EVENT_SIZE; k++) {
-			events->push_back(values[k]);
-		}
+		const i64 size = events->size();
+		events->resize(size + EVENT_SIZE);   // once: push_back would do it for each value
+		std::copy(values, values + EVENT_SIZE, events->ptrw() + size);
 	}
 
 	// Stops orbiting
@@ -521,12 +547,12 @@ struct Sim {
 		if (hit_x) {
 			x_pos[i] = (int32_t)mirror_edge(x_pos[i], move_x, move_x < 0 ? r : far_x);
 			angle[i] = (int32_t)((K[C_ANGLE_UNIT] / 2 - (i64)angle[i]) & mask);
-			gvx[i] = -gvx[i];
+			gvx[i] = (int32_t)(-(i64)gvx[i]);
 		}
 		if (hit_y) {
 			y_pos[i] = (int32_t)mirror_edge(y_pos[i], move_y, move_y < 0 ? r : far_y);
 			angle[i] = (int32_t)((-(i64)angle[i]) & mask);
-			gvy[i] = -gvy[i];
+			gvy[i] = (int32_t)(-(i64)gvy[i]);
 		}
 		if (hit_x || hit_y) {
 			calc_velocity(i);
@@ -543,23 +569,23 @@ struct Sim {
 			if ((w & K[C_WALL_LEFT]) && x_pos[i] < 0) {
 				x_pos[i] = -x_pos[i];
 				angle[i] = (int32_t)((K[C_ANGLE_UNIT] / 2 - (i64)angle[i]) & mask);
-				gvx[i] = -gvx[i];
+				gvx[i] = (int32_t)(-(i64)gvx[i]);
 				hit = true;
 			} else if ((w & K[C_WALL_RIGHT]) && x_pos[i] > fw) {
 				x_pos[i] = (int32_t)(2 * fw - x_pos[i]);
 				angle[i] = (int32_t)((K[C_ANGLE_UNIT] / 2 - (i64)angle[i]) & mask);
-				gvx[i] = -gvx[i];
+				gvx[i] = (int32_t)(-(i64)gvx[i]);
 				hit = true;
 			}
 			if ((w & K[C_WALL_TOP]) && y_pos[i] < 0) {
 				y_pos[i] = -y_pos[i];
 				angle[i] = (int32_t)((-(i64)angle[i]) & mask);
-				gvy[i] = -gvy[i];
+				gvy[i] = (int32_t)(-(i64)gvy[i]);
 				hit = true;
 			} else if ((w & K[C_WALL_BOTTOM]) && y_pos[i] > fh) {
 				y_pos[i] = (int32_t)(2 * fh - y_pos[i]);
 				angle[i] = (int32_t)((-(i64)angle[i]) & mask);
-				gvy[i] = -gvy[i];
+				gvy[i] = (int32_t)(-(i64)gvy[i]);
 				hit = true;
 			}
 			if (hit) {
@@ -683,6 +709,44 @@ struct Sim {
 		}
 	}
 
+	// Lists the harmful lasers. A laser's nearest point is always in its box, so a
+	// bullet too far from the box can't touch it
+	void list_boxes() {
+		if (boxes_listed) {
+			return;
+		}
+		boxes_listed = true;
+		load_lasers();
+		for (i64 l = 0; l < K[C_L_MAX]; l++) {
+			if (l_used[l] == 0 || !laser_harmful(l)) {
+				continue;
+			}
+			LaserBox box = { l, l_group[l], laser_width(l) / 2, 0, 0, 0, 0 };
+			i64 x, y;
+			if (laser_has_points(K, l_kind[l])) {
+				laser_point(l, 0, x, y);
+			} else {
+				laser_end(l, x, y);
+			}
+			box.left = box.right = x;
+			box.top = box.bottom = y;
+			const i64 count = laser_has_points(K, l_kind[l]) ? l_count[l] : 0;
+			for (i64 k = 0; k <= count; k++) {
+				if (k < count) {
+					laser_point(l, k, x, y);
+				} else if (count == 0) {
+					x = l_x[l];
+					y = l_y[l];
+				}
+				box.left = std::min(box.left, x);
+				box.right = std::max(box.right, x);
+				box.top = std::min(box.top, y);
+				box.bottom = std::max(box.bottom, y);
+			}
+			laser_boxes.push_back(box);
+		}
+	}
+
 	// Reflects or bursts a bullet on contact
 	bool touch(i64 i, i64 px, i64 py, i64 reach) {
 		i64 ddx = x_pos[i] - px;
@@ -715,14 +779,18 @@ struct Sim {
 			if (lasers_obj.get_type() != Variant::OBJECT) {
 				return;
 			}
-			load_lasers();
-			for (i64 l = 0; l < K[C_L_MAX]; l++) {
-				if (l_used[l] == 0 || !laser_harmful(l) || (g != -1 && l_group[l] != g)) {
+			list_boxes();
+			for (const LaserBox &box : laser_boxes) {
+				if (g != -1 && box.group != g) {
+					continue;
+				}
+				const i64 reach = hit_radius(i) + box.half_width, far = iabs(reach);
+				if (x_pos[i] < box.left - far || x_pos[i] > box.right + far || y_pos[i] < box.top - far || y_pos[i] > box.bottom + far) {
 					continue;
 				}
 				i64 nx, ny;
-				laser_nearest(l, x_pos[i], y_pos[i], nx, ny);
-				if (touch(i, nx, ny, hit_radius(i) + laser_width(l) / 2)) {
+				laser_nearest(box.laser, x_pos[i], y_pos[i], nx, ny);
+				if (touch(i, nx, ny, reach)) {
 					return;
 				}
 			}
@@ -753,10 +821,10 @@ struct Sim {
 			i64 p_owner, i64 p_owner_gen, i64 p_source, i64 p_source_gen, i64 p_step_list, bool &reactions) {
 		const i64 n = K[C_MAX_BULLETS];
 		i64 slot = -1;
-		for (i64 i = search_from; i < n; i++) {
-			if (is_used[i] == 0) {
-				slot = i;
-				break;
+		if (search_from < n) {
+			const void *free = std::memchr(is_used + search_from, 0, (size_t)(n - search_from));
+			if (free != nullptr) {
+				slot = (const uint8_t *)free - is_used;
 			}
 		}
 		if (slot == -1) {
@@ -914,8 +982,8 @@ struct Sim {
 				move_orbit(i);
 			} else {
 				if (gx[i] != 0 || gy[i] != 0) {
-					gvx[i] += gx[i];
-					gvy[i] += gy[i];
+					gvx[i] = (int32_t)((i64)gvx[i] + gx[i]);   // past 32 bits, it wraps as in GDScript
+					gvy[i] = (int32_t)((i64)gvy[i] + gy[i]);
 				}
 				x_pos[i] = (int32_t)(x_pos[i] + (i64)dx[i] + (i64)gvx[i] / K[C_GRAVITY_SHIFT]);
 				y_pos[i] = (int32_t)(y_pos[i] + (i64)dy[i] + (i64)gvy[i] / K[C_GRAVITY_SHIFT]);
@@ -1151,6 +1219,75 @@ int64_t BulletCore::spawn_many(Variant bullets, const Vector2i &from, const Pack
 			break;   // the pool is full
 		}
 		spawned++;
+	}
+	if (reactions) {
+		vset(bullets, "bullet_reactions", true);
+	}
+	return spawned;
+}
+
+// ---------------------------------------------------------------------------
+// The bullet setup rows of the scripts
+// ---------------------------------------------------------------------------
+void BulletCore::copy_setup(Variant enemies, int64_t row, int64_t source, const PackedInt32Array &defaults) {
+	ERR_FAIL_COND(enemies.get_type() != Variant::OBJECT);
+	Taken<PackedInt32Array> rows(enemies, "bullet_cfg");
+	const i64 size = defaults.size();
+	ERR_FAIL_COND(row < 0 || row + size > rows.array.size() || source + size > rows.array.size());
+	int32_t *cfg = rows.array.ptrw();
+	std::memmove(cfg + row, source < 0 ? defaults.ptr() : cfg + source, (size_t)size * sizeof(int32_t));
+}
+
+void BulletCore::write_setup(Variant enemies, int64_t row, const PackedInt32Array &keys, const PackedInt32Array &values,
+		int64_t zero_from, int64_t zero_to) {
+	ERR_FAIL_COND(enemies.get_type() != Variant::OBJECT);
+	ERR_FAIL_COND(keys.size() != values.size());
+	Taken<PackedInt32Array> rows(enemies, "bullet_cfg");
+	const i64 size = rows.array.size();
+	int32_t *cfg = rows.array.ptrw();
+	const int32_t *k = keys.ptr();
+	const int32_t *v = values.ptr();
+	for (i64 i = 0; i < keys.size(); i++) {
+		const i64 at = row + k[i];
+		ERR_FAIL_COND(at < 0 || at >= size);
+		cfg[at] = v[i];
+	}
+	for (i64 at = imax(row + zero_from, 0); at < row + zero_to && at < size; at++) {
+		cfg[at] = 0;
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Fires the volleys that waited, in order
+// ---------------------------------------------------------------------------
+int64_t BulletCore::spawn_volleys(Variant bullets, const PackedInt32Array &heads, const PackedInt32Array &angles,
+		const PackedInt32Array &speeds, const PackedInt32Array &setups,
+		const PackedInt32Array &sin_table, const PackedInt32Array &constants) {
+	const i64 VOLLEY_HEAD = 8;   // WaitingVolleys.HEAD_SIZE
+	ERR_FAIL_COND_V_MSG(bullets.get_type() != Variant::OBJECT, 0, "BulletCore.spawn_volleys: bullets is null");
+	ERR_FAIL_COND_V_MSG(!has_all_constants(constants), 0, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
+	ERR_FAIL_COND_V(angles.size() != speeds.size() || heads.size() < VOLLEY_HEAD, 0);
+	const i64 volleys = heads.size() / VOLLEY_HEAD;
+	const i64 row_size = setups.size() / volleys;
+	ERR_FAIL_COND_V(row_size <= constants[C_CFG_NEAR], 0);
+	Sim sim;
+	sim.K = constants.ptr();
+	sim.sin_t = sin_table.ptr();
+	TAKE_ALL
+	const int32_t *a = angles.ptr();
+	const int32_t *sp = speeds.ptr();
+	i64 search_from = 0;
+	bool reactions = false;
+	i64 spawned = 0;
+	i64 next = 0;
+	for (i64 v = 0; v < volleys; v++) {
+		const int32_t *h = heads.ptr() + v * VOLLEY_HEAD;
+		const int32_t *row = setups.ptr() + v * row_size;
+		for (i64 k = 0; k < h[2] && next < angles.size(); k++, next++) {
+			if (sim.spawn(search_from, h[0], h[1], a[next], sp[next], row, h[3], h[4], h[5], h[6], h[7], reactions) != -1) {
+				spawned++;
+			}
+		}
 	}
 	if (reactions) {
 		vset(bullets, "bullet_reactions", true);
@@ -1406,6 +1543,7 @@ int64_t BulletCore::group_cancel(Variant bullets, Variant fades, int64_t g, int6
 	int32_t *fleft = f_left.array.ptrw(), *ftotal = f_total.array.ptrw();
 	const i64 max_fades = f_used.array.size();
 	i64 cursor = (i64)vget(fades, "cursor");
+	bool is_full = false;
 
 	const i64 n = K[C_MAX_BULLETS];
 	const i64 mask = K[C_ANGLE_MASK];
@@ -1419,9 +1557,10 @@ int64_t BulletCore::group_cancel(Variant bullets, Variant fades, int64_t g, int6
 		if (alpha[i] <= 0 || frames <= 0) {
 			continue;   // invisible: nothing to show
 		}
-		// BulletFades.free_slot(): the next free slot from the cursor on
+		// BulletFades.free_slot(): the next free slot from the cursor on. Once
+		// it's full it stays full: the others just vanish
 		i64 slot = -1;
-		for (i64 k = 0; k < max_fades; k++) {
+		for (i64 k = 0; k < max_fades && !is_full; k++) {
 			i64 s = (cursor + k) % max_fades;
 			if (fu[s] == 0) {
 				cursor = (s + 1) % max_fades;
@@ -1430,6 +1569,7 @@ int64_t BulletCore::group_cancel(Variant bullets, Variant fades, int64_t g, int6
 			}
 		}
 		if (slot == -1) {
+			is_full = true;
 			continue;
 		}
 		// BulletFades.sprite_rotation()
@@ -1460,6 +1600,126 @@ int64_t BulletCore::group_cancel(Variant bullets, Variant fades, int64_t g, int6
 		ftotal[slot] = (int32_t)frames;
 	}
 	vset(fades, "cursor", cursor);
+	return count;
+}
+
+// ---------------------------------------------------------------------------
+// Bullets touching bullets
+// ---------------------------------------------------------------------------
+void BulletCore::find_touches(Variant bullets, const PackedInt32Array &constants) {
+	CHECK_POOL_ARGS_VOID
+	Sim sim;   // for its hitboxes and its events
+	sim.K = constants.ptr();
+	const i64 n = sim.K[C_MAX_BULLETS];
+	// Read-only: through const arrays, which are never copied
+	const PackedByteArray a_used = vget(bullets, "is_used"), a_group = vget(bullets, "group");
+	const PackedInt32Array a_gen = vget(bullets, "generation"), a_x = vget(bullets, "x_pos"), a_y = vget(bullets, "y_pos");
+	const PackedInt32Array a_radius = vget(bullets, "radius"), a_scale = vget(bullets, "scale");
+	const PackedInt32Array a_age = vget(bullets, "age"), a_spawn = vget(bullets, "spawn_frames");
+	const PackedInt32Array a_touch_gen = vget(bullets, "touch_gen"), a_groups = vget(bullets, "touch_groups"), a_event = vget(bullets, "touch_event");
+	const PackedInt32Array a_owner = vget(bullets, "owner"), a_owner_gen = vget(bullets, "owner_gen");
+	const PackedInt32Array a_angle = vget(bullets, "angle"), a_speed = vget(bullets, "speed"), a_color = vget(bullets, "color");
+	const uint8_t *used = a_used.ptr(), *group = a_group.ptr();
+	const int32_t *generation = a_gen.ptr(), *x_pos = a_x.ptr(), *y_pos = a_y.ptr(), *radius = a_radius.ptr(), *scale = a_scale.ptr();
+	const int32_t *age = a_age.ptr(), *spawn_frames = a_spawn.ptr();
+	const int32_t *touch_gen = a_touch_gen.ptr(), *touch_groups = a_groups.ptr(), *touch_event = a_event.ptr();
+	const int32_t *owner = a_owner.ptr(), *owner_gen = a_owner_gen.ptr(), *angle = a_angle.ptr(), *speed = a_speed.ptr(), *color = a_color.ptr();
+	const i64 normal = sim.K[C_NORMAL_SCALE];
+	auto hit_radius = [&](i64 i) { return (i64)radius[i] * scale[i] / normal; };
+	auto are_touching = [&](i64 a, i64 b) {
+		const i64 x = (i64)x_pos[a] - x_pos[b], y = (i64)y_pos[a] - y_pos[b], r = hit_radius(a) + hit_radius(b);
+		return x * x + y * y <= r * r;
+	};
+
+	Taken<PackedByteArray> t_has(bullets, "has_touch");
+	uint8_t *has_touch = t_has.array.ptrw();
+	std::vector<int32_t> movers;   // the ones that react
+	i64 wanted = 0;
+	for (i64 i = 0; i < n; i++) {
+		if (has_touch[i] != 1) {
+			continue;
+		}
+		if (used[i] == 0 || generation[i] != touch_gen[i]) {
+			has_touch[i] = 0;
+		} else if (age[i] >= spawn_frames[i]) {
+			movers.push_back((int32_t)i);
+			wanted |= touch_groups[i];
+		}
+	}
+	if (movers.empty()) {
+		return;
+	}
+
+	// The bullets they may touch, by cell: first of each cell, then the next of each
+	std::vector<int32_t> first(CELLS_X * CELLS_Y, -1), slots, next;
+	i64 largest = 0;
+	for (i64 i = 0; i < n; i++) {
+		if (used[i] != 1 || !(wanted & ((i64)1 << group[i])) || age[i] < spawn_frames[i]) {
+			continue;
+		}
+		const int cx = x_pos[i] >> CELL_SHIFT, cy = y_pos[i] >> CELL_SHIFT;
+		if (cx >= 0 && cx < CELLS_X && cy >= 0 && cy < CELLS_Y) {
+			next.push_back(first[cy * CELLS_X + cx]);
+			first[cy * CELLS_X + cx] = (int32_t)slots.size();
+			slots.push_back((int32_t)i);
+			largest = imax(largest, hit_radius(i));
+		}
+	}
+
+	Taken<PackedInt32Array> t_touching(bullets, "touching"), t_touching_gen(bullets, "touching_gen"), t_events(bullets, "events");
+	int32_t *touching = t_touching.array.ptrw(), *touching_gen = t_touching_gen.array.ptrw();
+	PackedInt32Array &events = t_events.array;
+	for (i64 m : movers) {
+		const i64 last = touching[m];
+		if (last != -1 && used[last] == 1 && generation[last] == touching_gen[m] && are_touching(m, last)) {
+			continue;
+		}
+		i64 found = -1;
+		const i64 reach = hit_radius(m) + largest;
+		const i64 top = imax((y_pos[m] - reach) >> CELL_SHIFT, 0), bottom = std::min((y_pos[m] + reach) >> CELL_SHIFT, (i64)CELLS_Y - 1);
+		const i64 left = imax((x_pos[m] - reach) >> CELL_SHIFT, 0), right = std::min((x_pos[m] + reach) >> CELL_SHIFT, (i64)CELLS_X - 1);
+		for (i64 cy = top; cy <= bottom; cy++) {
+			for (i64 cx = left; cx <= right; cx++) {
+				for (int32_t k = first[cy * CELLS_X + cx]; k != -1; k = next[k]) {
+					const i64 other = slots[k];
+					// The lowest slot, whatever the cell: the same one for everybody
+					if (other != m && (touch_groups[m] & ((i64)1 << group[other])) && (found == -1 || other < found) && are_touching(m, other)) {
+						found = other;
+					}
+				}
+			}
+		}
+		touching[m] = (int32_t)found;
+		if (found == -1) {
+			continue;
+		}
+		touching_gen[m] = generation[found];
+		if (touch_event[m] != 0 && owner[m] != -1) {
+			const int32_t values[EVENT_SIZE] = { owner[m], owner_gen[m], touch_event[m] - 1, x_pos[m], y_pos[m],
+				angle[m], speed[m], touching_gen[m], color[m], (int32_t)m, generation[m], 0 };
+			const i64 size = events.size();
+			events.resize(size + EVENT_SIZE);
+			std::copy(values, values + EVENT_SIZE, events.ptrw() + size);
+		}
+		const i64 end = events.size();
+		if (end > 0 && events.ptr()[end - EVENT_SIZE + EV_BULLET] == m) {
+			events.ptrw()[end - EVENT_SIZE + EV_LENGTH] = (int32_t)(TOUCH_EVENT - found);
+		}
+	}
+}
+
+// How many bullets are in a circle
+int64_t BulletCore::count_bullets(const Variant &bullets, int64_t x, int64_t y, int64_t radius, const PackedInt32Array &constants) {
+	CHECK_POOL_ARGS(0)
+	const PackedByteArray a_used = vget(bullets, "is_used");
+	const PackedInt32Array a_x = vget(bullets, "x_pos"), a_y = vget(bullets, "y_pos");
+	const uint8_t *used = a_used.ptr();
+	const int32_t *x_pos = a_x.ptr(), *y_pos = a_y.ptr();
+	int64_t count = 0;
+	for (i64 i = 0; i < constants[C_MAX_BULLETS]; i++) {
+		const i64 to_x = x_pos[i] - x, to_y = y_pos[i] - y;
+		count += used[i] == 1 && to_x * to_x + to_y * to_y <= radius * radius;
+	}
 	return count;
 }
 
@@ -1740,12 +2000,12 @@ struct LaserSim {
 		if (edge_x != -1) {
 			x_pos[i] = (int32_t)(2 * edge_x - x_pos[i]);
 			angle[i] = (int32_t)((K[C_ANGLE_UNIT] / 2 - angle[i]) & K[C_ANGLE_MASK]);
-			gvx[i] = -gvx[i];
+			gvx[i] = (int32_t)(-(i64)gvx[i]);
 		}
 		if (edge_y != -1) {
 			y_pos[i] = (int32_t)(2 * edge_y - y_pos[i]);
 			angle[i] = (int32_t)((-angle[i]) & K[C_ANGLE_MASK]);
-			gvy[i] = -gvy[i];
+			gvy[i] = (int32_t)(-(i64)gvy[i]);
 		}
 		wall_count[i] -= 1;
 		queue_event_at(i, bounce_event[i], wall_count[i]);
@@ -1824,9 +2084,9 @@ struct LaserSim {
 		}
 		const int32_t values[EVENT_SIZE] = { owner[i], owner_gen[i], (int32_t)(address - 1), x_pos[i], y_pos[i],
 			angle[i], speed[i], (int32_t)param, color[i], -1, 0, (int32_t)laser_length };
-		for (int k = 0; k < EVENT_SIZE; k++) {
-			events->push_back(values[k]);
-		}
+		const i64 size = events->size();
+		events->resize(size + EVENT_SIZE);   // once: push_back would do it for each value
+		std::copy(values, values + EVENT_SIZE, events->ptrw() + size);
 	}
 	// Changes the width over some frames
 	void tween_scale(i64 i, i64 target, i64 frames) {
@@ -1932,7 +2192,7 @@ struct LaserSim {
 				alpha_frames[i] -= 1;
 			}
 			if (accel_frames[i] != 0) {
-				speed[i] += accel[i];
+				speed[i] = (int32_t)((i64)speed[i] + accel[i]);
 				if (accel[i] < 0 && speed[i] <= 0) {
 					speed[i] = 0;
 					accel_frames[i] = 0;
@@ -1980,8 +2240,8 @@ struct LaserSim {
 			} else if (kind[i] == K[C_LK_CURVE]) {
 				angle[i] = (int32_t)(((i64)angle[i] + spin[i]) & mask);
 				const i64 from_x = x_pos[i], from_y = y_pos[i];
-				gvx[i] += gx[i];
-				gvy[i] += gy[i];
+				gvx[i] = (int32_t)((i64)gvx[i] + gx[i]);
+				gvy[i] = (int32_t)((i64)gvy[i] + gy[i]);
 				x_pos[i] = (int32_t)(x_pos[i] + icos(angle[i]) * speed[i] / K[C_TRIG_SCALE] + gvx[i] / K[C_GRAVITY_SHIFT]);
 				y_pos[i] = (int32_t)(y_pos[i] + isin(angle[i]) * speed[i] / K[C_TRIG_SCALE] + gvy[i] / K[C_GRAVITY_SHIFT]);
 				if (wall_count[i] > 0) {
@@ -2492,6 +2752,12 @@ void BulletCore::_bind_methods() {
 	ClassDB::bind_static_method("BulletCore",
 			D_METHOD("step", "bullets", "enemies", "lasers", "player", "sin_table", "atan_table", "constants"),
 			&BulletCore::step);
+	ClassDB::bind_static_method("BulletCore", D_METHOD("copy_setup", "enemies", "row", "source", "defaults"), &BulletCore::copy_setup);
+	ClassDB::bind_static_method("BulletCore",
+			D_METHOD("write_setup", "enemies", "row", "keys", "values", "zero_from", "zero_to"), &BulletCore::write_setup);
+	ClassDB::bind_static_method("BulletCore",
+			D_METHOD("spawn_volleys", "bullets", "heads", "angles", "speeds", "setups", "sin_table", "constants"),
+			&BulletCore::spawn_volleys);
 	ClassDB::bind_static_method("BulletCore",
 			D_METHOD("spawn_many", "bullets", "from", "angles", "speeds", "cfg", "row", "owner", "owner_gen", "source", "source_gen", "step_list", "sin_table", "constants"),
 			&BulletCore::spawn_many);
@@ -2499,6 +2765,8 @@ void BulletCore::_bind_methods() {
 			D_METHOD("fill_multimesh", "renderer", "bullets", "rot_cos", "rot_sin", "cell_u", "cell_v", "cell_box", "constants"),
 			&BulletCore::fill_multimesh);
 	ClassDB::bind_static_method("BulletCore", D_METHOD("apply_areas", "bullets", "rows", "constants"), &BulletCore::apply_areas);
+	ClassDB::bind_static_method("BulletCore", D_METHOD("find_touches", "bullets", "constants"), &BulletCore::find_touches);
+	ClassDB::bind_static_method("BulletCore", D_METHOD("count_bullets", "bullets", "x", "y", "radius", "constants"), &BulletCore::count_bullets);
 	ClassDB::bind_static_method("BulletCore", D_METHOD("group_clear", "bullets", "group", "constants"), &BulletCore::group_clear);
 	ClassDB::bind_static_method("BulletCore", D_METHOD("group_freeze", "bullets", "group", "frames", "constants"), &BulletCore::group_freeze);
 	ClassDB::bind_static_method("BulletCore",

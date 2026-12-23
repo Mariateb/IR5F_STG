@@ -78,12 +78,12 @@ func add(b: BulletManager, i: int, frames: int) -> void:
 
 # Finds a free fade slot
 func free_slot() -> int:
-	for n in MAX_FADES:
-		var slot := (cursor + n) % MAX_FADES
-		if is_used[slot] == 0:
-			cursor = (slot + 1) % MAX_FADES
-			return slot
-	return -1
+	var slot := is_used.find(0, cursor)
+	if slot == -1:
+		slot = is_used.find(0)
+	if slot != -1:
+		cursor = (slot + 1) % MAX_FADES
+	return slot
 
 # Rotation of a bullet's sprite (integers, it's game state)
 func sprite_rotation(b: BulletManager, i: int) -> int:

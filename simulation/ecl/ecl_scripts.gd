@@ -12,6 +12,7 @@ static var scripts: Array[PackedInt32Array]
 # Text used by scripts (spell card names), indexed by the value compiled into CRD
 static var strings: PackedStringArray
 static var made_from := {}   # number of a string -> what was made from it (TerrainState.read_map)
+static var setups := {}      # script and address of a BRS -> its SetupBlock (EclVM.run_setup_block)
 static var texts := {}     # number -> text (TXT): the ones kept in variables
 # Compiled expressions of every script: at an expression's offset, its length
 # then its code (see Expr). Arguments of kind ARG_EXPR hold such an offset.
@@ -39,6 +40,7 @@ static func clear() -> void:
 	strings.clear()
 	texts.clear()
 	made_from.clear()
+	setups.clear()
 	exprs.clear()
 	script_labels.clear()
 	script_paths.clear()

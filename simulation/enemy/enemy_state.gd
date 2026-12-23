@@ -33,6 +33,7 @@ const SHARED_VARS := 32
 const LOCAL_VARS := VAR_COUNT - SHARED_VARS
 const MAX_THREADS := 8
 const EVENT_VARS := 5      # what a bullet event tells its thread (EnemyManager.run_events)
+static var NO_CURVE := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])   # a thread without a curve
 const CURVE_SIZE := 8   # BEZ: x0 y0 x1 y1 x2 y2 x3 y3. CRV: see Shape
 enum Shape { SCRIPT, ADDRESS, START, END, P0, P1, P2, P3 }   # what CRV keeps
 const CURVE_THREAD := GameBoard.MAX_ENEMIES * MAX_THREADS     # a spare thread, to compute the points of a CRV
@@ -509,12 +510,16 @@ func start_thread(enemy: int, address: int, source: int = -1) -> int:
 		for v in ECLScripts.script_locals[scripts[enemy]]:
 			t_vars[index * LOCAL_VARS + v] = 0
 		# The curve (BEZ): none, or the starting thread's, like the bullet setup
-		for k in CURVE_SIZE:
-			t_curve[index * CURVE_SIZE + k] = 0 if source == -1 else t_curve[source * CURVE_SIZE + k]
+		if source != -1 or t_curve.slice(index * CURVE_SIZE, (index + 1) * CURVE_SIZE) != NO_CURVE:
+			for k in CURVE_SIZE:
+				t_curve[index * CURVE_SIZE + k] = 0 if source == -1 else t_curve[source * CURVE_SIZE + k]
 		t_is_shape[index] = 0 if source == -1 else t_is_shape[source]
 		# The bullet setup: the defaults, or the starting thread's (TGO).
 		# Only the steps in use on either side (see used_cfg_end)
 		var row := index * CFG
+		if bullet_manager.use_core and BulletManager.CORE_VERSION >= BulletManager.CORE_TOUCHES:
+			ClassDB.class_call_static(&"BulletCore", &"copy_setup", self, row, -1 if source == -1 else source * CFG, BulletManager.DEFAULT_CFG)
+			return index
 		var end := used_cfg_end(row)
 		if source == -1:
 			for k in end:
@@ -582,6 +587,7 @@ func event_bullet(which: int) -> int:
 # each other, if the first event removed one
 func other_value(what: int) -> int:
 	var b := t_other[cur]
+	bullet_manager.fire_waiting()   # one could take its place
 	if b == -1 or bullet_manager.generation[b] != t_other_gen[cur]:
 		return 0
 	match what:

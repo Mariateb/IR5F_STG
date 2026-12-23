@@ -16,6 +16,10 @@ func run() -> PackedStringArray:
 		volleys_note_their_triggers(core)
 		nothing_starts_too_far(core)
 		reactions_know_their_groups(core)
+		prepared_setups_change_nothing(core)
+		waiting_volleys_are_seen(core)
+		threads_start_clean(core)
+	both_versions_agree()
 	huge_laser_speeds()
 	amounts_have_an_end()
 	gone_bullets_disappear_again()
@@ -43,6 +47,101 @@ func new_game(core := true) -> GameState:
 
 func name_of(core: bool) -> String:
 	return "C++" if core else "GDScript"
+
+# The setups prepared once (SetupBlock) give what their instructions give: the
+# same script, with them and running each instruction every time
+func prepared_setups_change_nothing(core: bool) -> void:
+	var many_steps := "BSQ HOLD 1\n".repeat(BulletState.MAX_STEPS + 2)
+	for setup in [
+			"BST RICE $33\nBHB px(9)\nBSP $33",              # the hitbox after a look that changes, and before one
+			"BHB $33\nBST ORB RED\nBGP $33",
+			"BAC $33 5\nBAC 3 7\nBCV 2\nBCV $33 9",           # the last one counts
+			"BSQ HOLD 5\nBSQ TURN $33 rand(0, 99)\nBSQ SPEED 9 $33\nBSQ FADE 3 9\nBGR $33 rand(0, 4000)",
+			"BRN $33 rand(0, 99)\nBSZ $33 256 9\nBAL 99 $33 9\nBOF $33\nBDL $33\nBWL BOUNCE ALL $33",
+			"BVL $33 2\nBSP 3\nBHP $33\nBNP $33\nBOR $33",
+			many_steps, many_steps + "BSQ TURN $33 5"]:
+		# A long setup, then this one: nothing of the first one stays
+		var text := "$33 = 1\nREP 6\nBRS\nBST KNIFE BLUE\nBSP 9\nBSQ SPEED 1 2\nBSQ AIM 2 3\nBSQ TURN 3 4\nBSQ CURVE 4 5\nBTR gone 3\nSPR 3 $33 px(1)\n" \
+				+ "BRS\n%s\nSPR 5 $33 px(1)\nSPA $X $Y 256 $33\n$33 = ($33 + 7)\nPAU 2\nEND\nPAU 1000\ngone:\nTEN" % setup
+		var id := ECLParser.compile_file("regression", text)
+		check(id != -1, "doesn't compile: " + text)
+		if id == -1:
+			continue
+		var hashes := []
+		for is_prepared in [true, false]:
+			var game := new_game(core)
+			game.enemies.set_ecl_script(game.enemies.spawn(Vector2i(192 * PX, 100 * PX), 1000, 0, 0, 0, true), id)
+			for f in 15:
+				if not is_prepared:
+					ECLScripts.setups.clear()
+				game.advance()
+				hashes.append([f, game.state_hash()])
+		check(hashes.slice(0, 15) == hashes.slice(15), "a prepared setup isn't what its instructions give (%s): %s" % [name_of(core), setup.left(60)])
+
+# The volleys that wait (WaitingVolleys) are there for the next instruction
+func waiting_volleys_are_seen(core: bool) -> void:
+	var game := play_script("BRS\nBST RICE RED\nBGP 3\nSPR 8 0 px(1)\n$0 = count_bullets($X, $Y, px(20))\nSPR 8 0 px(1)\nXFZ 3 50\nSPR 8 0 px(1)\nXCL 3\nSPR 5 0 px(1)\nPAU 1000", 1, core)
+	var seen := game.enemies.variables[game.enemies.is_boss.find(1) * EnemyState.SHARED_VARS]
+	check(seen == 8, "count_bullets sees %d of the 8 bullets just fired (%s)" % [seen, name_of(core)])
+	check(game.bullets.is_used.count(1) == 5, "%d bullets after a group is removed, not 5 (%s)" % [game.bullets.is_used.count(1), name_of(core)])
+
+# A thread takes nothing from the one that ran in its place, and the other bullet
+# of a touch is gone once a new one took its slot, even one that waits
+func threads_start_clean(core: bool) -> void:
+	var game := play_script("PAU 1000", 1, core)
+	var e := game.enemies
+	var enemy := e.is_boss.find(1)
+	var thread := enemy * EnemyState.MAX_THREADS + 1
+	e.t_curve[thread * EnemyState.CURVE_SIZE + 5] = 7
+	e.bullet_cfg[thread * EnemyState.CFG + BulletState.CFG_NEAR] = 7
+	check(e.start_thread(enemy, 0) == thread, "start_thread takes another place (%s)" % name_of(core))
+	check(e.t_curve[thread * EnemyState.CURVE_SIZE + 5] == 0, "a thread keeps the curve of the one before (%s)" % name_of(core))
+	check(e.bullet_cfg.slice(thread * EnemyState.CFG, (thread + 1) * EnemyState.CFG) == BulletState.DEFAULT_CFG, "a thread keeps the setup of the one before (%s)" % name_of(core))
+	var b := game.bullets
+	var other := b.spawn(Vector2i(50 * PX, 60 * PX), 0, 0)
+	e.cur = thread
+	e.t_other[thread] = other
+	e.t_other_gen[thread] = b.generation[other]
+	check(e.other_value(0) == 50 * PX, "other_value reads %d (%s)" % [e.other_value(0), name_of(core)])
+	b.is_used[other] = 0
+	b.open_waiting()
+	b.fire_volley(Vector2i.ZERO, PackedInt32Array([0]), PackedInt32Array([0]), BulletState.DEFAULT_CFG, 0, -1, 0, -1, 0)
+	check(e.other_value(0) == 0, "other_value reads a bullet whose slot was taken (%s)" % name_of(core))
+	b.close_waiting()
+
+# What C++ could do differently from GDScript
+func both_versions_agree() -> void:
+	if not BulletManager.HAS_CORE:
+		return
+	var found := {}   # what each version did: they must be the same
+	for core in [true, false]:
+		# More bullets removed at once than there's room for in the fades
+		var game := new_game(core)
+		var b := game.bullets
+		b.fades.cursor = 1000
+		b.fades.is_used[1002] = 1
+		for k in BulletFades.MAX_FADES + 500:
+			b.spawn(Vector2i(k, 100 * PX), k, 0)
+		b.group_cancel(-1, BulletFades.DESPAWN_SLOW)
+		found[core] = [game.state_hash()]
+		check(b.fades.is_used.count(1) == BulletFades.MAX_FADES, "the fades aren't full (%s)" % name_of(core))
+		# A fall so long that its speed goes over 32 bits: it wraps the same
+		game = new_game(core)
+		b = game.bullets
+		for way in [1, -1]:
+			var i := b.spawn(Vector2i(100 * PX, 100 * PX), 0, 0)
+			b.gx[i] = way * 1000
+			b.gvx[i] = way * 0x7FFFFFF0
+			b.orbit_mode[i] = 0
+		b.step()
+		found[core].append(Array(b.gvx.slice(0, 2)))
+		# Counting them
+		game = new_game(core)
+		for k in 50:
+			game.bullets.spawn(Vector2i(k * PX, 0), 0, 0)
+		found[core].append([game.bullets.count_in_circle(0, 0, 10 * PX), game.bullets.count_in_circle(20 * PX, 0, 3 * PX), game.bullets.count_in_circle(0, 900 * PX, PX)])
+		check(found[core][2] == [11, 7, 0], "count_bullets counts %s (%s)" % [found[core][2], name_of(core)])
+	check(found[true] == found[false], "C++ and GDScript differ: %s and %s" % [found[true], found[false]])
 
 # A bullet that turns into another one takes its hitbox (set_look, Knife.all.set_look)
 func look_changes_hitbox(core: bool) -> void:

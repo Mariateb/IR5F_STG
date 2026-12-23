@@ -572,9 +572,9 @@ func fire(enemy: int, from: Vector2i, bullet_angle: int, bullet_speed: int) -> v
 	var random_speed := get_cfg(BulletManager.CFG_RANDOM_SPEED)
 	if random_speed > 0:
 		bullet_speed = maxi(bullet_speed + random_range(-random_speed, random_speed), 0)
-	bullet_manager.spawn(from, bullet_angle, bullet_speed, bullet_cfg, cur * CFG, enemy, generation[enemy], t_src_bullet[cur], t_src_gen[cur])
+	bullet_manager.fire_volley(from, PackedInt32Array([bullet_angle]), PackedInt32Array([bullet_speed]), bullet_cfg, cur * CFG, enemy, generation[enemy], t_src_bullet[cur], t_src_gen[cur])
 	if t_mirror[cur] > 0:
-		bullet_manager.spawn(mirror_point(enemy, from), mirror_angle(bullet_angle), bullet_speed, mirror_cfg(), 0, enemy, generation[enemy], t_src_bullet[cur], t_src_gen[cur])
+		bullet_manager.fire_volley(mirror_point(enemy, from), PackedInt32Array([mirror_angle(bullet_angle)]), PackedInt32Array([bullet_speed]), mirror_cfg(), 0, enemy, generation[enemy], t_src_bullet[cur], t_src_gen[cur])
 
 # Fires a volley
 func fire_many(enemy: int, from: Vector2i, angles: PackedInt32Array, speeds: PackedInt32Array) -> void:
@@ -586,11 +586,11 @@ func fire_many(enemy: int, from: Vector2i, angles: PackedInt32Array, speeds: Pac
 				angles[k] += random_range(-random_angle, random_angle)
 			if random_speed > 0:
 				speeds[k] = maxi(speeds[k] + random_range(-random_speed, random_speed), 0)
-	bullet_manager.spawn_many(from, angles, speeds, bullet_cfg, cur * CFG, enemy, generation[enemy], t_src_bullet[cur], t_src_gen[cur])
+	bullet_manager.fire_volley(from, angles, speeds, bullet_cfg, cur * CFG, enemy, generation[enemy], t_src_bullet[cur], t_src_gen[cur])
 	if t_mirror[cur] > 0:
 		for k in angles.size():
 			angles[k] = mirror_angle(angles[k])
-		bullet_manager.spawn_many(mirror_point(enemy, from), angles, speeds, mirror_cfg(), 0, enemy, generation[enemy], t_src_bullet[cur], t_src_gen[cur])
+		bullet_manager.fire_volley(mirror_point(enemy, from), angles, speeds, mirror_cfg(), 0, enemy, generation[enemy], t_src_bullet[cur], t_src_gen[cur])
 
 # ---------------------------------------------------------------------------
 # Mirrored shots (MIR): flipped left to right around the enemy
