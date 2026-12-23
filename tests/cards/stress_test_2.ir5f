@@ -1,0 +1,343 @@
+// Stress Test 2: most of what the engine can do, all at once, and as much of it as fits
+//
+// Not meant to be dodged. In the spell test, press F10 for "invincible": each
+// death would clear the field, and take the load off.
+//
+// A part more every 5 seconds, so what costs the most shows as it comes in:
+//    0 s   the flood: four spirals of rice, up to 96 bullets every frame
+//    5 s   pinballs: they bounce forever, and tell the script each time
+//   10 s   seeds: rings that burst into rings that burst
+//   15 s   the crowd: 80 familiars that turn, aim and fire
+//   20 s   lasers: a wheel of beams, and curved ones up to the limit of 64
+//   25 s   comets with trails, planets with moons, seekers
+//   30 s   mirrors that look for a laser to touch, zones that slow, gravity
+//   35 s   the picture: glow, blur, haze, waves
+// The bullets pile up until 1:20, then it's the same load to the end: measure there.
+//
+// The spirals fill the pool of 16384 bullets up to FULL, whatever the rest does,
+// and every 10 seconds all of them go at once: 4096 fade out, the limit, the rest just vanish.
+// The random numbers are the same each time: two runs see the same frames.
+
+const Color[] COLORS = [Color.RED, Color.BLUE, Color.YELLOW, Color.WHITE];
+const int FULL = 15600;      // bullets it stays at: the rest of the pool is for what bursts
+
+class Drop : Bullet {
+	shape = Shape.RICE;
+	color = Color.RED;
+}
+
+class Pinball : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.CYAN;
+	bounces = FOREVER;
+	bounce_from = BounceFrom.EDGE;
+
+	void on_bounce() {
+		Spark.fire(This.angle, speed=1px, color=random_from(COLORS));
+	}
+}
+
+class Spark : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.WHITE;
+
+	void main() {
+		fade(0x, 20f);
+		vanish();
+	}
+}
+
+class Seed : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.PURPLE;
+	spawn_time = Speed.FAST;
+
+	void main() {
+		wait(30f);
+		burst();
+	}
+
+	void on_burst() { Sprout.fire_ring(12, This.angle, speed=1.6px); }
+}
+
+class Sprout : Bullet {
+	shape = Shape.ORB;
+	color = Color.PINK;
+	spawn_time = Speed.FAST;
+
+	void main() {
+		wait(30f);
+		burst();
+	}
+
+	void on_burst() { Petal.fire_ring(8, This.angle, speed=1.2px); }
+}
+
+// Every kind of step, one after the other
+class Petal : Bullet {
+	shape = Shape.OFUDA;
+	color = Color.PINK;
+	random_speed = 0.4px;
+
+	void main() {
+		accelerate(0.2px, 30f);
+		curve(3deg, 30f);
+		aim_at_player(1.5px);
+		resize(1.6x, 30f);
+		wait(30f);
+		turn(random(-60deg, 60deg));
+		resize(1x, 30f);
+		wait(30f);
+		fade(0.3x, 40f);
+		vanish();
+	}
+}
+
+class Needle : Bullet {
+	shape = Shape.KUNAI;
+	color = Color.YELLOW;
+	acceleration = 0.03px;
+	acceleration_time = 60f;
+}
+
+class Beam : Bullet {
+	shape = Shape.LASER;
+	color = Color.WHITE;
+}
+
+class Comet : Bullet {
+	shape = Shape.HUGE_FLASH;
+	color = Color.CYAN;
+	bounces = 3;
+	trail = Tail;
+	trail_every = 2f;
+	trail_speed = 0.4px;
+	trail_angle = 90deg;
+}
+
+class Tail : Bullet {
+	shape = Shape.BIG_FLASH;
+	color = Color.BLUE;
+
+	void main() {
+		wait(60f);
+		resize(0.2x, 30f);
+		vanish();
+	}
+}
+
+class Planet : Bullet {
+	shape = Shape.HUGE_ORB;
+	color = Color.RED;
+	orbit_spin = 0.6deg;
+	orbit_around = Around.ENEMY;
+
+	void main() { burst_repeatedly(1f, every=2f); }
+
+	void on_burst() { Moon.fire_ring(16, speed=0px); }
+}
+
+class Moon : Bullet {
+	shape = Shape.YIN_YANG;
+	color = Color.WHITE;
+	start_distance = 46px;
+	orbit_spin = 2.4deg;
+	orbit_around = Around.BULLET;
+}
+
+class Seeker : Bullet {
+	shape = Shape.BUTTERFLY;
+	color = Color.GREEN;
+
+	void main() { home(1.5deg, 180f); }
+}
+
+class Mirror : Bullet {
+	shape = Shape.CRYSTAL;
+	color = Color.CYAN;
+	touch = Touch.LASERS;
+	touch_class = Beam;
+	reaction = Reaction.REFLECT;
+}
+
+class Rock : Bullet {
+	shape = Shape.STAR;
+	color = Color.ORANGE;
+	gravity = 0.03px;
+	bounces = 4;
+	rotation = Rotation.SPIN;
+	rotation_angle = 6deg;
+}
+
+// Turns around the boss, and has three things to do at once
+class Familiar : Enemy {
+	hp = 100000;
+	radius = 6px;
+	power_items = 0;
+	point_items = 0;
+	Angle place = 0deg;
+	Length far = 60px;
+
+	void main() {
+		orbit_parent(This.far, This.place, spin=This.far > 100px ? 1deg : -1.5deg);
+		start(This.aim());
+		start(This.spray());
+		forever {
+			Needle.fire_ring(3, This.place, speed=1px);
+			wait(20f);
+		}
+	}
+
+	void aim() {
+		every 15f { Needle.fire_fan(3, angle_to_player, spread=20deg, speed=1.5px); }
+	}
+
+	void spray() {
+		Angle a = This.place;
+		forever {
+			a += random(5deg, 9deg);
+			Drop.fire(a, speed=2px + cos(a * 3, 1px), color=Color.GREEN);
+			wait(2f);
+		}
+	}
+}
+
+// Fires a part of the card from the middle of the boss: an enemy runs 8 methods at
+// most, and each bounce or burst needs a place too
+class Cannon : Enemy {
+	look = Look.INVISIBLE;
+	radius = 0px;
+	int part = 0;
+
+	void main() {
+		if (This.part == 0) { This.bounce(); }
+		if (This.part == 1) { This.burst_seeds(); }
+		if (This.part == 2) { This.fly(); }
+		if (This.part == 3) { This.touch_all(); }
+		wait(120s);                          // its bullets still need it
+	}
+
+	void bounce() {
+		repeat 60 {
+			Pinball.fire_ring(40, random_angle(), speed=3px, random_speed=2px);
+			wait(5f);
+		}
+	}
+	void burst_seeds() {
+		every 20f { Seed.fire_ring(10, random_angle(), speed=2.5px); }
+	}
+	void fly() {
+		for (Angle a in circle(6)) { Planet.fire(a, speed=0px, start_distance=120px); }
+		forever {
+			Comet.fire_ring(8, random_angle(), speed=4px);
+			Seeker.fire_ring(40, random_angle(), speed=2px);
+			wait(40f);
+		}
+	}
+	void touch_all() {
+		forever {
+			repeat 4 {
+				Drop.all.place_zone(radius=50px, speed=0.4x, time=2s, at=(random(0px, Field.width), random(0px, Field.height)));
+			}
+			Mirror.fire_layers(30, 4, random_angle(), slowest=1px, fastest=3px);
+			Rock.fire_fan(24, Direction.UP, spread=120deg, speed=4px);
+			wait(30f);
+		}
+	}}
+
+class StressTest2 : TimeoutCard {
+	name = "Stress Test 2";
+	time = 120s;
+	position = (Field.center.x, 160px);
+
+	void main() {
+		start(This.flood());
+		wait(5s);
+		summon(Cannon(part=0), at=This);
+		wait(5s);
+		summon(Cannon(part=1), at=This);
+		wait(5s);
+		This.call_crowd();
+		wait(5s);
+		start(This.shine());
+		wait(5s);
+		summon(Cannon(part=2), at=This);
+		wait(5s);
+		summon(Cannon(part=3), at=This);
+		wait(5s);
+		This.wreck_the_picture();
+	}
+
+	// Four spirals that turn faster and faster, as thick as the pool lets them be.
+	// The bullets are only counted now and then: that takes time too
+	void flood() {
+		Angle turn = 0deg;
+		Angle spin = 0deg;
+		int room = FULL;
+		int n = 0;
+		forever {
+			if (n % 10 == 0) { room = FULL - count_bullets(at=Field.center, radius=700px); }
+			if (n % 600 == 599) { This.clear(); }
+			int amount = min(room / 40, min(4 + n / 90, 24));
+			if (amount > 0) {
+				repeat 4 {
+					Drop.fire_ring(amount, turn, speed=1px, random_speed=1.5px, color=random_from(COLORS));
+					turn += 23deg;
+				}
+			}
+			spin += 0.07deg;
+			turn += spin;
+			n++;
+			wait(1f);
+		}
+	}
+
+	// Thousands of fades at the same time
+	void clear() {
+		play_sound(Sound.HORN);
+		Drop.all.clear(Speed.SLOW);
+	}
+
+	void call_crowd() {
+		for (int i = 0; i < 80; i++) {
+			summon(Familiar(place=i * 18deg, far=50px + 40px * (i / 20)), at=This);
+		}
+	}
+
+	// 24 beams that turn, and curved lasers in all the room that's left
+	void shine() {
+		forever {
+			for (Angle a in circle(24)) {
+				Beam.fire_beam(a, length=500px, width=8px, warning=30f, duration=240f, spin=0.4deg, color=Color.YELLOW);
+			}
+			repeat 6 {
+				for (Angle a in circle(5, random_angle())) {
+					mirrored {
+						Beam.fire_curved_laser(a, speed=3px, length=48f, curve=1.2deg, color=Color.PURPLE);
+					}
+				}
+				wait(45f);
+			}
+		}
+	}
+
+	void wreck_the_picture() {
+		Background.set_glow(3x, over=2s);
+		Background.set_blur(8px, over=2s);
+		Background.set_haze(0.8x, over=2s);
+		Background.set_wobble(10px, over=2s);
+		Screen.wave(3px, over=2s);
+		forever {
+			Screen.shake(3px, 60f);
+			wait(1s);
+		}
+	}
+
+	void on_end() {
+		Screen.wave(0px, over=30f);
+		Background.set_glow(0x, over=1s);
+		Background.set_blur(0px, over=1s);
+		Background.set_haze(0x, over=1s);
+		Background.set_wobble(0px, over=1s);
+	}
+}

@@ -28,7 +28,7 @@ class_name SpellTest
 # ---------------------------------------------------------------------------
 
 const CARDS_DIR := "res://ecl/cards"
-const STRESS_TEST := "res://tests/cards/stress_test.txt"
+const STRESS_TESTS := ["res://tests/cards/stress_test.txt", "res://tests/cards/stress_test_2.ir5f"]
 const PRINT_LINES := 8    # how many print(...) are shown
 const START_CARD := ""    # the card shown first with F6 ("" = the first in the folder)
 const DEMO_STAGE := "res://ecl/stages/pillar_hall.ir5f"   # F5's third background, if that stage exists
@@ -76,7 +76,7 @@ var show_hitboxes := false   # F11 (kept across restarts)
 var hi_score := 0
 var sim_ms := 0.0          # simulation time of one frame, smoothed
 
-# Every card: the files of ecl/cards, the packs' patterns and cards, the stress test
+# Every card: the files of ecl/cards, the packs' patterns and cards, the stress tests
 static func list_cards() -> PackedStringArray:
 	var found := PackedStringArray()
 	var folder := ScriptFolder.find(CARDS_DIR)   # next to the exe, in an exported game
@@ -87,8 +87,9 @@ static func list_cards() -> PackedStringArray:
 	for pack in StgCompiler.list_packs():
 		for pattern in StgCompiler.pack_classes(pack, StgLibrary.PATTERNS + StgLibrary.ATTACKS):
 			found.append("%s/%s#%s" % [ScriptFolder.packs(), pack, pattern])
-	if FileAccess.file_exists(STRESS_TEST):   # last: for profiling, not an example
-		found.append(STRESS_TEST)
+	for test in STRESS_TESTS:   # last: for profiling, not examples
+		if FileAccess.file_exists(test):
+			found.append(test)
 	return found
 
 # Starts the card tester
