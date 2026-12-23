@@ -15,7 +15,6 @@ class Amulet : PlayerShot {
 // It wipes out the bullets around it on the way.
 class YinYangOrb : PlayerShot {
 	sprite = Sprite.YIN_YANG;
-	size = 2x;                    // 64 px (1x once the sprite is 64x64)
 	damage = 24;
 	homing_delay = 24f;           // drifts first
 	homing_ease = 8;

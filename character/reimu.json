@@ -43,7 +43,7 @@
 			{ "region": [21, 1, 6, 14], "radius": 4, "name": "NEEDLE" },
 			{ "region": [20, 17, 8, 14], "radius": 6, "name": "AMULET" },
 			{ "region": [0, 0, 16, 16], "radius": 7, "name": "ORB" },
-			{ "region": [64, 96, 32, 32], "sheet": "res://assets/bullets/bullet_32.png", "spin": 6, "radius": 14, "name": "YIN_YANG" }
+			{ "region": [128, 128, 64, 64], "sheet": "res://assets/bullets/bullet_64.png", "spin": 6, "radius": 28, "name": "YIN_YANG" }
 		]
 	},
 
