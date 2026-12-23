@@ -98,6 +98,63 @@ You never need to write it, but it's what the engine runs.
 - **VS Code**: copy `tools/vscode-ir5f` into VS Code's extensions folder (see
   its README).
 
+## Using the engine from GDScript
+
+`scenes/stage_player.gd` plays a whole stage, with a pause and its choices. This
+is the least a scene of your own needs, on a `Node2D`:
+
+```gdscript
+extends Node2D
+
+var game: GameState
+var screen: GameScreen
+var sounds := SoundPlayer.new()
+var music := MusicPlayer.new()
+
+func _ready() -> void:
+	var character := Character.load_id("reimu", 0)            # 0: her first shot type
+	game = GameState.new(12345, PlayerState.new(character))   # 12345: the seed of the random numbers
+	game.enemies.level = 1                                    # the difficulty, 0 to 3
+	screen = GameScreen.new(game, FieldRenderer.for_game(game))
+	add_child(screen)
+	add_child(sounds)
+	add_child(music)
+	if not game.enemies.start_stage("res://ecl/stages/lantern_road.ir5f"):
+		push_error("the stage has mistakes (they're in the output)")
+
+func _physics_process(_delta: float) -> void:   # 60 times per second
+	game.step(PlayerInput.read("p1_"))          # one frame, from the buttons held
+	sounds.play(game.enemies.sounds, game.enemies.sound_settings)
+	music.follow(game.enemies)
+	screen.refresh()
+```
+
+- **Creating**: the `GameState` first, then what draws it. `game.step` is the
+  only thing that changes a game; the rest reads it. A game without a screen
+  works too.
+- **Ending**: `game.enemies.stage_finished()` once the stage is over,
+  `game.player.is_playing()` is false after the last life.
+- **Restarting**: make a new `GameState` and a new `GameScreen`, and free the old
+  screen. To read edited scripts again, call `ECLScripts.clear()` before.
+- **Leaving**: free the nodes. A `GameState` has nothing to close: it goes away
+  with the last variable that holds it.
+- **Going back in time**: `game.snapshot()` and `game.restore(saved)`, in the
+  same run of the program, as long as the scripts aren't cleared.
+
+A game owns everything that decides what happens in it. Some things are shared
+by the whole program:
+
+| Shared | What it means |
+|---|---|
+| `ECLScripts`, the compiled scripts | A file is compiled once, for every game. `ECLScripts.clear()` forgets them all: only when no game is being played |
+| `ScriptReport`, the mistakes found while playing | They are counted for all the games together |
+| `AssetList`, `ScriptFolder` | The names of `assets.json` and the packs are read once, when the program starts |
+| `RenderSettings.shared` | The look of every screen |
+| The audio buses `SfxPitch0` to `SfxPitch7` | Made by the first sound that needs one, and kept |
+
+Two games can be played at once, with different scripts, players and
+difficulties: neither changes the other. Step them from the same thread.
+
 ## Running the tests
 
 From the project folder:

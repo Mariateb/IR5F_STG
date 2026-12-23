@@ -50,6 +50,8 @@ extends SceneTree
 #   docs       every example of the documentation works, the editors' files are up to date
 #   time_stop  stopped time: who moves and who doesn't, and that it goes on by itself
 #   regressions  bugs that were fixed once (tests/regression_tests.gd)
+#   long       100 restarts of the spell test and of a stage, then 10 minutes in one
+#              go: memory is flat, and the pools end up empty (--minutes 60)
 #
 # Exits with code 1 if anything failed.
 # ---------------------------------------------------------------------------
@@ -58,7 +60,7 @@ extends SceneTree
 const TESTS := {
 	"compile": "engine", "golden": "engine", "core": "engine", "random": "random", "lasers": "engine", "draw": "engine", "rollback": "engine",
 	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "frames": "stg", "errors": "stg", "damaged": "damage", "absurd": "damage", "docs": "docs",
-	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression",
+	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression", "long": "long",
 }
 
 const CARDS_DIR := "res://ecl/cards"   # default cards folder (--cards to change)
@@ -122,7 +124,7 @@ func _init() -> void:
 			continue
 		print("--- ", test)
 		catcher.caught.clear()
-		play(group, test, cards)
+		await play(group, test, cards)
 		for error in catcher.caught.slice(0, 5):
 			fail("%s: script error: %s" % [test, error])
 		check_code(test)
@@ -139,7 +141,7 @@ func _init() -> void:
 
 # Plays one test. On its own: a mistake in the call stops this, not the others
 func play(group: Object, test: String, cards: PackedStringArray) -> void:
-	group.call("test_" + test, cards)
+	await group.call("test_" + test, cards)
 
 var checked := 0   # scripts of ECLScripts whose code was checked
 
