@@ -18,6 +18,8 @@ const HINT := "Left/Right: change    Z: start    X: back"
 const TITLE_Y := 90.0
 const FIRST_ROW_Y := 180.0
 const SIDE := 60.0
+const BEST_Y := 122.0
+const CARDS_Y := 140.0
 const ABOUT_Y := 340.0
 const HINT_Y := 420.0
 const ABOUT_LETTERS := 54   # what fits in the field
@@ -36,6 +38,8 @@ var characters := {}             # id -> Character, the ones already read
 var sections := PackedStringArray()   # where it can start: "" = its beginning, then its sections
 var section := 0                 # which of them
 var full_power := true           # from a section: what came before would have given it
+var scores := Scores.new()
+var version := ""                # the stage's files, for the scores
 var rows := []                   # the ones shown
 var list := MenuList.new()
 
@@ -52,15 +56,17 @@ func open(p_stage: String) -> void:
 	if ids.is_empty():
 		ids = [Character.DEFAULT_ID]
 	recall()
+	ECLScripts.clear()   # the stage may have changed
+	version = Scores.load_version(stage)
 	sections = list_sections(stage)
+	scores = Scores.load_file()
 	section = 0
 	full_power = true
 	show_rows(Row.START)
 	queue_redraw()
 
-# Where a stage can start, in the order it's written. Compiled again: it may have changed
+# Where a stage can start, in the order it's written
 static func list_sections(path: String) -> PackedStringArray:
-	ECLScripts.clear()
 	var found := PackedStringArray([""])
 	var id := ECLParser.load_ecl(path)
 	if id != -1:   # else playing it says what's wrong
@@ -157,8 +163,23 @@ func row_text(k: int) -> Array:
 		Row.POWER: return ["Power", "< %s >" % ("full" if full_power else "usual")]
 	return ["Start", ""]
 
+# The best score for what's chosen, and the stage's cards
+func score_lines() -> Array:
+	if section > 0:
+		return ["Practice: the score isn't kept", ""]
+	var id := ids[character]
+	var best := scores.best_score(stage, level, id, shot_type)
+	var line := "Best  " + (GameScreen.with_commas(best) if best > 0 else "none yet")
+	if best > 0 and scores.is_older(stage, level, id, shot_type, version):
+		line += "  (older version)"
+	var cards := scores.stage_cards(stage)
+	return [line, "Cards captured  %d of the %d seen" % cards if cards[1] > 0 else ""]
+
 func _draw() -> void:
 	MenuList.draw_centered(self, ScriptFolder.name_of(stage), TITLE_Y, UiFont.HUGE, MenuList.TEXT)
+	var lines := score_lines()
+	MenuList.draw_centered(self, lines[0], BEST_Y, UiFont.SMALL, MenuList.CHOSEN)
+	MenuList.draw_centered(self, lines[1], CARDS_Y, UiFont.SMALL, MenuList.TEXT)
 	var about := current_character().error
 	MenuList.draw_centered(self, MenuList.cut(about if about != "" else current_character().title, ABOUT_LETTERS), ABOUT_Y, UiFont.SMALL, MenuList.TEXT)
 	MenuList.draw_centered(self, HINT, HINT_Y, UiFont.SMALL, MenuList.DIM)

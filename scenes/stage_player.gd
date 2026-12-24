@@ -13,6 +13,7 @@ class_name StagePlayer
 # or once it's over.
 # The end (game over, stage clear, the end of a replay, or it couldn't be
 # loaded): EndScreen, with what the player did (RunRecord) and the same list.
+# Scores keeps the best score and the cards, if the stage is played as usual.
 # With a replay chosen in the menu (chosen_replay), it's played instead, a
 # stage or a card: focus held = faster. It stops if the game isn't the one that
 # was recorded anymore.
@@ -27,6 +28,7 @@ const NOTE_Y := 300.0      # px, what a replay has to say
 const END_NOTE_Y := 350.0  # the same, under the end screen's list
 const END_WAIT := 60       # frames before the end screen's list: whoever is still shooting doesn't choose
 const CHANGES := 8          # how many of what has changed are shown
+const NEW_BEST := "NEW BEST"
 const PRACTICE_LETTERS := 40   # a section's name is cut to this many
 const MARK_Y := 428.0      # px, REPLAY
 const FAST := 4            # frames of a replay in one, focus held
@@ -65,6 +67,9 @@ var pause_list := MenuList.new()
 var rows: Array[Row] = []   # of the list that's open
 var end_screen := EndScreen.new()
 var record := RunRecord.new()
+var version := ""           # the stage's files, for the scores
+var best_before := 0        # the best score when it started
+var is_kept := false        # the scores were written
 var ignored := 0            # buttons (IN_*) that chose something in a menu: not for the game until they're released
 var music_player: MusicPlayer
 var choices: Label         # what the keys do while it asks
@@ -95,9 +100,13 @@ func _ready() -> void:
 		replay.power = PlayerState.MAX_POWER if full_power else -1
 	ignored = PlayerInput.read(prefix) & (PlayerState.IN_SHOT | PlayerState.IN_BOMB)
 	game = replay.make_game()   # compiles again: R picks up edits to the files
+	if not is_watching:
+		version = Scores.load_version(stage_path)
+		best_before = Scores.load_file().best_score(stage_path, level, replay.character, shot_type)
 	screen = GameScreen.new(game, FieldRenderer.for_game(game))
 	add_child(screen)
 	screen.shows_game_over = false   # EndScreen
+	screen.hi_score = best_before
 	sfx = SoundPlayer.new()
 	add_child(sfx)
 
@@ -228,6 +237,22 @@ func do_row(row: Row, button := 0) -> void:
 func is_practice() -> bool:
 	return replay.section != ""
 
+# Test for a game that counts for the scores: the whole stage, started as usual
+func is_counted() -> bool:
+	return not is_watching and not failed and not is_practice() and replay.power == -1
+
+# Writes the scores, once
+func keep_scores() -> void:
+	if is_kept or not is_counted():
+		return
+	is_kept = true
+	var is_whole := has_ended()   # not one that's left before its end
+	record.leave(game)
+	Scores.add_stage(replay, record, version, is_whole)
+
+func _exit_tree() -> void:
+	keep_scores()
+
 # Test for something to save
 func can_save() -> bool:
 	return not is_watching and not failed
@@ -296,6 +321,7 @@ func _physics_process(_delta: float) -> void:
 			replay.add(input, game)
 			if over_frames == KEPT_AFTER:
 				replay.close(game)
+				keep_scores()
 	screen.refresh()
 	if has_ended():
 		show_end()
@@ -341,8 +367,10 @@ func show_end() -> void:
 			end_screen.open("STAGE CLEAR", EndScreen.CLEAR, record, about)
 		else:
 			end_screen.open("REPLAY OVER", MenuList.TEXT, record, about)
-	elif over_frames <= KEPT_AFTER:
-		end_screen.queue_redraw()   # the score still goes up
+	if over_frames <= KEPT_AFTER:   # the score still goes up
+		if is_counted() and record.score > best_before:
+			end_screen.about = NEW_BEST
+		end_screen.queue_redraw()
 	if over_frames >= END_WAIT and not end_screen.list.visible:
 		end_screen.list.visible = true
 		show_rows(end_screen.list)

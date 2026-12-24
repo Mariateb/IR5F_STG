@@ -60,6 +60,7 @@ extends SceneTree
 #   replay_files  a damaged or changed one is refused or says so (--seeds too), and
 #              the scenes save and watch
 #   menus      the menu, the setup page and the files they keep (tests/menu_tests.gd)
+#   scores     the best scores and the cards captured: what counts, damaged files
 #
 # Exits with code 1 if anything failed.
 # ---------------------------------------------------------------------------
@@ -68,7 +69,7 @@ extends SceneTree
 const TESTS := {
 	"compile": "engine", "golden": "engine", "core": "engine", "random": "random", "lasers": "engine", "heavy": "engine", "draw": "engine", "rollback": "engine",
 	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "frames": "stg", "errors": "stg", "damaged": "damage", "absurd": "damage", "docs": "docs",
-	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression", "long": "long", "two_games": "pair", "replays": "replay", "replay_files": "replay", "menus": "menu",
+	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression", "long": "long", "two_games": "pair", "replays": "replay", "replay_files": "replay", "menus": "menu", "scores": "menu",
 }
 
 const CARDS_DIR := "res://ecl/cards"   # default cards folder (--cards to change)
@@ -115,6 +116,8 @@ func _init() -> void:
 	if "--need-core" in args and not BulletManager.HAS_CORE:
 		fail("BulletCore isn't loaded, or it's too old (--need-core)")
 
+	Scores.path = "user://tests_scores.json"   # not the player's
+	SetupPage.settings_path = "user://tests_settings.json"
 	StgCompiler.shows_warnings = false   # the small scripts in here are full of unused things (see warning_tests.gd)
 	var start := Time.get_ticks_msec()
 	for test: String in TESTS:
@@ -136,6 +139,9 @@ func _init() -> void:
 		for error in catcher.caught.slice(0, 5):
 			fail("%s: script error: %s" % [test, error])
 		check_code(test)
+	for file in [Scores.path, SetupPage.settings_path]:
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(file)
 
 	print("")
 	if failures.is_empty():

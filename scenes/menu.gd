@@ -36,6 +36,7 @@ const LIST_TITLE_Y := 70.0
 const FIRST_ROW_Y := 120.0
 const ROW_STEP := 28.0
 const FILE_Y := 385.0        # the chosen one's file
+const SPELL_NAME := 30       # a card's name too
 const REPLAY_NAME := 18      # a replay's script is cut to this many letters
 const REPLAY_ERROR := 54    # letters: what fits in the field
 
@@ -43,6 +44,7 @@ const SHADE := Color(0, 0, 0, 0.35)   # over the field's part of the art, so the
 
 var current := Page.FIRST
 var scripts := PackedStringArray()   # on a list: the paths; in a pack: res://ecl/packs/petals#GardenStage
+var scores := Scores.new()
 var replays := {}        # path -> Replay, the ones already read
 var page: Node2D   # the menu, on the field's rectangle
 var list := MenuList.new()
@@ -102,7 +104,9 @@ func open_page(to: Page, script := "") -> void:
 	current = to
 	match to:
 		Page.STAGES: scripts = list_stages()
-		Page.SPELLS: scripts = SpellTest.list_cards()
+		Page.SPELLS:
+			scripts = SpellTest.list_cards()
+			scores = Scores.load_file()
 		Page.REPLAYS: scripts = Replay.list_files()
 		_: scripts = PackedStringArray()
 	list.visible = to != Page.SETUP
@@ -164,6 +168,9 @@ func read_replay(path: String) -> Replay:
 func row_text(k: int) -> Array:
 	match current:
 		Page.FIRST: return [NAMES[CHOICES[k][0]], ""]
+		Page.SPELLS:
+			var count := scores.spell_count(scripts[k])   # captured / tries
+			return [MenuList.cut(ScriptFolder.name_of(scripts[k]), SPELL_NAME), "%d / %d" % count if count[1] > 0 else "-"]
 		Page.REPLAYS:
 			var replay := read_replay(scripts[k])
 			if replay.error != "":

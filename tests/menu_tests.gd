@@ -1,5 +1,5 @@
 extends "res://tests/test_group.gd"
-# The menu and what surrounds a game (group "menus"): the actions are pressed
+# The menu and what surrounds a game (groups "menus" and "scores"): the actions are pressed
 # as a player does, and the pages, the games and the files are looked at.
 
 const Damage := preload("res://tests/damage_tests.gd")
@@ -35,17 +35,38 @@ func test_menus(_cards: PackedStringArray) -> void:
 	if runner.failures.is_empty():
 		print("  ok lists, settings, the setup page, the pause menu, the end screen, practice")
 
+func test_scores(_cards: PackedStringArray) -> void:
+	OS.add_logger(listener)
+	SetupPage.settings_path = SETTINGS
+	read_scores()
+	add_scores()
+	check_errors("the scores")
+	StagePlayer.chosen_replay = ""
+	StagePlayer.chosen_stage = STAGE
+	StagePlayer.chosen_start = {}
+	var player: StagePlayer = await open(PLAYER)
+	await wait_steps(60)
+	await save_by(player, func(): await tap_key(KEY_S))
+	await keep_stage_scores()
+	await keep_spell_scores()
+	check_errors("the scores of a game")
+	OS.remove_logger(listener)
+	clean_up()
+	if runner.failures.is_empty():
+		print("  ok the file, what counts and what doesn't")
+
 func check_errors(what: String) -> void:
 	if listener.ours.size() + listener.internal.size() > 0:
 		fail("menus: an error in %s: %s" % [what, (listener.ours + listener.internal)[0]])
 	listener.forget()
 
 func clean_up() -> void:
-	SetupPage.settings_path = SetupPage.SETTINGS
+	SetupPage.settings_path = "user://tests_settings.json"
 	StagePlayer.chosen_stage = ""
 	StagePlayer.chosen_start = {}
 	StagePlayer.chosen_replay = ""
-	for path in saved + PackedStringArray([SETTINGS, SETTINGS + ".new"]):
+	Scores.path = "user://tests_scores.json"
+	for path in saved + PackedStringArray([SETTINGS, SETTINGS + ".new", SCORES, SCRIPT, aside(1), aside(2)]):
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 	ECLScripts.clear()
@@ -654,3 +675,216 @@ func reach_sections() -> void:
 	check_errors("the sections")
 	if count == 0:
 		fail("menus: no stage has sections")
+
+# ---------------------------------------------------------------------------
+# Scores
+# ---------------------------------------------------------------------------
+
+const SCORES := "user://menu_tests_scores.json"   # not the player's
+const EMPTY := { "format": 1, "best": {}, "stages": {}, "spells": {} }
+const KEY := STAGE + " | 1 | reimu | 0"
+
+func aside(number: int) -> String:
+	return "user://menu_tests_scores.damaged%d.json" % number
+
+func write_scores(text: String) -> void:
+	var file := FileAccess.open(SCORES, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+func forget_scores() -> void:
+	Scores.path = SCORES
+	for path in [SCORES, aside(1), aside(2)]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+
+func record_of(score: int, cards: Array) -> RunRecord:
+	var record := RunRecord.new()
+	record.score = score
+	record.cards = cards
+	record.is_closed = true
+	return record
+
+func read_scores() -> void:
+	forget_scores()
+	var scores := Scores.load_file()
+	expect("no scores", [scores.data, scores.is_damaged, scores.is_newer], [EMPTY, false, false])
+	# Damaged: empty, and the next one written sets it aside, whole
+	var number := 0
+	for text in ["{", "[]", "3", "{\"format\": 1}", "{\"format\": \"1\", \"best\": {}, \"stages\": {}, \"spells\": {}}",
+			"{\"format\": 1, \"best\": [], \"stages\": {}, \"spells\": {}}", "{\"best\": {}, \"stages\": {}, \"spells\": {}}", "x".repeat(SavedFile.MAX_BYTES + 1)]:
+		if number == 2:
+			forget_scores()
+			number = 0
+		number += 1
+		write_scores(text)
+		var what: String = text.left(40)
+		expect("damaged: " + what, [Scores.load_file().is_damaged, Scores.load_file().data], [true, EMPTY])
+		Scores.add_spell("res://ecl/cards/a.ir5f", record_of(0, [["A", true]]))
+		expect("set aside: " + what, [FileAccess.get_file_as_string(aside(number)) == text, Scores.load_file().spell_count("res://ecl/cards/a.ir5f")], [true, [1, 1]])
+	# From a newer version: nothing is touched
+	forget_scores()
+	var newer := "{\"format\": 2, \"best\": {}, \"more\": 5}"
+	write_scores(newer)
+	Scores.add_spell("res://ecl/cards/a.ir5f", record_of(0, [["A", true]]))
+	expect("a newer version", [Scores.load_file().is_newer, Scores.load_file().data, FileAccess.get_file_as_string(SCORES), FileAccess.file_exists(aside(1))], [true, EMPTY, newer, false])
+	# Wrong values inside: those are forgotten, not the others
+	for case in [["5", 0], ["{}", 0], ["{\"score\": \"9\"}", 0], ["{\"score\": -5}", 0], ["{\"score\": 1.5}", 0], ["{\"score\": 1e300}", 0], ["{\"score\": 7}", 7]]:
+		write_scores("{\"format\": 1, \"best\": {\"%s\": %s}, \"stages\": {}, \"spells\": {}}" % [KEY, case[0]])
+		expect("a best score: " + case[0], [Scores.load_file().best_score(STAGE, 1, "reimu", 0), Scores.load_file().best_score(STAGE, 2, "reimu", 0)], [case[1], 0])
+	for case in [["5", [0, 0]], ["[1]", [0, 0]], ["[3, 12]", [3, 12]], ["[5, 2]", [0, 2]], ["[\"1\", 2]", [0, 2]], ["[-1, -1]", [0, 0]], ["[null, null]", [0, 0]]]:
+		write_scores("{\"format\": 1, \"best\": {}, \"stages\": {\"%s\": {\"A\": %s}, \"b\": 5}, \"spells\": {\"c\": %s}}" % [STAGE, case[0], case[0]])
+		scores = Scores.load_file()
+		expect("a count: " + case[0], [scores.spell_count("c"), scores.stage_cards(STAGE), scores.stage_cards("b")], [case[1], [int(case[1][0] > 0), int(case[1][1] > 0)], [0, 0]])
+
+func add_scores() -> void:
+	forget_scores()
+	var played := Replay.new()
+	played.script_path = STAGE
+	played.level = 1
+	# [score, is it whole, cards] -> [best, its version, cards of the stage]
+	var step := 0
+	for case in [
+			[[100, true, []], [100, "0", [0, 0]]],
+			[[90, true, [["One", false], ["Two", true]]], [100, "0", [1, 2]]],
+			[[500, false, [["One", true]]], [100, "0", [2, 2]]],   # quit: only its cards
+			[[100, true, []], [100, "0", [2, 2]]],
+			[[2000000000000, true, [["\u00e9 \"q\"", false]]], [2000000000000, "4", [2, 3]]]]:
+		Scores.add_stage(played, record_of(case[0][0], case[0][2]), str(step), case[0][1])
+		var scores := Scores.load_file()
+		expect("game %d" % step, [scores.best_score(STAGE, 1, "reimu", 0), scores.data.best[KEY].version, scores.stage_cards(STAGE)], case[1])
+		step += 1
+	var after := Scores.load_file()
+	expect("the counts", after.data.stages[STAGE], { "One": [1.0, 2.0], "Two": [1.0, 1.0], "\u00e9 \"q\"": [0.0, 1.0] })
+	expect("older", [after.is_older(STAGE, 1, "reimu", 0, "4"), after.is_older(STAGE, 1, "reimu", 0, "5"), after.is_older(STAGE, 0, "reimu", 0, "5")], [false, true, false])
+	expect("the others", [after.best_score(STAGE, 0, "reimu", 0), after.best_score(STAGE, 1, "x", 0), after.best_score(STAGE, 1, "reimu", 1)], [0, 0, 0])
+
+# Plays a stage in its scene: score, then how it's left
+func play_scored(script: String, start: Dictionary, score: int, ends: bool, steps := 5) -> StagePlayer:
+	write_script(script)
+	StagePlayer.chosen_replay = ""
+	StagePlayer.chosen_stage = SCRIPT
+	StagePlayer.chosen_start = { "level": 2, "character": "reimu", "shot_type": 1, "start_section": "", "full_power": false }.merged(start, true)
+	var player: StagePlayer = await open(PLAYER)
+	player.game.player.score = score
+	await wait_steps(steps)
+	if ends:
+		player.game.player.state = PlayerState.State.GAME_OVER
+		await wait_steps(3)
+	return player
+
+func best_now() -> int:
+	return Scores.load_file().best_score(SCRIPT, 2, "reimu", 1)
+
+func keep_stage_scores() -> void:
+	forget_scores()
+	var player := await play_scored(SECTIONS, {}, 1000, true)
+	expect("a first score", [player.end_screen.about, best_now()], ["NEW BEST", 0])
+	runner.current_scene.free()   # any way out
+	expect("it's kept", best_now(), 1000)
+	player = await play_scored(SECTIONS, {}, 900, true)
+	expect("a lower one", [player.end_screen.about, player.screen.hi_score, player.best_before], ["", 1000, 1000])
+	player.game.player.score = 1200   # an item still falling
+	await wait_steps(3)
+	expect("it goes up", player.end_screen.about, "NEW BEST")
+	await wait_steps(StagePlayer.KEPT_AFTER)
+	expect("kept without leaving", best_now(), 1200)
+	player.game.player.score = 9999
+	runner.current_scene.free()
+	expect("only once", best_now(), 1200)
+	# The page shows it
+	var page := open_page(SCRIPT)
+	page.level = 2
+	page.shot_type = 1
+	expect("on the page", page.score_lines(), ["Best  1,200", ""])
+	page.level = 1
+	expect("another difficulty", page.score_lines()[0], "Best  none yet")
+	page.level = 2
+	write_script(SECTIONS + "\n// edited")
+	page.open(SCRIPT)
+	page.level = 2
+	page.shot_type = 1
+	expect("once edited", page.score_lines()[0], "Best  1,200  (older version)")
+	page.section = 1
+	expect("for practice", page.score_lines(), ["Practice: the score isn't kept", ""])
+	page.free()
+	# What doesn't count
+	for case in [["left before the end", {}, false], ["practice", { "start_section": "two" }, true], ["full power", { "full_power": true }, true]]:
+		player = await play_scored(SECTIONS, case[1], 5000, case[2])
+		expect(case[0], player.end_screen.about == "NEW BEST", false)
+		runner.current_scene.free()
+		expect(case[0] + ", the best", best_now(), 1200)
+	player = await play_scored(SECTIONS, {}, 5000, false)
+	player.failed = true
+	await wait_steps(3)
+	runner.current_scene.free()
+	expect("a failed one", best_now(), 1200)
+	StagePlayer.chosen_replay = saved[0]
+	var before := FileAccess.get_file_as_string(SCORES)
+	player = await open(PLAYER)
+	player.game.player.score = 5000
+	player.game.player.state = PlayerState.State.GAME_OVER
+	await wait_steps(3)
+	expect("a replay", player.end_screen.about, "")
+	runner.current_scene.free()
+	expect("a replay changes nothing", FileAccess.get_file_as_string(SCORES), before)
+	# The cards of a stage that's left: the one going on counts if it's lost
+	for case in [[false, [0, 0]], [true, [0, 1]]]:
+		player = await play_scored(SOLO, {}, 0, false, 130)
+		if player.game.player.spell_seen[0] == 0:
+			fail("menus: the card didn't start")
+		if case[0]:
+			player.game.player.spell_failed.fill(1)
+		runner.current_scene.free()
+		expect("left in a card, lost: %s" % case[0], Scores.load_file().stage_cards(SCRIPT), case[1])
+	page = open_page(SCRIPT)
+	expect("the cards on the page", page.score_lines()[1], "Cards captured  0 of the 1 seen")
+	page.free()
+	# A stage of a pack or not: the page and the game see the same files
+	for path in load("res://scenes/menu.gd").list_stages():
+		page = open_page(path)
+		StagePlayer.chosen_replay = ""
+		StagePlayer.chosen_stage = path
+		StagePlayer.chosen_start = {}
+		player = await open(PLAYER)
+		expect("the version of " + path, [page.version == player.version, page.version != ""], [true, true])
+		var used := Replay.list_used()   # what a replay says it was made with
+		expect("the files of " + path, [used.has(Character.path_of("reimu")), used.has(path)], [true, true])
+		page.free()
+	runner.current_scene.free()
+	StagePlayer.chosen_stage = ""
+
+func keep_spell_scores() -> void:
+	forget_scores()
+	write_script(CARDS % "ONE_DOWN")
+	var test: SpellTest = await open("res://scenes/spell_test.tscn")
+	# Its own card: the ones of the folder may change
+	write_script("class One : SpellCard { name = 'One'; hp = 100; time = 5s; void main() { wait(1000f); } }")
+	test.cards = PackedStringArray([SCRIPT])
+	test.card = 0
+	test.start()
+	expect("the test card", test.card_ok, true)
+	var counts := []
+	for case in ["left", "captured", "lost", "invincible"]:
+		if case == "invincible":
+			test.invincible = true
+			test.start()
+		await wait_steps(100)
+		if not test.game.enemies.spell_active[0]:
+			fail("menus: the test card isn't going on")
+		match case:
+			"captured", "invincible":
+				test.game.enemies.damage(test.game.enemies.boss_with(0), 1000)
+				await wait_steps(5)
+			"lost": test.game.player.spell_failed.fill(1)
+		test.start()
+		counts.append(Scores.load_file().spell_count(SCRIPT))
+	expect("the tries", counts, [[0, 0], [1, 1], [1, 2], [1, 2]])
+	# In the menu's list
+	var menu := await open(MENU)
+	menu.open_page(menu.Page.SPELLS)
+	menu.scripts = PackedStringArray([SCRIPT, "res://ecl/cards/%s.ir5f" % "a".repeat(40)])
+	expect("in the list", [menu.row_text(0), menu.row_text(1)], [["menu_test", "1 / 2"], ["a".repeat(27) + "...", "-"]])
+	runner.current_scene.free()
+	SpellTest.chosen_card = ""
+	forget_scores()

@@ -77,6 +77,19 @@ the last three too, also once the stage is over: a screen then says how it went
 (score, cards captured, lives lost, bombs, graze), with the same list. In the
 spell test, Esc goes back to the menu.
 
+### Scores
+
+The page of a stage shows the best score for each difficulty, character and shot
+type, and the end of a game says when it's beaten. It counts when the stage is
+played to its end (or to a game over), from its beginning. If you change the
+stage's files, the score stays, marked "older version".
+
+The list of spells shows how many times you captured each card in the spell test,
+out of how many tries. A card you leave without being hit or bombing isn't a try,
+and nothing counts while invincible.
+
+They're in `scores.json`, in the game's user folder.
+
 ### Replays
 
 S saves a replay: of a stage while it's paused or once it's over, of a card at any

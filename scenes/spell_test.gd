@@ -75,6 +75,7 @@ var infinite_lives := true   # F10
 var invincible := false      # F10 (kept across restarts)
 var show_hitboxes := false   # F11 (kept across restarts)
 var hi_score := 0
+var record := RunRecord.new()   # the tries, for the menu's list (Scores)
 var sim_ms := 0.0          # simulation time of one frame, smoothed
 
 # Every card: the files of ecl/cards, the packs' patterns and cards, the stress tests
@@ -149,8 +150,21 @@ func make_label(size: int) -> Label:
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	return label
 
+func _exit_tree() -> void:
+	keep_tries()
+
+# Adds up the tries of the card being left
+func keep_tries() -> void:
+	if not card_ok or replay.never_hit:
+		return
+	record.leave(game)
+	Scores.add_spell(replay.script_path, record)
+
 # Restarts the card, reloaded from disk
 func start() -> void:
+	keep_tries()
+	record = RunRecord.new()
+	record.is_stage = false
 	if screen != null:
 		hi_score = screen.hi_score
 		remove_child(screen)   # now: nothing of it is drawn once its scripts are forgotten
@@ -278,6 +292,7 @@ func _physics_process(_delta: float) -> void:
 		sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t) / 1000.0, 0.1)
 		if card_ok:
 			replay.add(input, game)
+			record.follow(game)
 		for p in game.enemies.prints:
 			printed[p[0]] = p[1]
 		sfx.play(game.enemies.sounds, game.enemies.sound_settings)
