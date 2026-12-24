@@ -22,7 +22,11 @@ runs:
         cd "$temp"
         curl -sSfLO "$url/$name.zip"
         curl -sSfL "$url/SHA512-SUMS.txt" | grep " $name.zip$" | sha512sum -c -
-        unzip -q "$name.zip" -d godot
+        if [ "$RUNNER_OS" = Windows ]; then   # it has no unzip
+          python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall('godot')" "$name.zip"
+        else
+          unzip -q "$name.zip" -d godot
+        fi
         echo "GODOT_BIN=$temp/godot/$program" >> "$GITHUB_ENV"
 
     - uses: actions/cache@v4
@@ -40,7 +44,8 @@ runs:
         url="https://github.com/godotengine/godot/releases/download/${GODOT}-stable"
         curl -sSfLO "$url/$name"
         curl -sSfL "$url/SHA512-SUMS.txt" | grep " $name$" | sha512sum -c -
-        unzip -q -j "$name" templates/windows_release_x86_64.exe -d export_template
+        mkdir -p export_template
+        python -c "import sys, zipfile; sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read('templates/windows_release_x86_64.exe'))" "$name" > export_template/windows_release_x86_64.exe
         rm "$name"
 
     - name: Install the export template
