@@ -1,0 +1,127 @@
+extends Node2D
+class_name SetupPage
+
+# How to play a stage: a page of the menu. Up / down to choose a row, left /
+# right to change it. The choices are remembered in a file (SETTINGS), for
+# every stage. The menu calls read_keys() each frame.
+
+signal started(start: Dictionary)   # play it: start is StagePlayer.chosen_start
+signal left                         # back to the list
+
+const SETTINGS := "user://settings.json"
+const DIFFICULTIES := ["EASY", "NORMAL", "HARD", "LUNATIC"]
+const USUAL_LEVEL := 1
+const HINT := "Left/Right: change    Z: start    X: back"
+
+# Places, px from the field's top (baselines)
+const TITLE_Y := 90.0
+const FIRST_ROW_Y := 180.0
+const SIDE := 60.0
+const ABOUT_Y := 340.0
+const HINT_Y := 420.0
+const ABOUT_LETTERS := 54   # what fits in the field
+
+enum Row { LEVEL, CHARACTER, SHOT_TYPE, START }
+
+static var settings_path := SETTINGS   # another game can keep its own
+
+var stage := ""
+var level := USUAL_LEVEL
+var ids := PackedStringArray()   # the characters
+var character := 0               # which of them
+var shot_type := 0
+var characters := {}             # id -> Character, the ones already read
+var rows := [Row.LEVEL, Row.CHARACTER, Row.SHOT_TYPE, Row.START]
+var list := MenuList.new()
+
+func _ready() -> void:
+	list.top = FIRST_ROW_Y
+	list.side = SIDE
+	add_child(list)
+
+# Opens the page for a stage, on "Start"
+func open(p_stage: String) -> void:
+	stage = p_stage
+	characters.clear()
+	ids = Character.list_ids()
+	if ids.is_empty():
+		ids = [Character.DEFAULT_ID]
+	recall()
+	list.show_rows(rows.size(), row_text, rows.find(Row.START))
+	queue_redraw()
+
+# The choices of the last time, the usual ones where the file makes no sense
+func recall() -> void:
+	var saved := SavedFile.read(settings_path)
+	level = SavedFile.read_int(saved, "level", 0, DIFFICULTIES.size() - 1, USUAL_LEVEL)
+	var id: Variant = saved.get("character")
+	character = ids.find(id) if id is String else -1
+	if character == -1:
+		character = maxi(ids.find(Character.DEFAULT_ID), 0)
+		shot_type = 0
+	else:
+		shot_type = SavedFile.read_int(saved, "shot_type", 0, shot_types().size() - 1, 0)
+
+# Keeps them for the next time
+func remember() -> void:
+	var saved := SavedFile.read(settings_path)
+	saved.merge({ "level": level, "character": ids[character], "shot_type": shot_type }, true)
+	if not SavedFile.write(settings_path, saved):
+		push_warning("The choices can't be written in %s" % settings_path)
+
+# The chosen character
+func current_character() -> Character:
+	var id := ids[character]
+	if not characters.has(id):
+		characters[id] = Character.load_id(id)
+	return characters[id]
+
+# The names of its shot types
+func shot_types() -> PackedStringArray:
+	var names := current_character().shot_types
+	return names if not names.is_empty() else PackedStringArray(["Default"])
+
+# Does what was just pressed
+func read_keys() -> void:
+	match list.read_keys():
+		MenuList.Pressed.PICK: start()
+		MenuList.Pressed.LEFT: change(-1)
+		MenuList.Pressed.RIGHT: change(1)
+		MenuList.Pressed.BACK:
+			remember()
+			left.emit()
+
+# Changes the chosen row, around from the last value to the first
+func change(by: int) -> void:
+	match rows[list.chosen]:
+		Row.LEVEL:
+			level = posmod(level + by, DIFFICULTIES.size())
+		Row.CHARACTER:
+			if ids.size() > 1:
+				character = posmod(character + by, ids.size())
+				shot_type = 0
+		Row.SHOT_TYPE:
+			shot_type = posmod(shot_type + by, shot_types().size())
+	list.queue_redraw()
+	queue_redraw()
+
+# Plays the stage, from any row. Not with a character that can't be read: the page says why
+func start() -> void:
+	if current_character().error != "":
+		return
+	remember()
+	started.emit({ "level": level, "character": ids[character], "shot_type": shot_type })
+
+# A row, as the list shows it
+func row_text(k: int) -> Array:
+	match rows[k]:
+		Row.LEVEL: return ["Difficulty", "< %s >" % DIFFICULTIES[level]]
+		Row.CHARACTER: return ["Character", "< %s >" % (current_character().name if current_character().error == "" else ids[character])]
+		Row.SHOT_TYPE: return ["Shot type", "< %s >" % shot_types()[shot_type]]
+	return ["Start", ""]
+
+func _draw() -> void:
+	MenuList.draw_centered(self, ScriptFolder.name_of(stage), TITLE_Y, UiFont.HUGE, MenuList.TEXT)
+	var about := current_character().error
+	MenuList.draw_centered(self, MenuList.cut(about if about != "" else current_character().title, ABOUT_LETTERS), ABOUT_Y, UiFont.SMALL, MenuList.TEXT)
+	MenuList.draw_centered(self, HINT, HINT_Y, UiFont.SMALL, MenuList.DIM)

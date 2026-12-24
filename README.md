@@ -58,7 +58,9 @@ class TestSign : SpellCard {
 2. Run the project (F5): a menu (`scenes/menu.tscn`) lets you choose between
    three lists, with the arrows and Z or Enter; X goes back. A new file shows up
    in them by itself.
-   - Stages: every stage in `ecl/stages/` and in the packs.
+   - Stages: every stage in `ecl/stages/` and in the packs. A page then asks for
+     the difficulty, the character and the shot type, and remembers them
+     (`settings.json`, in the game's user folder).
    - Spells: every card in `ecl/cards/` and in the packs, played in the spell
      test (`scenes/spell_test.tscn`). F1 shows its keys; F4 reloads the card
      from disk after you save it.

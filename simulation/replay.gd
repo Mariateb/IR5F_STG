@@ -155,7 +155,7 @@ func save(game: GameState) -> String:
 
 # What a list calls it
 func script_name() -> String:
-	return script_path.get_slice("#", 1) if script_path.contains("#") else script_path.get_file().get_basename()
+	return ScriptFolder.name_of(script_path)
 
 # The version of the engine this is
 static func engine_version() -> String:

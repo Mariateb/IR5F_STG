@@ -4,7 +4,7 @@ class_name StagePlayer
 # Plays a stage: loads the stage script, runs the game, draws it in the game
 # screen (frame, field, score panel). Attach to a Node2D in a scene (e.g.
 # stage_player.tscn) and set the stage in the inspector; one chosen in the menu
-# (chosen_stage) is played instead, from its beginning. test.gd still works
+# (chosen_stage, chosen_start) is played instead, from its beginning. test.gd still works
 # for testing a single spell card.
 # Pause: Esc, F8 or the pause action (p1_pause). It only pauses: the game
 # and its sounds stop, a dim veil and PAUSED go over the field.
@@ -41,6 +41,7 @@ const CHOICES_Y := 250.0   # px from the field's top, under PAUSED and GAME OVER
 @export_range(-40.0, 6.0) var music_volume_db := -8.0
 
 static var chosen_stage := ""   # the stage chosen in the menu, "" = stage_path
+static var chosen_start := {}   # how to play it (SetupPage): values for the settings above, {} = the inspector's
 static var chosen_replay := ""  # the replay chosen in the menu, "" = none
 
 var game: GameState
@@ -66,6 +67,8 @@ func _ready() -> void:
 	if chosen_stage != "":
 		stage_path = chosen_stage
 		start_section = ""   # it's one of the inspector's stage
+		for setting: String in chosen_start:
+			set(setting, chosen_start[setting])
 	is_watching = chosen_replay != ""
 	if is_watching:
 		replay = Replay.load_file(chosen_replay)

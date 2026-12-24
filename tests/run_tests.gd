@@ -59,6 +59,7 @@ extends SceneTree
 #   replays    a game saved in a file and watched again is the same (tests/replay_tests.gd)
 #   replay_files  a damaged or changed one is refused or says so (--seeds too), and
 #              the scenes save and watch
+#   menus      the menu, the setup page and the files they keep (tests/menu_tests.gd)
 #
 # Exits with code 1 if anything failed.
 # ---------------------------------------------------------------------------
@@ -67,7 +68,7 @@ extends SceneTree
 const TESTS := {
 	"compile": "engine", "golden": "engine", "core": "engine", "random": "random", "lasers": "engine", "heavy": "engine", "draw": "engine", "rollback": "engine",
 	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "frames": "stg", "errors": "stg", "damaged": "damage", "absurd": "damage", "docs": "docs",
-	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression", "long": "long", "two_games": "pair", "replays": "replay", "replay_files": "replay",
+	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression", "long": "long", "two_games": "pair", "replays": "replay", "replay_files": "replay", "menus": "menu",
 }
 
 const CARDS_DIR := "res://ecl/cards"   # default cards folder (--cards to change)

@@ -429,13 +429,13 @@ func use_scenes() -> void:
 	# The menu opens on it. A damaged one doesn't start
 	FileAccess.open(changed, FileAccess.WRITE).store_string("{ \"format\": 1 }")
 	var menu := await open("res://scenes/menu.tscn")
-	if menu.current != menu.Page.REPLAYS or menu.scripts[menu.chosen] != changed:
+	if menu.current != menu.Page.REPLAYS or menu.scripts[menu.list.chosen] != changed:
 		fail("replays: the menu isn't on the replay it comes from")
 	menu.start_chosen()
 	await wait_frames(3)
 	if runner.current_scene != menu or menu.read_replay(changed).error == "":
 		fail("replays: the menu starts a damaged replay")
-	menu.choose(menu.scripts.find(saved[-2]))
+	menu.list.choose(menu.scripts.find(saved[-2]))
 	menu.start_chosen()
 	await wait_frames(3)
 	if not runner.current_scene is StagePlayer or not runner.current_scene.is_watching:

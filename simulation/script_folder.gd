@@ -40,3 +40,7 @@ static func built_in(path: String) -> String:
 # The folder of the packs
 static func packs() -> String:
 	return find(BUILT_IN_PACKS)
+
+# What a list calls a script: its file, or its class in a pack
+static func name_of(path: String) -> String:
+	return path.get_slice("#", 1) if path.contains("#") else path.get_file().get_basename()

@@ -115,7 +115,7 @@ static func load_text(text: String, path := "assets.json") -> bool:
 static func add_text(text: String, path: String, prefix := "") -> bool:
 	var json := JSON.new()
 	if json.parse(text) != OK:
-		push_error("%s:%d: %s" % [path, json.get_error_line(), json.get_error_message()])
+		push_error("%s:%d: %s" % [path, json.get_error_line() + 1, json.get_error_message()])
 		return false
 	if not json.data is Dictionary:
 		push_error("%s: it has to be { \"sounds\": { ... }, ... }" % path)

@@ -34,6 +34,7 @@ var title := ""               # optional subtitle ("Shrine Maiden of Paradise")
 var shot_type := ""           # the name of the shot type picked ("" if the file has none)
 var shot_index := 0           # which one, from 0
 var shot_types := PackedStringArray()   # the names of all the file's shot types
+var error := ""               # why its file can't be used at all, "" = it can
 
 # --- Movement and hitbox (units) ---
 var normal_speed := px(4.5)       # per frame
@@ -132,16 +133,19 @@ static func load_file(path: String, p_shot := 0) -> Character:
 	var c := Character.new()
 	c.id = path.get_file().get_basename()
 	if not FileAccess.file_exists(path):
-		push_error("Character: no file %s, using the default character" % path)
+		c.error = "no file %s" % path
+		push_error("Character: %s, using the default character" % c.error)
 		return c
 	var json := JSON.new()
 	var text := FileAccess.get_file_as_string(path)
 	ECLScripts.note_file(path, text)
 	if json.parse(text) != OK:
-		push_error("Character: %s line %d: %s, using the default character" % [path, json.get_error_line(), json.get_error_message()])
+		c.error = "%s line %d: %s" % [path, json.get_error_line() + 1, json.get_error_message()]
+		push_error("Character: %s, using the default character" % c.error)
 		return c
 	if typeof(json.data) != TYPE_DICTIONARY:
-		push_error("Character: %s must hold one { } object, using the default character" % path)
+		c.error = "%s must hold one { } object" % path
+		push_error("Character: %s, using the default character" % c.error)
 		return c
 	c.read(json.data, path, p_shot)
 	return c
