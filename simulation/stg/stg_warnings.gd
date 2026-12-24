@@ -397,6 +397,8 @@ static func plain_value(node: Dictionary) -> Variant:
 			var b = plain_value(node.b)
 			if a == null or b == null:
 				return null
+			if "deg" in [node.a.get("unit"), node.b.get("unit")] and node.op in ["==", "!="]:   # 360deg is 0deg
+				return float((fposmod(a - b, 360.0) == 0.0) == (node.op == "=="))
 			match node.op:
 				"==": return float(a == b)
 				"!=": return float(a != b)

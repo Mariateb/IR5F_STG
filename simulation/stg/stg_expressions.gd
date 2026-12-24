@@ -755,6 +755,9 @@ func binary(op: String, a: Dictionary, b: Dictionary, line: int) -> Dictionary:
 	if op in ["==", "!=", "<", "<=", ">", ">="]:
 		if not (compiler.fits(a.t, b) or compiler.fits(b.t, a)) or a.t in StgCompiler.OBJECT_TYPES or a.t in ["Point", "text", "place", "class", "Sprite"]:
 			return compiler.bad(line, "can't compare %s with %s" % [StgCompiler.wanted_text(a.t).get_slice(",", 0), StgCompiler.wanted_text(b.t).get_slice(",", 0)])
+		if op in ["==", "!="] and "Angle" in [a.t, b.t]:   # 350deg == -10deg: the same direction, give or take the rounding (one unit)
+			var apart := join("%", join("+", join("-", a.x, b.x), "1"), str(GameBoard.ANGLE_UNIT))   # 0 to 2: the same
+			return { "t": "int", "x": join("<=" if op == "==" else ">", apart, "2"), "c": constant }
 		return { "t": "int", "x": join(op, a.x, b.x), "c": constant }
 	if a.t == "Point" and b.t == "Point" and op in ["+", "-"]:
 		return { "t": "Point", "x": join(op, a.x, b.x), "y": join(op, a.y, b.y), "c": constant }

@@ -640,7 +640,8 @@ wait(10s);
 die();
 ```
 
-> What follows it runs until the next wait.
+> The method stops there: nothing after it runs. The enemy's other methods have their turn of this frame.
+> In `on_death`, or for an enemy without `hp`, it does nothing.
 > In an attack of a boss, `end_attack()` is what you want.
 
 See: disappear, on_death, end_attack

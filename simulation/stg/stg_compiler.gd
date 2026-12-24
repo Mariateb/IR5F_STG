@@ -1875,9 +1875,10 @@ func write_switch(node: Dictionary) -> void:
 				continue
 			if not wanted.c:
 				err(c.line, "a case needs a fixed value: use if for the ones that change")
-			elif seen.has(wanted.x):
+			var known: String = StgExpressions.join("%", wanted.x, str(GameBoard.ANGLE_UNIT)) if v.t == "Angle" else wanted.x   # 360deg is 0deg
+			if wanted.c and seen.has(known):
 				err(c.line, "this value already has a case")
-			seen[wanted.x] = true
+			seen[known] = true
 			emit("JMP %s %s" % [label, test.x], line)
 	emit("JMP " + other, line)
 	free_temps(kept)

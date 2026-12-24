@@ -84,6 +84,7 @@ func _init(p_bullets: BulletManager, p_player: PlayerState, p_seed: int = 1, p_l
 	spell_type.resize(MAX_CARDS)
 	spell_frames.resize(MAX_CARDS)
 	spell_timer.resize(MAX_CARDS)
+	spell_delay.resize(MAX_CARDS)
 	spell_timed_out.resize(MAX_CARDS)
 	spell_goal.resize(MAX_CARDS)
 	goal_reached.resize(MAX_CARDS)
@@ -216,7 +217,9 @@ func step() -> void:
 				layer_frames[k] -= 1
 	if not dialogue.stops_game():
 		for card in MAX_CARDS:
-			if spell_timer[card] > 0:   # a spell card's timer, or a non-spell's (TMR)
+			if spell_delay[card] > 0:
+				spell_delay[card] -= 1
+			elif spell_timer[card] > 0:   # a spell card's timer, or a non-spell's (TMR)
 				spell_timer[card] -= 1
 				if spell_timer[card] == 0:
 					spell_timed_out[card] = 1

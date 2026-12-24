@@ -777,9 +777,9 @@ Background.set_texture(Side.FLOOR, Surface.MARBLE);</code></pre>
 <table>
 <tr><th>What ends</th><th>What happens</th></tr>
 <tr><td>An enemy with no HP left</td><td>On its turn, its methods run one last time, up to their next wait. Then they all stop, and the enemies it summoned are gone. <code>on_death</code> starts on the next frame.</td></tr>
-<tr><td><code>die()</code></td><td>The same, on this frame: what follows it runs, up to the next wait.</td></tr>
+<tr><td><code>die()</code></td><td>The same, on this frame, but the method that calls it stops there.</td></tr>
 <tr><td><code>disappear()</code></td><td>Everything stops there: nothing after it runs, nor the enemy's other methods.</td></tr>
-<tr><td>An attack shot down, or out of time</td><td>As for an enemy with no HP left. <code>on_end</code> starts on the next frame. An attack's time starts with its name, one second before its <code>main</code>.</td></tr>
+<tr><td>An attack shot down, or out of time</td><td>As for an enemy with no HP left. <code>on_end</code> starts on the next frame. An attack's time starts with its <code>main</code>, one second after its name is shown.</td></tr>
 <tr><td><code>end_attack()</code></td><td>The method that calls it stops there. The others have their turn of this frame.</td></tr>
 <tr><td><code>on_hp</code>, <code>on_time_left</code></td><td>The methods run one last time, then stop, and the block starts on the next frame. A death comes before <code>on_hp</code>, and <code>on_hp</code> before <code>on_time_left</code>.</td></tr>
 <tr><td><code>task.stop()</code></td><td>The task is over at once, wherever it is: waiting, in a loop, or in a method it called. If its turn of this frame hasn't come yet, it won't. A task that stops itself goes no further.</td></tr>
@@ -795,7 +795,7 @@ Background.set_texture(Side.FLOOR, Surface.MARBLE);</code></pre>
 <li>A division drops what's after the point: <code>7 / 2</code> is 3, <code>-7 / 2</code> is -3. So <code>1px / 3 * 3</code> is a little less than <code>1px</code>: multiply first.</li>
 <li>The remainder by a positive number is never negative: <code>-7 % 3</code> is 2.</li>
 <li>Dividing by zero gives 0, the remainder too, and it's reported as an error.</li>
-<li>An angle goes around when something is aimed with it, not when it's compared: <code>350deg + 20deg == 10deg</code> is false. Write <code>(a + b) % 360deg == 10deg</code>.</li>
+<li><code>==</code> and <code>!=</code> compare the directions of two angles: <code>350deg == -10deg</code> is true, and less than a tenth of a degree apart counts as equal, since angles are rounded. <code>&lt;</code> and <code>&gt;</code> compare them as they are: <code>370deg &gt; 350deg</code>.</li>
 <li>A number goes from -2147483648 to 2147483647. Past that, it comes around to the other end. In pixels, or as a <code>Scale</code>, that's about 8 million.</li>
 <li>Values are computed from left to right. The right side of <code>&amp;&amp;</code> and <code>||</code> only calls a method or divides if the left one leaves a doubt, and <code>? :</code> only does it for the one it chooses: <code>n != 0 &amp;&amp; 100 / n &gt; 5</code> is safe.</li>
 </ul>

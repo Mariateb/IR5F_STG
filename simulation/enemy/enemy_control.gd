@@ -111,6 +111,7 @@ func end_spell(card: int) -> void:
 	spell_type[card] = ECLNames.CardTypes.REGULAR
 	spell_frames[card] = 0
 	spell_timer[card] = 0
+	spell_delay[card] = 0
 	clear_alarms(card)
 
 # Dissolve Spell: a Last Word ends as if its boss had been shot down

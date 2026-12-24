@@ -1469,7 +1469,7 @@ How long the attack lasts at most. When it's over, so is the attack, and the car
 time = 40s;
 ```
 
-> It starts when the attack's name is shown, one second before its `main`.
+> It starts with the attack's `main`. During the second before, while the name is shown and the boss goes to its place, the timer stays full.
 
 See: time_left, on_time_left
 

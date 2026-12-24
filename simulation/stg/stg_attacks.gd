@@ -134,7 +134,7 @@ func write_card(cls: String) -> void:
 	var kind: String = compiler.classes[cls].kind
 	var line: int = compiler.classes[cls].line
 	if kind == "NonSpell":
-		compiler.emit("TMR %s" % compiler.setting_value(cls, "time").x, line)
+		compiler.emit("TMR %s %d" % [compiler.setting_value(cls, "time").x, StgLibrary.ATTACK_INTRO], line)
 	else:
 		var name := compiler.text_setting(cls, "name")
 		if name == "":
@@ -144,6 +144,8 @@ func write_card(cls: String) -> void:
 			compiler.emit("CTY TIMEOUT", line)
 		elif kind == "LastWord":
 			compiler.emit("CTY LAST_WORD", line)
+		if kind != "LastWord":   # its time waits for its main
+			compiler.emit("TMR %s %d" % [compiler.setting_value(cls, "time").x, StgLibrary.ATTACK_INTRO], line)
 		var goal := compiler.text_setting(cls, "goal")
 		if goal != "":
 			compiler.emit("CGO " + goal, line)

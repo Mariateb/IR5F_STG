@@ -1067,6 +1067,7 @@ func op_ehp(enemy: int, opcode: int, mask: int) -> bool:
 	# HP > 0: back to life (next boss phase), mortal from now on.
 	# HP 0 on a mortal enemy: it dies at the end of the frame (EDT runs).
 	var new_hp := arg(enemy, mask, 0)
+	var stops := arg(enemy, mask, 1) != 0
 	var who := bar_owner(target(enemy))
 	hp[who] = new_hp
 	clear_thresholds(who)   # a new bar: set its thresholds (ETH) after
@@ -1075,6 +1076,9 @@ func op_ehp(enemy: int, opcode: int, mask: int) -> bool:
 		hp_max[who] = new_hp
 		mortal[who] = 1
 		dying[who] = 0
+	elif stops and ordered == -1 and mortal[enemy] and dying[enemy] == 0:
+		t_active[cur] = 0   # die(): nothing after it runs
+		return false
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
@@ -1176,6 +1180,7 @@ func op_crd(enemy: int, opcode: int, mask: int) -> bool:
 	spell_name[card] = ECLScripts.strings[name_index]
 	spell_frames[card] = maxi(frames, 0)
 	spell_timer[card] = spell_frames[card]
+	spell_delay[card] = 0
 	spell_timed_out[card] = 0
 	spell_goal[card] = ""
 	goal_reached[card] = 0
@@ -1289,12 +1294,13 @@ func op_eta(enemy: int, opcode: int, mask: int) -> bool:
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
-# TMR: timer without a spell card
+# TMR: timer without a spell card, or that waits first
 func op_tmr(enemy: int, opcode: int, mask: int) -> bool:
 	# A non-spell's timer: counts down and times out like CRD's, no card
 	var card := card_slot[enemy]
 	spell_frames[card] = maxi(arg(enemy, mask, 0), 0)
 	spell_timer[card] = spell_frames[card]
+	spell_delay[card] = maxi(arg(enemy, mask, 1), 0)
 	spell_timed_out[card] = 0
 	clear_alarms(card)
 	return true

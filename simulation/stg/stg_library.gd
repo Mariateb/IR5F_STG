@@ -337,7 +337,7 @@ const FUNCTIONS := {
 	"set_look": ["Look look, Length radius=-1", "ELK {look} {radius}"],
 	"set_drops": ["int power_items, int point_items, int life_pieces=0", "EIT {power_items} {point_items} {life_pieces}"],
 	"set_hp": ["int hp", "EHS {hp}"],
-	"die": ["", "EHP 0"],
+	"die": ["", "EHP 0 1"],
 	"set_solid": ["Point size", "EWA {size}"],
 	"set_anchored": ["bool on=1", "EAN {on}"],
 	"disappear": ["", "EDL"],

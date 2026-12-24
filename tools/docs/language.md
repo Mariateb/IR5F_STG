@@ -856,7 +856,8 @@ Rice.fire(aim + 180deg, speed=2px);          // the other way
 ```
 
 > There are 4096 directions in a full turn, so an angle is rounded to about a tenth of a degree.
-> To compare angles that may have gone around, use the remainder: `aim % 360deg == 10deg`.
+> `==`, `!=` and `switch` compare directions: `350deg == -10deg` is true, and so is `360deg == 0deg`. Less than a tenth of a degree apart counts as equal, since angles are rounded.
+> `<` and `>` compare the angles as they are: `370deg > 350deg`. To count a full turn in a loop, write `turn < 360deg`, not `turn != 360deg`.
 
 See: Direction, angle_to, circle
 

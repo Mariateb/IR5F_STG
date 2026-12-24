@@ -88,11 +88,17 @@ class Level : Stage { void main() { spawn(All, at=(100px, 100px)); wait(20f); se
 	void on_death() { print('dead'); wait(2f); print('gone'); }""",
 		["@0 main", "@1 main", "@2 main", "@3 main", "@4 dead", "@6 gone"], { 3: 100 }],
 
-	["die() lets the method go on until it waits", 6, [], ONE_ENEMY % """
-	void main() { start(This.other()); wait(2f); die(); print('after'); wait(1f); print('never'); }
+	["die() stops its method at once, and the others after this frame", 6, [], ONE_ENEMY % """
+	void main() { start(This.other()); wait(2f); This.end(); print('never'); }
+	void end() { die(); print('never'); }
 	void other() { forever { print('other'); wait(1f); } }
 	void on_death() { print('dead'); }""",
-		["@0 other", "@1 other", "@2 after", "@2 other", "@3 dead"]],
+		["@0 other", "@1 other", "@2 other", "@3 dead"]],
+
+	["die() doesn't stop an on_death, nor who tells another enemy to die", 8, [], """
+class Small : Enemy { hp = 5; void main() { wait(100f); } void on_death() { die(); print('small'); } }
+class Level : Stage { void main() { Small one = spawn(Small, at=(10px, 10px)); wait(2f); one.die(); print('told'); wait(100f); } }""",
+		["@2 told", "@3 small"]],
 
 	["disappear() stops everything at once", 6, [], ONE_ENEMY % """
 	void main() { start(This.other()); wait(2f); disappear(); print('never'); }
@@ -237,11 +243,16 @@ class A : SpellCard { name = 'A'; hp = 100; time = 20s;
 	void on_end() { print('end', This.n); wait(3f); print('ended'); } %s }""" % TICKING, "A",
 		["@60 tick 1", "@62 tick 2", "@64 tick 3", "@66 end 3", "@69 ended"], { 65: 100 }],
 
-	["a card's time starts with its name; its tasks have one last turn when it's over", 96, """
+	["an attack's time starts with its main; its tasks have one last turn when it's over", 156, """
 class A : SpellCard { name = 'A'; hp = 100; time = 90f;
 	void main() { start(This.count()); wait(1000f); }
-	void count() { wait(28f); forever { print(time_left); wait(1f); } }
-	void on_end() { print('end'); } }""", "A", ["@88 2f", "@89 1f", "@90 0f", "@91 end"]],
+	void count() { print(time_left); wait(88f); forever { print(time_left); wait(1f); } }
+	void on_end() { print('end'); } }""", "A", ["@60 90f", "@148 2f", "@149 1f", "@150 0f", "@151 end"]],
+
+	["a non-spell's time starts with its main too", 156, """
+class A : NonSpell { hp = 100; time = 90f;
+	void main() { print(time_left); wait(89f); print(time_left); wait(1000f); }
+	void on_end() { print('end'); } }""", "A", ["@60 90f", "@149 1f", "@151 end"]],
 
 	["a card replaced by the next one ends its tasks", 160, """
 class A : SpellCard { name = 'A'; hp = 100; time = 20s; void main() { start(This.count()); wait(1000f); } %s }
@@ -249,12 +260,12 @@ class C : SpellCard { name = 'C'; hp = 100; time = 20s; void main() { forever { 
 		["@60 tick 1", "@62 tick 2", "@64 tick 3", "@156 next", "@159 next"], { 65: 100 }],
 
 	["on_time_left stops the tasks, and its block starts on the next frame", 75, """
-class A : SpellCard { name = 'A'; hp = 100; time = 125f;
+class A : SpellCard { name = 'A'; hp = 100; time = 65f;
 	void main() { on_time_left(60f) { print('late', This.n, time_left); } start(This.count()); wait(1000f); } %s }""" % TICKING, "A",
 		["@60 tick 1", "@62 tick 2", "@64 tick 3", "@66 late 3 59f"]],
 
 	["on_hp comes before on_time_left", 75, """
-class A : SpellCard { name = 'A'; hp = 100; time = 125f;
+class A : SpellCard { name = 'A'; hp = 100; time = 65f;
 	void main() { on_time_left(60f) { print('late'); } on_hp(50) { print('half'); wait(1f); print('never'); } wait(1000f); } }""", "A",
 		["@66 half", "@67 late"], { 65: 60 }],
 
@@ -270,7 +281,10 @@ const NUMBERS := [
 	["the remainder by a positive number is never negative", "7 % 3, -7 % 3, seven % 3, minus % 3", "1 2 1 2"],
 	["a division by zero gives 0", "seven / zero, seven % zero", "0 0"],
 	["a length is rounded to 1/256 of a pixel", "1px / 3 * 3 == 1px, 256px / 256 == 1px, 1px / 256 > 0px, 1px / 257 > 0px", "0 1 1 0"],
-	["an angle that isn't used as a direction doesn't go around", "350deg + 20deg == 10deg, (350deg + 20deg) % 360deg == 10deg, turn * 3 > 360deg, -turn < 0deg", "0 1 1 1"],
+	["== and != see two angles of the same direction as equal", "350deg + 20deg == 10deg, turn + 160deg == 0deg, turn == -160deg, turn != -160deg", "1 1 1 0"],
+	["and so are two angles one rounding apart, but no more", "350deg == -10deg, turn == -160deg && -160deg == turn, 10deg == 10.2deg, turn == 199.8deg", "1 1 0 0"],
+	["a full turn is the same direction", "turn - 200deg == 360deg, 360deg != turn - 200deg, turn == 201deg", "1 0 0"],
+	["< and > compare angles as they are", "turn * 3 > 360deg, -turn < 0deg, 350deg < 370deg", "1 1 1"],
 	["numbers past 32 bits come around", "big + 1, minus - big", "-2147483648 2147483642"],
 	["both sides of && and || are only done when they count", "zero != 0 && This.tell(2) == 2, zero == 0 || This.tell(2) == 2", "0 1"],
 	["the right side of && and || only divides when it counts", "zero != 0 && 10 / zero > 1, zero == 0 || 10 % zero > 1", "0 1"],

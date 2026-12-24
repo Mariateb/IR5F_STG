@@ -289,6 +289,7 @@ var spell_name: PackedStringArray
 var spell_type: PackedInt32Array         # ECLNames.CardTypes (CTY)
 var spell_frames: PackedInt32Array       # total duration, 0 = no timer (also set by TMR without a card)
 var spell_timer: PackedInt32Array        # frames left, read by scripts as $TIME
+var spell_delay: PackedInt32Array        # frames before the timer starts (TMR)
 var spell_timed_out: PackedByteArray     # set when the timer reaches 0; the game decides what happens
 var spell_goal: PackedStringArray        # what has to be done for the bonus (CGO), "" = only surviving
 var goal_reached: PackedByteArray        # it's done (CGD)

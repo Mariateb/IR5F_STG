@@ -250,7 +250,7 @@ ENM X Y HP LABEL [P0 P1 P2 P3]   # (ENeMy slave) spawn a slave (params into its 
 EDL                              # (Enemy DeLete) delete this enemy and all its slaves
 ELK SPRITE [RADIUS]              # (Enemy LooK) look (-1 invisible) and hitbox (0: can't be hit)
 EDT LABEL                        # (Enemy DeaTh code) death code: runs alone when HP hits 0, then the enemy goes
-EHP HP                           # (Enemy HP) set HP (> 0: alive again, next boss phase; 0: die now)
+EHP HP [STOP]                    # (Enemy HP) set HP (> 0: alive again, next boss phase; 0: die now). STOP 1: with 0, the thread stops there, unless the enemy has no HP or is dying already
 EIT POWER POINTS [PIECES]        # (Enemy ITems) items dropped each time its HP hits 0 or a threshold (default 1 1, bosses 6 10; life pieces 0)
 ETH HP LABEL [QUIET]             # (Enemy THreshold) HP threshold: when HP falls to HP, LABEL runs alone (like EDT, but it lives on); up to 6 per bar, set after EHP. QUIET 1: no items dropped, the slaves stay, the HP bar shows no new part, and it never runs once the next (not quiet) one is reached
 EHS HP                           # (Enemy Hp Set) set HP only, the bar keeps its length (0: die now)
@@ -276,7 +276,7 @@ CGO TEXT                         # (Card GOal) right after CRD: what has to be d
 CGD                              # (Card Goal Done) the card's goal is reached
 CFL                              # (Card FaiLed) the bonus of this card is lost; the card goes on
 CEN                              # (Card ENd) end the spell card (and its timer, or TMR's)
-TMR FRAMES                       # (TiMeR) timer without a spell card, for a non-spell ($TIME counts down; shown over the field)
+TMR FRAMES [DELAY]               # (TiMeR) timer without a spell card, for a non-spell ($TIME counts down; shown over the field). After CRD: the card's, set again. It stays full for DELAY frames first
 ETT TIME LABEL                   # (Enemy Time Threshold) when the timer ($TIME) falls to TIME, LABEL runs alone, like a quiet ETH; up to 4 at once, forgotten when the timer ends
 ENA Name of the boss             # (Enemy NAme) the boss's name (rest of the line), shown over the field while a boss is there
 ECR COUNT                        # (Enemy CaRds left) stars by the boss's name: the HP bars left after this one

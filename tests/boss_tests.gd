@@ -438,7 +438,7 @@ func check_shared_time_out() -> void:
 	if game == null:
 		return
 	var score := game.player.score
-	play(game, 260)
+	play(game, 320)
 	if game.player.score != score or texts().count("both end") != 1:
 		fail("TeamCard, out of time: %d points, %s" % [game.player.score - score, said])
 
