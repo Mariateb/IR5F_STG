@@ -70,9 +70,10 @@ class TestSign : SpellCard {
    `stage_path` in the inspector, from its `start_section` if there's one.
 
 Controls: arrows to move, Z to shoot, Shift to focus, X to bomb, F to pause
-(or Esc in the stage player). While the stage is paused, or once it's over, R
-plays it again, with your edits to its files, and Q goes back to the menu; in
-the spell test, Esc does.
+(or Esc in the stage player). A paused stage shows a list: go on, play it again
+(with your edits to its files), save a replay, go back to the menu. R, S and Q do
+the last three too, also once the stage is over. In the spell test, Esc goes back
+to the menu.
 
 ### Replays
 

@@ -8,6 +8,7 @@ const STAGE := "res://ecl/stages/lantern_road.ir5f"
 const SETTINGS := "user://menu_tests_settings.json"   # not the player's
 
 var listener := Damage.Listener.new()
+var saved := PackedStringArray()   # replays this made: only these are deleted
 
 func test_menus(_cards: PackedStringArray) -> void:
 	OS.add_logger(listener)
@@ -18,10 +19,13 @@ func test_menus(_cards: PackedStringArray) -> void:
 	await choose_setup()
 	check_errors("the setup page")
 	await refuse_character()
+	await use_pause()
+	await pause_replay()
+	check_errors("the pause menu")
 	OS.remove_logger(listener)
 	clean_up()
 	if runner.failures.is_empty():
-		print("  ok lists, settings and the setup page")
+		print("  ok lists, settings, the setup page and the pause menu")
 
 func check_errors(what: String) -> void:
 	if listener.ours.size() + listener.internal.size() > 0:
@@ -32,7 +36,8 @@ func clean_up() -> void:
 	SetupPage.settings_path = SetupPage.SETTINGS
 	StagePlayer.chosen_stage = ""
 	StagePlayer.chosen_start = {}
-	for path in [SETTINGS, SETTINGS + ".new"]:
+	StagePlayer.chosen_replay = ""
+	for path in saved + PackedStringArray([SETTINGS, SETTINGS + ".new"]):
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 	ECLScripts.clear()
@@ -210,3 +215,178 @@ func refuse_character() -> void:
 	expect("the other one does", starts, [{ "level": 1, "character": "reimu", "shot_type": 0 }])
 	page.free()
 	listener.forget()   # the character's mistakes, on purpose
+
+# ---------------------------------------------------------------------------
+# The pause menu
+# ---------------------------------------------------------------------------
+
+const PLAYER := "res://scenes/stage_player.tscn"
+
+func wait_steps(count: int) -> void:
+	for k in count:
+		await runner.physics_frame
+	await runner.process_frame
+
+# Sends a key as the keyboard does: the actions and the scene both see it
+func send_key(key: Key, pressed := true) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func tap_key(key: Key) -> void:
+	await runner.process_frame
+	send_key(key)
+	await runner.process_frame
+	send_key(key, false)
+	await runner.process_frame
+
+# The rows of the pause menu
+func rows_of(player: StagePlayer) -> Array:
+	return range(player.pause_list.count).map(func(k): return player.pause_list.row.call(k)[0])
+
+# The buttons of each frame
+func inputs_of(replay: Replay) -> Array:
+	var inputs := []
+	for k in replay.buttons.size():
+		for j in replay.lengths[k]:
+			inputs.append(replay.buttons[k])
+	return inputs
+
+# The buttons the replay has seen in its last frames, together
+func seen_since(player: StagePlayer, frame: int) -> int:
+	var all := 0
+	for input in inputs_of(player.replay).slice(frame):
+		all |= input
+	return all
+
+func use_pause() -> void:
+	StagePlayer.chosen_replay = ""
+	StagePlayer.chosen_stage = STAGE
+	StagePlayer.chosen_start = {}
+	var player: StagePlayer = await open(PLAYER)
+	await wait_steps(20)
+	# Every key opens it, and closes it
+	for key in [KEY_ESCAPE, KEY_F8, KEY_F]:
+		await tap_key(key)
+		var frame := player.game.frame
+		await wait_steps(5)
+		expect("%s pauses" % OS.get_keycode_string(key), [player.paused, player.pause_veil.visible, player.game.frame, rows_of(player), player.pause_list.chosen],
+				[true, true, frame, ["Resume", "Restart", "Save replay", "Quit to menu"], 0])
+		await tap("p1_down")
+		await tap_key(key)
+		await wait_steps(5)
+		expect("%s goes on" % OS.get_keycode_string(key), [player.paused, player.pause_veil.visible, player.game.frame > frame], [false, false, true])
+	# The button that chooses, still held: the game doesn't see it. Another one, it does
+	for case in [["p1_shoot", PlayerState.IN_SHOT], ["p1_bomb", PlayerState.IN_BOMB]]:
+		await tap_key(KEY_ESCAPE)
+		var frame := player.replay.frames
+		var bombs := player.game.player.bombs_used
+		await runner.process_frame
+		Input.action_press(case[0])
+		Input.action_press("p1_left")
+		await wait_steps(12)
+		expect("%s goes on, held" % case[0], [player.paused, player.replay.frames > frame + 5, seen_since(player, frame), player.game.player.bombs_used], [false, true, PlayerState.IN_LEFT, bombs])
+		Input.action_release(case[0])
+		await wait_steps(3)
+		frame = player.replay.frames
+		Input.action_press(case[0])
+		await wait_steps(5)
+		expect("%s pressed again" % case[0], seen_since(player, frame) & case[1], case[1])
+		Input.action_release(case[0])
+		Input.action_release("p1_left")
+	# Shoot held all along, and Esc: it goes on shooting
+	Input.action_press("p1_shoot")
+	await wait_steps(3)
+	await tap_key(KEY_ESCAPE)
+	var before := player.replay.frames
+	await tap_key(KEY_ESCAPE)
+	await wait_steps(5)
+	expect("shooting through a pause", [player.paused, inputs_of(player.replay)[before] & PlayerState.IN_SHOT], [false, PlayerState.IN_SHOT])
+	Input.action_release("p1_shoot")
+	await save_by(player, func(): await tap("p1_down"); await tap("p1_down"); await tap("p1_shoot"))
+	await save_by(player, func(): await tap_key(KEY_S))
+	# Restart, by the list and by R; quit, by the list and by Q
+	for keys in [["p1_down", "p1_shoot"], [KEY_R]]:
+		player = runner.current_scene
+		await wait_steps(20)
+		await restart_by(player, keys)
+	for keys in [["p1_up", "p1_shoot"], [KEY_Q]]:
+		player = await open(PLAYER)
+		await wait_steps(5)
+		await tap_key(KEY_ESCAPE)
+		await press_all(keys)
+		await wait_steps(3)
+		if runner.current_scene is StagePlayer:
+			fail("menus: %s doesn't quit" % [keys])
+	# Not paused: these keys do nothing
+	player = await open(PLAYER)
+	for key in [KEY_R, KEY_S, KEY_Q]:
+		await tap_key(key)
+	await wait_steps(3)
+	expect("the keys, not paused", [runner.current_scene == player, player.note.visible], [true, false])
+	# A stage that can't be played has nothing to save
+	player.failed = true
+	await tap_key(KEY_ESCAPE)
+	expect("a failed one", rows_of(player), ["Resume", "Restart", "Quit to menu"])
+	await tap_key(KEY_S)
+	expect("S on a failed one", player.note.visible, false)
+
+func press_all(keys: Array) -> void:
+	for key in keys:
+		if key is String:
+			await tap(key)
+		else:
+			await tap_key(key)
+
+func save_by(player: StagePlayer, choose: Callable) -> void:
+	await tap_key(KEY_ESCAPE)
+	await choose.call()
+	expect("a replay is saved", [player.paused, player.note.visible, player.note.text.begins_with("Saved: ")], [true, true, true])
+	saved.append("%s/%s.%s" % [Replay.FOLDER, player.note.text.trim_prefix("Saved: "), Replay.EXTENSION])
+	expect("its file", Replay.load_file(saved[-1]).frames, player.replay.frames)
+	await tap_key(KEY_ESCAPE)
+	expect("the note goes away", player.note.visible, false)
+
+# The Z that restarts, still held, doesn't shoot
+func restart_by(player: StagePlayer, keys: Array) -> void:
+	await tap_key(KEY_ESCAPE)
+	await press_all(keys.slice(0, -1))
+	await runner.process_frame
+	if keys[-1] is String:
+		Input.action_press(keys[-1])
+	else:
+		send_key(keys[-1])
+	await wait_steps(12)
+	var again := runner.current_scene as StagePlayer
+	if again == null or again == player:
+		fail("menus: %s doesn't restart" % [keys])
+	else:
+		expect("%s restarts" % [keys], [again.paused, again.replay.frames > 0, again.replay.frames < 20, seen_since(again, 0)], [false, true, true, 0])
+	if keys[-1] is String:
+		Input.action_release(keys[-1])
+	else:
+		send_key(keys[-1], false)
+
+func pause_replay() -> void:
+	StagePlayer.chosen_replay = saved[0]
+	var player: StagePlayer = await open(PLAYER)
+	await wait_steps(10)
+	await tap_key(KEY_ESCAPE)
+	var frame := player.game.frame
+	await wait_steps(5)
+	expect("a replay pauses", [player.paused, player.game.frame, rows_of(player)], [true, frame, ["Resume", "Watch again", "Quit to menu"]])
+	await tap_key(KEY_S)
+	expect("nothing to save", player.note.visible, false)
+	await tap("p1_shoot")
+	await wait_steps(5)
+	expect("it goes on", [player.paused, player.game.frame > frame, player.finished], [false, true, false])
+	await tap_key(KEY_ESCAPE)
+	await tap("p1_down")
+	await tap("p1_shoot")
+	await wait_steps(3)
+	var again := runner.current_scene as StagePlayer
+	expect("watch again", [again != null and again != player and again.is_watching, again != null and again.game.frame < 20], [true, true])
+	runner.current_scene.free()

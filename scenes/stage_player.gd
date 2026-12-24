@@ -6,11 +6,11 @@ class_name StagePlayer
 # stage_player.tscn) and set the stage in the inspector; one chosen in the menu
 # (chosen_stage, chosen_start) is played instead, from its beginning. test.gd still works
 # for testing a single spell card.
-# Pause: Esc, F8 or the pause action (p1_pause). It only pauses: the game
-# and its sounds stop, a dim veil and PAUSED go over the field.
-# While paused, or once it's over (game over, stage clear, or it couldn't be
-# loaded): R plays the stage again, with the edits made to its files, Q goes
-# back to the menu, S saves a replay (Replay).
+# Pause: Esc, F8 or the pause action (p1_pause) opens and closes it. The game
+# and its sounds stop, a dim veil goes over the field, with PAUSED and a list:
+# go on, play the stage again (with the edits made to its files), save a replay
+# (Replay), go back to the menu. R, S and Q do the last three too, while paused
+# or once it's over (game over, stage clear, or it couldn't be loaded).
 # With a replay chosen in the menu (chosen_replay), it's played instead, a
 # stage or a card: focus held = faster. It stops if the game isn't the one that
 # was recorded anymore.
@@ -22,12 +22,18 @@ const CHOICES := "R: play again    S: save replay    Q: menu"
 const FAILED_CHOICES := "R: play again    Q: menu"
 const WATCHING_CHOICES := "R: watch again    Q: menu"
 const ASKING_CHOICES := "Z: watch anyway    Q: menu"
+const PAUSED_Y := 120.0     # px, the word
+const PAUSE_ROW_Y := 190.0  # px, the first row under it
 const NOTE_Y := 300.0      # px, what a replay has to say
 const CHANGES := 8          # how many of what has changed are shown
 const MARK_Y := 428.0      # px, REPLAY
 const FAST := 4            # frames of a replay in one, focus held
 const KEPT_AFTER := 180    # frames still recorded once it's over
-const CHOICES_Y := 250.0   # px from the field's top, under PAUSED and GAME OVER
+const CHOICES_Y := 250.0   # px from the field's top, under GAME OVER
+
+enum Row { RESUME, RESTART, SAVE, QUIT }   # of the pause menu
+const ROW_NAMES := { Row.RESUME: "Resume", Row.RESTART: "Restart", Row.SAVE: "Save replay", Row.QUIT: "Quit to menu" }
+const WATCH_AGAIN := "Watch again"         # Restart, for a replay
 
 # Stage settings
 @export_file("*.ir5f", "*.txt") var stage_path := "res://ecl/stages/feature_demo.ir5f"   # e.g. "res://ecl/stages/my_stage.txt"
@@ -52,9 +58,12 @@ var prefix := "p1_"
 var finished := false
 var failed := false
 var paused := false
-var pause_veil: ColorRect   # over the field while paused, with PAUSED on it
+var pause_veil: ColorRect   # over the field while paused, with PAUSED and the list on it
+var pause_rows: Array[Row] = []
+var pause_list := MenuList.new()
+var ignored := 0            # buttons (IN_*) that chose something in a menu: not for the game until they're released
 var music_player: MusicPlayer
-var choices: Label         # what the keys do while paused, or once it's over
+var choices: Label         # what the keys do once it's over
 var replay := Replay.new() # the one being recorded, or watched
 var is_watching := false
 var is_asking := false     # the replay may not play the same: watch it anyway?
@@ -80,6 +89,7 @@ func _ready() -> void:
 		replay.character = character
 		replay.shot_type = shot_type
 		replay.power = PlayerState.MAX_POWER if full_power else -1
+	ignored = PlayerInput.read(prefix) & (PlayerState.IN_SHOT | PlayerState.IN_BOMB)
 	game = replay.make_game()   # compiles again: R picks up edits to the files
 	screen = GameScreen.new(game, FieldRenderer.for_game(game))
 	add_child(screen)
@@ -103,14 +113,16 @@ func _ready() -> void:
 	pause_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pause_text := Label.new()
 	pause_text.text = "PAUSED"
-	pause_text.size = pause_veil.size
+	pause_text.position.y = PAUSED_Y
+	pause_text.size.x = pause_veil.size.x
 	pause_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pause_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pause_text.add_theme_font_override("font", UiFont.font())
 	pause_text.add_theme_font_size_override("font_size", UiFont.LARGE)
 	pause_text.add_theme_constant_override("outline_size", 6)
 	pause_text.add_theme_color_override("font_outline_color", Color.BLACK)
 	pause_veil.add_child(pause_text)
+	pause_list.top = PAUSE_ROW_Y
+	pause_veil.add_child(pause_list)
 	pause_veil.visible = false
 	screen.field_overlay.add_child(pause_veil)
 
@@ -182,13 +194,50 @@ func _unhandled_input(event: InputEvent) -> void:
 	if pause_key or (InputMap.has_action(prefix + "pause") and event.is_action_pressed(prefix + "pause")):
 		toggle_pause()
 		get_viewport().set_input_as_handled()
-	elif choices.visible and event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_R:
+	elif (paused or choices.visible) and event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_R: do_row(Row.RESTART)
+			KEY_S: do_row(Row.SAVE)
+			KEY_Q: do_row(Row.QUIT)
+
+# Uses the pause menu
+func _process(_delta: float) -> void:
+	if not paused:
+		return
+	match pause_list.read_keys():
+		MenuList.Pressed.PICK:
+			do_row(pause_rows[pause_list.chosen], PlayerState.IN_SHOT)
+		MenuList.Pressed.BACK:
+			if Input.is_action_just_pressed(prefix + "bomb"):   # Esc: _unhandled_input did it
+				do_row(Row.RESUME, PlayerState.IN_BOMB)
+
+# Does what a row says. button: what chose it (IN_*), the game won't see it
+func do_row(row: Row, button := 0) -> void:
+	match row:
+		Row.RESUME:
+			ignored |= button
+			toggle_pause()
+		Row.RESTART:
 			get_tree().reload_current_scene()
-		elif event.keycode == KEY_S and not is_watching and not failed:
-			save_replay()
-		elif event.keycode == KEY_Q:
+		Row.SAVE:
+			if can_save():
+				save_replay()
+		Row.QUIT:
 			get_tree().change_scene_to_file(MENU)
+
+# Test for something to save
+func can_save() -> bool:
+	return not is_watching and not failed
+
+# A row of the pause menu, as the list shows it
+func row_text(k: int) -> Array:
+	return [WATCH_AGAIN if is_watching and pause_rows[k] == Row.RESTART else ROW_NAMES[pause_rows[k]], ""]
+
+# What's held, for the game
+func read_input() -> int:
+	var held := PlayerInput.read(prefix)
+	ignored &= held
+	return held & ~ignored
 
 # Saves what was played up to now
 func save_replay() -> void:
@@ -205,6 +254,9 @@ func is_over() -> bool:
 func toggle_pause() -> void:
 	paused = not paused
 	pause_veil.visible = paused
+	if paused:
+		pause_rows.assign([Row.RESUME, Row.RESTART, Row.SAVE, Row.QUIT] if can_save() else [Row.RESUME, Row.RESTART, Row.QUIT])
+		pause_list.show_rows(pause_rows.size(), row_text)
 	if not paused and not is_watching:
 		show_line(note, "", NOTE_Y)
 	update_hud()
@@ -218,7 +270,7 @@ func _physics_process(_delta: float) -> void:
 	if is_watching:
 		watch_frames(FAST if PlayerInput.read(prefix) & PlayerState.IN_FOCUS else 1)
 	else:
-		var input := PlayerInput.read(prefix)
+		var input := read_input()
 		play_frame(input)
 		if not failed:
 			replay.add(input, game)
@@ -256,7 +308,7 @@ static func time_text(frames: int) -> String:
 # Updates the overlay text
 func update_hud() -> void:
 	var keys := WATCHING_CHOICES if is_watching else (FAILED_CHOICES if failed else CHOICES)
-	show_line(choices, keys if paused or is_over() else "", CHOICES_Y)
+	show_line(choices, keys if is_over() and not paused else "", CHOICES_Y)
 	if is_watching:
 		hud.text = "REPLAY OVER" if is_over() else ""
 	elif failed:

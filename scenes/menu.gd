@@ -2,7 +2,7 @@ extends Node2D
 
 # The first scene: choose what to run. Up / down to choose, shoot (Z) or Enter
 # to start. "Stages" and "Spells" each open a list: every stage or card of
-# ecl/, then the packs'. "Replays": the ones saved with S, the last one first.
+# ecl/, then the packs'. "Replays": the ones saved, the last one first.
 # A stage opens a page to choose how to play it (SetupPage).
 # Bomb (X) or Esc goes back. Drawn over the screen art
 # (ScreenLayout.FRAME), like the other scenes, the menu itself where the field goes.
@@ -17,11 +17,11 @@ enum Page { FIRST, STAGES, SPELLS, REPLAYS, SETUP }
 const CHOICES := [
 	[Page.STAGES, "Plays a stage of ecl/stages or of a pack"],
 	[Page.SPELLS, "Tests a card of ecl/cards or of a pack, F1 for the keys"],
-	[Page.REPLAYS, "Watches a game you saved with S"],
+	[Page.REPLAYS, "Watches a game you saved"],
 ]
 const NAMES := { Page.STAGES: "Stages", Page.SPELLS: "Spells", Page.REPLAYS: "Replays" }
 const NOTHING := { Page.STAGES: "No stage in ecl/stages", Page.SPELLS: "No card in ecl/cards",
-		Page.REPLAYS: "None yet: S saves one, once a stage is paused or over" }
+		Page.REPLAYS: "None yet: pause a stage to save one" }
 const TITLE := "IR5F_STG"
 const HINT := "Up/Down: choose    Z: start"
 const LIST_HINT := "Up/Down: choose    Z: play    X: back"
