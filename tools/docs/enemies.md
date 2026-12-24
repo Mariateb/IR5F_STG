@@ -388,7 +388,7 @@ Rice.fire_ring(32, speed=3px);
 See: set_beat, beat
 
 ## section
-Marks a place of the stage, with a name. The stage player can start there (its `start_section`), and `restart_from` goes back to it.
+Marks a place of the stage, with a name. The menu's page of a stage can start there, to practise it (so can the stage player, its `start_section`), and `restart_from` goes back to it.
 
 - name: its name, in quotes.
 

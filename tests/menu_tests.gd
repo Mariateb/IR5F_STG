@@ -26,11 +26,14 @@ func test_menus(_cards: PackedStringArray) -> void:
 	check_errors("the cards")
 	await end_stage()
 	await end_replay()
+	await practise()
+	check_errors("practice")
+	await reach_sections()
 	check_errors("the end screen")
 	OS.remove_logger(listener)
 	clean_up()
 	if runner.failures.is_empty():
-		print("  ok lists, settings, the setup page, the pause menu, the end screen")
+		print("  ok lists, settings, the setup page, the pause menu, the end screen, practice")
 
 func check_errors(what: String) -> void:
 	if listener.ours.size() + listener.internal.size() > 0:
@@ -161,6 +164,7 @@ func choose_setup() -> void:
 	await tap("p1_right")
 	expect("Start has nothing to change", [setup.level, setup.shot_type], [1, 0])
 	await tap("p1_down")   # around, to the difficulty
+	expect("the rows", range(setup.rows.size()).map(func(k): return setup.row_text(k)), [["Difficulty", "< NORMAL >"], ["Character", "< Reimu Hakurei >"], ["Shot type", "< %s >" % setup.shot_types()[0]], ["Start from", "< the beginning >"], ["Start", ""]])
 	var levels := []
 	for k in 4:
 		await tap("p1_right")
@@ -217,7 +221,7 @@ func refuse_character() -> void:
 	expect("it doesn't start", starts, [])
 	page.change(1)
 	page.start()
-	expect("the other one does", starts, [{ "level": 1, "character": "reimu", "shot_type": 0 }])
+	expect("the other one does", starts, [{ "level": 1, "character": "reimu", "shot_type": 0, "start_section": "", "full_power": false }])
 	page.free()
 	listener.forget()   # the character's mistakes, on purpose
 
@@ -416,8 +420,9 @@ const TEAM := "class Level : Stage { void main() { spawn(Both); wait(2000f); } }
 const LEAVES := CARDS % "ONE_DOWN" + "class Last : Stage { void main() { wait(30f); spawn(Right); wait(2000f); } }\nclass Level : Stage { void main() { spawn(Left); wait(200f); go_to(Last); } }"
 const SHORT := "class Level : Stage { void main() { wait(20f); } }"
 
-func write_script(text: String) -> void:
-	ECLScripts.clear()   # the same path, another script
+func write_script(text: String, forgets := true) -> void:
+	if forgets:
+		ECLScripts.clear()   # the same path, another script
 	var file := FileAccess.open(SCRIPT, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
@@ -542,3 +547,110 @@ func end_replay() -> void:
 	await wait_steps(3)
 	expect("a game over in a replay", [player.end_screen.title, player.is_over(), player.game.frame > frame], ["GAME OVER", false, true])
 	runner.current_scene.free()
+
+# ---------------------------------------------------------------------------
+# Practice
+# ---------------------------------------------------------------------------
+
+const SECTIONS := """class Never : Stage { void main() { section("never"); } }
+class Level : Stage { void main() { section("one"); wait(50f); This.part(); section("one"); section("a name that is much too long"); wait(1000f); }
+	void part() { section("two"); wait(30f); } }"""
+
+func open_page(path: String) -> SetupPage:
+	SavedFile.write(SETTINGS, {})
+	var page := SetupPage.new()
+	runner.root.add_child(page)
+	page.open(path)
+	return page
+
+func names_of(page: SetupPage) -> Array:
+	return range(page.rows.size()).map(func(k): return page.row_text(k)[0])
+
+func practise() -> void:
+	write_script(SHORT)
+	var page := open_page(SCRIPT)
+	expect("a stage without sections", [names_of(page), page.sections.size()], [["Difficulty", "Character", "Shot type", "Start"], 1])
+	# Written again: the page reads it again
+	write_script(SECTIONS, false)
+	page.open(SCRIPT)
+	expect("its sections", Array(page.sections), ["", "never", "one", "a name that is much too long", "two"])
+	var starts := []
+	page.started.connect(func(start): starts.append(start))
+	page.start()
+	page.list.choose(page.rows.find(SetupPage.Row.SECTION))
+	for k in 3:
+		page.change(1)
+	expect("from a section", [names_of(page), page.list.chosen, page.row_text(3)[1], page.row_text(4)[1]],
+			[["Difficulty", "Character", "Shot type", "Start from", "Power", "Start"], 3, "< a name that is ... >", "< full >"])
+	page.start()
+	page.list.choose(page.rows.find(SetupPage.Row.POWER))
+	page.change(1)
+	page.start()
+	page.list.choose(page.rows.find(SetupPage.Row.SECTION))
+	for k in 3:
+		page.change(-1)
+	expect("back to the beginning", [names_of(page), page.list.chosen], [["Difficulty", "Character", "Shot type", "Start from", "Start"], 3])
+	page.change(-1)
+	expect("around", page.sections[page.section], "two")
+	expect("what it starts", starts.map(func(s): return [s.start_section, s.full_power]), [["", false], ["a name that is much too long", true], ["a name that is much too long", false]])
+	page.open(SCRIPT)
+	expect("not remembered", [page.section, page.full_power, SavedFile.read(SETTINGS).has("start_section")], [0, true, false])
+	page.free()
+	# Played: Retry starts there again
+	StagePlayer.chosen_replay = ""
+	StagePlayer.chosen_stage = SCRIPT
+	StagePlayer.chosen_start = { "level": 1, "character": "reimu", "shot_type": 0, "start_section": "two", "full_power": true }
+	var player: StagePlayer = await open(PLAYER)
+	for title in ["practice", "practice again"]:
+		expect(title, [player.failed, player.is_practice(), player.replay.section, player.game.player.power, player.game.enemies.stage_finished()], [false, true, "two", PlayerState.MAX_POWER, false])
+		player.game.player.state = PlayerState.State.GAME_OVER
+		await wait_steps(2)
+		expect(title + ", the end", [player.end_screen.title, player.end_screen.about], ["GAME OVER", "PRACTICE: two"])
+		await tap_key(KEY_R)
+		await wait_steps(3)
+		player = runner.current_scene
+	# From the beginning: it isn't practice
+	StagePlayer.chosen_start = { "level": 1, "character": "reimu", "shot_type": 0, "start_section": "", "full_power": false }
+	player = await open(PLAYER)
+	player.game.player.state = PlayerState.State.GAME_OVER
+	await wait_steps(2)
+	expect("the whole stage", [player.is_practice(), player.end_screen.about, player.game.player.power < PlayerState.MAX_POWER], [false, "", true])
+	check_errors("a section")
+	# One that's never reached: it says so
+	StagePlayer.chosen_start = { "start_section": "never", "full_power": true }
+	player = await open(PLAYER)
+	await wait_steps(3)
+	expect("never reached", [player.failed, player.end_screen.title, listener.ours.size() > 0 and "never reaches the section" in listener.ours[0]], [true, "CAN'T PLAY", true])
+	listener.forget()
+	StagePlayer.chosen_start = {}
+	# A stage with mistakes still has its page
+	write_script("class Level : Stage { void main() { wait(; } }")
+	page = open_page(SCRIPT)
+	expect("a stage with mistakes", names_of(page), ["Difficulty", "Character", "Shot type", "Start"])
+	page.free()
+	listener.forget()
+	runner.current_scene.free()
+	DirAccess.remove_absolute(SCRIPT)
+
+# Every section of the stages is reached, with both powers
+func reach_sections() -> void:
+	var count := 0
+	var menu: GDScript = load("res://scenes/menu.gd")
+	for path in menu.list_stages():
+		for section in SetupPage.list_sections(path).slice(1):
+			for power in [-1, PlayerState.MAX_POWER]:
+				var replay := Replay.new()
+				replay.script_path = path
+				replay.section = section
+				replay.power = power
+				var game := replay.make_game()
+				if not replay.start_script(game):
+					fail("menus: %s doesn't start from \"%s\"" % [path, section])
+				for k in 120:
+					game.step(0)
+				if game.enemies.stage_finished() or (power != -1 and game.player.power != power):
+					fail("menus: %s from \"%s\": it's over, or the power is %d" % [path, section, game.player.power])
+				count += 1
+	check_errors("the sections")
+	if count == 0:
+		fail("menus: no stage has sections")

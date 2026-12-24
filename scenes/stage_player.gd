@@ -27,6 +27,7 @@ const NOTE_Y := 300.0      # px, what a replay has to say
 const END_NOTE_Y := 350.0  # the same, under the end screen's list
 const END_WAIT := 60       # frames before the end screen's list: whoever is still shooting doesn't choose
 const CHANGES := 8          # how many of what has changed are shown
+const PRACTICE_LETTERS := 40   # a section's name is cut to this many
 const MARK_Y := 428.0      # px, REPLAY
 const FAST := 4            # frames of a replay in one, focus held
 const KEPT_AFTER := 180    # frames still recorded once it's over
@@ -78,7 +79,7 @@ var over_frames := 0       # since it ended
 func _ready() -> void:
 	if chosen_stage != "":
 		stage_path = chosen_stage
-		start_section = ""   # it's one of the inspector's stage
+		start_section = ""   # it's one of the inspector's stage, and SetupPage chooses another
 		for setting: String in chosen_start:
 			set(setting, chosen_start[setting])
 	is_watching = chosen_replay != ""
@@ -223,6 +224,10 @@ func do_row(row: Row, button := 0) -> void:
 		Row.QUIT:
 			get_tree().change_scene_to_file(MENU)
 
+# Test for a stage that doesn't start at its beginning
+func is_practice() -> bool:
+	return replay.section != ""
+
 # Test for something to save
 func can_save() -> bool:
 	return not is_watching and not failed
@@ -327,14 +332,15 @@ static func time_text(frames: int) -> String:
 func show_end() -> void:
 	if not end_screen.visible:
 		record.close()
+		var about := "PRACTICE: " + MenuList.cut(replay.section, PRACTICE_LETTERS) if is_practice() else ""
 		if failed:
-			end_screen.open("CAN'T PLAY", EndScreen.LOST, null)
+			end_screen.open("CAN'T PLAY", EndScreen.LOST, null, about)
 		elif not game.player.is_playing():
-			end_screen.open("GAME OVER", EndScreen.LOST, record)
+			end_screen.open("GAME OVER", EndScreen.LOST, record, about)
 		elif game.enemies.stage_finished():
-			end_screen.open("STAGE CLEAR", EndScreen.CLEAR, record)
+			end_screen.open("STAGE CLEAR", EndScreen.CLEAR, record, about)
 		else:
-			end_screen.open("REPLAY OVER", MenuList.TEXT, record)
+			end_screen.open("REPLAY OVER", MenuList.TEXT, record, about)
 	elif over_frames <= KEPT_AFTER:
 		end_screen.queue_redraw()   # the score still goes up
 	if over_frames >= END_WAIT and not end_screen.list.visible:

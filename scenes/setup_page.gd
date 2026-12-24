@@ -4,6 +4,7 @@ class_name SetupPage
 # How to play a stage: a page of the menu. Up / down to choose a row, left /
 # right to change it. The choices are remembered in a file (SETTINGS), for
 # every stage. The menu calls read_keys() each frame.
+# A stage with sections can be practised from one of them: this isn't remembered.
 
 signal started(start: Dictionary)   # play it: start is StagePlayer.chosen_start
 signal left                         # back to the list
@@ -20,8 +21,9 @@ const SIDE := 60.0
 const ABOUT_Y := 340.0
 const HINT_Y := 420.0
 const ABOUT_LETTERS := 54   # what fits in the field
+const VALUE_LETTERS := 18   # a value is cut to this many
 
-enum Row { LEVEL, CHARACTER, SHOT_TYPE, START }
+enum Row { LEVEL, CHARACTER, SHOT_TYPE, SECTION, POWER, START }
 
 static var settings_path := SETTINGS   # another game can keep its own
 
@@ -31,7 +33,10 @@ var ids := PackedStringArray()   # the characters
 var character := 0               # which of them
 var shot_type := 0
 var characters := {}             # id -> Character, the ones already read
-var rows := [Row.LEVEL, Row.CHARACTER, Row.SHOT_TYPE, Row.START]
+var sections := PackedStringArray()   # where it can start: "" = its beginning, then its sections
+var section := 0                 # which of them
+var full_power := true           # from a section: what came before would have given it
+var rows := []                   # the ones shown
 var list := MenuList.new()
 
 func _ready() -> void:
@@ -47,8 +52,32 @@ func open(p_stage: String) -> void:
 	if ids.is_empty():
 		ids = [Character.DEFAULT_ID]
 	recall()
-	list.show_rows(rows.size(), row_text, rows.find(Row.START))
+	sections = list_sections(stage)
+	section = 0
+	full_power = true
+	show_rows(Row.START)
 	queue_redraw()
+
+# Where a stage can start, in the order it's written. Compiled again: it may have changed
+static func list_sections(path: String) -> PackedStringArray:
+	ECLScripts.clear()
+	var found := PackedStringArray([""])
+	var id := ECLParser.load_ecl(path)
+	if id != -1:   # else playing it says what's wrong
+		for name in ECLScripts.script_sections[id]:
+			if not name in found:
+				found.append(name)
+	return found
+
+# Shows the rows that make sense now, on one of them
+func show_rows(on: Row) -> void:
+	rows = [Row.LEVEL, Row.CHARACTER, Row.SHOT_TYPE]
+	if sections.size() > 1:
+		rows.append(Row.SECTION)
+	if section > 0:
+		rows.append(Row.POWER)
+	rows.append(Row.START)
+	list.show_rows(rows.size(), row_text, rows.find(on))
 
 # The choices of the last time, the usual ones where the file makes no sense
 func recall() -> void:
@@ -102,6 +131,11 @@ func change(by: int) -> void:
 				shot_type = 0
 		Row.SHOT_TYPE:
 			shot_type = posmod(shot_type + by, shot_types().size())
+		Row.SECTION:
+			section = posmod(section + by, sections.size())
+			show_rows(Row.SECTION)
+		Row.POWER:
+			full_power = not full_power
 	list.queue_redraw()
 	queue_redraw()
 
@@ -110,7 +144,8 @@ func start() -> void:
 	if current_character().error != "":
 		return
 	remember()
-	started.emit({ "level": level, "character": ids[character], "shot_type": shot_type })
+	started.emit({ "level": level, "character": ids[character], "shot_type": shot_type,
+			"start_section": sections[section], "full_power": section > 0 and full_power })
 
 # A row, as the list shows it
 func row_text(k: int) -> Array:
@@ -118,6 +153,8 @@ func row_text(k: int) -> Array:
 		Row.LEVEL: return ["Difficulty", "< %s >" % DIFFICULTIES[level]]
 		Row.CHARACTER: return ["Character", "< %s >" % (current_character().name if current_character().error == "" else ids[character])]
 		Row.SHOT_TYPE: return ["Shot type", "< %s >" % shot_types()[shot_type]]
+		Row.SECTION: return ["Start from", "< %s >" % (MenuList.cut(sections[section], VALUE_LETTERS) if section > 0 else "the beginning")]
+		Row.POWER: return ["Power", "< %s >" % ("full" if full_power else "usual")]
 	return ["Start", ""]
 
 func _draw() -> void:
