@@ -1,0 +1,54 @@
+extends RefCounted
+class_name RunRecord
+
+# ---------------------------------------------------------------------------
+# What a player did in one game: the score, the spell cards seen and captured,
+# the lives lost, the bombs used, the grazes. It only reads the game: call
+# follow() after each GameState.step().
+#
+# It closes when the game ends (game over, or the stage is finished): a card
+# still going then was seen, not captured. Only the score goes on, with the
+# items still falling. A stage that goes on to another one is the same game.
+# ---------------------------------------------------------------------------
+
+var score := 0
+var lives_lost := 0
+var bombs := 0
+var graze := 0
+var cards := []            # the cards seen, in order: [name, was it captured]
+var is_closed := false
+var going := {}            # card slot (one per boss) -> the name of its card
+
+# Notes what the last frame did
+func follow(game: GameState) -> void:
+	var p := game.player
+	score = p.score
+	if is_closed:
+		return
+	lives_lost = p.deaths
+	bombs = p.bombs_used
+	graze = p.graze
+	var ended := game.rules.cards_ended
+	for k in range(0, ended.size(), 2):
+		end_card(ended[k], ended[k + 1] == 1)
+	for card in EnemyState.MAX_CARDS:
+		if p.spell_seen[card]:
+			going[card] = game.enemies.spell_name[card]
+		else:
+			end_card(card, false)   # gone with its stage
+	if not p.is_playing() or game.enemies.stage_finished():
+		close()
+
+# The game ends here
+func close() -> void:
+	for card in going.keys():
+		end_card(card, false)
+	is_closed = true
+
+func end_card(card: int, is_captured: bool) -> void:
+	if going.has(card):
+		cards.append([going[card], is_captured])
+		going.erase(card)
+
+func count_captured() -> int:
+	return cards.filter(func(c): return c[1]).size()

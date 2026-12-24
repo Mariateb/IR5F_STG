@@ -53,6 +53,9 @@ var lasers: LaserManager
 # Bullet generation already grazed, by bullet slot (each bullet grazes once)
 var graze_mark: PackedInt32Array
 
+# The spell cards that ended this frame (not game state): [slot, 1 = captured, slot, ...]
+var cards_ended := PackedInt32Array()
+
 # Keeps references to the other parts of the game
 func _init(p_player: PlayerState, p_shots: PlayerShots, p_items: Items, p_enemies: EnemyManager) -> void:
 	player = p_player
@@ -104,6 +107,7 @@ func bomb() -> void:
 func after() -> void:
 	var p := player
 	cleared.clear()
+	cards_ended.clear()
 	# Sounds of before(): played here, because the enemies' step clears the
 	# frame's sound list (the bomb's own sounds: SFX in its script)
 	if shots.fired > 0:
@@ -581,7 +585,9 @@ func end_card(card: int, timed_out: bool, is_team: bool) -> bool:
 	p.spell_seen[card] = 0
 	var cancelled := 0 if is_team else clear_field()
 	if enemies.is_card_cut[card] or p.spell_failed[card] or p.bonus_lost_seen[card] or timed_out or not p.is_playing():
+		cards_ended.append_array([card, 0])
 		return false
+	cards_ended.append_array([card, 1])
 	var bonus := capture_bonus(p.spell_timer_seen[card], p.spell_frames_seen[card], p.spell_type_seen[card])
 	p.score += bonus + cancelled * CANCEL_POINTS
 	p.collect_timer = CAPTURE_COLLECT

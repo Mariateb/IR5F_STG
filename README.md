@@ -72,8 +72,9 @@ class TestSign : SpellCard {
 Controls: arrows to move, Z to shoot, Shift to focus, X to bomb, F to pause
 (or Esc in the stage player). A paused stage shows a list: go on, play it again
 (with your edits to its files), save a replay, go back to the menu. R, S and Q do
-the last three too, also once the stage is over. In the spell test, Esc goes back
-to the menu.
+the last three too, also once the stage is over: a screen then says how it went
+(score, cards captured, lives lost, bombs, graze), with the same list. In the
+spell test, Esc goes back to the menu.
 
 ### Replays
 

@@ -24,7 +24,7 @@ PROJECT = Path(__file__).resolve().parent.parent
 PARTS = {"core": 4, "player": 4, "golden": 3}   # these play every card: the cards are cut in so many parts
 # About how many seconds a part takes, to start with the longest and to share evenly
 SECONDS = {"stages": 100, "long": 85, "player": 80, "lasers": 75, "replays": 70, "rollback": 65, "heavy": 65,
-           "core": 60, "stg": 55, "golden": 50, "damaged": 35, "two_games": 35, "random": 25, "hitbox": 22}
+           "core": 60, "stg": 55, "golden": 50, "damaged": 35, "two_games": 35, "random": 25, "hitbox": 22, "menus": 22}
 USUAL = 15
 TIMEOUT = 1500
 

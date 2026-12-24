@@ -22,10 +22,15 @@ func test_menus(_cards: PackedStringArray) -> void:
 	await use_pause()
 	await pause_replay()
 	check_errors("the pause menu")
+	count_cards()
+	check_errors("the cards")
+	await end_stage()
+	await end_replay()
+	check_errors("the end screen")
 	OS.remove_logger(listener)
 	clean_up()
 	if runner.failures.is_empty():
-		print("  ok lists, settings, the setup page and the pause menu")
+		print("  ok lists, settings, the setup page, the pause menu, the end screen")
 
 func check_errors(what: String) -> void:
 	if listener.ours.size() + listener.internal.size() > 0:
@@ -243,9 +248,9 @@ func tap_key(key: Key) -> void:
 	send_key(key, false)
 	await runner.process_frame
 
-# The rows of the pause menu
+# The rows of the list that's open
 func rows_of(player: StagePlayer) -> Array:
-	return range(player.pause_list.count).map(func(k): return player.pause_list.row.call(k)[0])
+	return range(player.rows.size()).map(func(k): return player.row_text(k)[0])
 
 # The buttons of each frame
 func inputs_of(replay: Replay) -> Array:
@@ -329,8 +334,11 @@ func use_pause() -> void:
 	expect("the keys, not paused", [runner.current_scene == player, player.note.visible], [true, false])
 	# A stage that can't be played has nothing to save
 	player.failed = true
+	await wait_steps(2)
 	await tap_key(KEY_ESCAPE)
-	expect("a failed one", rows_of(player), ["Resume", "Restart", "Quit to menu"])
+	expect("a failed one doesn't pause", [player.paused, player.end_screen.visible, player.end_screen.title, player.end_screen.lines()], [false, true, "CAN'T PLAY", []])
+	await wait_steps(StagePlayer.END_WAIT + 5)
+	expect("a failed one", rows_of(player), ["Retry", "Quit to menu"])
 	await tap_key(KEY_S)
 	expect("S on a failed one", player.note.visible, false)
 
@@ -389,4 +397,148 @@ func pause_replay() -> void:
 	await wait_steps(3)
 	var again := runner.current_scene as StagePlayer
 	expect("watch again", [again != null and again != player and again.is_watching, again != null and again.game.frame < 20], [true, true])
+	runner.current_scene.free()
+
+# ---------------------------------------------------------------------------
+# What the player did
+# ---------------------------------------------------------------------------
+
+const SCRIPT := "user://menu_test.ir5f"
+const CARDS := """class One : SpellCard { name = 'One'; hp = 100; time = 5s; void main() { wait(1000f); } }
+class Two : SpellCard { name = 'Two'; hp = 100; time = 5s; void main() { wait(1000f); } }
+class Solo : Boss { name = 'A'; position = (100px, 100px); bars = [[One, Two]]; }
+class Left : Boss { name = 'L'; position = (100px, 100px); bars = [[One]]; }
+class Right : Boss { name = 'R'; position = (280px, 100px); bars = [[Two]]; }
+class Both : BossTeam { bosses = [Left, Right]; next_attack = NextAttack.%s; }
+"""
+const SOLO := CARDS % "ONE_DOWN" + "class Level : Stage { void main() { spawn(Solo); wait(2000f); } }"
+const TEAM := "class Level : Stage { void main() { spawn(Both); wait(2000f); } }"
+const LEAVES := CARDS % "ONE_DOWN" + "class Last : Stage { void main() { wait(30f); spawn(Right); wait(2000f); } }\nclass Level : Stage { void main() { spawn(Left); wait(200f); go_to(Last); } }"
+const SHORT := "class Level : Stage { void main() { wait(20f); } }"
+
+func write_script(text: String) -> void:
+	ECLScripts.clear()   # the same path, another script
+	var file := FileAccess.open(SCRIPT, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+# Plays a stage. todo: what's done when, frame -> [what, card]
+func play_record(script: String, frames: int, todo: Dictionary, lives := 2) -> RunRecord:
+	write_script(script)
+	var game := GameState.new(1)
+	if not game.enemies.start_stage(SCRIPT):
+		fail("menus: the test stage doesn't compile")
+	DirAccess.remove_absolute(SCRIPT)
+	var p := game.player
+	p.lives = lives
+	var record := RunRecord.new()
+	for frame in frames:
+		var input := 0
+		var doing: Array = todo.get(frame, [])
+		if not doing.is_empty():
+			match doing[0]:
+				"shoot":
+					var boss := game.enemies.boss_with(doing[1])
+					game.enemies.damage(boss, game.enemies.hp[boss] - game.enemies.next_attack_hp(boss))
+				"bomb": input = PlayerState.IN_BOMB
+				"hit": game.bullets.spawn(Vector2i(p.x_pos, p.y_pos), 0, 0, BulletManager.DEFAULT_CFG, 0)
+				"graze": game.bullets.spawn(Vector2i(p.x_pos + 12 * GameBoard.UNIT, p.y_pos), 0, 0, BulletManager.DEFAULT_CFG, 0)
+				"score": p.score += 1000
+		game.step(input)
+		record.follow(game)
+	return record
+
+func count_cards() -> void:
+	# [what, stage, what's done, how long, the cards, lives lost, bombs]
+	for case in [
+			["captured", SOLO, { 150: ["shoot", 0], 400: ["shoot", 0] }, 500, [["One", true], ["Two", true]], 0, 0],
+			["still going", SOLO, { 150: ["shoot", 0] }, 400, [["One", true]], 0, 0],
+			["bombed", SOLO, { 150: ["bomb"], 350: ["shoot", 0] }, 450, [["One", false], ["Two", true]], 0, 1],   # it ends the first one too
+			["hit", SOLO, { 150: ["hit"], 350: ["shoot", 0], 600: ["shoot", 0] }, 700, [["One", false], ["Two", true]], 1, 0],
+			["out of time", SOLO, {}, 500, [["One", false]], 0, 0],
+			["two bosses", CARDS % "ONE_DOWN" + TEAM, { 200: ["shoot", 0] }, 300, [["One", true], ["Two", false]], 0, 0],   # the other one's is cut short
+			["two bosses, one after the other", CARDS % "ALL_DOWN" + TEAM, { 200: ["shoot", 0], 260: ["shoot", 1] }, 400, [["One", true], ["Two", true]], 0, 0],
+			["another stage", LEAVES, { 420: ["shoot", 0] }, 500, [["One", false], ["Two", true]], 0, 0]]:
+		var record := play_record(case[1], case[3], case[2])
+		expect("the cards, " + case[0], [record.cards, record.lives_lost, record.bombs, record.is_closed], [case[4], case[5], case[6], false])
+	# The last life: the card going on was seen, and nothing counts after that
+	var record := play_record(SOLO, 900, { 100: ["graze"], 200: ["hit"], 400: ["shoot", 0], 600: ["score"] }, 0)
+	expect("a game over", [record.cards, record.count_captured(), record.lives_lost, record.graze, record.is_closed, record.score >= 1000], [[["One", false]], 0, 1, 1, true, true])
+	record = play_record(SHORT, 100, { 60: ["score"], 70: ["hit"], 80: ["bomb"] })
+	expect("a stage finished", [record.cards, record.lives_lost, record.bombs, record.is_closed, record.score], [[], 0, 0, true, 1000])
+
+# ---------------------------------------------------------------------------
+# The end screen
+# ---------------------------------------------------------------------------
+
+func open_stage(script: String) -> StagePlayer:
+	write_script(script)
+	StagePlayer.chosen_replay = ""
+	StagePlayer.chosen_stage = SCRIPT
+	var player: StagePlayer = await open(PLAYER)
+	return player
+
+func end_stage() -> void:
+	var player := await open_stage(SHORT)
+	Input.action_press("p1_shoot")   # held to the end: it doesn't choose
+	await wait_steps(30)
+	expect("a stage clear", [player.end_screen.visible, player.end_screen.title, player.end_screen.list.visible, player.screen.shows_game_over], [true, "STAGE CLEAR", false, false])
+	expect("its lines", player.end_screen.lines().map(func(l): return l[0]), ["Score", "Cards captured", "Lives lost", "Bombs used", "Graze"])
+	Input.action_release("p1_shoot")
+	await tap("p1_shoot")   # too early
+	await tap_key(KEY_ESCAPE)
+	expect("nothing chosen yet, no pause", [runner.current_scene == player, player.paused], [true, false])
+	Input.action_press("p1_shoot")
+	await wait_steps(StagePlayer.END_WAIT)
+	expect("the list, shoot held", [player.end_screen.list.visible, rows_of(player), runner.current_scene == player], [true, ["Retry", "Save replay", "Quit to menu"], true])
+	Input.action_release("p1_shoot")
+	var frame := player.replay.frames
+	await tap("p1_down")
+	await tap("p1_bomb")   # not a way out
+	Input.action_press("p1_left")
+	await wait_steps(3)
+	Input.action_release("p1_left")
+	expect("the game sees nothing", [seen_since(player, frame), player.game.player.bombs_used, player.end_screen.list.chosen, runner.current_scene == player], [0, 0, 1, true])
+	await tap("p1_shoot")
+	expect("a script out of ecl/", player.note.text, "Not saved: only the scripts of ecl/ have replays")
+	await wait_steps(StagePlayer.KEPT_AFTER)
+	expect("the replay has its end", [player.replay.is_closed, player.replay.frames < player.game.frame], [true, true])
+	await tap("p1_up")
+	await tap("p1_shoot")
+	await wait_steps(3)
+	var again := runner.current_scene as StagePlayer
+	expect("retry", again != null and again != player and not again.end_screen.visible, true)
+	# Game over, on a stage that goes on
+	player = await open_stage(SOLO)
+	player.game.player.lives = 0
+	await wait_steps(3)
+	player.game.bullets.spawn(Vector2i(player.game.player.x_pos, player.game.player.y_pos), 0, 0, BulletManager.DEFAULT_CFG, 0)
+	await wait_steps(30)
+	expect("a game over's screen", [player.end_screen.visible, player.end_screen.title, player.end_screen.lines()[2]], [true, "GAME OVER", ["Lives lost", "1"]])
+	await wait_steps(StagePlayer.END_WAIT)
+	await tap("p1_up")
+	await tap("p1_shoot")
+	await wait_steps(3)
+	expect("quit", runner.current_scene is StagePlayer, false)
+	DirAccess.remove_absolute(SCRIPT)
+
+func end_replay() -> void:
+	# Saved before the end: it stops there
+	StagePlayer.chosen_replay = saved[0]
+	var player: StagePlayer = await open(PLAYER)
+	Input.action_press("p1_focus")
+	for k in 100:
+		if player.end_screen.list.visible:
+			break
+		await wait_steps(5)
+	Input.action_release("p1_focus")
+	expect("the end of a replay", [player.end_screen.title, rows_of(player), player.replay.watched, player.record.is_closed], ["REPLAY OVER", ["Watch again", "Quit to menu"], player.replay.frames, true])
+	# One where the game ends: its last frames are still played
+	player = await open(PLAYER)
+	await wait_steps(3)
+	player.game.player.state = PlayerState.State.GAME_OVER
+	await wait_steps(3)
+	var frame := player.game.frame
+	await wait_steps(3)
+	expect("a game over in a replay", [player.end_screen.title, player.is_over(), player.game.frame > frame], ["GAME OVER", false, true])
 	runner.current_scene.free()

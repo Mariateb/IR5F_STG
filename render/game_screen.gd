@@ -126,6 +126,7 @@ var boss_marker_x := PackedFloat32Array()   # px on the field, per card, -1 = no
 var name_age := PackedInt32Array()      # per card: frames since it was declared (its name slides up)
 var name_serial := PackedInt32Array()
 var fps_shown := -1.0
+var shows_game_over := true   # off for a scene with its own end screen
 var hi_score := 0   # best score seen (not game state: the scene can set it)
 var shown := {}     # layer (panel, icons, overlay...) -> what it last drew: redrawn only when it changes
 
@@ -360,7 +361,7 @@ func draw_field_overlay() -> void:
 		centered_text(font, with_commas(p.last_bonus), 226, UiFont.LARGE, Color("ffe08a"), width)
 	elif p.dissolve_timer > 0:
 		centered_text(font, "Dissolve Spell", 200, UiFont.LARGE, DISSOLVE_COLOR, width)
-	if not p.is_playing():
+	if shows_game_over and not p.is_playing():
 		centered_text(font, "GAME OVER", 224, UiFont.HUGE, Color("ff6f6f"), width)
 
 # Whether a card's timer is the big one at the top center: a timeout card, alone

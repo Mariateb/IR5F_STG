@@ -359,7 +359,7 @@ func watch_in_scene(path: String) -> String:
 			break
 		await wait_frames(10)
 	Input.action_release("p1_focus")
-	if player.note.visible or not player.is_over() or not player.choices.visible:
+	if player.note.visible or not player.is_over() or not player.end_screen.visible:
 		return "it ends at %d of %d: %s" % [player.replay.watched, player.replay.frames, player.note.text]
 	return "" if player.game.state_hash() == player.replay.end_hash else "another end"
 
