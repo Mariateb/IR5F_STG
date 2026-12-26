@@ -496,12 +496,17 @@ Orb.all.place_zone(radius=70px, speed=0.4x, time=5s, at=Field.center);
 See: place_zone, clear_zones
 
 ## clear
-Removes every bullet of this class from the field.
+Removes the bullets of this class from the field, or from a part of it, and gives how many it removed.
 
 - fade: how long they take to fade out, growing a little. 0 removes them at once. `Speed.FAST`, `Speed.NORMAL` and `Speed.SLOW` are usual times.
+- radius: only those in a circle this big.
+- size: only those in a box this wide and high. With neither, the whole field.
+- angle: how much the box is turned around its middle.
+- at: the middle of the circle or the box.
 
 ```
 Orb.all.clear(fade=Speed.NORMAL);
+Orb.all.clear(radius=60px, at=This);
 ```
 
 > A bullet that's fading can't hit anymore.
@@ -810,12 +815,19 @@ See: laser.is_alive
 # bullets
 
 ## clear_bullets
-Removes every bullet and laser of the enemies.
+Removes every bullet and laser of the enemies, or the bullets in a part of the field, and gives how many bullets it removed.
 
 - fade: how long they take to fade out, growing a little. 0 removes them at once.
+- radius: only those in a circle this big.
+- size: only those in a box this wide and high. With neither, the whole field.
+- angle: how much the box is turned around its middle.
+- at: the middle of the circle or the box.
+
+A bullet is in it when its middle is. Lasers are only removed with the whole field.
 
 ```
 clear_bullets(fade=Speed.NORMAL);
+int taken = clear_bullets(size=(120px, 80px), angle=30deg, at=Player);   // a photo
 ```
 
 > It's done by itself at the end of each attack of a boss.

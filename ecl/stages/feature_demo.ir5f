@@ -6,7 +6,7 @@
 //           the player walked in by the script, on_draw for a small HUD
 //   cellar  a map bigger than the screen, the camera following the player,
 //           walls, a switch that sends a message to a door, coins (Item),
-//           find_all / count_bullets, effects on the background layer
+//           find_all / count_bullets / clear_bullets, effects on the background layer
 //   ledges  gravity written in on_player_move, ledges, moving platforms
 //   rhythm  set_beat, every beat, bullets that touch bullets (on_touch)
 //   boss    a card with a goal, fail_bonus, checkpoints, go_to an epilogue
@@ -236,11 +236,37 @@ class Keeper : Boss {
 	void on_start() { move_to((192px, 110px), 60f, Easing.OUT, wait=true); }
 }
 
+// A camera follows the player and takes what's in its frame: clear_bullets with
+// a size and an angle, which says how many bullets it removed
 class Warmup : NonSpell {
 	hp = 700;
 	time = 25s;
+	Length view_x = 0px;          // the middle of the frame
+	Length view_y = 0px;
+	Angle tilt = 0deg;
+	bool is_aiming = false;
+
+	void take_photos() {
+		every 4s {
+			This.tilt = random(-30deg, 30deg);
+			This.is_aiming = true;
+			repeat 50 { This.view_x = Player.x; This.view_y = Player.y; wait(1f); }
+			wait(10f);
+			int taken = clear_bullets(Speed.FAST, size=(120px, 80px), angle=This.tilt, at=(This.view_x, This.view_y));
+			play_sound(Sound.TWINKLE_SHORT);
+			This.is_aiming = false;
+			if (taken > 0) { Rice.fire_fan(min(taken, 9), angle_to(Player), 80deg, speed=2px); }
+		}
+	}
+
+	void on_draw() {
+		if (This.is_aiming) {
+			draw_box((This.view_x - 60px, This.view_y - 40px), (This.view_x + 60px, This.view_y + 40px), width=1.5px, angle=This.tilt, on_top=true);
+		}
+	}
 
 	void main() {
+		start(This.take_photos());
 		Angle turn = 0deg;
 		every 24f {
 			Bubble.fire_ring(10, speed=1.4px, start_angle=turn);

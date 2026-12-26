@@ -312,6 +312,9 @@ const LIST_METHODS := {
 	"clear": ["", "ARC {list}"],
 }
 
+# clear_bullets and clear: with a radius or a size, StgCalls.clear_area
+const CLEAR := "Frames fade=0, Length radius=0, Point size=0, Angle angle=0, Point at=0"
+
 const FUNCTIONS := {
 	# Movement
 	"move_to": ["Point to, Frames over, Easing ease=LINEAR, bool wait=0", "MOV {to} {over} {ease}"],
@@ -342,7 +345,7 @@ const FUNCTIONS := {
 	"set_anchored": ["bool on=1", "EAN {on}"],
 	"disappear": ["", "EDL"],
 	# Bullets already fired (one class: Knife.all.freeze(...), GROUP_METHODS)
-	"clear_bullets": ["Frames fade=0", "XCL -1 {fade}"],
+	"clear_bullets": [CLEAR, "XCL -1 {fade}"],
 	"freeze_bullets": ["Frames time", "XFZ -1 {time}"],
 	# Areas of the field (AREA_HERE: on this enemy as it moves)
 	"attract_bullets": ["Length strength, Length radius=0, Frames time=0, Point at=" + AREA_HERE, "XAT -1 {strength} {radius} {time} {at}"],
@@ -396,7 +399,7 @@ const FUNCTIONS := {
 	# Drawing: only in on_draw (DRAWING)
 	"draw_line": ["Point from, Point to, Length width=256, Color color=WHITE, Scale opacity=256, bool on_top=0", "DRL {from} {to} {width} {color} {opacity} {on_top}"],
 	"draw_circle": ["Point at, Length radius, Length width=0, Color color=WHITE, Scale opacity=256, bool on_top=0", "DRC {at} {radius} {width} {color} {opacity} {on_top}"],
-	"draw_box": ["Point from, Point to, Length width=0, Color color=WHITE, Scale opacity=256, bool on_top=0", "DRB {from} {to} {width} {color} {opacity} {on_top}"],
+	"draw_box": ["Point from, Point to, Length width=0, Color color=WHITE, Scale opacity=256, bool on_top=0, Angle angle=0", "DRB {from} {to} {width} {color} {opacity} {on_top} {angle}"],
 	"draw_sprite": ["Look look, Point at, Scale size=256, Angle angle=0, Scale opacity=256, bool on_top=0", "DRS {look} {at} {size} {angle} {opacity} {on_top}"],
 	"draw_text": ["text text, Point at, int value=0, Scale size=256, Color color=WHITE, Scale opacity=256, bool on_top=0", "DRT {at} {size} {color} {opacity} {on_top} {value} | \"{text}\""],
 	# Background: the corridor
@@ -575,7 +578,7 @@ const STEPS := {
 
 # Methods of Knife.all and of a Group, besides the steps. {group}: its number in ECL
 const GROUP_METHODS := {
-	"clear": ["Frames fade=0", "XCL {group} {fade}"],
+	"clear": [CLEAR, "XCL {group} {fade}"],
 	"freeze": ["Frames time", "XFZ {group} {time}"],
 	"attract": ["Length strength, Length radius=0, Frames time=0, Point at=" + AREA_HERE, "XAT {group} {strength} {radius} {time} {at}"],
 	"place_zone": [ZONE, "XZN {group} " + ZONE_ECL],

@@ -589,6 +589,29 @@ func bullet_info(i: int) -> Dictionary:
 func group_cancel(g: int, frames: int) -> int:
 	return fades.cancel(self, g, frames)
 
+# Removes the bullets of a group (-1: all) whose middle is in a circle (height
+# -1: `width` is its radius) or in a box turned by `box_angle`. How many
+func cancel_in_area(g: int, frames: int, x: int, y: int, width: int, height: int, box_angle: int) -> int:
+	fire_waiting()
+	var is_circle := height < 0
+	var cos_a := Math.icos(box_angle)
+	var sin_a := Math.isin(box_angle)
+	var half_width := width * GameBoard.TRIG_SCALE   # twice the distance is compared to it
+	var half_height := height * GameBoard.TRIG_SCALE
+	var count := 0
+	var i := is_used.find(1)
+	while i != -1:
+		if g == -1 or group[i] == g:
+			var to_x := x_pos[i] - x
+			var to_y := y_pos[i] - y
+			var is_inside := to_x * to_x + to_y * to_y <= width * width if is_circle \
+					else absi(to_x * cos_a + to_y * sin_a) * 2 <= half_width and absi(to_y * cos_a - to_x * sin_a) * 2 <= half_height
+			if is_inside:
+				count += 1
+				remove(i, frames)
+		i = is_used.find(1, i + 1)
+	return count
+
 # Removes a group at once
 func group_clear(g: int) -> void:
 	if core_pools():

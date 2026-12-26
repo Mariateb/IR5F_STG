@@ -198,7 +198,7 @@ static func find_function(section: String, name: String) -> Array:
 	match section:
 		"shots": return [StgLibrary.SHOTS[name][0], ""] if StgLibrary.SHOTS.has(name) else []
 		"steps": return [StgLibrary.STEPS[name][0], ""] if StgLibrary.STEPS.has(name) else []
-		"groups": return [StgLibrary.GROUP_METHODS[name][0], ""] if StgLibrary.GROUP_METHODS.has(name) else []
+		"groups": return [StgLibrary.GROUP_METHODS[name][0], "int" if name == "clear" else ""] if StgLibrary.GROUP_METHODS.has(name) else []
 		"bombs": return [StgLibrary.BOMB_FUNCTIONS[name][0], ""] if StgLibrary.BOMB_FUNCTIONS.has(name) else []
 		"playershots": return [StgLibrary.PLAYER_FIRE + ", place at=", ""] if name == "fire" else []
 		"event_orders": return [StgLibrary.EVENT_METHODS[name][0], ""] if StgLibrary.EVENT_METHODS.has(name) else []
@@ -211,7 +211,7 @@ static func find_function(section: String, name: String) -> Array:
 		return SPECIAL[name]
 	if section == "math":
 		return [StgLibrary.MATH[name][0], StgLibrary.MATH[name][1]] if StgLibrary.MATH.has(name) else []
-	return [StgLibrary.FUNCTIONS[name][0], ""] if StgLibrary.FUNCTIONS.has(name) else []
+	return [StgLibrary.FUNCTIONS[name][0], "int" if name == "clear_bullets" else ""] if StgLibrary.FUNCTIONS.has(name) else []
 
 # The type of a value, "" if there's none
 static func find_value(section: String, name: String) -> String:

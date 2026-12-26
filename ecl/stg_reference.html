@@ -1907,7 +1907,7 @@ aim_at_player(speed=<span class="nu">4px</span>);</pre>
 <table class="see">
 <tr><td><a href="#steps_burst"><code>burst (in a bullet's main)</code></a></td><td>The bullet runs its class's <code>on_burst</code>, and disappears.</td></tr>
 <tr><td><code>trail (setting)</code></td><td>A <code>Bullet</code> class: the bullet leaves one of these behind it, again and again, as it flies.</td></tr>
-<tr><td><a href="#groups_clear"><code>Rice.all.clear</code></a></td><td>Removes every bullet of this class from the field.</td></tr>
+<tr><td><a href="#groups_clear"><code>Rice.all.clear</code></a></td><td>Removes the bullets of this class from the field, or from a part of it, and gives how many it removed.</td></tr>
 </table>
 </div>
 <div class="entry" id="steps_burst_repeatedly">
@@ -2189,22 +2189,32 @@ Rice.all.attract(<span class="nu">0.04px</span>, time=<span class="nu">3s</span>
 <h4 class="entry-title">Rice.all.clear</h4>
 <table class="dcl">
 <tr class="dcl-where"><td>Defined in <span>Bullets already fired</span> &middot; On every bullet of a class, or of a Group</td></tr>
-<tr><td><pre><span class="kw">void</span> Rice.all.clear(<span class="ty">Frames</span> fade = <span class="nu">0f</span>);</pre></td></tr>
+<tr><td><pre><span class="ty">int</span> Rice.all.clear(
+    <span class="ty">Frames</span> fade = <span class="nu">0f</span>,
+    <span class="ty">Length</span> radius = <span class="nu">0px</span>,
+    <span class="ty">Point</span> size,
+    <span class="ty">Angle</span> angle = <span class="nu">0deg</span>,
+    <span class="ty">Point</span> <span class="kw">at</span> );</pre></td></tr>
 </table>
-<p>Removes every bullet of this class from the field.</p>
+<p>Removes the bullets of this class from the field, or from a part of it, and gives how many it removed.</p>
 <h5>Parameters</h5>
 <table class="par">
 <tr><td class="par-name">fade</td><td class="par-dash">-</td><td>How long they take to fade out, growing a little. 0 removes them at once. <code>Speed.FAST</code>, <code>Speed.NORMAL</code> and <code>Speed.SLOW</code> are usual times.</td></tr>
+<tr><td class="par-name">radius</td><td class="par-dash">-</td><td>Only those in a circle this big.</td></tr>
+<tr><td class="par-name">size</td><td class="par-dash">-</td><td>Only those in a box this wide and high. With neither, the whole field.</td></tr>
+<tr><td class="par-name">angle</td><td class="par-dash">-</td><td>How much the box is turned around its middle.</td></tr>
+<tr><td class="par-name">at</td><td class="par-dash">-</td><td>The middle of the circle or the box.</td></tr>
 </table>
 <h5>Return value</h5>
-<p>(none)</p>
+<p>A value of type <code>int</code>.</p>
 <h5>Notes</h5>
 <p>A bullet that's fading can't hit anymore.</p>
 <h5>Example</h5>
-<pre class="example">Orb.all.clear(fade=<span class="ty">Speed</span>.NORMAL);</pre>
+<pre class="example">Orb.all.clear(fade=<span class="ty">Speed</span>.NORMAL);
+Orb.all.clear(radius=<span class="nu">60px</span>, <span class="kw">at</span>=This);</pre>
 <h5>See also</h5>
 <table class="see">
-<tr><td><a href="#clear_bullets"><code>clear_bullets</code></a></td><td>Removes every bullet and laser of the enemies.</td></tr>
+<tr><td><a href="#clear_bullets"><code>clear_bullets</code></a></td><td>Removes every bullet and laser of the enemies, or the bullets in a part of the field, and gives how many bullets it removed.</td></tr>
 <tr><td><code>all</code></td><td>Every bullet of this class that's on the field, with those of the classes that extend it.</td></tr>
 </table>
 </div>
@@ -2272,7 +2282,7 @@ Knife.all.aim_at_player(speed=<span class="nu">3px</span>);</pre>
 <table class="see">
 <tr><td><code>group (setting)</code></td><td>The <code>Group</code> the bullet goes into, to command it with the others later.</td></tr>
 <tr><td><a href="#groups_freeze"><code>Rice.all.freeze</code></a></td><td>Stops every bullet of this class where it is, for a while.</td></tr>
-<tr><td><a href="#groups_clear"><code>Rice.all.clear</code></a></td><td>Removes every bullet of this class from the field.</td></tr>
+<tr><td><a href="#groups_clear"><code>Rice.all.clear</code></a></td><td>Removes the bullets of this class from the field, or from a part of it, and gives how many it removed.</td></tr>
 <tr><td><code>Bullet</code></td><td>A bullet or laser of the enemies: how it looks and how it behaves.</td></tr>
 </table>
 </div>
@@ -2282,22 +2292,33 @@ Knife.all.aim_at_player(speed=<span class="nu">3px</span>);</pre>
 <h4 class="entry-title">clear_bullets</h4>
 <table class="dcl">
 <tr class="dcl-where"><td>Defined in <span>Bullets and lasers</span></td></tr>
-<tr><td><pre><span class="kw">void</span> clear_bullets(<span class="ty">Frames</span> fade = <span class="nu">0f</span>);</pre></td></tr>
+<tr><td><pre><span class="ty">int</span> clear_bullets(
+    <span class="ty">Frames</span> fade = <span class="nu">0f</span>,
+    <span class="ty">Length</span> radius = <span class="nu">0px</span>,
+    <span class="ty">Point</span> size,
+    <span class="ty">Angle</span> angle = <span class="nu">0deg</span>,
+    <span class="ty">Point</span> <span class="kw">at</span> );</pre></td></tr>
 </table>
-<p>Removes every bullet and laser of the enemies.</p>
+<p>Removes every bullet and laser of the enemies, or the bullets in a part of the field, and gives how many bullets it removed.</p>
+<p>A bullet is in it when its middle is. Lasers are only removed with the whole field.</p>
 <h5>Parameters</h5>
 <table class="par">
 <tr><td class="par-name">fade</td><td class="par-dash">-</td><td>How long they take to fade out, growing a little. 0 removes them at once.</td></tr>
+<tr><td class="par-name">radius</td><td class="par-dash">-</td><td>Only those in a circle this big.</td></tr>
+<tr><td class="par-name">size</td><td class="par-dash">-</td><td>Only those in a box this wide and high. With neither, the whole field.</td></tr>
+<tr><td class="par-name">angle</td><td class="par-dash">-</td><td>How much the box is turned around its middle.</td></tr>
+<tr><td class="par-name">at</td><td class="par-dash">-</td><td>The middle of the circle or the box.</td></tr>
 </table>
 <h5>Return value</h5>
-<p>(none)</p>
+<p>A value of type <code>int</code>.</p>
 <h5>Notes</h5>
 <p>It's done by itself at the end of each attack of a boss.</p>
 <h5>Example</h5>
-<pre class="example">clear_bullets(fade=<span class="ty">Speed</span>.NORMAL);</pre>
+<pre class="example">clear_bullets(fade=<span class="ty">Speed</span>.NORMAL);
+<span class="ty">int</span> taken = clear_bullets(size=(<span class="nu">120px</span>, <span class="nu">80px</span>), angle=<span class="nu">30deg</span>, <span class="kw">at</span>=Player);   <span class="co">// a photo</span></pre>
 <h5>See also</h5>
 <table class="see">
-<tr><td><a href="#groups_clear"><code>Rice.all.clear</code></a></td><td>Removes every bullet of this class from the field.</td></tr>
+<tr><td><a href="#groups_clear"><code>Rice.all.clear</code></a></td><td>Removes the bullets of this class from the field, or from a part of it, and gives how many it removed.</td></tr>
 <tr><td><a href="#freeze_bullets"><code>freeze_bullets</code></a></td><td>Stops every bullet and laser where it is, for a while.</td></tr>
 </table>
 </div>
@@ -4328,7 +4349,8 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
     <span class="ty">Length</span> width = <span class="nu">0px</span>,
     <span class="ty">Color</span> color = <span class="ty">Color</span>.WHITE,
     <span class="ty">Scale</span> opacity = <span class="nu">1x</span>,
-    <span class="ty">bool</span> on_top = <span class="kw">false</span> );</pre></td></tr>
+    <span class="ty">bool</span> on_top = <span class="kw">false</span>,
+    <span class="ty">Angle</span> angle = <span class="nu">0deg</span> );</pre></td></tr>
 </table>
 <p>Draws a rectangle, for this frame. Only in <code>on_draw</code>.</p>
 <h5>Parameters</h5>
@@ -4339,6 +4361,7 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <tr><td class="par-name">color</td><td class="par-dash">-</td><td>Its color, one of <code>Color</code>.</td></tr>
 <tr><td class="par-name">opacity</td><td class="par-dash">-</td><td><code>1x</code> hides what's behind, <code>0.5x</code> lets half of it through.</td></tr>
 <tr><td class="par-name">on_top</td><td class="par-dash">-</td><td>With <code>true</code>, over the bullets. Otherwise it's under them.</td></tr>
+<tr><td class="par-name">angle</td><td class="par-dash">-</td><td>How much it's turned around its middle.</td></tr>
 </table>
 <h5>Return value</h5>
 <p>(none)</p>

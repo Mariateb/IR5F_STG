@@ -34,10 +34,13 @@ func _draw() -> void:
 					draw_circle(Vector2(v[0], v[1]), v[2], color, true, -1.0, true)
 			EnemyState.Drawing.BOX:
 				var box := Rect2(v[0], v[1], v[2] - v[0], v[3] - v[1]).abs()
+				draw_set_transform(box.get_center(), v[5])
+				box.position = -box.size / 2
 				if v[4] > 0.0:
 					draw_rect(box, color, false, v[4], true)
 				else:
 					draw_rect(box, color)
+				draw_set_transform(Vector2.ZERO)
 			EnemyState.Drawing.SPRITE:
 				draw_look(drawing.number, Vector2(v[0], v[1]), v[2], v[3], color.a)
 			EnemyState.Drawing.TEXT:

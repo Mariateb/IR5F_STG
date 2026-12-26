@@ -2038,7 +2038,9 @@ func op_drb(enemy: int, opcode: int, mask: int) -> bool:
 		v.append(arg(enemy, mask, k))
 	var color := arg(enemy, mask, 5)
 	var opacity := arg(enemy, mask, 6)
-	add_drawing(Drawing.BOX, v, color, opacity, arg(enemy, mask, 7) != 0)
+	var is_over := arg(enemy, mask, 7) != 0
+	v.append(roundi(arg(enemy, mask, 8) * TAU * GameBoard.UNIT / GameBoard.ANGLE_UNIT))   # in radians once divided by UNIT
+	add_drawing(Drawing.BOX, v, color, opacity, is_over)
 	return true
 
 @warning_ignore("unused_parameter")

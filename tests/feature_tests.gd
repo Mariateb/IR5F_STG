@@ -49,6 +49,28 @@ class Level : Stage { void main() {
 	print(count_bullets(at=(50px, 50px), radius=10px), count_bullets(at=(300px, 50px), radius=10px));
 } }""", ["3 2", "100px", "40px", "2 1", "7", "6 0"]],
 
+	["clearing a part of the field", 60, [], """
+class Seed : Rice { }
+class Level : Stage {
+	// 9 x 5 bullets that don't move, 10 px apart around (100, 100)
+	void rows() {
+		clear_bullets();
+		for (int y = -2; y < 3; y++) { for (int x = -4; x < 5; x++) { Rice.fire(0deg, 0px, at=(100px + x * 10px, 100px + y * 10px)); } }
+	}
+	void main() {
+		This.rows(); print(clear_bullets(radius=10px, at=(100px, 100px)), count_bullets(at=(100px, 100px), radius=200px));
+		This.rows(); print(clear_bullets(size=(40px, 20px), at=(100px, 100px)), count_bullets(at=(100px, 100px), radius=200px));
+		This.rows(); print(clear_bullets(size=(40px, 20px), angle=90deg, at=(100px, 100px)));
+		This.rows(); print(clear_bullets(size=(80px, 2px), angle=45deg, at=(100px, 100px)), clear_bullets(radius=20px, at=(300px, 300px)));
+		This.rows(); Orb.fire(0deg, 0px, at=(100px, 100px)); Seed.fire(0deg, 0px, at=(101px, 100px));
+		print(Seed.all.clear(radius=5px, at=(100px, 100px)), Rice.all.clear(Speed.FAST, radius=5px, at=(100px, 100px)), Orb.all.clear());
+		int n = clear_bullets(fade=Speed.SLOW); print(n, clear_bullets());
+		int no = 0; This.rows(); if (no == 1 && clear_bullets() > 0) { print(-1); } print(count_bullets(at=(100px, 100px), radius=200px));
+		Laser beam = Rice.fire_beam(90deg, length=200px, width=10px, warning=1f, duration=40f, at=(100px, 0px));
+		clear_bullets(radius=300px, at=(100px, 100px)); print(beam.is_alive); clear_bullets(); print(beam.is_alive);
+	}
+}""", ["5 40", "15 30", "15", "5 0", "1 1 1", "44 0", "45", "1", "0"]],
+
 	["timeline", 80, [], """
 class Level : Stage { void main() {
 	wait(7f);

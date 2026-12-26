@@ -4651,25 +4651,45 @@
 	],
 	"clear_bullets": [
 		{
-			"sig": "clear_bullets(Frames fade = 0f)",
+			"sig": "clear_bullets(Frames fade = 0f, Length radius = 0px, Point size, Angle angle = 0deg, Point at) -> int",
 			"in": "",
 			"for": "",
 			"intro": [
 				[
 					"text",
-					"Removes every bullet and laser of the enemies."
+					"Removes every bullet and laser of the enemies, or the bullets in a part of the field, and gives how many bullets it removed."
+				],
+				[
+					"text",
+					"A bullet is in it when its middle is. Lasers are only removed with the whole field."
 				]
 			],
 			"params": [
 				[
 					"Frames fade = 0f",
 					"How long they take to fade out, growing a little. 0 removes them at once."
+				],
+				[
+					"Length radius = 0px",
+					"Only those in a circle this big."
+				],
+				[
+					"Point size",
+					"Only those in a box this wide and high. With neither, the whole field."
+				],
+				[
+					"Angle angle = 0deg",
+					"How much the box is turned around its middle."
+				],
+				[
+					"Point at",
+					"The middle of the circle or the box."
 				]
 			],
 			"more": [
 				[
 					"code",
-					"clear_bullets(fade=Speed.NORMAL);"
+					"clear_bullets(fade=Speed.NORMAL);\nint taken = clear_bullets(size=(120px, 80px), angle=30deg, at=Player);   // a photo"
 				]
 			],
 			"notes": [
@@ -7602,7 +7622,7 @@
 	],
 	"draw_box": [
 		{
-			"sig": "draw_box(Point from, Point to, Length width = 0px, Color color = Color.WHITE, Scale opacity = 1x, bool on_top = false)",
+			"sig": "draw_box(Point from, Point to, Length width = 0px, Color color = Color.WHITE, Scale opacity = 1x, bool on_top = false, Angle angle = 0deg)",
 			"in": "In on_draw",
 			"for": "",
 			"intro": [
@@ -7635,6 +7655,10 @@
 				[
 					"bool on_top = false",
 					"With `true`, over the bullets. Otherwise it's under them."
+				],
+				[
+					"Angle angle = 0deg",
+					"How much it's turned around its middle."
 				]
 			],
 			"more": [
@@ -8949,25 +8973,41 @@
 	],
 	".clear": [
 		{
-			"sig": "Rice.all.clear(Frames fade = 0f)",
+			"sig": "Rice.all.clear(Frames fade = 0f, Length radius = 0px, Point size, Angle angle = 0deg, Point at) -> int",
 			"in": "On every bullet of a class, or of a Group",
 			"for": "",
 			"intro": [
 				[
 					"text",
-					"Removes every bullet of this class from the field."
+					"Removes the bullets of this class from the field, or from a part of it, and gives how many it removed."
 				]
 			],
 			"params": [
 				[
 					"Frames fade = 0f",
 					"How long they take to fade out, growing a little. 0 removes them at once. `Speed.FAST`, `Speed.NORMAL` and `Speed.SLOW` are usual times."
+				],
+				[
+					"Length radius = 0px",
+					"Only those in a circle this big."
+				],
+				[
+					"Point size",
+					"Only those in a box this wide and high. With neither, the whole field."
+				],
+				[
+					"Angle angle = 0deg",
+					"How much the box is turned around its middle."
+				],
+				[
+					"Point at",
+					"The middle of the circle or the box."
 				]
 			],
 			"more": [
 				[
 					"code",
-					"Orb.all.clear(fade=Speed.NORMAL);"
+					"Orb.all.clear(fade=Speed.NORMAL);\nOrb.all.clear(radius=60px, at=This);"
 				]
 			],
 			"notes": [

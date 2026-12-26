@@ -87,6 +87,8 @@ func write_call(node: Dictionary) -> void:
 		compiler.err(line, "complete_goal() is for a card with a goal: goal = \"Graze 100 bullets\";")
 	elif compiler.unit.has("is_shared") and name in StgLibrary.ENEMY_ORDERS and not name in StgLibrary.TEAM_CARD_ORDERS:
 		compiler.err(line, "a TeamCard isn't on the field, its bosses are: This.bosses[0].%s(...)" % name)
+	elif name == "clear_bullets" and has_area(node):
+		clear_area(["-1"], node)
 	elif StgLibrary.FUNCTIONS.has(name):
 		var rule: Array = StgLibrary.FUNCTIONS[name]
 		var values := bind(rule[0], node.args, line, name)
@@ -740,7 +742,17 @@ func write_group_call(who: String, method: String, node: Dictionary) -> void:
 	else:
 		compiler.err(line, "%s has no %s()%s" % [node.path.trim_suffix("." + method), method, StgCompiler.did_you_mean(method, StgLibrary.GROUP_METHODS.keys() + StgLibrary.STEPS.keys())])
 		return
+	if method == "clear" and has_area(node):
+		clear_area(group_numbers(who, line), node)
+		return
 	var values := bind(rule[0], node.args, line, node.path)
+	for number in group_numbers(who, line):
+		values["group"] = str(number)
+		compiler.emit(rule[1].format(values), line)
+
+# The numbers in ECL of the bullets of a class (or a Group): its own, and those
+# of the classes that extend it
+func group_numbers(who: String, line: int) -> Array:
 	var numbers := []
 	var group: String = compiler.find_name(who).v.x if is_group(who) else ""
 	if group == "":
@@ -751,9 +763,61 @@ func write_group_call(who: String, method: String, node: Dictionary) -> void:
 			numbers.append(compiler.group_number(cls, tag.get_slice(" ", 1), line))
 	if numbers.is_empty() and group != "":
 		compiler.empty_groups[who] = line
-	for number in numbers:
-		values["group"] = str(number)
-		compiler.emit(rule[1].format(values), line)
+	return numbers
+
+# [the groups] a clear is for, [] if `path` isn't a clear
+func cleared_groups(path: String, line: int) -> Array:
+	if path == "clear_bullets" and called_method(path).is_empty():
+		return [["-1"]]
+	var who := path.trim_suffix(".clear")
+	if who == path:
+		return []
+	if is_group(who):
+		return [group_numbers(who, line)]
+	who = who.trim_suffix(".all")
+	if who + ".all.clear" == path and compiler.classes.has(who) and compiler.classes[who].kind == "Bullet":
+		return [group_numbers(who, line)]
+	return []
+
+# Test for a clear of a part of the field: clear_bullets(radius=60px, at=Player)
+func has_area(node: Dictionary) -> bool:
+	var given := bind_nodes(StgLibrary.CLEAR, node.args, node.line, node.path)
+	return ["radius", "size", "angle", "at"].any(func(name): return given.has(name))
+
+# Removes bullets, and gives how many: clear_bullets, Rice.all.clear and the
+# clear of a Group. groups: their numbers in ECL
+func clear_area(groups: Array, node: Dictionary) -> String:
+	var line: int = node.line
+	var given := bind_nodes(StgLibrary.CLEAR, node.args, line, node.path)
+	var values := {}
+	for param in StgLibrary.signature(StgLibrary.CLEAR):
+		if given.has(param.name):
+			values[param.name] = compiler.evaluator.eval_as(param.type, given[param.name])
+			compiler.need(param.type, values[param.name], line, param.name)
+			if values[param.name].t == "?":
+				return "0"
+	var fade: String = values.fade.x if values.has("fade") else "0"
+	var call := "clear_group(%s, " + fade + ")"
+	if values.has("radius") or values.has("size"):
+		if values.has("radius") and values.has("size"):
+			compiler.err(line, "%s takes a radius (a circle) or a size (a box), not both" % node.path)
+		if values.has("angle") and values.has("radius"):
+			compiler.err(line, "a circle has no angle: size=(80px, 40px) makes a box")
+		if not values.has("at"):
+			compiler.err(line, "%s needs the place of its middle: at=Player" % node.path)
+			return "0"
+		var place := "%s, %s, %s" % [fade, values.at.x, values.at.get("y", "0")]
+		if values.has("radius"):
+			call = "clear_circle(%s, " + "%s, %s)" % [place, values.radius.x]
+		else:
+			call = "clear_box(%s, " + "%s, %s, %s, %s)" % [place, values.size.x, values.size.get("y", "0"), values.angle.x if values.has("angle") else "0"]
+	elif values.has("at") or values.has("angle"):
+		compiler.err(line, "%s needs a radius or a size to clear a part of the field: radius=60px" % node.path)
+	if groups.is_empty():
+		return "0"
+	var removed := compiler.new_temp(line)
+	compiler.emit("%s = %s" % [removed, " + ".join(groups.map(func(g): return call % str(g)))], line)
+	return removed
 
 # Test for the name of a Group
 func is_group(name: String) -> bool:

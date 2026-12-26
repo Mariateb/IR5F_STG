@@ -82,7 +82,12 @@ const STG_MISTAKES := [
 	["spawn(rice, at=This);", "extends Enemy or Boss"],
 	["stop_time { stop_time { wait(1f); } }", "already stopped"],
 	["super.helper(1, 2);", "extends SpellCard, which has no helper"],
-	["clear_bullets(radius=3px);", "has no radius"],
+	["clear_bullets(width=3px);", "has no width"],
+	["clear_bullets(radius=3px);", "needs the place of its middle"],
+	["clear_bullets(at=Player);", "needs a radius or a size"],
+	["clear_bullets(radius=3px, size=(3px, 3px), at=Player);", "not both"],
+	["clear_bullets(radius=3px, angle=3deg, at=Player);", "a circle has no angle"],
+	["int n = Probe.all.clear(size=3px, at=Player);", "size"],
 	["if (Player.option_count > 2) { }", "is for shot types and bombs"],
 	["rice.fire(0deg, 1px, at=player);", "did you mean Player"],
 	["Seed.fire(0deg, 1px, petal=3);", "did you mean petals"],
@@ -449,6 +454,8 @@ func stg_sample(type: String) -> String:
 func stg_sample_call(name: String, signature: String, extra := "") -> String:
 	var args := PackedStringArray()
 	for p in StgLibrary.signature(signature):
+		if signature == StgLibrary.CLEAR and p.name == "radius":   # it's this or a size
+			continue
 		args.append("%s=%s" % [p.name, stg_sample(p.type)])
 	if extra != "":
 		args.append(extra)

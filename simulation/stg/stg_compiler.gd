@@ -1376,7 +1376,7 @@ func write_method(u: Dictionary, from: String, name: String, label: String, even
 
 # on_draw only reads the game: it can't wait, act or change a field
 func check_drawing_code(first_line: int, line: int) -> void:
-	var changes := RegEx.create_from_string("^\\$([12]?\\d|3[01]) |\\brand\\(|\\$RANG\\b")
+	var changes := RegEx.create_from_string("^\\$([12]?\\d|3[01]) |\\brand\\(|\\bclear_\\w+\\(|\\$RANG\\b")
 	for i in range(first_line, out.size()):
 		var text: String = out[i].strip_edges()
 		if text.ends_with(":"):

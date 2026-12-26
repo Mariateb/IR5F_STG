@@ -249,6 +249,7 @@ Draws a rectangle, for this frame. Only in `on_draw`.
 - color: its color, one of `Color`.
 - opacity: `1x` hides what's behind, `0.5x` lets half of it through.
 - on_top: with `true`, over the bullets. Otherwise it's under them.
+- angle: how much it's turned around its middle.
 
 ```
 int energy = 60;

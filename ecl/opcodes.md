@@ -57,6 +57,9 @@
 #   entity_angle(e) entity_speed(e) on_ground(e) is_moving(e) how one moves: e a number, -1 this one, -2 the player (EOR -2)
 #   team_boss(n, own) the number of boss n of its team (0 the first), 0 if it's gone. Outside of a team: itself if own is 1, else 0
 #   count_bullets(x, y, radius) how many bullets are there
+#   clear_group(group, frames) removes a group like XCL, and gives how many bullets that was
+#   clear_circle(group, frames, x, y, radius) the same in a circle; the lasers stay
+#   clear_box(group, frames, x, y, width, height, angle) the same in a box turned around its middle X Y
 #   beat_time(beats) how long some beats last, in frames; beats in 256ths (256 = one)
 #   to_beat(beats) frames until the next beat (256), half beat (128), group of 4 (1024)...; 1 or more
 #   is_pressed(key) 1 on the frame the player presses it: 16 shoot, 32 focus, 64 charge, 128 bomb, 1 2 4 8 up down left right
@@ -121,7 +124,7 @@ TCF X Y                          # (Terrain: Camera Follows) the camera follows 
 # ----- DR: DRAWING (only in the code of EDW: nothing stays, it draws again every frame) -----
 DRL X1 Y1 X2 Y2 WIDTH COLOR OPACITY TOP # (DRaw: Line) a line, for this frame. OPACITY 256 = opaque; TOP 1: over the bullets
 DRC X Y RADIUS WIDTH COLOR OPACITY TOP # (DRaw: Circle) a circle. WIDTH 0: full
-DRB X1 Y1 X2 Y2 WIDTH COLOR OPACITY TOP # (DRaw: Box) a box. WIDTH 0: full
+DRB X1 Y1 X2 Y2 WIDTH COLOR OPACITY TOP [ANGLE] # (DRaw: Box) a box, turned around its middle. WIDTH 0: full
 DRS LOOK X Y SIZE ANGLE OPACITY TOP # (DRaw: Sprite) the image of a look (ELK). SIZE 256 = its own
 DRT X Y SIZE COLOR OPACITY TOP VALUE TEXT # (DRaw: Text) a text, written DRT ... | "Keys: {}": {} is VALUE
 

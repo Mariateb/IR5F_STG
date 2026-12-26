@@ -573,6 +573,10 @@ func eval_call(node: Dictionary) -> Dictionary:
 		var who := compiler.call_writer.speaker_before_dot(name, line)
 		if who != "":
 			return compiler.call_writer.eval_question(who, node)
+	if compiler.side == StgCompiler.Side.ENEMY and in_method():
+		var cleared: Array = compiler.call_writer.cleared_groups(name, line)
+		if not cleared.is_empty():
+			return { "t": "int", "x": compiler.call_writer.clear_area(cleared[0], node), "c": false }
 	if StgLibrary.MATH.has(name):
 		return eval_math(node)
 	var fired_by := name.get_slice(".", 0)

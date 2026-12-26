@@ -108,6 +108,9 @@ const FUNCTIONS := {
 	"other_bullet": [44, 1],
 	"enemy_class": [45, 1], "entity_angle": [46, 1], "entity_speed": [47, 1], "on_ground": [48, 1], "is_moving": [49, 1],
 	"team_boss": [50, 2],
+	"clear_group": [51, 2],
+	"clear_circle": [52, 5],
+	"clear_box": [53, 7],
 }
 const FN_RAND := 4
 const FN_ENEMY := 12   # from here on: only for enemies

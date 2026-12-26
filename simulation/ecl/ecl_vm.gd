@@ -430,6 +430,19 @@ func call_more_function(enemy: int, fn: int, sp: int) -> int:
 			var near_radius := expr_stack[sp - 1]
 			expr_stack[sp - 3] = bullet_manager.count_in_circle(near_x, near_y, near_radius)
 			return sp - 2
+		51:  # clear_group(group, frames) XCL, and how many bullets it removed
+			bullet_manager.fire_waiting()
+			var cleared := expr_stack[sp - 2]
+			expr_stack[sp - 2] = bullet_manager.group_cancel(cleared, maxi(expr_stack[sp - 1], 0))
+			lasers.group_clear(cleared)
+			return sp - 1
+		52:  # clear_circle(group, frames, x, y, radius) the same in a circle, without the lasers
+			expr_stack[sp - 5] = bullet_manager.cancel_in_area(expr_stack[sp - 5], maxi(expr_stack[sp - 4], 0), expr_stack[sp - 3], expr_stack[sp - 2], maxi(expr_stack[sp - 1], 0), -1, 0)
+			return sp - 4
+		53:  # clear_box(group, frames, x, y, width, height, angle) the same in a box turned around its middle
+			expr_stack[sp - 7] = bullet_manager.cancel_in_area(expr_stack[sp - 7], maxi(expr_stack[sp - 6], 0), expr_stack[sp - 5], expr_stack[sp - 4],
+					maxi(expr_stack[sp - 3], 0), maxi(expr_stack[sp - 2], 0), expr_stack[sp - 1])
+			return sp - 6
 		38:  # beat_time(beats) how long some beats last, in frames; beats in 256ths (256 = one)
 			var beats := expr_stack[sp - 1]
 			expr_stack[sp - 1] = beats * 3600 / (256 * bpm)
