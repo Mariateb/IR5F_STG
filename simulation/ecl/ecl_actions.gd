@@ -1857,8 +1857,9 @@ func op_tmp(enemy: int, opcode: int, mask: int) -> bool:
 	var bullets_do := arg(enemy, mask, 1)
 	var at_x := arg(enemy, mask, 2)
 	var at_y := arg(enemy, mask, 3)
+	clear_level(enemy)
 	terrain.load_map(next_value(enemy), tile_size, bullets_do, at_x, at_y)
-	return true
+	return is_used[enemy] == 1
 
 @warning_ignore("unused_parameter")
 # TLW: a letter of the map is a wall
@@ -1877,10 +1878,11 @@ func op_tle(enemy: int, opcode: int, mask: int) -> bool:
 	return true
 
 @warning_ignore("unused_parameter")
-# TEX: forgets the map
+# TEX: forgets the map, and what belongs to it
 func op_tex(enemy: int, opcode: int, mask: int) -> bool:
+	clear_level(enemy)
 	terrain.clear_map()
-	return true
+	return is_used[enemy] == 1
 
 @warning_ignore("unused_parameter")
 # TWA: places a wall

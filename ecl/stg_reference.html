@@ -5741,7 +5741,7 @@ Background.set_haze_color(<span class="nu">180</span>, <span class="nu">200</spa
 <h5>Return value</h5>
 <p>(none)</p>
 <h5>Notes</h5>
-<p>One map at a time: a new one replaces it.</p>
+<p>One map at a time: a new one replaces it, like <code>clear_map</code> then <code>load_map</code>.</p>
 <h5>Example</h5>
 <pre class="example"><span class="kw">class</span> Cave : <span class="ty">Map</span> {
     rows = [
@@ -5762,7 +5762,7 @@ Background.set_haze_color(<span class="nu">180</span>, <span class="nu">200</spa
 <h5>See also</h5>
 <table class="see">
 <tr><td><code>Map</code></td><td>A level drawn as text: each letter of <code>rows</code> is a square of the level, <code>tile</code> wide.</td></tr>
-<tr><td><a href="#clear_map"><code>clear_map</code></a></td><td>Takes the map away, with its walls, and puts the camera back at the start.</td></tr>
+<tr><td><a href="#clear_map"><code>clear_map</code></a></td><td>Takes the map away, with its walls and what belongs to the level (what came from the map, or <code>set_anchored</code>), and puts the camera back at the start.</td></tr>
 <tr><td><a href="#Camera.follow_player"><code>Camera.follow_player</code></a></td><td>The camera follows the player, who can walk through the whole level.</td></tr>
 <tr><td><a href="#place_wall"><code>place_wall</code></a></td><td>Puts a wall on the field: the player can't walk through it.</td></tr>
 </table>
@@ -5773,12 +5773,16 @@ Background.set_haze_color(<span class="nu">180</span>, <span class="nu">200</spa
 <tr class="dcl-where"><td>Defined in <span>Levels and walls</span></td></tr>
 <tr><td><pre><span class="kw">void</span> clear_map();</pre></td></tr>
 </table>
-<p>Takes the map away, with its walls, and puts the camera back at the start. The enemies that already came in stay.</p>
+<p>Takes the map away, with its walls and what belongs to the level (what came from the map, or <code>set_anchored</code>), and puts the camera back at the start.</p>
 <h5>Return value</h5>
 <p>(none)</p>
+<h5>Notes</h5>
+<p>The one that calls it stays, and its script goes on: it can <code>disappear()</code> after.</p>
+<p>An enemy or an object that should stay can leave the level before, with <code>set_anchored(false)</code>.</p>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#load_map"><code>load_map</code></a></td><td>Starts a level drawn as text: its walls appear, and its enemies, objects and items come in as the camera gets close to them.</td></tr>
+<tr><td><a href="#set_anchored"><code>set_anchored</code></a></td><td>Says whether this enemy belongs to the level, so that the camera carries it.</td></tr>
 </table>
 </div>
 <div class="entry" id="place_wall">
@@ -5831,7 +5835,7 @@ place_wall((<span class="nu">264px</span>, <span class="nu">200px</span>), (<spa
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#place_wall"><code>place_wall</code></a></td><td>Puts a wall on the field: the player can't walk through it.</td></tr>
-<tr><td><a href="#clear_map"><code>clear_map</code></a></td><td>Takes the map away, with its walls, and puts the camera back at the start.</td></tr>
+<tr><td><a href="#clear_map"><code>clear_map</code></a></td><td>Takes the map away, with its walls and what belongs to the level (what came from the map, or <code>set_anchored</code>), and puts the camera back at the start.</td></tr>
 </table>
 </div>
 <div class="entry" id="Camera.move_to">

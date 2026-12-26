@@ -7094,7 +7094,7 @@
 				]
 			],
 			"notes": [
-				"One map at a time: a new one replaces it."
+				"One map at a time: a new one replaces it, like `clear_map` then `load_map`."
 			],
 			"see": "Map, clear_map, Camera.follow_player, place_wall"
 		}
@@ -7107,13 +7107,16 @@
 			"intro": [
 				[
 					"text",
-					"Takes the map away, with its walls, and puts the camera back at the start. The enemies that already came in stay."
+					"Takes the map away, with its walls and what belongs to the level (what came from the map, or `set_anchored`), and puts the camera back at the start."
 				]
 			],
 			"params": [],
 			"more": [],
-			"notes": [],
-			"see": "load_map"
+			"notes": [
+				"The one that calls it stays, and its script goes on: it can `disappear()` after.",
+				"An enemy or an object that should stay can leave the level before, with `set_anchored(false)`."
+			],
+			"see": "load_map, set_anchored"
 		}
 	],
 	"place_wall": [

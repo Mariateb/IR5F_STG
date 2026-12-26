@@ -111,7 +111,7 @@ PRL WHAT VALUE                   # (Player: RuLes) change a rule until the end o
 TMP TILE BULLETS X Y TEXT        # (Terrain: MaP) a map, written TMP TILE BULLETS X Y | AB.A/A..A: rows of letters, TILE units each; the camera starts at X Y of it. BULLETS: what its walls do to the bullets, 0 stop them, 1 bounce them, 2 nothing. Say next what the letters are (TLW, TLE)
 TLW LETTER SURFACE               # (Terrain: Letter of a Wall) that letter (0 = A) is a wall with this look, -1 = plain
 TLE SCRIPT LETTER HP             # (Terrain: Letter of an Enemy) that letter is an enemy or an object, spawned when the camera comes close
-TEX                              # (Terrain: EXit) forget the map, the camera goes back to 0 0
+TEX                              # (Terrain: EXit) forget the map and what belongs to it (EAN), the camera goes back to 0 0
 TWA X1 Y1 X2 Y2 FRAMES SURFACE BULLETS SHOTS # (Terrain: WAll) a wall from a corner to the other: the player can't go through it. FRAMES 0: as long as this enemy is there. BULLETS: as in TMP; SHOTS 1: it stops the player's
 TWX                              # (Terrain: Walls eXit) remove the walls placed by TWA
 TCM X Y [FRAMES] [EASE]          # (Terrain: Camera Move) the camera goes to X Y of the level (the point at the top left of the field). What belongs to the level is carried, the player and the bullets stay

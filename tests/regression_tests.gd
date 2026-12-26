@@ -32,6 +32,7 @@ func run() -> PackedStringArray:
 	hash_ignores_load_order()
 	maps_go_with_their_scripts()
 	levels_keep_their_things()
+	levels_take_their_things()
 	export_keeps_what_the_game_uses()
 	script_folder_needs_nothing()
 	return problems
@@ -441,6 +442,41 @@ func levels_keep_their_things() -> void:
 			game.step(0)
 		check(things.call() == 0, "a level that scrolls keeps what it passed")
 	DirAccess.remove_absolute(path)
+
+# Things of two levels: coins being picked up, one that ends its own level
+const TWO_LEVELS := """class Switch : Entity { void main() { set_anchored(true); wait(9999f); } }
+class Free : Entity { void main() { wait(9999f); } }
+class Coin : Item { void on_collect() { wait(20f); This.stage.coins += 1; } }
+class Exit : Entity { void main() { wait(10f); %s wait(5f); This.stage.exits += 1; wait(9999f); } }
+class One : Map { tile = 32px; rows = ["S.S.C.......", "............"]; S = Switch; C = Coin; }
+class Two : Map { tile = 32px; rows = ["S...........", "............"]; S = Switch; }
+class Level : Stage { int coins = 0; int exits = 0; void main() {
+	spawn(Switch, at=(300px, 100px)); wait(1f);
+	load_map(One); spawn(Free, at=(100px, 200px)); %s wait(9999f); } }"""
+
+# A level that ends takes away what belongs to it, and nothing else
+func levels_take_their_things() -> void:
+	var number := 0
+	# how it ends, who does it, what's left (with the free one)
+	for end in [["clear_map();", false, 1], ["load_map(Two);", false, 2], ["clear_map();", true, 2], ["load_map(Two);", true, 3]]:
+		var by_thing: bool = end[1]
+		number += 1
+		var path := "user://two_levels%d.ir5f" % number   # a path is only read once
+		write(path, TWO_LEVELS % ([end[0], "Exit exit = spawn(Exit, at=(50px, 300px)); exit.set_anchored(true);"] if by_thing else ["", "wait(10f); " + end[0]]))
+		var game := play_stage(path)
+		DirAccess.remove_absolute(path)
+		if game == null:
+			continue
+		var e := game.enemies
+		var what := "%s%s" % [end[0], " from something of the level" if by_thing else ""]
+		check(e.is_used.count(1) - 1 == (6 if by_thing else 5), "%s %d things before it" % [what, e.is_used.count(1) - 1])
+		var coin := e.role.find(EnemyState.Role.ITEM)
+		e.pick_up(coin)
+		for n in 60:
+			game.step(0)
+		check(e.is_used.count(1) - 1 == end[2], "%s leaves %d things, not %d" % [what, e.is_used.count(1) - 1, end[2]])
+		var fields := e.variables.slice(0, EnemyState.SHARED_VARS)
+		check(fields.count(1) == (2 if by_thing else 1), "%s stops a coin being picked up, or who calls it" % what)
 
 # Moves the player for some frames, faster than it walks
 func walk(game: GameState, by: int, frame_count: int) -> void:

@@ -25,14 +25,17 @@ class CaveStage : Stage {
 }
 ```
 
-> One map at a time: a new one replaces it.
+> One map at a time: a new one replaces it, like `clear_map` then `load_map`.
 
 See: Map, clear_map, Camera.follow_player, place_wall
 
 ## clear_map
-Takes the map away, with its walls, and puts the camera back at the start. The enemies that already came in stay.
+Takes the map away, with its walls and what belongs to the level (what came from the map, or `set_anchored`), and puts the camera back at the start.
 
-See: load_map
+> The one that calls it stays, and its script goes on: it can `disappear()` after.
+> An enemy or an object that should stay can leave the level before, with `set_anchored(false)`.
+
+See: load_map, set_anchored
 
 ## place_wall
 Puts a wall on the field: the player can't walk through it. It's a rectangle between two corners.

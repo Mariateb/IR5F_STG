@@ -465,6 +465,15 @@ func bring_in_from_map(packed: int, pos: Vector2i, p_hp: int) -> void:
 	is_anchored[e] = 1
 	prepare(e)
 
+# The level ends: what belongs to it goes away. Not the one that ends it, whose
+# script goes on, nor what's already going (an item picked up, a death)
+func clear_level(caller: int) -> void:
+	if terrain.map == -1:
+		return
+	for e in GameBoard.MAX_ENEMIES:
+		if is_used[e] and is_anchored[e] and dying[e] == 0 and e != caller:
+			delete_enemy(e)
+
 # Runs the start of its script right away (EclActions.run_setup)
 func prepare(_enemy: int) -> void:
 	pass

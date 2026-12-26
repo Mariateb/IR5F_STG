@@ -485,10 +485,8 @@ class TheMachine : Stage {
 		Camera.stop();
 
 		gravity.disappear();
-		for (Gunner one in find_all(Gunner)) { one.disappear(); }
-		for (Crab one in find_all(Crab)) { one.disappear(); }
 		Rules.can_focus = true;
-		clear_map();
+		clear_map();   // and everything in it
 		Panel.hide("Cogs");
 		Screen.blur(0px, Layer.BACKGROUND, over=1s);
 		clear_bullets(fade=Speed.FAST);

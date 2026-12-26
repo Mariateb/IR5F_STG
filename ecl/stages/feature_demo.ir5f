@@ -404,9 +404,7 @@ class FeatureDemo : Stage {
 		start(This.give_up(90s));
 		wait_until(This.is_out);
 
-		// Whoever is left goes away
-		for (Sentry one in find_all(Sentry)) { one.disappear(); }
-		clear_map();
+		clear_map();   // and everything in it
 		Screen.set_saturation(1x, Layer.BACKGROUND, over=1s);
 		Screen.blur(0px, Layer.BACKGROUND, over=1s);
 		Screen.shift_hue(0deg, Layer.BACKGROUND, over=1s);
