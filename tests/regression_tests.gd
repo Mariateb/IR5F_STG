@@ -31,6 +31,7 @@ func run() -> PackedStringArray:
 	camera_carries_everything()
 	hash_ignores_load_order()
 	maps_go_with_their_scripts()
+	levels_keep_their_things()
 	export_keeps_what_the_game_uses()
 	script_folder_needs_nothing()
 	return problems
@@ -394,6 +395,58 @@ func camera_carries_everything() -> void:
 const LEVEL := """class Fairy : Enemy { hp = 5; void main() { wait(1000f); } }
 class Hill : Map { tile = 32px; rows = ["#..", "..F"]; wall = Surface.BRICK_WALL; F = Fairy; }
 class Level : Stage { void main() { load_map(Hill); spawn(Fairy, at=Field.center); wait(1000f); } }"""
+
+# Things of a level wider than the screen: what the map brings in, what a script
+# anchors to it, one that flies out of the level, one that isn't part of it
+const WIDE := """class Goal : Entity { radius = 16px; void main() { wait(9999f); } }
+class Guard : Enemy { hp = 50; void main() { wait(9999f); } }
+class Flyer : Enemy { hp = 50; void main() { move(Direction.LEFT, 8px); wait(9999f); } }
+class Door : Entity { void main() { set_anchored(true); wait(9999f); } }
+class Free : Entity { void main() { wait(9999f); } }
+class Hall : Map { tile = 32px; rows = [%s]; G = Goal; E = Guard; F = Flyer; }
+class Level : Stage { void main() {
+	load_map(Hall); %s
+	spawn(Door, at=(100px, 100px)); spawn(Free, at=(100px, 200px)); wait(9999f); } }"""
+
+# Walking away from what's in the level and back finds it where it was
+func levels_keep_their_things() -> void:
+	var rows := []
+	for row in 14:
+		rows.append('"%s"' % ".".repeat(60))
+	rows[2] = '"..G..E.F%s"' % ".".repeat(52)
+	var path := "user://wide_level.ir5f"
+	write(path, WIDE % [", ".join(rows), "Camera.follow_player(margin_x=100px);"])
+	var game := play_stage(path)
+	if game != null:
+		var e := game.enemies
+		var things := func() -> int: return e.is_used.count(1) - 1   # all but the stage
+		check(things.call() == 5, "wide level: %d things came in, not 5" % things.call())
+		var places := e.x_pos.duplicate()
+		walk(game, 10 * PX, 100)
+		check(e.terrain.camera_x > 600 * PX, "wide level: the camera didn't follow")
+		check(things.call() == 3, "wide level: %d things left far from the player, not the 3 that stay in the level" % things.call())
+		var hp := e.hp.duplicate()
+		game.rules.damage_around(10, 10, 0)
+		check(e.hp == hp, "a bomb over the whole field hurts what's off the screen")
+		walk(game, -10 * PX, 130)
+		check(e.terrain.camera_x == 0, "wide level: the camera didn't come back")
+		check(things.call() == 3, "wide level: something came in again")
+		var back := 0
+		for i in GameBoard.MAX_ENEMIES:
+			back += int(e.is_used[i] == 1 and e.is_stage[i] == 0 and e.x_pos[i] + e.terrain.camera_x == places[i])
+		check(back == 3, "wide level: only %d of 3 things are where they were" % back)
+		e.terrain.stop_camera()
+		e.terrain.scroll(0, 40 * PX)
+		for n in 30:
+			game.step(0)
+		check(things.call() == 0, "a level that scrolls keeps what it passed")
+	DirAccess.remove_absolute(path)
+
+# Moves the player for some frames, faster than it walks
+func walk(game: GameState, by: int, frame_count: int) -> void:
+	for n in frame_count:
+		game.player.x_pos += by
+		game.step(0)
 
 func write(path: String, text: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)

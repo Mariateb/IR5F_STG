@@ -269,16 +269,16 @@ func step() -> void:
 			continue
 
 		# Leaving the field: only once it has been inside (enemies usually
-		# appear off-screen), or after 10 seconds without ever coming in
+		# appear off-screen), or after 10 seconds without ever coming in. What's
+		# in the level the player walks through waits there
 		if is_boss[i] or is_stage[i] or enemy_number(i) == team_host:
 			continue
-		var r := radius[i] + GameBoard.DESPAWN_MARGIN
 		var inside := x_pos[i] >= 0 and x_pos[i] <= GameBoard.FIELD_WIDTH and y_pos[i] >= 0 and y_pos[i] <= GameBoard.FIELD_HEIGHT
 		if inside:
 			entered[i] = 1
 		# Despawns only after entering the field (or after 10 s)
 		elif entered[i] or age[i] > 600:
-			if x_pos[i] < -r or x_pos[i] > GameBoard.FIELD_WIDTH + r or y_pos[i] < -r or y_pos[i] > GameBoard.FIELD_HEIGHT + r:
+			if is_far(i) and not (is_anchored[i] == 1 and terrain.keeps(x_pos[i], y_pos[i], radius[i] + GameBoard.DESPAWN_MARGIN)):
 				is_used[i] = 0   # its slaves stay (like a rocket leaving its sparks behind)
 
 	run_events()
@@ -289,6 +289,11 @@ func step() -> void:
 	if i > 0:
 		for e in GameBoard.MAX_ENEMIES:
 			wall_count += int(is_used[e] == 1 and wall_width[e] > 0)
+
+# Test for an enemy well off the field
+func is_far(enemy: int) -> bool:
+	var r := radius[enemy] + GameBoard.DESPAWN_MARGIN
+	return x_pos[enemy] < -r or x_pos[enemy] > GameBoard.FIELD_WIDTH + r or y_pos[enemy] < -r or y_pos[enemy] > GameBoard.FIELD_HEIGHT + r
 
 # Stops the effects on the player whose enemy is gone
 func stop_player_effects() -> void:

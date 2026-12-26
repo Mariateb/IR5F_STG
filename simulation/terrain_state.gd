@@ -246,6 +246,15 @@ func step(game: GameState) -> void:
 func is_resting() -> bool:
 	return move_time == 0 and scroll_speed == 0 and not is_following
 
+# Test for a place off the field that the player can walk back to: in the level,
+# or this close to it. A level that scrolls leaves behind what it passed
+func keeps(x: int, y: int, margin: int) -> bool:
+	if not is_following or limit.is_empty():
+		return false
+	var level_x := x + camera_x
+	var level_y := y + camera_y
+	return level_x >= limit[0] - margin and level_x <= limit[2] + margin and level_y >= limit[1] - margin and level_y <= limit[3] + margin
+
 # Where the camera is after this frame
 func next_camera(player: PlayerState) -> Vector2i:
 	if is_following:

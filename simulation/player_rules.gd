@@ -269,7 +269,7 @@ func clear_circles(xs: PackedInt32Array, ys: PackedInt32Array, rs: PackedInt32Ar
 		l = lasers.is_used.find(1, l + 1)
 
 # DMG: damages every enemy that can be shot within radius of the player
-# (0 = anywhere); bosses take boss_amount
+# (0 = the whole field); bosses take boss_amount
 func damage_around(amount: int, boss_amount: int, radius: int) -> void:
 	var p := player
 	var is_shared_hit := false   # the bosses who share an attack: only once
@@ -279,7 +279,8 @@ func damage_around(amount: int, boss_amount: int, radius: int) -> void:
 			var reach := radius + enemies.radius[e]
 			var dx := enemies.x_pos[e] - p.x_pos
 			var dy := enemies.y_pos[e] - p.y_pos
-			if radius <= 0 or dx * dx + dy * dy <= reach * reach:
+			var is_kept := enemies.is_anchored[e] == 1 and enemies.is_far(e)   # off the screen, in its level
+			if (radius <= 0 and not is_kept) or dx * dx + dy * dy <= reach * reach:
 				enemies.damage(e, boss_amount if enemies.is_boss[e] else amount)
 				is_shared_hit = is_shared_hit or enemies.is_sharing[e] == 1
 		e = enemies.is_used.find(1, e + 1)

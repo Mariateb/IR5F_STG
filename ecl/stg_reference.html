@@ -5903,12 +5903,16 @@ Camera.stop();</pre>
 </table>
 <h5>Return value</h5>
 <p>(none)</p>
+<h5>Notes</h5>
+<p>What belongs to the level (what came from the map, or <code>set_anchored</code>) stays there when the player walks away, and goes on by itself off the screen. With the other cameras, it disappears once it's well off the field.</p>
+<p>100 enemies and objects at the same time at most, the ones off the screen too.</p>
 <h5>Example</h5>
 <pre class="example">Camera.follow_player(margin_x=<span class="nu">120px</span>, margin_y=<span class="nu">140px</span>);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#Camera.stop"><code>Camera.stop</code></a></td><td>The camera stays where it is now.</td></tr>
 <tr><td><a href="#load_map"><code>load_map</code></a></td><td>Starts a level drawn as text: its walls appear, and its enemies, objects and items come in as the camera gets close to them.</td></tr>
+<tr><td><a href="#set_anchored"><code>set_anchored</code></a></td><td>Says whether this enemy belongs to the level, so that the camera carries it.</td></tr>
 </table>
 </div>
 <div class="entry" id="Camera.stop">
@@ -5968,6 +5972,7 @@ set_solid((<span class="nu">0px</span>, <span class="nu">0px</span>));</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#Camera.scroll"><code>Camera.scroll</code></a></td><td>Moves the camera all the time, like in a scrolling shooter.</td></tr>
+<tr><td><a href="#Camera.follow_player"><code>Camera.follow_player</code></a></td><td>The camera follows the player, who can walk through the whole level.</td></tr>
 <tr><td><a href="#load_map"><code>load_map</code></a></td><td>Starts a level drawn as text: its walls appear, and its enemies, objects and items come in as the camera gets close to them.</td></tr>
 </table>
 </div>

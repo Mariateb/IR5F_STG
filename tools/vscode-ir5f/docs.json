@@ -7278,8 +7278,11 @@
 					"Camera.follow_player(margin_x=120px, margin_y=140px);"
 				]
 			],
-			"notes": [],
-			"see": "Camera.stop, load_map"
+			"notes": [
+				"What belongs to the level (what came from the map, or `set_anchored`) stays there when the player walks away, and goes on by itself off the screen. With the other cameras, it disappears once it's well off the field.",
+				"100 enemies and objects at the same time at most, the ones off the screen too."
+			],
+			"see": "Camera.stop, load_map, set_anchored"
 		}
 	],
 	"Camera.stop": [
@@ -7350,7 +7353,7 @@
 				]
 			],
 			"notes": [],
-			"see": "Camera.scroll, load_map"
+			"see": "Camera.scroll, Camera.follow_player, load_map"
 		}
 	],
 	"level_point": [

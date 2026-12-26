@@ -98,7 +98,10 @@ The camera follows the player, who can walk through the whole level. Everything 
 Camera.follow_player(margin_x=120px, margin_y=140px);
 ```
 
-See: Camera.stop, load_map
+> What belongs to the level (what came from the map, or `set_anchored`) stays there when the player walks away, and goes on by itself off the screen. With the other cameras, it disappears once it's well off the field.
+> 100 enemies and objects at the same time at most, the ones off the screen too.
+
+See: Camera.stop, load_map, set_anchored
 
 ## Camera.stop
 The camera stays where it is now.
@@ -127,7 +130,7 @@ Says whether this enemy belongs to the level, so that the camera carries it. Wha
 set_anchored(true);
 ```
 
-See: Camera.scroll, load_map
+See: Camera.scroll, Camera.follow_player, load_map
 
 ## level_point
 Where a point of the level is on the screen now. Everything else in the language is measured on the screen, which shows only a part of a big level.
