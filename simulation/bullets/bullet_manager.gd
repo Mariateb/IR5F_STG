@@ -49,7 +49,8 @@ const CORE_LASER_MOVES := 8
 # Version 12: the bullets that touch each other, count_bullets, several volleys
 # at once (WaitingVolleys), and the setup rows of the scripts (copy_setup, write_setup)
 const CORE_TOUCHES := 12
-const CORE_OLDEST := 11   # the oldest one the game uses
+# Version 13: the sheet of each bullet type (BulletCatalog.CELL): the project's own types
+const CORE_OLDEST := 13   # the oldest one the game uses
 
 # The version of the BulletCore that's there, 0 = none
 static func core_version() -> int:
@@ -65,37 +66,41 @@ static func find_core() -> bool:
 	return found >= CORE_OLDEST
 
 # Constants passed to C++ (same order as bullet_core.cpp)
-static var CORE_CONSTANTS := PackedInt32Array([
-	GameBoard.MAX_BULLETS, GameBoard.ANGLE_UNIT, GameBoard.ANGLE_MASK, GameBoard.QUARTER_TURN,
-	GameBoard.TRIG_SCALE, GameBoard.FIELD_WIDTH, GameBoard.FIELD_HEIGHT, GameBoard.DESPAWN_MARGIN,
-	NORMAL_SCALE, OPAQUE, GRAVITY_SHIFT, MAX_STEPS, STEP_SIZE, MAX_GROUPS,
-	WALL_LEFT, WALL_RIGHT, WALL_TOP, WALL_BOTTOM,
-	WallMode.BOUNCE, WallMode.WRAP,
-	OrbitMode.NONE, OrbitMode.FOLLOW, OrbitMode.FOLLOW_BULLET,
-	ECLNames.Steps.ACCEL, ECLNames.Steps.CURVE, ECLNames.Steps.SPEED, ECLNames.Steps.TURN,
-	ECLNames.Steps.ANGLE, ECLNames.Steps.AIM, ECLNames.Steps.LOOK, ECLNames.Steps.EMIT,
-	ECLNames.Steps.POP, ECLNames.Steps.HOME, ECLNames.Steps.SIZE, ECLNames.Steps.FADE,
-	ECLNames.Targets.LASERS, ECLNames.Reactions.BURST,
-	LaserManager.MAX_LASERS, LaserManager.MAX_POINTS,
-	LaserManager.Kind.FIXED, LaserManager.Kind.SHOT, LaserManager.Kind.CURVE,
-	ECLNames.Rotation.FIXED, ECLNames.Rotation.AIMED, ECLNames.Rotation.SPIN, ECLNames.Rotation.SPIN_R,
-	Math.ATAN_SIZE, BulletCatalog.FIRST_32, BulletCatalog.FIRST_64, ECLNames.BulletColors.size(), GameBoard.UNIT,
-	# spawn_many: the configuration row layout, and a few values
-	CFG_TYPE, CFG_COLOR, CFG_ROT_MODE, CFG_ROT_VALUE, CFG_RADIUS, CFG_GROUP,
-	CFG_SCALE, CFG_SCALE_TARGET, CFG_SCALE_FRAMES, CFG_ALPHA, CFG_ALPHA_TARGET, CFG_ALPHA_FRAMES,
-	CFG_OFFSET, CFG_DELAY, CFG_ACCEL, CFG_ACCEL_FRAMES, CFG_TURN, CFG_TURN_FRAMES,
-	CFG_GRAVITY, CFG_GRAVITY_ANGLE, CFG_WALL_MODE, CFG_WALLS, CFG_WALL_COUNT,
-	CFG_EVENT, CFG_ORBIT_MODE, CFG_ORBIT_SPIN,
-	CFG_REACT_KIND, CFG_REACT_TARGET, CFG_REACT_GROUP, CFG_REACT_VALUE,
-	CFG_STEP_COUNT, CFG_STEPS,
-	ECLNames.Targets.BULLETS, OrbitMode.FIXED, DEFAULT_RADIUS,
-	WallMode.BOUNCE_EDGE,
-	ECLNames.Steps.FOLLOW, LaserManager.Kind.FOLDED, PATH_STEPS, LaserManager.FOLD_ANGLE,
-	CFG_SPAWN, CFG_BOUNCE_EVENT, CFG_NEAR,
-	EVENT_SIZE, BulletAreas.Param.COUNT,   # written in bullet_core.cpp: it checks they're the same
-	# Then two numbers per bullet type: their edges, their hitboxes
-	BulletCatalog.EDGE.size(),
-]) + BulletCatalog.EDGE + BulletCatalog.HITBOX
+static var CORE_CONSTANTS := make_constants()
+
+# Lists them. Again when the project's own bullet types are read (BulletCatalog.build)
+static func make_constants() -> PackedInt32Array:
+	return PackedInt32Array([
+		GameBoard.MAX_BULLETS, GameBoard.ANGLE_UNIT, GameBoard.ANGLE_MASK, GameBoard.QUARTER_TURN,
+		GameBoard.TRIG_SCALE, GameBoard.FIELD_WIDTH, GameBoard.FIELD_HEIGHT, GameBoard.DESPAWN_MARGIN,
+		NORMAL_SCALE, OPAQUE, GRAVITY_SHIFT, MAX_STEPS, STEP_SIZE, MAX_GROUPS,
+		WALL_LEFT, WALL_RIGHT, WALL_TOP, WALL_BOTTOM,
+		WallMode.BOUNCE, WallMode.WRAP,
+		OrbitMode.NONE, OrbitMode.FOLLOW, OrbitMode.FOLLOW_BULLET,
+		ECLNames.Steps.ACCEL, ECLNames.Steps.CURVE, ECLNames.Steps.SPEED, ECLNames.Steps.TURN,
+		ECLNames.Steps.ANGLE, ECLNames.Steps.AIM, ECLNames.Steps.LOOK, ECLNames.Steps.EMIT,
+		ECLNames.Steps.POP, ECLNames.Steps.HOME, ECLNames.Steps.SIZE, ECLNames.Steps.FADE,
+		ECLNames.Targets.LASERS, ECLNames.Reactions.BURST,
+		LaserManager.MAX_LASERS, LaserManager.MAX_POINTS,
+		LaserManager.Kind.FIXED, LaserManager.Kind.SHOT, LaserManager.Kind.CURVE,
+		ECLNames.Rotation.FIXED, ECLNames.Rotation.AIMED, ECLNames.Rotation.SPIN, ECLNames.Rotation.SPIN_R,
+		Math.ATAN_SIZE, ECLNames.BulletColors.size(), GameBoard.UNIT,
+		# spawn_many: the configuration row layout, and a few values
+		CFG_TYPE, CFG_COLOR, CFG_ROT_MODE, CFG_ROT_VALUE, CFG_RADIUS, CFG_GROUP,
+		CFG_SCALE, CFG_SCALE_TARGET, CFG_SCALE_FRAMES, CFG_ALPHA, CFG_ALPHA_TARGET, CFG_ALPHA_FRAMES,
+		CFG_OFFSET, CFG_DELAY, CFG_ACCEL, CFG_ACCEL_FRAMES, CFG_TURN, CFG_TURN_FRAMES,
+		CFG_GRAVITY, CFG_GRAVITY_ANGLE, CFG_WALL_MODE, CFG_WALLS, CFG_WALL_COUNT,
+		CFG_EVENT, CFG_ORBIT_MODE, CFG_ORBIT_SPIN,
+		CFG_REACT_KIND, CFG_REACT_TARGET, CFG_REACT_GROUP, CFG_REACT_VALUE,
+		CFG_STEP_COUNT, CFG_STEPS,
+		ECLNames.Targets.BULLETS, OrbitMode.FIXED, DEFAULT_RADIUS,
+		WallMode.BOUNCE_EDGE,
+		ECLNames.Steps.FOLLOW, LaserManager.Kind.FOLDED, PATH_STEPS, LaserManager.FOLD_ANGLE,
+		CFG_SPAWN, CFG_BOUNCE_EVENT, CFG_NEAR,
+		EVENT_SIZE, BulletAreas.Param.COUNT,   # written in bullet_core.cpp: it checks they're the same
+		# Then three numbers per bullet type: their edges, their hitboxes, their sheets
+		BulletCatalog.EDGE.size(),
+	]) + BulletCatalog.EDGE + BulletCatalog.HITBOX + BulletCatalog.CELL
 
 # Bullets cancelled with the despawn effect, fading out (XCL FRAMES, spell end,
 # player death). Its own part of GameState (an object: not saved with this one).

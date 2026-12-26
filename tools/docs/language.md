@@ -377,7 +377,7 @@ class Garden : SpellCard {
 > Inside the pack's own files its name isn't needed: they just say `Flower`.
 > The card tester plays the patterns of every installed pack, after the cards.
 
-A pack can bring its own sounds, music and images: an `assets.json` in its folder, written like the one of the project, with paths that start from the pack's folder. Its own scripts name them as usual (`Sound.BELL`), the others put the pack's name first.
+A pack can bring its own sounds, music, images and bullets: an `assets.json` in its folder, written like the one of the project, with paths that start from the pack's folder. Its own scripts name them as usual (`Sound.BELL`), the others put the pack's name first.
 
 ```text
 play_sound(Petals.Sound.BELL);

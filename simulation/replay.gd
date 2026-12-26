@@ -199,6 +199,7 @@ static func list_used() -> Dictionary:
 	for kind in AssetList.PREFIXES.values():
 		var names := AssetList.table(kind)
 		numbers.append([kind, names.keys(), names.values()])
+	numbers.append([BulletCatalog.HITBOX, BulletCatalog.EDGE])   # the project's bullets
 	used[AssetList.PATH] = str(numbers).md5_text()
 	return used
 

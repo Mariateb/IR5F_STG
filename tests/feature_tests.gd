@@ -492,7 +492,7 @@ func play_sounds() -> void:
 	for k in SoundPlayer.PITCH_BUSES * 2:
 		player.frame += 1
 		player.pitch_bus(1.1 + k * 0.1)
-	if AudioServer.bus_count > SoundPlayer.PITCH_BUSES + 1:
+	if AudioServer.bus_count > SoundPlayer.PITCH_BUSES + 3:   # and Master, Music, Sounds
 		fail("sounds: %d buses" % AudioServer.bus_count)
 	player.free()
 

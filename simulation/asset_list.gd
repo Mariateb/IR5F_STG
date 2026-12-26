@@ -2,7 +2,7 @@ extends RefCounted
 class_name AssetList
 
 # ---------------------------------------------------------------------------
-# The sounds, music, enemy looks and background art a script can name. The
+# The sounds, music, enemy looks, bullets and background art a script can name. The
 # built-in ones, then the ones listed in assets/assets.json, so adding some
 # (or replacing a built-in one) needs no code:
 #
@@ -11,15 +11,16 @@ class_name AssetList
 #     "music":  { "BOSS_THEME": { "file": "music/boss.ogg", "loop_start": 12.5 } },
 #     "looks":  { "PUPPET": { "image": "enemies/puppet.png", "scale": 0.5, "bobs": true },
 #                 "GHOST": { "color": "#c080ff" } },
+#     "bullets": { "LEAF": { "image": "bullets/leaf.png", "hitbox": 3, "tint": true } },
 #     "portraits": { "PUPPET": { "NORMAL": "portraits/puppet.png", "ANGRY": "portraits/puppet_angry.png", "scale": 0.5 } },
 #     "surfaces": { "MARBLE": "scenery/surfaces/marble.png" },
 #     "images": {}, "props": {}, "backdrops": {}
 #   }
 #
-# Then in a script: Sound.BELL, Music.BOSS_THEME, Look.PUPPET, Surface.MARBLE,
+# Then in a script: Sound.BELL, Music.BOSS_THEME, Look.PUPPET, Shape.LEAF, Surface.MARBLE,
 # Portrait.PUPPET with Face.ANGRY, Image., Prop., Backdrop. (in ECL: the name alone, so it must be unique).
 # Files are in assets/, or anywhere with a full path (res://...). A name that's
-# already built in (GRAZE, FAIRY_BLUE...) replaces its file. A text alone is
+# already built in (GRAZE, FAIRY_BLUE...) replaces its file, but not a bullet's. A text alone is
 # the file. A key that starts with _ is a note.
 #
 # A pack of ecl/packs/ can have its own assets.json, the same way, its files in
@@ -35,7 +36,7 @@ const PATH := "res://assets/assets.json"
 const DIR := "res://assets/"
 const PACKS_DIR := ScriptFolder.BUILT_IN_PACKS
 # What scripts call each kind
-const PREFIXES := { "Sound": "sounds", "Music": "music", "Look": "looks", "Portrait": "portraits",
+const PREFIXES := { "Sound": "sounds", "Music": "music", "Look": "looks", "Shape": "bullets", "Portrait": "portraits",
 		"Surface": "surfaces", "Image": "images", "Prop": "props", "Backdrop": "backdrops" }
 
 # What each kind can say about one of its names: key -> default ("" = no file)
@@ -43,11 +44,12 @@ const KEYS := {
 	"sounds": { "file": "", "volume": 0.0 },
 	"music": { "file": "", "volume": 0.0, "loop": true, "loop_start": 0.0 },
 	"looks": { "image": "", "scale": 0.5, "bobs": false, "color": "" },
+	"bullets": { "image": "", "hitbox": 0.0, "tint": false },   # BulletCatalog
 	"portraits": { "scale": 1.0, "color": "" },   # and an image per face
 	"surfaces": { "file": "" }, "images": { "file": "" }, "props": { "file": "" }, "backdrops": { "file": "" },
 }
 # The key of a text alone
-const MAIN_KEY := { "looks": "image", "portraits": "NORMAL" }
+const MAIN_KEY := { "looks": "image", "bullets": "image", "portraits": "NORMAL" }
 # The faces a portrait can have, besides the ones the JSON adds: any name in capitals
 const FACES := { "NORMAL": 0, "HAPPY": 1, "ANGRY": 2, "SAD": 3, "SURPRISED": 4, "WORRIED": 5, "CONFIDENT": 6 }
 
@@ -55,6 +57,7 @@ const FACES := { "NORMAL": 0, "HAPPY": 1, "ANGRY": 2, "SAD": 3, "SURPRISED": 4, 
 static var sounds := {}
 static var music := {}
 static var looks := {}
+static var bullets := {}
 static var portraits := {}
 static var faces := {}      # of every portrait
 static var surfaces := {}
@@ -68,6 +71,7 @@ static var entries := {}
 static func _static_init() -> void:
 	load_text(FileAccess.get_file_as_string(PATH) if FileAccess.file_exists(PATH) else "{}", PATH)
 	load_packs(ScriptFolder.packs())
+	BulletCatalog.build()
 	# Godot may have set up StgLibrary before this: give it the tables again
 	if not StgLibrary.NAMES.is_empty():
 		for prefix in PREFIXES:
@@ -90,7 +94,7 @@ static func pack_prefix(pack: String) -> String:
 
 # The table of a kind
 static func table(kind: String) -> Dictionary:
-	return { "sounds": sounds, "music": music, "looks": looks, "portraits": portraits, "surfaces": surfaces,
+	return { "sounds": sounds, "music": music, "looks": looks, "bullets": bullets, "portraits": portraits, "surfaces": surfaces,
 			"images": images, "props": props, "backdrops": backdrops }[kind]
 
 # Reads a list, over the built-in names. The tables are filled again in place,
@@ -99,7 +103,7 @@ static func load_text(text: String, path := "assets.json") -> bool:
 	var built_in := {
 		"sounds": ECLNames.Sounds, "music": {},
 		"looks": { "INVISIBLE": -1, "FAIRY_BLUE": 0, "FAIRY_RED": 1, "FAIRY_BIG": 2 },
-		"portraits": {},
+		"bullets": ECLNames.BulletTypes, "portraits": {},
 		"surfaces": ECLNames.Surfaces, "images": ECLNames.Images,
 		"props": ECLNames.Props, "backdrops": ECLNames.SpellBacks,
 	}
@@ -109,7 +113,9 @@ static func load_text(text: String, path := "assets.json") -> bool:
 		entries[kind] = {}
 	faces.clear()
 	faces.merge(FACES)
-	return add_text(text, path)
+	var ok := add_text(text, path)
+	BulletCatalog.build()
+	return ok
 
 # Adds a list to what's there. prefix: a pack's, whose files are next to its list
 static func add_text(text: String, path: String, prefix := "") -> bool:
@@ -180,6 +186,17 @@ static func add(kind: String, name: String, value: Variant, path: String, prefix
 			return false
 		if entry.color != "" and not Color.html_is_valid(entry.color):
 			push_error(where + "\"color\" is like \"#ff8040\"")
+			return false
+	if kind == "bullets":
+		if entry.image == "":
+			push_error(where + "it needs its \"image\"")
+			return false
+		if bullets.has(prefix + name):
+			push_error(where + "there's already a shape with this name")
+			return false
+		var mistake := BulletCatalog.check_own(load(entry.image), entry.hitbox, entry.tint)
+		if mistake != "":
+			push_error(where + mistake)
 			return false
 	if kind == "looks":
 		if entry.image == "" and entry.color == "":

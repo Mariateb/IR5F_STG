@@ -31,6 +31,7 @@ static var CELL_U: PackedFloat32Array
 static var CELL_V: PackedFloat32Array
 # Part of each cell the sprite uses
 static var CELL_BOX: PackedFloat32Array
+static var tables_version := 0   # the BulletCatalog.version they were made for
 static var COLOR_COUNT: int = ECLNames.BulletColors.size()
 
 var bullets: BulletManager
@@ -55,11 +56,11 @@ var marker_cell := 0
 # Makes the bullet drawing nodes
 func _init(p_bullets: BulletManager) -> void:
 	bullets = p_bullets
-	if ROT_COS.is_empty():
+	if tables_version != BulletCatalog.version:
 		build_tables()
-	body_nodes.append(make_body_node(BulletCatalog.SHEET_64, BulletCatalog.CELL_64))
-	body_nodes.append(make_body_node(BulletCatalog.SHEET_32, BulletCatalog.CELL_32))
-	body_nodes.append(make_body_node(BulletCatalog.SHEET_16, BulletCatalog.CELL_16))
+	body_nodes.append(make_body_node(BulletCatalog.CELL_64))
+	body_nodes.append(make_body_node(BulletCatalog.CELL_32))
+	body_nodes.append(make_body_node(BulletCatalog.CELL_16))
 	for body in body_nodes:
 		core_nodes.append(make_core_node(body))
 	buffer_big.resize(GameBoard.MAX_BULLETS * RECORD)
@@ -79,13 +80,14 @@ func apply_settings() -> void:
 
 # Builds the rotation and cell tables
 static func build_tables() -> void:
+	tables_version = BulletCatalog.version
 	ROT_COS.resize(GameBoard.ANGLE_UNIT)
 	ROT_SIN.resize(GameBoard.ANGLE_UNIT)
 	for a in GameBoard.ANGLE_UNIT:
 		var r := a * TAU / GameBoard.ANGLE_UNIT + SPRITE_OFFSET
 		ROT_COS[a] = cos(r)
 		ROT_SIN[a] = sin(r)
-	var type_count := ECLNames.BulletTypes.size()
+	var type_count := BulletCatalog.CELL.size()
 	CELL_U.resize(type_count * COLOR_COUNT)
 	CELL_V.resize(type_count * COLOR_COUNT)
 	for type in type_count:
@@ -130,7 +132,8 @@ static func measure_boxes(type_count: int) -> void:
 			CELL_BOX[i + 3] = minf((core.y + 1.0) / half.y, 1.0) if core.y > 0.0 else 0.0
 
 # Node drawing one sheet
-func make_body_node(sheet: Texture2D, cell: int) -> MultiMeshInstance2D:
+func make_body_node(cell: int) -> MultiMeshInstance2D:
+	var sheet := BulletCatalog.get_sheet(cell)
 	var h := cell / 2.0
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -271,7 +274,7 @@ func fill_fades_gd(counts: Vector3i) -> Vector3i:
 		var k := f.scale[i] / float(BulletManager.NORMAL_SCALE) * (1.0 + (SPAWN_SCALE - 1.0) * (1.0 - t))
 		var c := ROT_COS[f.rot[i]] * k
 		var s := ROT_SIN[f.rot[i]] * k
-		if f.type[i] < 0 or f.type[i] >= ECLNames.BulletTypes.size() or f.color[i] < 0 or f.color[i] >= COLOR_COUNT or f.total[i] <= 0:
+		if f.type[i] < 0 or f.type[i] >= BulletCatalog.CELL.size() or f.color[i] < 0 or f.color[i] >= COLOR_COUNT or f.total[i] <= 0:
 			continue   # nothing sensible to draw
 		var cell := f.type[i] * COLOR_COUNT + f.color[i]
 		var x := f.x_pos[i] / unit
@@ -279,7 +282,7 @@ func fill_fades_gd(counts: Vector3i) -> Vector3i:
 		var opacity := f.alpha[i] / float(BulletManager.OPAQUE) * t
 		# (written straight into its buffer: a packed array copied into
 		# another variable would be copied on its first write)
-		if f.type[i] >= BulletCatalog.FIRST_64:
+		if BulletCatalog.CELL[f.type[i]] == BulletCatalog.CELL_64:
 			if huge_count >= GameBoard.MAX_BULLETS:
 				continue
 			var o := huge_count * RECORD
@@ -298,7 +301,7 @@ func fill_fades_gd(counts: Vector3i) -> Vector3i:
 			huge_buf[o + 13] = CELL_V[cell]
 			huge_buf[o + 14] = CELL_BOX[cell * 4 + 2]
 			huge_buf[o + 15] = CELL_BOX[cell * 4 + 3]
-		elif f.type[i] >= BulletCatalog.FIRST_32:
+		elif BulletCatalog.CELL[f.type[i]] == BulletCatalog.CELL_32:
 			if big_count >= GameBoard.MAX_BULLETS:
 				continue
 			var o := big_count * RECORD
@@ -353,10 +356,9 @@ func fill_buffers() -> Vector3i:
 	buffer_small = PackedFloat32Array()
 	buffer_huge = PackedFloat32Array()
 
-	var first_32: int = BulletCatalog.FIRST_32
-	var first_64: int = BulletCatalog.FIRST_64
+	var cells := BulletCatalog.CELL
 	var color_count := COLOR_COUNT
-	var type_count := ECLNames.BulletTypes.size()
+	var type_count := BulletCatalog.CELL.size()
 	var cell_u := CELL_U
 	var cell_v := CELL_V
 	var cell_box := CELL_BOX
@@ -421,7 +423,7 @@ func fill_buffers() -> Vector3i:
 		var cell := type * color_count + b.color[i]
 
 		var o: int
-		if type >= first_64:
+		if cells[type] == BulletCatalog.CELL_64:
 			o = huge_count * RECORD
 			huge_count += 1
 			huge_buf[o] = c
@@ -438,7 +440,7 @@ func fill_buffers() -> Vector3i:
 			huge_buf[o + 13] = cell_v[cell]
 			huge_buf[o + 14] = cell_box[cell * 4 + 2]
 			huge_buf[o + 15] = cell_box[cell * 4 + 3]
-		elif type >= first_32:
+		elif cells[type] == BulletCatalog.CELL_32:
 			o = big_count * RECORD
 			big_count += 1
 			big_buf[o] = c

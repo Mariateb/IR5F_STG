@@ -38,7 +38,7 @@ enum ConstantIndex {
 	C_T_LASERS, C_R_BURST,
 	C_L_MAX, C_L_MAX_POINTS, C_LK_FIXED, C_LK_SHOT, C_LK_CURVE,
 	C_ROT_FIXED, C_ROT_AIMED, C_ROT_SPIN, C_ROT_SPIN_R,
-	C_ATAN_SIZE, C_FIRST_32, C_FIRST_64, C_COLOR_COUNT, C_UNIT,
+	C_ATAN_SIZE, C_COLOR_COUNT, C_UNIT,
 	// spawn_many: the configuration row layout (BulletState.CFG_*) and a few values
 	C_CFG_TYPE, C_CFG_COLOR, C_CFG_ROT_MODE, C_CFG_ROT_VALUE, C_CFG_RADIUS, C_CFG_GROUP,
 	C_CFG_SCALE, C_CFG_SCALE_TARGET, C_CFG_SCALE_FRAMES, C_CFG_ALPHA, C_CFG_ALPHA_TARGET, C_CFG_ALPHA_FRAMES,
@@ -53,7 +53,7 @@ enum ConstantIndex {
 	C_CFG_SPAWN, C_CFG_BOUNCE_EVENT, C_CFG_NEAR,
 	C_EVENT_SIZE, C_AREA_PARAMS,   // only checked: has_all_constants
 	C_TYPE_COUNT,
-	C_EDGES   // the last ones: BulletCatalog.EDGE then BulletCatalog.HITBOX, one of each per bullet type
+	C_EDGES   // the last ones: BulletCatalog.EDGE, HITBOX, then CELL, one of each per bullet type
 };
 
 // BulletState.EVENT_SIZE
@@ -70,12 +70,12 @@ enum AreaParam { A_KIND, A_X, A_Y, A_RADIUS, A_WIDTH, A_HEIGHT, A_GROUP, A_STREN
 
 // Test for a list of constants with everything in it, and the layouts written in this file
 static inline bool has_all_constants(const PackedInt32Array &constants) {
-	return constants.size() > C_EDGES && constants.size() == (int64_t)C_EDGES + 2 * (int64_t)constants[C_TYPE_COUNT]
+	return constants.size() > C_EDGES && constants.size() == (int64_t)C_EDGES + 3 * (int64_t)constants[C_TYPE_COUNT]
 			&& constants[C_EVENT_SIZE] == EVENT_SIZE && constants[C_AREA_PARAMS] == A_COUNT;
 }
 
 // Version of this build
-static const int64_t CORE_VERSION = 12;
+static const int64_t CORE_VERSION = 13;
 
 // Spawn effect drawing (same as BulletRenderer.SPAWN_SCALE): a bullet starts
 // this many times its size and shrinks to normal while fading in
@@ -84,6 +84,11 @@ static const double SPAWN_SCALE = 2.0;
 // Hitbox of a bullet type (BulletCatalog.hitbox_of)
 static inline int32_t type_hitbox(const int32_t *K, i64 type) {
 	return type >= 0 && type < K[C_TYPE_COUNT] ? K[C_EDGES + K[C_TYPE_COUNT] + type] : K[C_DEFAULT_RADIUS];
+}
+
+// The sheet a bullet type is drawn from (BulletCatalog.CELL): 16, 32 or 64 px cells
+static inline int32_t type_cell(const int32_t *K, i64 type) {
+	return type >= 0 && type < K[C_TYPE_COUNT] ? K[C_EDGES + 2 * K[C_TYPE_COUNT] + type] : 16;
 }
 
 // Integer helpers
@@ -1351,8 +1356,6 @@ Vector3i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
 
 	const i64 n = K[C_MAX_BULLETS];
 	const i64 mask = K[C_ANGLE_MASK];
-	const i64 first_32 = K[C_FIRST_32];
-	const i64 first_64 = K[C_FIRST_64];
 	const i64 color_count = K[C_COLOR_COUNT];
 	const double unit = K[C_UNIT];
 	const double normal_scale = K[C_NORMAL_SCALE];
@@ -1409,10 +1412,11 @@ Vector3i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
 			continue;
 		}
 		float *o;
-		if (tp[i] >= first_64) {
+		const int32_t sheet = type_cell(K, tp[i]);
+		if (sheet == 64) {
 			o = huge_buf + huge_count * 16;
 			huge_count++;
-		} else if (tp[i] >= first_32) {
+		} else if (sheet == 32) {
 			o = big_buf + big_count * 16;
 			big_count++;
 		} else {
@@ -1849,13 +1853,14 @@ Vector3i BulletCore::fill_fades(Variant renderer, const Variant &fades, const Ve
 		const double y = yp[i] / unit;
 		const double opacity = alp[i] / (double)K[C_OPAQUE] * t;
 		float *o;
-		if (tp[i] >= K[C_FIRST_64]) {
+		const int32_t sheet = type_cell(K, tp[i]);
+		if (sheet == 64) {
 			if (huge_count >= n) {
 				continue;
 			}
 			o = huge_buf + huge_count * 16;
 			huge_count++;
-		} else if (tp[i] >= K[C_FIRST_32]) {
+		} else if (sheet == 32) {
 			if (big_count >= n) {
 				continue;
 			}

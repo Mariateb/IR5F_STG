@@ -331,6 +331,7 @@ func test_stg(_cards: PackedStringArray) -> void:
 	test_curves()
 	test_packs()
 	test_assets()
+	test_own_bullets()
 	var missed := 0
 	var scripts := STG_MISTAKES.map(func(m): return [STG_FRAME % m[0], m[1]]) + STG_CLASS_MISTAKES
 	for mistake in scripts:
@@ -1357,6 +1358,93 @@ func test_assets() -> void:
 		else:
 			print("  ok assets.json: sounds, music, looks")
 	AssetList._static_init()
+
+# The project's own bullets: their sheet, hitbox and colors, drawn the same in
+# C++ and GDScript, and what's refused
+func test_own_bullets() -> void:
+	var built_in := BulletCatalog.TYPES.size()
+	var ok := AssetList.load_text('''{ "bullets": {
+		"LEAF": { "image": "res://tests/art/leaf.png", "hitbox": 3, "tint": true },
+		"BLADE": { "image": "res://tests/art/blade.png", "hitbox": 2.5 } },
+		"portraits": { "PLACEHOLDER_RED": { "color": "#c8505a" } } }''')
+	ok = AssetList.add_text('{ "bullets": { "LEAF": { "image": "leaf.png", "hitbox": 5 } } }', "res://tests/art/assets.json", "PETALS__") and ok
+	BulletCatalog.build()
+	var shapes := AssetList.bullets
+	var numbers := [shapes.get("LEAF"), shapes.get("BLADE"), shapes.get("PETALS__LEAF"), shapes.ORB]
+	if not ok or numbers != [built_in, built_in + 1, built_in + 2, ECLNames.BulletTypes.ORB]:
+		fail("own bullets: the list gives %s, %s" % [ok, numbers])
+	elif BulletCatalog.CELL.slice(built_in) != PackedInt32Array([16, 32, 16]) \
+			or BulletCatalog.HITBOX.slice(built_in) != PackedInt32Array([768, 640, 1280]) \
+			or BulletCatalog.EDGE.slice(built_in) != PackedInt32Array([6 * 256, 14 * 256, 6 * 256]):
+		fail("own bullets: cells %s, hitboxes %s, edges %s" % [BulletCatalog.CELL.slice(built_in), BulletCatalog.HITBOX.slice(built_in), BulletCatalog.EDGE.slice(built_in)])
+	else:
+		# On the sheets: LEAF takes the bullet's color, PETALS__LEAF stays gray, BLADE has a picture per color
+		var pixel := func(type: int, color: int, x: int, y: int) -> Color:
+			var at := Vector2i(BulletCatalog.get_region(type, color).position)
+			return BulletCatalog.get_texture(type).get_image().get_pixel(at.x + x, at.y + y)
+		var red := ECLNames.BulletColors.RED
+		var seen := [pixel.call(built_in, red, 7, 3).to_html(false), pixel.call(built_in, red, 7, 7).to_html(false), pixel.call(built_in, red, 0, 0).a,
+				pixel.call(built_in + 1, red, 15, 15).r8, pixel.call(built_in + 1, 9, 15, 15).r8, pixel.call(built_in + 2, red, 7, 3).to_html(false)]
+		if absf(Color(seen[0]).r - Color(BulletCatalog.TINTS[red]).r) > 0.02 or absf(Color(seen[0]).b - Color(BulletCatalog.TINTS[red]).b) > 0.02 \
+				or seen.slice(1) != ["ffffff", 0.0, 60, 200, "808080"]:
+			fail("own bullets: wrong pictures on the sheets: %s" % [seen])
+		var orb := ECLNames.BulletTypes.ORB
+		var built := BulletCatalog.SHEET_16.get_image().get_region(Rect2i(red * 16, orb * 16, 16, 16))
+		var copied := BulletCatalog.get_texture(orb).get_image().get_region(Rect2i(BulletCatalog.get_region(orb, red)))
+		for x in 16:
+			for y in 16:
+				if built.get_pixel(x, y) != copied.get_pixel(x, y):
+					fail("own bullets: the built-in ones changed at %d, %d" % [x, y])
+					x = 16
+					break
+		check_own_fight()
+	Engine.print_error_messages = false
+	for mistake in ['{ "image": "res://tests/art/wrong_size.png", "hitbox": 3 }', '{ "image": "res://tests/art/leaf.png" }',
+			'{ "image": "res://tests/art/leaf.png", "hitbox": 9 }', '{ "image": "res://tests/art/blade.png", "hitbox": 3, "tint": true }',
+			'{ "hitbox": 3 }', '{ "image": "res://tests/art/none.png", "hitbox": 3 }', '"res://tests/art/leaf.png"']:
+		if AssetList.load_text('{ "bullets": { "LEAF": %s } }' % mistake) or AssetList.bullets.has("LEAF") or BulletCatalog.CELL.size() != built_in:
+			fail("own bullets: accepted %s" % mistake)
+	if AssetList.load_text('{ "bullets": { "ORB": { "image": "res://tests/art/leaf.png", "hitbox": 3 } } }'):
+		fail("own bullets: took the name of a built-in one")
+	Engine.print_error_messages = true
+	AssetList._static_init()
+	if BulletCatalog.CELL.size() != built_in + AssetList.entries.bullets.size():
+		fail("own bullets: some are left after the test")
+	print("  ok own bullets")
+
+# A card that fires them, in C++ and in GDScript
+func check_own_fight() -> void:
+	var code := """class A : Bullet { shape = Shape.LEAF; color = Color.RED; }
+		class B : Bullet { shape = Shape.BLADE; color = Color.BLUE; }
+		class D : Bullet { shape = Shape.HUGE_ORB; color = Color.RED; }
+		class C : SpellCard { name = 'C'; void main() { forever {
+			A.fire_ring(9, 0deg, speed=2px); B.fire_ring(7, 0deg, speed=3px); D.fire_ring(3, 0deg, speed=1px); wait(20f); } } }"""
+	var games := [stg_game(code), stg_game(code)]
+	if games[0] == null or games[1] == null:
+		fail("own bullets: a card can't use them")
+		return
+	games[1].bullets.use_core = false
+	for n in 100:
+		games[0].play()
+		games[1].play()
+	var b: BulletManager = games[0].bullets
+	var leaf := b.type.find(AssetList.bullets.LEAF)
+	if leaf == -1 or b.radius[leaf] != 768 or games[0].state_hash() != games[1].state_hash():
+		fail("own bullets: in a fight: slot %d, the same without C++: %s" % [leaf, games[0].state_hash() == games[1].state_hash()])
+	b.group_cancel(-1, 20)
+	games[0].play()
+	for with_fades in [false, true]:
+		var fight: BulletManager = b if with_fades else games[1].bullets
+		var r := BulletRenderer.new(fight)
+		var drawn := []
+		for core in [true, false]:
+			r.use_core = core
+			r.draw()
+			drawn.append([r.body_nodes.map(func(node): return node.multimesh.visible_instance_count), r.buffer_big.slice(0, 640), r.buffer_small.slice(0, 640), r.buffer_huge.slice(0, 160)])
+		if drawn[0] != drawn[1] or drawn[0][0].min() == 0:
+			fail("own bullets: drawn differently in C++ and GDScript, or not at all: %s, %s" % [drawn[0][0], drawn[1][0]])
+		for node in r.body_nodes + r.core_nodes:
+			node.free()
 
 # Loops, conditions, math and methods: [code, the value r must have after it]
 const STG_LOGIC := [

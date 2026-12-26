@@ -710,25 +710,28 @@ class FantasySeal : Bomb {
     "music":  { "BOSS_THEME": { "file": "music/boss.ogg", "loop_start": 12.5 } },
     "looks":  { "PUPPET": { "image": "enemies/puppet.png", "scale": 0.5, "bobs": true },
                 "GHOST":  { "color": "#c080ff" } },
+    "bullets": { "LEAF": { "image": "bullets/leaf.png", "hitbox": 3, "tint": true } },
     "portraits": { "PUPPET": { "NORMAL": "portraits/puppet.png", "ANGRY": "portraits/puppet_angry.png", "scale": 0.5 } },
     "surfaces": { "MARBLE": "scenery/surfaces/marble.png" }
 }</code></pre>
 <pre><code>play_sound(Sound.BELL);
 play_music(Music.BOSS_THEME, fade=1s);
 look = Look.PUPPET;
+shape = Shape.LEAF;
 Background.set_texture(Side.FLOOR, Surface.MARBLE);</code></pre>
 <table>
 <tr><th>Part</th><th>In scripts</th><th>What can be given</th></tr>
 <tr><td><code>sounds</code></td><td><code>Sound.</code></td><td><code>file</code>, <code>volume</code> (in dB: 0 is as it is, -6 about half)</td></tr>
 <tr><td><code>music</code></td><td><code>Music.</code></td><td><code>file</code> (OGG, MP3 or WAV), <code>volume</code>, <code>loop</code> (true if not given), <code>loop_start</code> (where the loop goes back to, in seconds)</td></tr>
 <tr><td><code>looks</code></td><td><code>Look.</code></td><td><code>image</code>, <code>scale</code> (0.5 if not given: art drawn twice as big), <code>bobs</code> (floats up and down), or a <code>color</code> for a plain circle</td></tr>
+<tr><td><code>bullets</code></td><td><code>Shape.</code></td><td><code>image</code> (16, 32 or 64px tall, pointing up), <code>hitbox</code> (its radius in px, always needed), <code>tint</code>. An image as wide as tall is used for every color; ten of them side by side are one per color, in the order of <a href="#constants"><code>Color</code></a>. With <code>"tint": true</code>, a single image in grays is colored: its black stays black, mid-gray becomes the color, white stays white</td></tr>
 <tr><td><code>portraits</code></td><td><code>Portrait.</code></td><td>an image for each <code>Face</code> (<code>NORMAL</code> at least; any other name in capitals is a new face), <code>scale</code> (1 if not given), or a <code>color</code> for a plain shape. The bottom of the image is on the bottom of the field, 448px high</td></tr>
 <tr><td><code>surfaces</code></td><td><code>Surface.</code></td><td><code>file</code></td></tr>
 <tr><td><code>props</code></td><td><code>Prop.</code></td><td><code>file</code></td></tr>
 <tr><td><code>images</code></td><td><code>Image.</code></td><td><code>file</code></td></tr>
 <tr><td><code>backdrops</code></td><td><code>Backdrop.</code></td><td><code>file</code></td></tr>
 </table>
-<p>With only a file to give, its path alone is enough, as for <code>MARBLE</code>. Names are in capitals. A name the engine already has (<code>GRAZE</code>, <code>FAIRY_BLUE</code>...) replaces its file. A mistake or a missing file is reported in Godot's output. The list is read when the game starts, so restart it after a change.</p>
+<p>With only a file to give, its path alone is enough, as for <code>MARBLE</code>. Names are in capitals. A name the engine already has (<code>GRAZE</code>, <code>FAIRY_BLUE</code>...) replaces its file, except a shape's: a bullet needs a new name. A mistake or a missing file is reported in Godot's output. The list is read when the game starts, so restart it after a change.</p>
 <p>A <a href="#packs">pack</a> can have an <code>assets.json</code> of its own.</p>
 <p>The size of an enemy's hitbox doesn't come from its image: give the enemy a <code>radius</code>.</p>
 

@@ -815,7 +815,7 @@ When the bosses of a team go to their next attacks. `ALL_DOWN`: once they are al
 See: BossTeam, setting.next_attack
 
 ## Shape
-The shapes of bullets. Each has its image and its hitbox, from a 2.4px radius for the small ones to 20px for the `HUGE_` ones, which are drawn 64px wide.
+The shapes of bullets. Each has its image and its hitbox, from a 2.4px radius for the small ones to 20px for the `HUGE_` ones, which are drawn 64px wide. Yours are added in `assets/assets.json`.
 
 See: setting.shape
 
