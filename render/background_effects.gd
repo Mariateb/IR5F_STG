@@ -16,6 +16,7 @@ class_name BackgroundEffects
 # again at a quarter of the size (wide_h, wide_v) for the wide, faint one
 # around it. The images are nested so they are drawn in order in the same
 # frame: source, down, blur_h, blur_v, wide_h, wide_v.
+# `ripples` (from BossEffects, not from the scripts): the air moves around the bosses.
 # With no blur and no glow the small images aren't drawn at all.
 # ---------------------------------------------------------------------------
 
@@ -86,6 +87,11 @@ uniform float margin;        // px
 uniform float wobble;        // px
 uniform float wobble_phase;  // radians
 uniform float haze;          // 0-1
+uniform int ripple_count;
+uniform vec3 ripples[4];     // x, y (px drawn, margins included), strength 0-1
+uniform float ripple_size;   // px
+uniform float ripple_radius; // px
+uniform float ripple_phase;  // radians
 uniform vec2 haze_drift;     // px
 uniform vec3 haze_color;
 uniform float vignette;      // 0-1
@@ -123,6 +129,13 @@ void fragment() {
 	if (wobble > 0.0) {
 		uv += vec2(sin(px.y * 0.045 + wobble_phase), sin(px.x * 0.038 + wobble_phase + 1.7) * 0.6) * wobble / area;
 	}
+	for (int k = 0; k < ripple_count; k++) {
+		vec2 from = px - ripples[k].xy;
+		float near = 1.0 - smoothstep(0.0, ripple_radius, length(from));
+		vec2 move = vec2(sin(from.y * 0.16 + ripple_phase * 2.0) + sin(from.y * 0.07 - from.x * 0.05 + ripple_phase),
+				sin(from.x * 0.11 + ripple_phase * 1.3) * 0.7);
+		uv += move * near * ripples[k].z * ripple_size / area;
+	}
 	vec3 c = texture(TEXTURE, uv).rgb;
 	if (use_blurred) {
 		c = mix(c, part_of(blurred, uv, 0.0, half_texel), blur_mix);
@@ -151,6 +164,11 @@ void fragment() {
 }
 """
 
+const RIPPLE_SIZE := 2.2      # px it moves, at most about twice that
+const RIPPLE_RADIUS := 120.0  # px around the boss
+const RIPPLE_SPEED := 0.05    # radians a frame
+const MAX_RIPPLES := 4        # (COMBINE_SHADER's list)
+
 const WIDE_SIZE := 3.0        # the wide halo's radius, in tight ones
 const WIDE_SHARE := 0.7       # its strength (the tight one: 1)
 
@@ -170,6 +188,8 @@ var wide_v_rect: ColorRect
 var display: Sprite2D
 var combine: ShaderMaterial
 var render_scale := 1.0
+var ripples := PackedVector3Array()   # x, y (px on the field), strength 0-1
+var ripple_time := 0
 
 # Puts `content` (drawn in field px) in its own image, shown with the effects.
 # `objects`: the image of the objects that glow
@@ -221,6 +241,8 @@ func _init(content: Node2D, p_margin: float, p_area: Vector2, objects: Texture2D
 	combine.set_shader_parameter("wide_share", WIDE_SHARE)
 	combine.set_shader_parameter("area", area)
 	combine.set_shader_parameter("margin", margin)
+	combine.set_shader_parameter("ripple_size", RIPPLE_SIZE)
+	combine.set_shader_parameter("ripple_radius", RIPPLE_RADIUS)
 	add_child(display)
 	set_render_scale(1.0)
 
@@ -281,11 +303,20 @@ func update(state: SceneryState, object_glow: float) -> void:
 	var mode := SubViewport.UPDATE_ALWAYS if blurring else SubViewport.UPDATE_DISABLED
 	for vp in [down, blur_h, blur_v, wide_h, wide_v]:
 		vp.render_target_update_mode = mode
-	var plain := not blurring and saturation == 1.0 and contrast == 1.0 and vignette == 0.0 and wobble == 0.0 and haze == 0.0
+	var plain := not blurring and saturation == 1.0 and contrast == 1.0 and vignette == 0.0 and wobble == 0.0 and haze == 0.0 and ripples.is_empty()
 	display.material = null if plain else combine
 	if plain:
 		return
 	combine.set_shader_parameter("use_blurred", blurring)
+	var count := mini(ripples.size(), MAX_RIPPLES)
+	combine.set_shader_parameter("ripple_count", count)
+	if count > 0:
+		ripple_time += 1
+		var places := PackedVector3Array()
+		for k in MAX_RIPPLES:
+			places.append(ripples[k] + Vector3(margin, margin, 0) if k < count else Vector3.ZERO)
+		combine.set_shader_parameter("ripples", places)
+		combine.set_shader_parameter("ripple_phase", ripple_time * RIPPLE_SPEED)
 	combine.set_shader_parameter("blur_mix", clampf(blur / 2.0, 0.0, 1.0))
 	combine.set_shader_parameter("glow", glow)
 	combine.set_shader_parameter("object_glow", object_glow)

@@ -80,7 +80,8 @@ graze), with the same list. In the spell test, Esc goes back to the menu.
 ### Options
 
 In the menu, and while a stage is paused: the volume of the music and of the
-sounds, the size of the window, the keys, and the buttons of a gamepad (it works
+sounds, the size of the window, how many effects there are (all, few, none: those
+that are only there to look good), the keys, and the buttons of a gamepad (it works
 without setting anything: the stick or the d-pad, A to shoot, B to bomb, RB to
 focus, Start to pause). They're kept in `settings.json`, in the game's user folder.
 

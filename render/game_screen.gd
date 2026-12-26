@@ -96,7 +96,11 @@ const NAME_SIZE := UiFont.SMALL
 const NAME_COLOR := Color("fff2c0")
 const BONUS_SIZE := UiFont.SMALL
 const GOAL_DONE_COLOR := Color("a8ffb0")
-const RIBBON := Color(0, 0, 0, 0.45)
+const RIBBON := Color(0, 0, 0, 0.45)   # the plain strip (RenderSettings.name_ribbon off)
+const RIBBON_ART := preload("res://assets/effects/ribbon.png")   # white: it takes RIBBON_COLOR
+const RIBBON_COLOR := Color(0.75, 0.22, 0.42, 0.9)
+const LAST_WORD_RIBBON := Color(0.55, 0.3, 0.75, 0.9)
+const RIBBON_BEFORE := 70.0         # px of it before the name, where it fades
 const RIGHT_MARGIN := 10.0
 
 # Over the field, top left under the boss bar: the boss's name (ENA) and a
@@ -409,8 +413,12 @@ func draw_spell_name(font: Font, card: int, width: float, shift: float) -> void:
 	var y := lerpf(NAME_FROM_Y, NAME_Y + shift, t)
 	var name_w := font.get_string_size(e.spell_name[card], HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
 	var x := width - RIGHT_MARGIN - name_w
-	field_overlay.draw_rect(Rect2(x - 8, y - NAME_SIZE - 2, name_w + 8 + RIGHT_MARGIN - 4, NAME_SIZE + 6), RIBBON)
-	outlined(font, Vector2(x, y), e.spell_name[card], NAME_SIZE, LAST_WORD_COLOR if e.spell_type[card] == ECLNames.CardTypes.LAST_WORD else NAME_COLOR)
+	var is_last_word := e.spell_type[card] == ECLNames.CardTypes.LAST_WORD
+	if RenderSettings.shared.name_ribbon:
+		field_overlay.draw_texture_rect(RIBBON_ART, Rect2(x - RIBBON_BEFORE, y - NAME_SIZE - 4, width - x + RIBBON_BEFORE, NAME_SIZE + 12), false, LAST_WORD_RIBBON if is_last_word else RIBBON_COLOR)
+	else:
+		field_overlay.draw_rect(Rect2(x - 8, y - NAME_SIZE - 2, name_w + 8 + RIGHT_MARGIN - 4, NAME_SIZE + 6), RIBBON)
+	outlined(font, Vector2(x, y), e.spell_name[card], NAME_SIZE, LAST_WORD_COLOR if is_last_word else NAME_COLOR)
 	if t < 1.0:
 		return
 	var bonus := "Failed"

@@ -10,7 +10,7 @@ class_name AssetList
 #     "sounds": { "BELL": { "file": "sfx/bell.wav", "volume": -6 } },
 #     "music":  { "BOSS_THEME": { "file": "music/boss.ogg", "loop_start": 12.5 } },
 #     "looks":  { "PUPPET": { "image": "enemies/puppet.png", "scale": 0.5, "bobs": true },
-#                 "GHOST": { "color": "#c080ff" } },
+#                 "GHOST": { "color": "#c080ff" } },   (animated ones: EnemyAnimation)
 #     "bullets": { "LEAF": { "image": "bullets/leaf.png", "hitbox": 3, "tint": true } },
 #     "portraits": { "PUPPET": { "NORMAL": "portraits/puppet.png", "ANGRY": "portraits/puppet_angry.png", "scale": 0.5 } },
 #     "surfaces": { "MARBLE": "scenery/surfaces/marble.png" },
@@ -43,7 +43,8 @@ const PREFIXES := { "Sound": "sounds", "Music": "music", "Look": "looks", "Shape
 const KEYS := {
 	"sounds": { "file": "", "volume": 0.0 },
 	"music": { "file": "", "volume": 0.0, "loop": true, "loop_start": 0.0 },
-	"looks": { "image": "", "scale": 0.5, "bobs": false, "color": "" },
+	"looks": { "image": "", "scale": 0.5, "bobs": false, "color": "",
+			"frame": [], "frame_time": 8.0, "idle": [], "move": [], "attack": [] },   # EnemyAnimation
 	"bullets": { "image": "", "hitbox": 0.0, "tint": false },   # BulletCatalog
 	"portraits": { "scale": 1.0, "color": "" },   # and an image per face
 	"surfaces": { "file": "" }, "images": { "file": "" }, "props": { "file": "" }, "backdrops": { "file": "" },
@@ -167,7 +168,7 @@ static func add(kind: String, name: String, value: Variant, path: String, prefix
 		if value[key] is int:
 			value[key] = float(value[key])
 		if typeof(value[key]) != typeof(entry[key]):
-			push_error(where + "\"%s\" needs %s" % [key, { TYPE_STRING: "a text", TYPE_BOOL: "true or false" }.get(typeof(entry[key]), "a number")])
+			push_error(where + "\"%s\" needs %s" % [key, { TYPE_STRING: "a text", TYPE_BOOL: "true or false", TYPE_ARRAY: "a list, like [0, 4]" }.get(typeof(entry[key]), "a number")])
 			return false
 		entry[key] = value[key]
 	for key in ["file", "image"] + (entry.keys().filter(func(k): return faces.has(k)) if kind == "portraits" else []):
@@ -205,12 +206,41 @@ static func add(kind: String, name: String, value: Variant, path: String, prefix
 		if entry.color != "" and not Color.html_is_valid(entry.color):
 			push_error(where + "\"color\" is like \"#ff8040\"")
 			return false
+	if kind == "looks":
+		var mistake := check_pictures(entry)
+		if mistake != "":
+			push_error(where + mistake)
+			return false
 	name = prefix + name
 	var names := table(kind)
 	if not names.has(name):
 		names[name] = names.values().max() + 1 if not names.is_empty() else 0
 	entries[kind][names[name]] = entry
 	return true
+
+# What's wrong with the animations of a look (EnemyAnimation), "" if nothing
+@warning_ignore("integer_division")
+static func check_pictures(look: Dictionary) -> String:
+	for key: String in ["frame", "idle", "move", "attack"]:
+		var pair: Array = look[key]
+		if pair.is_empty():
+			continue
+		if pair.size() != 2 or not pair.all(func(n): return (n is float or n is int) and n == floorf(n) and n >= 0) or pair[1] < 1:
+			return "\"%s\" is two whole numbers, like %s" % [key, "[64, 64]" if key == "frame" else "[0, 4]: the first picture, and how many"]
+	if look.frame.is_empty():
+		return "" if look.idle.is_empty() and look.move.is_empty() and look.attack.is_empty() else "its pictures need a \"frame\": the size of one"
+	if look.image == "" or look.idle.is_empty():
+		return "a \"frame\" needs an \"image\" and an \"idle\""
+	if look.frame_time < 1 or look.frame_time != floorf(look.frame_time):
+		return "\"frame_time\" is a whole number of frames, at least 1"
+	var size: Vector2 = load(look.image).get_size()
+	if look.frame[0] < 1 or look.frame[0] > size.x or look.frame[1] > size.y:
+		return "a \"frame\" of %dx%d doesn't fit in its image (%dx%d)" % [look.frame[0], look.frame[1], size.x, size.y]
+	var count := (int(size.x) / int(look.frame[0])) * (int(size.y) / int(look.frame[1]))
+	for key: String in ["idle", "move", "attack"]:
+		if not look[key].is_empty() and look[key][0] + look[key][1] > count:
+			return "\"%s\" goes to picture %d, its image has %d of them (0 to %d)" % [key, look[key][0] + look[key][1] - 1, count, count - 1]
+	return ""
 
 # What the JSON says about a number, {} if it doesn't
 static func entry_of(kind: String, number: int) -> Dictionary:

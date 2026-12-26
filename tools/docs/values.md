@@ -930,7 +930,7 @@ What a bullet with `orbit_spin` circles around. `FIRING_POINT`: where it was fir
 See: setting.orbit_around
 
 ## Look
-What enemies look like, with yours from `assets/assets.json`. `INVISIBLE` isn't drawn.
+What enemies look like, with yours from `assets/assets.json`, which can be animated. `INVISIBLE` isn't drawn.
 
 ```
 set_look(Look.FAIRY_RED);

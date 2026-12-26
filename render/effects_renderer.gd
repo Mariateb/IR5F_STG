@@ -9,6 +9,7 @@ class_name EffectsRenderer
 # them too (update() isn't called). After a rollback an effect may play
 # twice: harmless, it's only a look.
 #
+#   volley fired     a small light of its color, one for each place
 #   graze            a few sparks off the player
 #   enemy shot down  a small ring and sparks
 #   bullet hit       (one with HP) sparks off it; shot down: a ring too
@@ -51,6 +52,13 @@ const HIT_COLOR := Color(1.0, 0.2, 0.3)
 
 # Twinkles: a four-point star that pops and spins
 const MAX_TWINKLES := 160
+# Puffs: the light where a volley is fired
+const MAX_PUFFS := 96
+const PUFF_FRAMES := 9
+const PUFF_SIZE := 0.9                   # its radius when it starts, times the bullet's cell
+const PUFF_GROWTH := 0.6                 # how much bigger it is at the end
+const PUFF_ALPHA := 0.55
+const PUFF_NEAR := 6.0                   # px: two volleys closer than this make one
 # Bombs
 const BOMB_FLASH := 0.55                 # strength of the flash when a bomb starts
 const BOMB_RINGS := 4
@@ -105,12 +113,18 @@ var t_left := PackedInt32Array()
 var t_life := PackedInt32Array()
 var t_color: Array[Color] = []
 var t_size := PackedFloat32Array()
+# Puffs: position, frames left, color, radius
+var p_pos: Array[Vector2] = []
+var p_left := PackedInt32Array()
+var p_color: Array[Color] = []
+var p_size := PackedFloat32Array()
 # Flash over the field: strength now, frames of fade
 var flash := 0.0
 var flash_fade := 1.0
 var flash_color := Color.WHITE
 # Cut-in: the art, frames shown so far (-1: none)
 var cutin_tex: Texture2D
+var cutin_region := Rect2()
 var cutin_scale := 1.0   # the scale of its look
 var cutin_age := -1
 
@@ -167,6 +181,7 @@ func look_at_boss(card: int) -> void:
 		var tex := FieldRenderer.enemy_image(e.sprite[boss])
 		if tex != null:
 			cutin_tex = tex
+			cutin_region = EnemyAnimation.first_region(e.sprite[boss])
 			cutin_scale = AssetList.entry_of("looks", e.sprite[boss]).scale
 			cutin_age = 0
 	last_serial[card] = e.spell_serial[card]
@@ -174,6 +189,8 @@ func look_at_boss(card: int) -> void:
 # Looks for what happened this frame
 func look_at_game() -> void:
 	var e := enemies
+	if RenderSettings.shared.fired_puffs:
+		look_at_volleys(e.bullet_manager.fired_from)
 	# Shot down this frame (or a boss crossing a threshold / losing a bar)
 	var k := 0
 	while k + EnemyManager.KILL_SIZE <= e.kills.size():
@@ -205,6 +222,26 @@ func look_at_game() -> void:
 		spell_dissolves(at)
 	last_dissolve = p.dissolve_timer
 	look_at_bomb(at)
+
+# A puff for each place bullets were fired from
+func look_at_volleys(fired: PackedInt32Array) -> void:
+	var first := p_pos.size()   # the ones of this frame
+	for k in range(0, fired.size(), 4):
+		var at := Vector2(fired[k], fired[k + 1]) / float(GameBoard.UNIT)
+		var type := fired[k + 2]
+		var color := fired[k + 3]
+		if type < 0 or type >= BulletCatalog.CELL.size() or color < 0 or color >= BulletCatalog.TINTS.size():
+			continue   # not a real one (from an expression)
+		var is_new := true
+		for other in range(first, p_pos.size()):
+			if p_pos[other].distance_to(at) < PUFF_NEAR:
+				is_new = false
+				break
+		if is_new and p_pos.size() < MAX_PUFFS:
+			p_pos.append(at)
+			p_left.append(PUFF_FRAMES)
+			p_color.append(Color(BulletCatalog.TINTS[color]))
+			p_size.append(BulletCatalog.CELL[type] * PUFF_SIZE)
 
 # Bomb effects: its start, its shots, the bullets it clears, its end
 func look_at_bomb(at: Vector2) -> void:
@@ -410,6 +447,15 @@ func step_effects() -> void:
 			t_color[i] = t_color[last]; t_size[i] = t_size[last]
 			t_pos.resize(last); t_left.resize(last); t_life.resize(last); t_color.resize(last); t_size.resize(last)
 		i -= 1
+	i = p_pos.size() - 1
+	while i >= 0:
+		p_left[i] -= 1
+		if p_left[i] <= 0:   # (the first one in is the first one out)
+			p_pos.remove_at(i)
+			p_left.remove_at(i)
+			p_color.remove_at(i)
+			p_size.remove_at(i)
+		i -= 1
 	flash = maxf(flash - flash_fade, 0.0)
 	if cutin_age >= 0:
 		cutin_age += 1
@@ -446,9 +492,9 @@ func draw_back() -> void:
 		alpha *= float(cutin_age) / CUTIN_FADE_IN
 	elif cutin_age > CUTIN_FRAMES - CUTIN_FADE_OUT:
 		alpha *= float(CUTIN_FRAMES - cutin_age) / CUTIN_FADE_OUT
-	var size := cutin_tex.get_size() * cutin_scale * CUTIN_SCALE
+	var size := cutin_region.size * cutin_scale * CUTIN_SCALE
 	var center := CUTIN_FROM.lerp(CUTIN_TO, ease)
-	back.draw_texture_rect(cutin_tex, Rect2(center - size / 2, size), false, Color(1, 1, 1, alpha))
+	back.draw_texture_rect_region(cutin_tex, Rect2(center - size / 2, size), cutin_region, Color(1, 1, 1, alpha))
 
 # Draws sparks, rings and flash
 func draw_front() -> void:
@@ -465,6 +511,10 @@ func draw_front() -> void:
 		var c := r_color[i]
 		c.a = 1.0 - t
 		front.draw_arc(r_pos[i], maxf(r, 0.5), 0.0, TAU, 64, c, r_width[i] * (1.0 - 0.5 * t), true)
+	for i in p_pos.size():
+		var t := float(p_left[i]) / PUFF_FRAMES
+		var half := Vector2.ONE * p_size[i] * (1.0 + PUFF_GROWTH * (1.0 - t))
+		front.draw_texture_rect(glow_texture(), Rect2(p_pos[i] - half, half * 2.0), false, Color(p_color[i], PUFF_ALPHA * t))
 	# Sparks and twinkles: every line in one call each (one draw call, not one per line)
 	var lines := PackedVector2Array()
 	var colors := PackedColorArray()

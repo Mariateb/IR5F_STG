@@ -731,6 +731,12 @@ Background.set_texture(Side.FLOOR, Surface.MARBLE);</code></pre>
 <tr><td><code>images</code></td><td><code>Image.</code></td><td><code>file</code></td></tr>
 <tr><td><code>backdrops</code></td><td><code>Backdrop.</code></td><td><code>file</code></td></tr>
 </table>
+<p>An image of a look can be a sheet, with pictures of the same size that go from left to right, then down:</p>
+<pre><code>"looks": {
+    "PUPPET": { "image": "enemies/puppet.png", "frame": [64, 64], "frame_time": 8,
+                "idle": [0, 4], "move": [4, 3], "attack": [7, 4] }
+}</code></pre>
+<p><code>frame</code> is the size of a picture, in the image's pixels, and <code>frame_time</code> how many frames each is shown (8 if not given). <code>idle</code>, <code>move</code> and <code>attack</code> give the number of their first picture (the sheet's first is 0) and how many there are. Only <code>idle</code> is needed: it plays over and over. <code>move</code> plays once and stays on its last picture while the enemy goes to the right; it's turned around to the left. <code>attack</code> plays once, when a boss starts a spell card.</p>
 <p>With only a file to give, its path alone is enough, as for <code>MARBLE</code>. Names are in capitals. A name the engine already has (<code>GRAZE</code>, <code>FAIRY_BLUE</code>...) replaces its file, except a shape's: a bullet needs a new name. A mistake or a missing file is reported in Godot's output. The list is read when the game starts, so restart it after a change.</p>
 <p>A <a href="#packs">pack</a> can have an <code>assets.json</code> of its own.</p>
 <p>The size of an enemy's hitbox doesn't come from its image: give the enemy a <code>radius</code>.</p>

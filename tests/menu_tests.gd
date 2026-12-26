@@ -292,6 +292,9 @@ func use_options() -> void:
 	var windows := Options.list_windows()
 	await tap("p1_right")
 	expect("the window", [windows.back(), windows.has(720) or windows.size() == 2, Options.window in windows], [Options.FULLSCREEN, true, true])
+	await tap("p1_down")
+	await tap("p1_right")
+	expect("the effects", [page.row_text(3), Options.effects, RenderSettings.shared.boss_circle, RenderSettings.shared.laser_glow], [["Effects", "< Few >"], RenderSettings.Effects.FEW, true, false])
 	# Keys: a new one, one that's taken, ones that can't be, and Esc
 	await tap("p1_down")
 	await tap("p1_shoot")
@@ -320,7 +323,7 @@ func use_options() -> void:
 	expect("Esc changes nothing", [page.waiting, Options.keys.bomb, page.page], ["", KEY_SPACE, OptionsPage.Page.KEYS])
 	await wait_frames(3)
 	await tap_key(KEY_SPACE)   # the bomb now, though it's also ui_accept
-	expect("back by the new key", [page.page, page.list.chosen, page.waiting], [OptionsPage.Page.ALL, 3, ""])
+	expect("back by the new key", [page.page, page.list.chosen, page.waiting], [OptionsPage.Page.ALL, 4, ""])
 	# The gamepad
 	await tap("p1_down")
 	await tap("p1_shoot")
@@ -346,10 +349,10 @@ func use_options() -> void:
 	await tap("p1_bomb")
 	expect("back to the menu", [menu.current, menu.list.chosen, page.visible], [menu.Page.FIRST, 3, false])
 	# Written with the rest, and read again
-	var kept := [Options.music, Options.sounds, Options.window, Options.keys.duplicate(), Options.pad.duplicate()]
+	var kept := [Options.music, Options.sounds, Options.window, Options.effects, Options.keys.duplicate(), Options.pad.duplicate()]
 	Options.reset()
 	Options.load_file()
-	expect("the options are kept", [Options.music, Options.sounds, Options.window, Options.keys, Options.pad], kept)
+	expect("the options are kept", [Options.music, Options.sounds, Options.window, Options.effects, Options.keys, Options.pad], kept)
 	expect("the rest of the file", SavedFile.read(SETTINGS).get("level"), 2.0)
 	# A player on S: it isn't the shortcut anymore. And back to the usual ones, from the pause menu
 	Options.change(Options.keys, "down", KEY_S)

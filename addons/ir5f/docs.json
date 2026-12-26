@@ -11884,7 +11884,7 @@
 			"intro": [
 				[
 					"text",
-					"What enemies look like, with yours from `assets/assets.json`. `INVISIBLE` isn't drawn."
+					"What enemies look like, with yours from `assets/assets.json`, which can be animated. `INVISIBLE` isn't drawn."
 				],
 				[
 					"text",

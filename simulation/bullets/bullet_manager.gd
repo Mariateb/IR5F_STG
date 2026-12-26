@@ -107,6 +107,11 @@ static func make_constants() -> PackedInt32Array:
 var waiting := WaitingVolleys.new()   # fired by the scripts, not there yet
 var fades := BulletFades.new()
 
+# Where volleys were fired this frame, for the effects (EffectsRenderer): x, y,
+# type, color of each, FIRED_SHOWN at most. Not the ones fired by a bullet. Not game state
+var fired_from := PackedInt32Array()
+const FIRED_SHOWN := 32
+
 # Makes the bullet pool
 func _init(p_player: PlayerState) -> void:
 	player = p_player
@@ -496,6 +501,8 @@ func fire_waiting() -> void:
 
 # Fires a volley of a script: it waits if it can
 func fire_volley(from: Vector2i, angles: PackedInt32Array, speeds: PackedInt32Array, cfg: PackedInt32Array, row: int, p_owner: int, p_owner_gen: int, p_source: int, p_source_gen: int) -> void:
+	if p_source == -1 and fired_from.size() < FIRED_SHOWN * 4:
+		fired_from.append_array(PackedInt32Array([from.x, from.y, cfg[row + CFG_TYPE], cfg[row + CFG_COLOR]]))
 	if waiting.is_open:
 		if waiting.add(self, from, angles, speeds, cfg, row, p_owner, p_owner_gen, p_source, p_source_gen):
 			return

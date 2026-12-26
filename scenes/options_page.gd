@@ -9,9 +9,9 @@ class_name OptionsPage
 signal left   # it closed
 
 enum Page { ALL, KEYS, PAD }
-enum Row { MUSIC, SOUNDS, WINDOW, KEYS, PAD, RESET }
+enum Row { MUSIC, SOUNDS, WINDOW, EFFECTS, KEYS, PAD, RESET }
 
-const ROWS := [Row.MUSIC, Row.SOUNDS, Row.WINDOW, Row.KEYS, Row.PAD, Row.RESET]
+const ROWS := [Row.MUSIC, Row.SOUNDS, Row.WINDOW, Row.EFFECTS, Row.KEYS, Row.PAD, Row.RESET]
 const TITLES := { Page.ALL: "Options", Page.KEYS: "Keys", Page.PAD: "Gamepad" }
 const HINT := "Left/Right: change    {bomb}: back"
 const KEYS_HINT := "{shoot}: change    {bomb}: back"
@@ -107,6 +107,9 @@ func change(by: int) -> void:
 			var windows := Options.list_windows()
 			Options.window = windows[posmod(windows.find(Options.window) + by, windows.size())]
 			Options.apply_window()
+		Row.EFFECTS:
+			Options.effects = posmod(Options.effects + by, RenderSettings.Effects.size()) as RenderSettings.Effects
+			RenderSettings.shared.set_effects(Options.effects)
 	redraw()
 
 # The new key or button, while it waits for one
@@ -149,6 +152,7 @@ func row_text(k: int) -> Array:
 		Row.MUSIC: return ["Music", "< %d %% >" % (Options.music * 100 / float(Options.MAX_VOLUME))]
 		Row.SOUNDS: return ["Sounds", "< %d %% >" % (Options.sounds * 100 / float(Options.MAX_VOLUME))]
 		Row.WINDOW: return ["Window", "< Fullscreen >" if Options.window == Options.FULLSCREEN else "< %d x %d >" % [Options.window_size(Options.window).x, Options.window]]
+		Row.EFFECTS: return ["Effects", "< %s >" % ["All", "Few", "None"][Options.effects]]
 		Row.KEYS: return ["Keys", "..."]
 		Row.PAD: return ["Gamepad", "..."]
 	return [RESET, " "]

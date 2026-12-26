@@ -282,7 +282,7 @@ func half_height(speaker: int) -> float:
 		return PLAYER_HALF_HEIGHT
 	var image := FieldRenderer.enemy_image(e.sprite[i])
 	if image != null:
-		return image.get_height() * float(AssetList.entry_of("looks", e.sprite[i]).scale) / 2
+		return EnemyAnimation.first_region(e.sprite[i]).size.y * float(AssetList.entry_of("looks", e.sprite[i]).scale) / 2
 	return e.radius[i] / float(GameBoard.UNIT)
 
 # ---------------------------------------------------------------------------

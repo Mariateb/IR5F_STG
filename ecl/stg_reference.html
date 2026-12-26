@@ -3046,7 +3046,7 @@ move_along(Bezier(This, (This.x, <span class="nu">50px</span>), (<span class="nu
 set_look(<span class="ty">Look</span>.INVISIBLE, radius=<span class="nu">0px</span>);      <span class="co">// hides, and can't be shot</span></pre>
 <h5>See also</h5>
 <table class="see">
-<tr><td><a href="#Look"><code>Look</code></a></td><td>What enemies look like, with yours from <code>assets/assets.json</code>.</td></tr>
+<tr><td><a href="#Look"><code>Look</code></a></td><td>What enemies look like, with yours from <code>assets/assets.json</code>, which can be animated.</td></tr>
 <tr><td><code>look (setting)</code></td><td>What the enemy looks like, one of <code>Look</code>.</td></tr>
 </table>
 </div>
@@ -4386,7 +4386,7 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <h5>See also</h5>
 <table class="see">
 <tr><td><code>on_draw</code></td><td>Draws on the field, every frame, with <code>draw_line</code>, <code>draw_circle</code>, <code>draw_box</code>, <code>draw_sprite</code> and <code>draw_text</code>.</td></tr>
-<tr><td><a href="#Look"><code>Look</code></a></td><td>What enemies look like, with yours from <code>assets/assets.json</code>.</td></tr>
+<tr><td><a href="#Look"><code>Look</code></a></td><td>What enemies look like, with yours from <code>assets/assets.json</code>, which can be animated.</td></tr>
 <tr><td><a href="#set_look"><code>set_look</code></a></td><td>Changes what the enemy looks like, and the size of its hitbox.</td></tr>
 </table>
 </div>
@@ -6980,6 +6980,12 @@ Background.set_texture(<span class="ty">Side</span>.FLOOR, <span class="ty">Surf
 <tr><td><code>images</code></td><td><code>Image.</code></td><td><code>file</code></td></tr>
 <tr><td><code>backdrops</code></td><td><code>Backdrop.</code></td><td><code>file</code></td></tr>
 </table>
+<p>An image of a look can be a sheet, with pictures of the same size that go from left to right, then down:</p>
+<pre class="example"><span class="st">"looks"</span>: {
+    <span class="st">"PUPPET"</span>: { <span class="st">"image"</span>: <span class="st">"enemies/puppet.png"</span>, <span class="st">"frame"</span>: [<span class="nu">64</span>, <span class="nu">64</span>], <span class="st">"frame_time"</span>: <span class="nu">8</span>,
+                <span class="st">"idle"</span>: [<span class="nu">0</span>, <span class="nu">4</span>], <span class="st">"move"</span>: [<span class="nu">4</span>, <span class="nu">3</span>], <span class="st">"attack"</span>: [<span class="nu">7</span>, <span class="nu">4</span>] }
+}</pre>
+<p><code>frame</code> is the size of a picture, in the image's pixels, and <code>frame_time</code> how many frames each is shown (8 if not given). <code>idle</code>, <code>move</code> and <code>attack</code> give the number of their first picture (the sheet's first is 0) and how many there are. Only <code>idle</code> is needed: it plays over and over. <code>move</code> plays once and stays on its last picture while the enemy goes to the right; it's turned around to the left. <code>attack</code> plays once, when a boss starts a spell card.</p>
 <p>With only a file to give, its path alone is enough, as for <code>MARBLE</code>. Names are in capitals. A name the engine already has (<code>GRAZE</code>, <code>FAIRY_BLUE</code>...) replaces its file, except a shape's: a bullet needs a new name. A mistake or a missing file is reported in Godot's output. The list is read when the game starts, so restart it after a change.</p>
 <p>A <a href="#packs">pack</a> can have an <code>assets.json</code> of its own.</p>
 <p>The size of an enemy's hitbox doesn't come from its image: give the enemy a <code>radius</code>.</p>
@@ -7518,7 +7524,7 @@ Rice.fire(angle_to(Field.center), speed=<span class="nu">2px</span>);</pre>
 <tr id="Direction"><td><code>Direction.</code></td><td>Four angles with a name: <code>RIGHT</code> is 0deg, <code>DOWN</code> 90deg, <code>LEFT</code> 180deg, <code>UP</code> 270deg.</td><td><code>RIGHT</code> <code>DOWN</code> <code>LEFT</code> <code>UP</code></td></tr>
 <tr id="Difficulty"><td><code>Difficulty.</code></td><td>The four difficulties, to compare with <code>difficulty</code>.</td><td><code>EASY</code> <code>NORMAL</code> <code>HARD</code> <code>LUNATIC</code></td></tr>
 <tr id="Around"><td><code>Around.</code></td><td>What a bullet with <code>orbit_spin</code> circles around. <code>FIRING_POINT</code>: where it was fired. <code>ENEMY</code>: the enemy, following it. <code>BULLET</code>: the bullet that burst, in an <code>on_burst</code>.</td><td><code>FIRING_POINT</code> <code>ENEMY</code> <code>BULLET</code></td></tr>
-<tr id="Look"><td><code>Look.</code></td><td>What enemies look like, with yours from <code>assets/assets.json</code>. <code>INVISIBLE</code> isn't drawn.</td><td><code>INVISIBLE</code> <code>FAIRY_BLUE</code> <code>FAIRY_RED</code> <code>FAIRY_BIG</code></td></tr>
+<tr id="Look"><td><code>Look.</code></td><td>What enemies look like, with yours from <code>assets/assets.json</code>, which can be animated. <code>INVISIBLE</code> isn't drawn.</td><td><code>INVISIBLE</code> <code>FAIRY_BLUE</code> <code>FAIRY_RED</code> <code>FAIRY_BIG</code></td></tr>
 <tr id="Portrait"><td><code>Portrait.</code></td><td>The portraits of dialogues, all from <code>assets/assets.json</code>: each has an image per face.</td><td><code>PLACEHOLDER_RED</code> <code>PLACEHOLDER_BLUE</code></td></tr>
 <tr id="Face"><td><code>Face.</code></td><td>The faces of the portraits. Any other name in capitals given to a portrait in <code>assets/assets.json</code> is one too. A portrait without that face shows its <code>NORMAL</code> one.</td><td><code>NORMAL</code> <code>HAPPY</code> <code>ANGRY</code> <code>SAD</code> <code>SURPRISED</code> <code>WORRIED</code> <code>CONFIDENT</code></td></tr>
 <tr id="Layer"><td><code>Layer.</code></td><td>The parts of the picture, for the effects of <code>Screen</code>. <code>EVERYTHING</code> is all of them together.</td><td><code>BACKGROUND</code> <code>LASERS</code> <code>SHOTS</code> <code>ENEMIES</code> <code>PLAYER</code> <code>BULLETS</code> <code>EVERYTHING</code></td></tr>

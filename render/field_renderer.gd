@@ -24,12 +24,14 @@ class_name FieldRenderer
 #   time veil: darkens the background while time is stopped (STP)
 #   terrain: the map and the walls (TerrainRenderer)
 #   areas: zones and warnings (AreaRenderer)
+#   boss effects: the magic circle and the ring of text (BossEffects)
 #   effects back: the spell card cut-in (EffectsRenderer)
 #   player shots   (shot_layer, sprites from the player's sheet)
 #   enemies, the health bars around them, items
 #   drawings of the scripts (DrawingRenderer; on_top=true: over the bullets)
 #   player: her sprite, its options (blinks while invincible); a bomb's look is its shots
 #   effects front: rings, sparks, flashes (EffectsRenderer, additive)
+#   laser glow: a soft light around the lasers (LaserGlow)
 #   laser bodies   over the player and the enemies: what can hit is never hidden
 #   laser cores    white parts only: crossing lasers merge
 #   bullet bodies: 64x64 sheet, 32x32 sheet, then 16x16 sheet
@@ -50,7 +52,8 @@ class_name FieldRenderer
 
 # --- ENEMY ART ----------------------------------------------------------------
 # An enemy's look is its ELK sprite number. Your own looks: one line each in
-# assets/assets.json (AssetList), an image or a color. The built-in ones are
+# assets/assets.json (AssetList), an image, a sheet of animations
+# (EnemyAnimation) or a color. The built-in ones are
 # colored circles (ENEMY_LOOKS, white if missing).
 
 # Placeholder colors by sprite number
@@ -72,6 +75,11 @@ const ITEMS_SHEET := preload("res://assets/items/items.png")   # regions: Items
 const SHOT_ALPHA := 0.7          # shots are see-through, so bullets stay readable
 const BOMB_SHOT_ALPHA := 0.9     # the bomb's shots (its look), less see-through
 const OPTION_SPIN := 0.1         # radians per frame
+# Its trail (RenderSettings.player_trail)
+const TRAIL_FRAMES := 9          # how far back it goes, an image every TRAIL_STEP
+const TRAIL_STEP := 3
+const TRAIL_SPEED := 3.0         # px a frame: no trail when it's slower
+const TRAIL_ALPHA := 0.3
 
 # --- STOPPED TIME ---------------------------------------------------------------
 const TIME_STOP_VEIL := Color(0.0, 0.0, 0.05, 0.65)   # over the background only: bullets stay bright
@@ -112,6 +120,10 @@ var laser_bodies: LaserRenderer
 var laser_cores: LaserRenderer
 var screen: ScreenEffects
 var player_layer: Node2D   # the player, its options, under the lasers and the bullets
+var trail := PackedVector2Array()     # where the player was, the last place first (px)
+var boss_effects: BossEffects   # behind the bosses
+var laser_glow: LaserGlow       # under the lasers
+var animations: EnemyAnimation  # which picture the enemies show
 var effects: EffectsRenderer   # feedback effects (drawing only): cut-in behind, bursts in front
 var shot_layer: Node2D     # the player's shots, under the enemies
 var top_layer: Node2D      # the boss bar, above the darkness
@@ -165,9 +177,12 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	terrain_layer = TerrainRenderer.new(enemies)
 	laser_bodies = LaserRenderer.new(enemies.lasers, false)
 	laser_cores = LaserRenderer.new(enemies.lasers, true, laser_bodies)   # reuses the bodies' quads
+	laser_glow = LaserGlow.new(laser_bodies)
 	player_layer = Node2D.new()
 	player_layer.draw.connect(draw_player)
 	effects = EffectsRenderer.new(enemies, player)
+	boss_effects = BossEffects.new(enemies)
+	animations = EnemyAnimation.new(enemies)
 	shot_layer = Node2D.new()
 	shot_layer.draw.connect(draw_shots)
 	circle_layer = Node2D.new()
@@ -208,6 +223,7 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 		time_veil,
 		terrain_layer,
 		area_layer,
+		boss_effects,
 		effects.back,
 		shot_layer,
 		circle_layer,
@@ -217,6 +233,7 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 		drawings_under,
 		player_layer,
 		effects.front,
+		laser_glow,
 		laser_bodies,
 		laser_cores,
 		bullet_renderer.body_nodes[0],
@@ -234,7 +251,7 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	]
 	for layer in layers:
 		add_child(layer)
-	field_layers = [background, time_veil, terrain_layer, area_layer, laser_bodies, laser_cores, shot_layer, circle_layer, enemy_layer, ring_layer, item_layer, drawings_under, drawings_over, player_layer, hitbox_layer, effects.back, effects.front]
+	field_layers = [background, time_veil, terrain_layer, area_layer, laser_bodies, laser_cores, shot_layer, circle_layer, enemy_layer, ring_layer, item_layer, drawings_under, drawings_over, player_layer, hitbox_layer, boss_effects, laser_glow, effects.back, effects.front]
 	field_layers.append_array(bullet_renderer.body_nodes)
 	field_layers.append_array(bullet_renderer.core_nodes)
 
@@ -283,11 +300,16 @@ func refresh() -> void:
 	screen.update_darkness(enemies, field_xform * to_pixels(player.x_pos, player.y_pos))
 	var stopped := enemies.is_time_stopped()
 	time_veil.modulate.a = move_toward(time_veil.modulate.a, float(stopped), 1.0 / (TIME_STOP_FADE_IN if stopped else TIME_STOP_FADE_OUT))
+	var frames := game.frame - last_frame if game != null else 1
 	if game != null:
 		if not enemies.is_player_stopped():
 			player_frame += maxi(game.frame - last_frame, 0)
 		last_frame = game.frame
+	boss_effects.update()
+	animations.update(live_enemies(), 0 if stopped else frames)
+	update_trail(frames)
 	if scenery != null:
+		scenery.effects.ripples = boss_effects.list_ripples() if RenderSettings.shared.boss_ripples else PackedVector3Array()
 		scenery.refresh()
 	update_focus_marker()
 	bullet_renderer.draw()
@@ -301,6 +323,7 @@ func refresh() -> void:
 	terrain_layer.queue_redraw()
 	laser_bodies.build()
 	laser_bodies.queue_redraw()
+	laser_glow.update(layer_effects.groups[ECLNames.Layers.LAYER_LASERS] == null)
 	laser_cores.queue_redraw()
 	player_layer.queue_redraw()
 	effects.update()
@@ -403,6 +426,10 @@ static func enemy_image(look: int) -> Texture2D:
 	var path: String = AssetList.entry_of("looks", look).get("image", "")
 	if path == "":
 		return null
+	return load_image(path)
+
+# Loads an image, the first time only
+static func load_image(path: String) -> Texture2D:
 	if not enemy_images.has(path):
 		enemy_images[path] = load(path)
 	return enemy_images[path]
@@ -431,10 +458,13 @@ func draw_enemy_sprites() -> void:
 		if tex == null:
 			continue
 		var look := AssetList.entry_of("looks", e.sprite[i])
-		var size: Vector2 = tex.get_size() * look.scale
+		var region := animations.region(i)
+		var size: Vector2 = region.size * look.scale
 		var bob := 0.0 if not look.bobs else sin((frame + i * 17) * TAU / ENEMY_BOB_FRAMES) * ENEMY_BOB
 		var pos := to_pixels(e.x_pos[i], e.y_pos[i]) - size / 2 + Vector2(0, bob)
-		enemy_layer.draw_texture_rect(tex, Rect2(pos, size), false, Color(1, 1, 1, 0.35 if is_faded(i) else 1.0))
+		if animations.is_flipped(i):
+			size.x = -size.x   # (drawn in the same place, turned around)
+		enemy_layer.draw_texture_rect_region(tex, Rect2(pos, size), region, Color(1, 1, 1, 0.35 if is_faded(i) else 1.0))
 
 # On player_layer (under the lasers and the bullets: they always show over her; the layer
 # itself carries field_xform)
@@ -453,6 +483,7 @@ func draw_player() -> void:
 	var c := p.character
 	var anim := (player_frame / c.body_frame_time) % c.body_frames
 	var body := Rect2(Vector2(anim * c.body_frame.x, 0), c.body_frame)
+	draw_trail(body, alpha)
 	player_layer.draw_texture_rect_region(body_sheet, Rect2(player_pos - c.body_frame / 2, c.body_frame), body, Color(1, 1, 1, alpha))
 	# The options, spinning
 	var spin := player_frame * OPTION_SPIN
@@ -461,6 +492,21 @@ func draw_player() -> void:
 		player_layer.draw_set_transform(to_pixels(at.x, at.y), spin)
 		player_layer.draw_texture_rect_region(shot_sheet, Rect2(-c.option_region.size / 2, c.option_region.size), c.option_region, Color(1, 1, 1, alpha))
 	player_layer.draw_set_transform(Vector2.ZERO)
+
+# Remembers where the player was. Nothing is left once it dies
+func update_trail(frames: int) -> void:
+	if not RenderSettings.shared.player_trail or not player.is_playing() or player.state == PlayerState.State.DEAD:
+		trail.clear()
+	elif frames > 0:
+		trail.insert(0, to_pixels(player.x_pos, player.y_pos))
+		trail.resize(mini(trail.size(), TRAIL_FRAMES + 1))
+
+# Images of the player where it was, fainter and fainter
+func draw_trail(body: Rect2, alpha: float) -> void:
+	for back in range(TRAIL_FRAMES, 0, -TRAIL_STEP):
+		if back < trail.size() and trail[back].distance_to(trail[back - 1]) >= TRAIL_SPEED:
+			var fade := TRAIL_ALPHA * (1.0 - (back - 1.0) / TRAIL_FRAMES)
+			player_layer.draw_texture_rect_region(body_sheet, Rect2(trail[back] - body.size / 2, body.size), body, Color(1, 1, 1, alpha * fade))
 
 # The focus hitbox: an ORB bullet sprite scaled so its hitbox is the
 # player's, drawn by the bullet renderer as its last bullet (merged cores)
@@ -681,7 +727,7 @@ func half_size(i: int) -> Vector2:
 	half = half.max(Vector2(enemies.wall_width[i], enemies.wall_height[i]) / 2.0) / float(GameBoard.UNIT)
 	var image := enemy_image(enemies.sprite[i])
 	if image != null:
-		half = half.max(image.get_size() * AssetList.entry_of("looks", enemies.sprite[i]).scale / 2.0)
+		half = half.max(EnemyAnimation.first_region(enemies.sprite[i]).size * AssetList.entry_of("looks", enemies.sprite[i]).scale / 2.0)
 	return half
 
 # Draws the small bars above the enemies

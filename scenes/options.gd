@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Options
 
-# The player's settings: volumes, keys, gamepad buttons, window. Kept in the same
+# The player's settings: volumes, keys, gamepad buttons, window, effects. Kept in the same
 # file as the choices of the setup page (SetupPage.settings_path). Every scene
 # that plays something calls Options.start() first; OptionsPage changes them.
 # Whatever makes no sense in the file is as usual.
@@ -33,6 +33,7 @@ const USUAL_WINDOW := 720
 static var music := MAX_VOLUME
 static var sounds := MAX_VOLUME
 static var window := USUAL_WINDOW
+static var effects := RenderSettings.Effects.ALL   # how many
 static var keys := {}         # action -> physical key
 static var pad := {}          # action -> button
 static var usual_keys := {}   # the ones of Project Settings > Input Map
@@ -54,6 +55,8 @@ static func load_file() -> void:
 	window = SavedFile.read_int(saved, "window", 0, WINDOWS.back(), USUAL_WINDOW)
 	if window != FULLSCREEN and not window in WINDOWS:
 		window = USUAL_WINDOW
+	effects = SavedFile.read_int(saved, "effects", 0, RenderSettings.Effects.size() - 1, RenderSettings.Effects.ALL) as RenderSettings.Effects
+	RenderSettings.shared.set_effects(effects)
 	keys = read_buttons(saved.get("keys"), usual_keys, is_key_allowed)
 	pad = read_buttons(saved.get("pad"), USUAL_PAD, func(b): return PAD_NAMES.has(b))
 	apply_volumes()
@@ -64,7 +67,7 @@ static func load_file() -> void:
 # Writes them, with what else is in the file
 static func write() -> void:
 	var saved := SavedFile.read(SetupPage.settings_path)
-	saved.merge({ "music": music, "sounds": sounds, "window": window, "keys": keys, "pad": pad }, true)
+	saved.merge({ "music": music, "sounds": sounds, "window": window, "effects": effects, "keys": keys, "pad": pad }, true)
 	if not SavedFile.write(SetupPage.settings_path, saved):
 		push_warning("The options can't be written in %s" % SetupPage.settings_path)
 
@@ -72,6 +75,8 @@ static func write() -> void:
 static func reset() -> void:
 	music = MAX_VOLUME
 	sounds = MAX_VOLUME
+	effects = RenderSettings.Effects.ALL
+	RenderSettings.shared.set_effects(effects)
 	keys = usual_keys.duplicate()
 	pad = USUAL_PAD.duplicate()
 	apply_volumes()

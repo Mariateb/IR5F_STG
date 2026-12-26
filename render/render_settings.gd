@@ -9,7 +9,10 @@ class_name RenderSettings
 #   RenderSettings.shared.antialias = false
 #   RenderSettings.shared.set_new_look(false)   # both off: the old look
 #
-# What the settings do: see SpriteShaders.
+# What these two do: see SpriteShaders.
+#
+# The effects that are only there to look good have a switch each. The player
+# chooses how many there are (Options): set_effects(Effects.FEW).
 # ---------------------------------------------------------------------------
 
 signal changed
@@ -17,6 +20,16 @@ signal changed
 # Defaults
 const ANTIALIAS := true      # smooth edges on rotated bullets and lasers
 const MERGED_CORES := true   # overlapping bullets and lasers merge their white cores
+
+# The effects, when the player wants all of them. FEW: the ones without "(ALL)"
+enum Effects { ALL, FEW, NONE }
+const BOSS_CIRCLE := true    # the magic circle behind a boss (BossEffects)
+const CARD_TEXT := true      # the ring of text when a card starts (BossEffects)
+const NAME_RIBBON := true    # behind a card's name (GameScreen), a dark strip without it
+const BOSS_RIPPLES := true   # (ALL) the background moves around a boss (BackgroundEffects)
+const FIRED_PUFFS := true    # (ALL) a small light where bullets are fired (EffectsRenderer)
+const LASER_GLOW := true     # (ALL) a soft light around the lasers (LaserGlow)
+const PLAYER_TRAIL := false  # (ALL) images behind the player when it moves fast (FieldRenderer)
 
 # Settings shared by every field
 static var shared := RenderSettings.new()
@@ -30,6 +43,24 @@ var merged_cores := MERGED_CORES:
 	set(value):
 		merged_cores = value
 		changed.emit()
+
+var boss_circle := BOSS_CIRCLE
+var card_text := CARD_TEXT
+var name_ribbon := NAME_RIBBON
+var boss_ripples := BOSS_RIPPLES
+var fired_puffs := FIRED_PUFFS
+var laser_glow := LASER_GLOW
+var player_trail := PLAYER_TRAIL
+
+# How many effects there are
+func set_effects(level: Effects) -> void:
+	boss_circle = BOSS_CIRCLE and level != Effects.NONE
+	card_text = CARD_TEXT and level != Effects.NONE
+	name_ribbon = NAME_RIBBON and level != Effects.NONE
+	boss_ripples = BOSS_RIPPLES and level == Effects.ALL
+	fired_puffs = FIRED_PUFFS and level == Effects.ALL
+	laser_glow = LASER_GLOW and level == Effects.ALL
+	player_trail = PLAYER_TRAIL and level == Effects.ALL
 
 # Turns the new look on or off
 func set_new_look(on: bool) -> void:

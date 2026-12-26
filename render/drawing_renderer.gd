@@ -53,7 +53,8 @@ func draw_look(look: int, at: Vector2, size: float, turn: float, opacity: float)
 	if image == null:
 		draw_circle(at, 8.0 * size, Color(FieldRenderer.enemy_color(look), opacity), true, -1.0, true)
 		return
-	var drawn: Vector2 = image.get_size() * float(AssetList.entry_of("looks", look).scale) * size
+	var region := EnemyAnimation.first_region(look)
+	var drawn: Vector2 = region.size * float(AssetList.entry_of("looks", look).scale) * size
 	draw_set_transform(at, turn)
-	draw_texture_rect(image, Rect2(-drawn / 2, drawn), false, Color(1, 1, 1, opacity))
+	draw_texture_rect_region(image, Rect2(-drawn / 2, drawn), region, Color(1, 1, 1, opacity))
 	draw_set_transform(Vector2.ZERO)
