@@ -103,6 +103,14 @@ func bomb() -> void:
 # After the enemies and bullets
 # ---------------------------------------------------------------------------
 
+# Nothing happens to the player this frame: nothing left to show either
+func clear_output() -> void:
+	cleared.clear()
+	cards_ended.clear()
+	shots.fired = 0
+	shots.explosions.clear()
+	shots.bullet_hits.clear()
+
 # After the enemies and bullets: hits, grazes, items, bonuses
 func after() -> void:
 	var p := player

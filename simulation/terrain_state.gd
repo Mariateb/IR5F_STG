@@ -233,14 +233,27 @@ func step(game: GameState) -> void:
 	is_crushed = false
 	step_walls(game.enemies)
 	if not is_resting():
-		var by := next_camera(game.player) - Vector2i(camera_x, camera_y)
-		camera_x += by.x
-		camera_y += by.y
-		if by != Vector2i.ZERO:
-			carry(game, by)
+		shift_camera(game)
 	bring_in(game.enemies)
 	if has_solid(game.enemies):
 		push_player(game.player, game.enemies)
+
+# The same while the world skips a frame (slow motion) but not the player: a
+# camera that follows them goes on, and walls still stop them
+func follow_player(game: GameState) -> void:
+	is_crushed = false
+	if is_following:
+		shift_camera(game)
+	if has_solid(game.enemies):
+		push_player(game.player, game.enemies)
+
+# Moves the camera for this frame, and the level with it
+func shift_camera(game: GameState) -> void:
+	var by := next_camera(game.player) - Vector2i(camera_x, camera_y)
+	camera_x += by.x
+	camera_y += by.y
+	if by != Vector2i.ZERO:
+		carry(game, by)
 
 # Test for a camera that doesn't move
 func is_resting() -> bool:

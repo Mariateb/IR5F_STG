@@ -399,6 +399,7 @@ const KILL_SIZE := 6
 var kills := PackedInt32Array()
 var bullet_manager: BulletManager
 var lasers: LaserManager
+var game_speed: GameSpeed          # slow motion (SLO), set by GameState
 var dialogue := DialogueState.new()   # speech bubbles and portraits: its own part of GameState
 var terrain := TerrainState.new()   # the camera, the map and the walls: its own part of GameState
 var areas := BulletAreas.new()   # zones, attraction, warnings: its own part of GameState

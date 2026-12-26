@@ -330,6 +330,8 @@ func write_attack_end(u: Dictionary, is_last := false) -> void:
 		compiler.emit("TWX", line)
 	if compiler.uses_player_effects:
 		compiler.emit("PCL", line)
+	if compiler.uses_slow_motion:
+		compiler.emit("SLO 0", line)
 	if in_team != "":
 		compiler.emit(in_team + ":", line)
 	compiler.write_engine_call(u, "on_end", line)

@@ -276,7 +276,7 @@ class Warmup : NonSpell {
 	}
 }
 
-// The bonus needs 60 grazes, and is lost by bombing
+// The bonus needs 60 grazes, and is lost by bombing. Slow motion when it's won
 class CloseCalls : SpellCard {
 	name = 'Rule Sign "Close Calls"';
 	goal = "Graze 60 bullets";
@@ -296,6 +296,9 @@ class CloseCalls : SpellCard {
 		wait_until(Player.graze - This.first_graze >= 60);
 		complete_goal();
 		play_sound(Sound.TWINKLE);
+		set_game_speed(0.4x, over=10f);
+		wait(40f);
+		set_game_speed(1x, over=30f);
 	}
 
 	void on_player_bomb() { fail_bonus(); }

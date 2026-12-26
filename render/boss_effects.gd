@@ -31,6 +31,7 @@ class Shown:
 	var radius := CIRCLE_RADIUS * 0.5
 
 var enemies: EnemyManager
+var motion: SmoothMotion   # set by FieldRenderer.for_game
 var shown := {}                       # enemy -> Shown
 var text_age := PackedInt32Array()    # per card: frames since it started, -1 = no text
 var last_serial := PackedInt32Array()
@@ -93,6 +94,13 @@ func list_ripples() -> PackedVector3Array:
 	return ripples
 
 func _draw() -> void:
+	if motion != null:
+		motion.draw(draw_all)
+	else:
+		draw_all()
+
+# Draws it all
+func draw_all() -> void:
 	if RenderSettings.shared.boss_circle:
 		for circle: Shown in shown.values():
 			# Turned, flattened along an axis that turns too, then to its place

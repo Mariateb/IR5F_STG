@@ -124,6 +124,7 @@ var trail := PackedVector2Array()     # where the player was, the last place fir
 var boss_effects: BossEffects   # behind the bosses
 var laser_glow: LaserGlow       # under the lasers
 var animations: EnemyAnimation  # which picture the enemies show
+var motion: SmoothMotion        # slow motion, drawn smoothly (null without a game)
 var effects: EffectsRenderer   # feedback effects (drawing only): cut-in behind, bursts in front
 var shot_layer: Node2D     # the player's shots, under the enemies
 var top_layer: Node2D      # the boss bar, above the darkness
@@ -179,12 +180,12 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	laser_cores = LaserRenderer.new(enemies.lasers, true, laser_bodies)   # reuses the bodies' quads
 	laser_glow = LaserGlow.new(laser_bodies)
 	player_layer = Node2D.new()
-	player_layer.draw.connect(draw_player)
+	player_layer.draw.connect(draw_in_between.bind(draw_player))
 	effects = EffectsRenderer.new(enemies, player)
 	boss_effects = BossEffects.new(enemies)
 	animations = EnemyAnimation.new(enemies)
 	shot_layer = Node2D.new()
-	shot_layer.draw.connect(draw_shots)
+	shot_layer.draw.connect(draw_in_between.bind(draw_shots))
 	circle_layer = Node2D.new()
 	circle_layer.draw.connect(draw_debug_rect)
 	circles = EnemyCircles.new()
@@ -195,16 +196,15 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	drawings_under = DrawingRenderer.new(enemies, false)
 	drawings_over = DrawingRenderer.new(enemies, true)
 	ring_layer = Node2D.new()
-	ring_layer.draw.connect(draw_ring_bars)
-	ring_layer.draw.connect(draw_above_bars)
+	ring_layer.draw.connect(draw_in_between.bind(draw_health_bars))
 	ring_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # a laser too
 	enemy_layer = Node2D.new()
-	enemy_layer.draw.connect(draw_enemy_sprites)
+	enemy_layer.draw.connect(draw_in_between.bind(draw_enemy_sprites))
 	enemy_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	item_layer = Node2D.new()
-	item_layer.draw.connect(draw_items)
+	item_layer.draw.connect(draw_in_between.bind(draw_items))
 	hitbox_layer = Node2D.new()
-	hitbox_layer.draw.connect(draw_hitboxes)
+	hitbox_layer.draw.connect(draw_in_between.bind(draw_hitboxes))
 	hitbox_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	hitbox_layer.visible = false
 	screen = ScreenEffects.new()
@@ -281,6 +281,10 @@ static func for_game(game: GameState, with_scenery: bool = true) -> FieldRendere
 	field.effects.rules = game.rules
 	field.items = game.items
 	field.game = game
+	field.motion = SmoothMotion.new(game)
+	field.boss_effects.motion = field.motion
+	field.effects.motion = field.motion
+	field.terrain_layer.motion = field.motion
 	return field
 
 # Applies the render settings
@@ -294,19 +298,38 @@ func apply_settings() -> void:
 
 # Draws one frame
 func refresh() -> void:
+	if motion != null:
+		motion.follow()
+	draw_in_between(refresh_layers)
+
+# The health bars around the bosses, and above the enemies
+func draw_health_bars() -> void:
+	draw_ring_bars()
+	draw_above_bars()
+
+# Runs drawing code; in slow motion, what moves is between two of its frames
+func draw_in_between(code: Callable) -> void:
+	if motion != null:
+		motion.draw(code)
+	else:
+		code.call()
+
+# Brings every layer up to date
+func refresh_layers() -> void:
 	field_xform = ScreenEffects.field_transform(enemies)
 	for layer in field_layers:
 		layer.transform = field_xform
 	screen.update_darkness(enemies, field_xform * to_pixels(player.x_pos, player.y_pos))
 	var stopped := enemies.is_time_stopped()
+	var is_waiting := stopped or (game != null and game.speed.is_between)   # the world doesn't move
 	time_veil.modulate.a = move_toward(time_veil.modulate.a, float(stopped), 1.0 / (TIME_STOP_FADE_IN if stopped else TIME_STOP_FADE_OUT))
 	var frames := game.frame - last_frame if game != null else 1
 	if game != null:
-		if not enemies.is_player_stopped():
+		if not enemies.is_player_stopped() and (not game.speed.is_between or game.speed.spares_player):
 			player_frame += maxi(game.frame - last_frame, 0)
 		last_frame = game.frame
 	boss_effects.update()
-	animations.update(live_enemies(), 0 if stopped else frames)
+	animations.update(live_enemies(), 0 if is_waiting else frames)
 	update_trail(frames)
 	if scenery != null:
 		scenery.effects.ripples = boss_effects.list_ripples() if RenderSettings.shared.boss_ripples else PackedVector3Array()

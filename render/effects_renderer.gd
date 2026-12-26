@@ -87,6 +87,7 @@ var back := Node2D.new()
 var front := Node2D.new()
 
 var enemies: EnemyManager
+var motion: SmoothMotion   # set by FieldRenderer.for_game
 var player: PlayerState
 var shots: PlayerShots   # set by FieldRenderer.for_game (bomb effects need them)
 var rules: PlayerRules
@@ -144,9 +145,9 @@ var ticks := 0                             # frames seen, for the colors and spi
 func _init(p_enemies: EnemyManager, p_player: PlayerState) -> void:
 	enemies = p_enemies
 	player = p_player
-	back.draw.connect(draw_back)
+	back.draw.connect(draw_in_between.bind(draw_back))
 	back.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	front.draw.connect(draw_front)
+	front.draw.connect(draw_in_between.bind(draw_front))
 	front.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # the glow texture
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -604,3 +605,10 @@ func draw_bomb_glow() -> void:
 			front.draw_texture_rect(glow_texture(), Rect2(p - half, half * 2.0), false, Color(rainbow(n * 0.13), 0.45))
 			n += 1
 		i = shots.from_bomb.find(1, i + 1)
+
+# Runs drawing code; in slow motion, what moves is between two of its frames
+func draw_in_between(code: Callable) -> void:
+	if motion != null:
+		motion.draw(code)
+	else:
+		code.call()

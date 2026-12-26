@@ -914,6 +914,40 @@ print(left=time_left);           <span class="co">// left = 600f</span></pre>
 <tr><td><code>Pattern</code></td><td>A piece of an attack to use again: a flower, a spiral, a rain.</td></tr>
 </table>
 </div>
+<div class="entry" id="set_game_speed">
+<h4 class="entry-title">set_game_speed</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Waiting and flow</span></td></tr>
+<tr><td><pre><span class="kw">void</span> set_game_speed(
+    <span class="ty">Scale</span> speed,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">bool</span> player = <span class="kw">true</span> );</pre></td></tr>
+</table>
+<p>Slow motion: everything goes slower, the bullets, the enemies and their methods, the background, the time of the card, the player and their shots.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">speed</td><td class="par-dash">-</td><td>From <code>0.1x</code> to <code>1x</code>, the normal speed.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes to get there, in frames that aren't slowed.</td></tr>
+<tr><td class="par-name">player</td><td class="par-dash">-</td><td>With <code>false</code>, the player and their shots keep their speed.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>A <code>wait</code> counts slowed frames: <code>wait(60f)</code> lasts 2 seconds at half speed.</p>
+<p>The speed is normal again when the attack that changed it ends, or when its enemy is gone.</p>
+<p>The music isn't slowed, and dialogues aren't either.</p>
+<h5>Example</h5>
+<pre class="example"><span class="kw">void</span> on_player_hit() {
+    set_game_speed(<span class="nu">0.3x</span>, over=<span class="nu">10f</span>);
+    wait(<span class="nu">20f</span>);                       <span class="co">// about a second</span>
+    set_game_speed(<span class="nu">1x</span>, over=<span class="nu">30f</span>);
+}</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#wait"><code>wait</code></a></td><td>Stops this method for a while.</td></tr>
+<tr><td><code>stop_time</code></td><td>While the block runs, time stands still for everything except the enemy running it: bullets, lasers, other enemies, the background, the player, their shots and the items.</td></tr>
+</table>
+</div>
 
 <p><code>start</code> gives back a <code>Task</code>, to stop what it started:</p>
 <div class="entry" id="task_stop">

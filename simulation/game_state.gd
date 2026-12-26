@@ -37,7 +37,7 @@ class_name GameState
 # Script variables that are NOT game state, in any part: settings, caches,
 # per-frame output. A new variable of a part is game state unless named here
 # (it then changes every state hash: re-record the golden files)
-const NOT_STATE := ["use_core", "deferred", "group_members", "sounds", "sound_settings", "prints", "drawings", "kills", "cards_ended", "spawn_effects_used", "actions", "cur_code", "shape_samples", "fired", "fired_from", "cleared", "explosions", "bullet_hits"]
+const NOT_STATE := ["use_core", "deferred", "group_members", "sounds", "sound_settings", "prints", "drawings", "kills", "cards_ended", "spawn_effects_used", "actions", "cur_code", "shape_samples", "fired", "fired_from", "cleared", "explosions", "bullet_hits", "is_between"]
 
 var player: PlayerState
 var bullets: BulletManager
@@ -47,6 +47,7 @@ var scenery: SceneryState   # the stage background (G instructions)
 var shots: PlayerShots      # the player's shots
 var items: Items
 var rules: PlayerRules      # shooting, getting hit, bombs, items, score
+var speed: GameSpeed        # slow motion
 var frame := 0
 
 # Builds the game state. Same seed (and inputs) = same game; p_player: an
@@ -61,9 +62,22 @@ func _init(p_seed: int = 1, p_player: PlayerState = null) -> void:
 	shots = PlayerShots.new()
 	items = Items.new()
 	rules = PlayerRules.new(player, shots, items, enemies)
+	speed = GameSpeed.new()
+	enemies.game_speed = speed
 
 # Simulates one frame of the game
 func step(input: int) -> void:
+	if not speed.is_normal():
+		if enemies.is_used[speed.owner] == 0 or enemies.generation[speed.owner] != speed.owner_gen:
+			speed.reset()
+		elif enemies.dialogue.stops_game():   # they talk at normal speed
+			speed.wait_for_dialogue(input)
+		elif not speed.next_frame(input):
+			step_between(input)
+			return
+		elif not speed.spares_player:   # keys pressed on a skipped frame count now
+			player.input &= ~speed.pressed
+			input |= speed.pressed
 	if enemies.is_player_stopped():
 		player.read_input(input)   # only notes the buttons
 		shots.fired = 0
@@ -74,8 +88,21 @@ func step(input: int) -> void:
 		rules.before()
 	advance()
 	rules.after()
+	speed.pressed = 0
 	if enemies.next_stage != -1:
 		change_stage(enemies.next_stage, enemies.next_section)
+
+# A frame of slow motion the world skips: only the player goes on, if it's spared
+func step_between(input: int) -> void:
+	enemies.start_frame()
+	if speed.spares_player and not enemies.is_player_stopped():
+		player.step(input)
+		enemies.terrain.follow_player(self)
+		rules.before()
+		rules.after()
+	else:
+		rules.clear_output()
+	frame += 1
 
 # Another stage starts, or this one again from one of its sections: everything
 # is as in a new game, but the player, the kept values and the random numbers
@@ -145,7 +172,7 @@ func advance() -> void:
 
 # All objects that make up the game
 func parts() -> Array:
-	return [player, bullets, bullets.fades, enemies, enemies.areas, enemies.terrain, enemies.dialogue, lasers, scenery, shots, items, rules]
+	return [player, bullets, bullets.fades, enemies, enemies.areas, enemies.terrain, enemies.dialogue, lasers, scenery, shots, items, rules, speed]
 
 # Saves the game state as a Dictionary (deep copies)
 func snapshot() -> Dictionary:
@@ -165,6 +192,8 @@ func restore(saved: Dictionary) -> void:
 func state_hash() -> int:
 	var values := []
 	for part in parts():
+		if part == speed and speed.is_normal():
+			continue   # as if it wasn't there
 		values.append(object_values(part))
 	return hash(values)
 

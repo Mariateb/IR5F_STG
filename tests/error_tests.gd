@@ -32,6 +32,13 @@ class Bad : Enemy {
 		print(7 % n); //!
 	}
 }"""],
+	["a speed out of range", "the speed of the game goes from 0.1x to 1x, not 2x", "Bad, main", "spawn(Bad, at=(100px, 100px));", """
+class Bad : Enemy {
+	void main() {
+		wait(2f);
+		set_game_speed(2x); //!
+	}
+}"""],
 	["a mistake in the parent class", "division by zero: the result is 0", "Base, count", "spawn(Bad, at=(100px, 100px));", """
 class Base : Enemy {
 	void count(int n) {

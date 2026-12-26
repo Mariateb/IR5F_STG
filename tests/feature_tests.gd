@@ -62,6 +62,8 @@ class Level : Stage {
 		This.rows(); print(clear_bullets(size=(40px, 20px), at=(100px, 100px)), count_bullets(at=(100px, 100px), radius=200px));
 		This.rows(); print(clear_bullets(size=(40px, 20px), angle=90deg, at=(100px, 100px)));
 		This.rows(); print(clear_bullets(size=(80px, 2px), angle=45deg, at=(100px, 100px)), clear_bullets(radius=20px, at=(300px, 300px)));
+		print(count_bullets(at=(120px, 120px), radius=1px), count_bullets(at=(120px, 80px), radius=1px));   // 45deg goes down to the right
+		This.rows(); print(clear_bullets(size=(30px, 2px), angle=45deg, at=(100px, 100px)));
 		This.rows(); Orb.fire(0deg, 0px, at=(100px, 100px)); Seed.fire(0deg, 0px, at=(101px, 100px));
 		print(Seed.all.clear(radius=5px, at=(100px, 100px)), Rice.all.clear(Speed.FAST, radius=5px, at=(100px, 100px)), Orb.all.clear());
 		int n = clear_bullets(fade=Speed.SLOW); print(n, clear_bullets());
@@ -69,7 +71,7 @@ class Level : Stage {
 		Laser beam = Rice.fire_beam(90deg, length=200px, width=10px, warning=1f, duration=40f, at=(100px, 0px));
 		clear_bullets(radius=300px, at=(100px, 100px)); print(beam.is_alive); clear_bullets(); print(beam.is_alive);
 	}
-}""", ["5 40", "15 30", "15", "5 0", "1 1 1", "44 0", "45", "1", "0"]],
+}""", ["5 40", "15 30", "15", "5 0", "0 1", "3", "1 1 1", "44 0", "45", "1", "0"]],
 
 	["timeline", 80, [], """
 class Level : Stage { void main() {

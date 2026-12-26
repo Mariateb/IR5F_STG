@@ -124,7 +124,8 @@ TCF X Y                          # (Terrain: Camera Follows) the camera follows 
 # ----- DR: DRAWING (only in the code of EDW: nothing stays, it draws again every frame) -----
 DRL X1 Y1 X2 Y2 WIDTH COLOR OPACITY TOP # (DRaw: Line) a line, for this frame. OPACITY 256 = opaque; TOP 1: over the bullets
 DRC X Y RADIUS WIDTH COLOR OPACITY TOP # (DRaw: Circle) a circle. WIDTH 0: full
-DRB X1 Y1 X2 Y2 WIDTH COLOR OPACITY TOP [ANGLE] # (DRaw: Box) a box, turned around its middle. WIDTH 0: full
+DRB X1 Y1 X2 Y2 WIDTH COLOR OPACITY TOP # (DRaw: Box) a box. WIDTH 0: full
+DTB X1 Y1 X2 Y2 WIDTH COLOR OPACITY TOP ANGLE # (Draw: Turned Box) a box turned around its middle
 DRS LOOK X Y SIZE ANGLE OPACITY TOP # (DRaw: Sprite) the image of a look (ELK). SIZE 256 = its own
 DRT X Y SIZE COLOR OPACITY TOP VALUE TEXT # (DRaw: Text) a text, written DRT ... | "Keys: {}": {} is VALUE
 
@@ -147,6 +148,7 @@ PNL ON VALUE OUT_OF TEXT         # (PaNeL row) a row of the info panel under Gra
 # ----- WAITING -----
 PAU FRAMES                       # (PAUse) this thread waits
 STP ON [PLAYER]                  # (SToP time) 1: stops time: bullets, lasers, the background and every enemy but this one; with PLAYER 1 the player, its shots and the items too. Bullets fired meanwhile hang still. 0: time goes on (also by itself if this thread ends)
+SLO SPEED [FRAMES] [PLAYER]      # (SLOw motion) slow motion: the speed of the game, 26 (a tenth) to 256 (normal), reached in FRAMES real frames. PLAYER 0: the player and their shots keep their speed. Everything counts slowed frames (PAU, timers); the music goes on. Normal again when this enemy is gone, or with SLO 0, which only ends a slow motion this enemy asked for
 
 #===============================================================================
 # PART 2 - ENEMY COMMANDS: WHAT AN ENEMY DOES
@@ -266,7 +268,7 @@ EKI KINDS                        # (Enemy KInd) which kinds of enemy it is, one 
 ERO ROLE                         # (Enemy ROle) what it is: 0 an enemy, 1 an object (it doesn't hurt, and isn't counted or aimed at), 2 an item (an object that pops up, falls and is picked up)
 ETC LABEL                        # (Enemy TouCh code) LABEL runs as one more thread each time the player starts touching it. An item: when it's picked up, alone, then it's gone
 ESH LABEL                        # (Enemy SHot code) LABEL runs as one more thread after each frame it was shot, the damage in $32. It can be shot even without HP
-EDW LABEL                        # (Enemy DraWs) LABEL runs at the end of every frame, to draw (DRL DRC DRB DRS DRT): it can't wait
+EDW LABEL                        # (Enemy DraWs) LABEL runs at the end of every frame, to draw (DRL DRC DRB DTB DRS DRT): it can't wait
 EWA WIDTH HEIGHT                 # (Enemy WAll) it's a wall this big (see TWA); 0 0: not anymore
 EAN ON                           # (Enemy ANchored) 1: it belongs to the level, the camera carries it (what comes from a map already does). 0: it stays where it is on the screen
 ECN CLASS                        # (Enemy Class Number) which class of the script it is (a number), for enemy_class()

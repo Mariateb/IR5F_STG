@@ -112,6 +112,7 @@ var list_count := 0          # lists that can change, so far (see declare_array)
 var uses_areas := false      # something of KEPT_AREAS is there
 var method_now := ""         # the method being written
 var uses_walls := false      # place_wall
+var uses_slow_motion := false   # set_game_speed
 var tests_kinds := false     # left.start(...), left is Fairy: the enemies say their class (ECN)
 var interfaces := {}         # name -> its node (StgContracts)
 var uses_player_effects := false   # Player.push...
@@ -706,6 +707,8 @@ func scan_tokens(tokens: Array) -> void:
 			uses_areas = true
 		if tokens[i].t == "place_wall":
 			uses_walls = true
+		if tokens[i].t == "set_game_speed":
+			uses_slow_motion = true
 		if tokens[i + 1].t == "." and tokens[i + 2].t == "start" or tokens[i].t == "bosses" and tokens[i + 1].t == "[":
 			tests_kinds = true
 		if tokens[i].t == "is":
@@ -1381,7 +1384,7 @@ func check_drawing_code(first_line: int, line: int) -> void:
 		var text: String = out[i].strip_edges()
 		if text.ends_with(":"):
 			continue
-		if not text.begins_with("$") and not text.get_slice(" ", 0) in ["JMP", "RET", "REP", "END", "DRL", "DRC", "DRB", "DRS", "DRT"]:
+		if not text.begins_with("$") and not text.get_slice(" ", 0) in ["JMP", "RET", "REP", "END", "DRL", "DRC", "DRB", "DTB", "DRS", "DRT"]:
 			err(ecl_lines[i], "on_draw only draws (%s): it can't wait, act or call other methods" % ", ".join(StgLibrary.DRAWING))
 		elif changes.search(text) != null:
 			err(ecl_lines[i], "on_draw can't change the game: no fields, no random numbers")

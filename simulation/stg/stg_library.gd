@@ -396,10 +396,11 @@ const FUNCTIONS := {
 	# Info panel
 	"Panel.show": ["text label, int value, int out_of=0", "PNL 1 {value} {out_of} | \"{label}\""],
 	"Panel.hide": ["text label", "PNL 0 0 0 | \"{label}\""],
+	"set_game_speed": ["Scale speed, Frames over=0, bool player=1", "SLO {speed} {over} {player}"],
 	# Drawing: only in on_draw (DRAWING)
 	"draw_line": ["Point from, Point to, Length width=256, Color color=WHITE, Scale opacity=256, bool on_top=0", "DRL {from} {to} {width} {color} {opacity} {on_top}"],
 	"draw_circle": ["Point at, Length radius, Length width=0, Color color=WHITE, Scale opacity=256, bool on_top=0", "DRC {at} {radius} {width} {color} {opacity} {on_top}"],
-	"draw_box": ["Point from, Point to, Length width=0, Color color=WHITE, Scale opacity=256, bool on_top=0, Angle angle=0", "DRB {from} {to} {width} {color} {opacity} {on_top} {angle}"],
+	"draw_box": ["Point from, Point to, Length width=0, Color color=WHITE, Scale opacity=256, bool on_top=0, Angle angle=0", "?-angle DRB {from} {to} {width} {color} {opacity} {on_top}\n?angle DTB {from} {to} {width} {color} {opacity} {on_top} {angle}"],
 	"draw_sprite": ["Look look, Point at, Scale size=256, Angle angle=0, Scale opacity=256, bool on_top=0", "DRS {look} {at} {size} {angle} {opacity} {on_top}"],
 	"draw_text": ["text text, Point at, int value=0, Scale size=256, Color color=WHITE, Scale opacity=256, bool on_top=0", "DRT {at} {size} {color} {opacity} {on_top} {value} | \"{text}\""],
 	# Background: the corridor

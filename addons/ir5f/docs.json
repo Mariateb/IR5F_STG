@@ -4023,6 +4023,45 @@
 			"see": "Pattern"
 		}
 	],
+	"set_game_speed": [
+		{
+			"sig": "set_game_speed(Scale speed, Frames over = 0f, bool player = true)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Slow motion: everything goes slower, the bullets, the enemies and their methods, the background, the time of the card, the player and their shots."
+				]
+			],
+			"params": [
+				[
+					"Scale speed",
+					"From `0.1x` to `1x`, the normal speed."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes to get there, in frames that aren't slowed."
+				],
+				[
+					"bool player = true",
+					"With `false`, the player and their shots keep their speed."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"void on_player_hit() {\n    set_game_speed(0.3x, over=10f);\n    wait(20f);                       // about a second\n    set_game_speed(1x, over=30f);\n}"
+				]
+			],
+			"notes": [
+				"A `wait` counts slowed frames: `wait(60f)` lasts 2 seconds at half speed.",
+				"The speed is normal again when the attack that changed it ends, or when its enemy is gone.",
+				"The music isn't slowed, and dialogues aren't either."
+			],
+			"see": "wait, stop_time"
+		}
+	],
 	"spawn": [
 		{
 			"sig": "spawn(class who, [Point at]) -> Enemy",

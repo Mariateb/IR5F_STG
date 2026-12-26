@@ -108,6 +108,7 @@ func build_actions() -> void:
 	actions[O.DRL] = op_drl
 	actions[O.DRC] = op_drc
 	actions[O.DRB] = op_drb
+	actions[O.DTB] = op_drb
 	actions[O.DRS] = op_drs
 	actions[O.DRT] = op_drt
 	actions[O.BFL] = op_bfl
@@ -118,6 +119,7 @@ func build_actions() -> void:
 	actions[O.SFR] = op_sfr
 	actions[O.MIR] = op_mir
 	actions[O.STP] = op_stp
+	actions[O.SLO] = op_slo
 	actions[O.LFX] = op_lfx
 	actions[O.LSH] = op_lsh
 	actions[O.LCV] = op_lcv
@@ -859,6 +861,23 @@ func op_stp(enemy: int, opcode: int, mask: int) -> bool:
 		stop_time(enemy, player_too != 0)
 	elif time_enemy == enemy:
 		resume_time()
+	return true
+
+@warning_ignore("unused_parameter")
+# SLO: slow motion
+func op_slo(enemy: int, opcode: int, mask: int) -> bool:
+	var to := arg(enemy, mask, 0)
+	var frames := arg(enemy, mask, 1)
+	var player_too := arg(enemy, mask, 2)
+	if game_speed == null:   # enemies without a game (tests)
+		return true
+	if to == 0:
+		if game_speed.owner == enemy and game_speed.owner_gen == generation[enemy]:
+			game_speed.reset()
+		return true
+	if to < GameSpeed.SLOWEST or to > GameSpeed.NORMAL:
+		ScriptReport.error("SLO: the speed of the game goes from %d to %d, not %d" % [GameSpeed.SLOWEST, GameSpeed.NORMAL, to], "the speed of the game goes from 0.1x to 1x, not %s" % EclActions.print_value(to, "Scale"))
+	game_speed.change(to, frames, player_too == 0, enemy, generation[enemy], player.input)
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")
@@ -2031,7 +2050,7 @@ func op_drc(enemy: int, opcode: int, mask: int) -> bool:
 	return true
 
 @warning_ignore("unused_parameter")
-# DRB: draws
+# DRB, DTB: draws
 func op_drb(enemy: int, opcode: int, mask: int) -> bool:
 	var v: Array[int] = []
 	for k in 5:
@@ -2039,7 +2058,8 @@ func op_drb(enemy: int, opcode: int, mask: int) -> bool:
 	var color := arg(enemy, mask, 5)
 	var opacity := arg(enemy, mask, 6)
 	var is_over := arg(enemy, mask, 7) != 0
-	v.append(roundi(arg(enemy, mask, 8) * TAU * GameBoard.UNIT / GameBoard.ANGLE_UNIT))   # in radians once divided by UNIT
+	var turned := arg(enemy, mask, 8) if opcode == ECLInstructions.Opcodes.DTB else 0
+	v.append(roundi(turned * TAU * GameBoard.UNIT / GameBoard.ANGLE_UNIT))   # in radians once divided by UNIT
 	add_drawing(Drawing.BOX, v, color, opacity, is_over)
 	return true
 

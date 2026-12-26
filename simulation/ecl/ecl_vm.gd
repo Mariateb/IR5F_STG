@@ -456,7 +456,7 @@ func call_more_function(enemy: int, fn: int, sp: int) -> int:
 			return sp
 		40:  # is_pressed(key) 1 on the frame the player presses it: 16 shoot, 32 focus, 64 charge, 128 bomb, 1 2 4 8 up down left right
 			var key := expr_stack[sp - 1]
-			expr_stack[sp - 1] = int(player.pressed(key))
+			expr_stack[sp - 1] = int(player.pressed(key) or (game_speed != null and game_speed.pressed & key != 0))
 			return sp
 		41:  # is_held(key) 1 while the player holds it
 			var key := expr_stack[sp - 1]

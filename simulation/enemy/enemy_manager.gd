@@ -198,15 +198,20 @@ func _init(p_bullets: BulletManager, p_player: PlayerState, p_seed: int = 1, p_l
 # Update
 # ---------------------------------------------------------------------------
 
-@warning_ignore("integer_division")
-# Simulates one frame of the enemies
-func step() -> void:
+# A new frame: nothing of the last one is left to play or to show. The music
+# goes on, even in slow motion
+func start_frame() -> void:
 	sounds.clear()
 	sound_settings.clear()
 	bullet_manager.fired_from.clear()
 	music_time += 1
 	kills.clear()
 	prints.clear()
+
+@warning_ignore("integer_division")
+# Simulates one frame of the enemies
+func step() -> void:
+	start_frame()
 	for e in SCREEN_EFFECTS:
 		if screen_frames[e] > 0:
 			screen_value[e] += (screen_target[e] - screen_value[e]) / screen_frames[e]

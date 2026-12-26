@@ -397,7 +397,8 @@ static func ecl_call(start: Array, args: Array) -> String:
 static func template_of(rule: Array, values: Dictionary) -> String:
 	return rule[2] if values.get("curve") == "" else rule[1]
 
-# Writes a library function's ECL. Lines starting with ?a|b need a or b given.
+# Writes a library function's ECL. Lines starting with ?a|b need a or b
+# given, with ?-a they need it not to be.
 # before: text to put before each line
 func write_template(template: String, values: Dictionary, args: Array, signature: String, line: int, before := "") -> void:
 	for text in template.split("\n"):
@@ -405,7 +406,7 @@ func write_template(template: String, values: Dictionary, args: Array, signature
 			var wanted := text.get_slice(" ", 0).substr(1).split("|")
 			text = text.substr(text.find(" ") + 1)
 			var given := bind_nodes(signature, args, line, "")
-			if not Array(wanted).any(func(w): return given.has(w)):
+			if not Array(wanted).any(func(w): return not given.has(w.substr(1)) if w.begins_with("-") else given.has(w)):
 				continue
 		compiler.emit(before + text.format(values), line)
 

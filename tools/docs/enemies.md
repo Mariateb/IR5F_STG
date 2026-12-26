@@ -487,6 +487,27 @@ print(left=time_left);           // left = 600f
 
 See: Pattern
 
+## set_game_speed
+Slow motion: everything goes slower, the bullets, the enemies and their methods, the background, the time of the card, the player and their shots.
+
+- speed: from `0.1x` to `1x`, the normal speed.
+- over: how long it takes to get there, in frames that aren't slowed.
+- player: with `false`, the player and their shots keep their speed.
+
+```
+void on_player_hit() {
+	set_game_speed(0.3x, over=10f);
+	wait(20f);                       // about a second
+	set_game_speed(1x, over=30f);
+}
+```
+
+> A `wait` counts slowed frames: `wait(60f)` lasts 2 seconds at half speed.
+> The speed is normal again when the attack that changed it ends, or when its enemy is gone.
+> The music isn't slowed, and dialogues aren't either.
+
+See: wait, stop_time
+
 # spawning
 
 ## spawn

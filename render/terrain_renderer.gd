@@ -14,6 +14,7 @@ const TEXTURE_SIZE := 64.0            # px a surface's image covers
 
 var terrain: TerrainState
 var enemies: EnemyManager
+var motion: SmoothMotion   # set by FieldRenderer.for_game
 
 func _init(p_enemies: EnemyManager) -> void:
 	enemies = p_enemies
@@ -21,8 +22,14 @@ func _init(p_enemies: EnemyManager) -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
-# Draws it all
 func _draw() -> void:
+	if motion != null:
+		motion.draw(draw_all)
+	else:
+		draw_all()
+
+# Draws it all
+func draw_all() -> void:
 	if terrain.map != -1:
 		draw_map()
 	var unit := float(GameBoard.UNIT)
