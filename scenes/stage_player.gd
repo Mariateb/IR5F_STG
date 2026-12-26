@@ -9,8 +9,9 @@ class_name StagePlayer
 # Pause: Esc, F8 or the pause action (p1_pause) opens and closes it. The game
 # and its sounds stop, a dim veil goes over the field, with PAUSED and a list:
 # go on, play the stage again (with the edits made to its files), save a replay
-# (Replay), go back to the menu. R, S and Q do the last three too, while paused
-# or once it's over.
+# (Replay), change the options (OptionsPage), go back to the menu. R, S and Q play
+# again, save and quit too, while paused or once it's over (not if the player
+# moved an action there).
 # The end (game over, stage clear, the end of a replay, or it couldn't be
 # loaded): EndScreen, with what the player did (RunRecord) and the same list.
 # Scores keeps the best score and the cards, if the stage is played as usual.
@@ -21,10 +22,11 @@ class_name StagePlayer
 # have one from the start. Looped, paused with the game.
 
 const MENU := "res://scenes/menu.tscn"
-const ASKING_CHOICES := "Z: watch anyway    Q: menu"
+const ASKING_CHOICES := "{shoot}: watch anyway    Q: menu"
 const PAUSED_Y := 120.0     # px, the word
 const PAUSE_ROW_Y := 190.0  # px, the first row under it
 const NOTE_Y := 300.0      # px, what a replay has to say
+const PAUSE_NOTE_Y := 330.0   # the same, under the pause menu's list
 const END_NOTE_Y := 350.0  # the same, under the end screen's list
 const END_WAIT := 60       # frames before the end screen's list: whoever is still shooting doesn't choose
 const CHANGES := 8          # how many of what has changed are shown
@@ -35,8 +37,8 @@ const FAST := 4            # frames of a replay in one, focus held
 const KEPT_AFTER := 180    # frames still recorded once it's over
 const CHOICES_Y := 250.0   # px from the field's top, ASKING_CHOICES
 
-enum Row { RESUME, RESTART, SAVE, QUIT }   # of the pause menu and the end screen
-const ROW_NAMES := { Row.RESUME: "Resume", Row.RESTART: "Restart", Row.SAVE: "Save replay", Row.QUIT: "Quit to menu" }
+enum Row { RESUME, RESTART, SAVE, OPTIONS, QUIT }   # of the pause menu and the end screen
+const ROW_NAMES := { Row.RESUME: "Resume", Row.RESTART: "Restart", Row.SAVE: "Save replay", Row.OPTIONS: "Options", Row.QUIT: "Quit to menu" }
 const WATCH_AGAIN := "Watch again"         # Restart, for a replay
 const RETRY := "Retry"                     # Restart, at the end
 
@@ -64,6 +66,7 @@ var failed := false
 var paused := false
 var pause_veil: ColorRect   # over the field while paused, with PAUSED and the list on it
 var pause_list := MenuList.new()
+var options := OptionsPage.new()   # over the list
 var rows: Array[Row] = []   # of the list that's open
 var end_screen := EndScreen.new()
 var record := RunRecord.new()
@@ -82,6 +85,7 @@ var over_frames := 0       # since it ended
 
 # Starts the stage
 func _ready() -> void:
+	Options.start()
 	if chosen_stage != "":
 		stage_path = chosen_stage
 		start_section = ""   # it's one of the inspector's stage, and SetupPage chooses another
@@ -127,6 +131,8 @@ func _ready() -> void:
 	pause_veil.add_child(pause_text)
 	pause_list.top = PAUSE_ROW_Y
 	pause_veil.add_child(pause_list)
+	options.visible = false
+	pause_veil.add_child(options)
 	pause_veil.visible = false
 	screen.field_overlay.add_child(pause_veil)
 
@@ -160,7 +166,7 @@ func _ready() -> void:
 			if changes.size() > CHANGES:
 				changes = changes.slice(0, CHANGES) + PackedStringArray(["...and %d more" % (changes.size() - CHANGES)])
 			show_line(note, "This replay may not play the same:\n" + "\n".join(changes), NOTE_Y)
-			show_line(choices, ASKING_CHOICES, CHOICES_Y)
+			show_line(choices, Options.with_keys(ASKING_CHOICES), CHOICES_Y)
 	show_line(mark, "REPLAY" if is_watching else "", MARK_Y)
 
 # A line over the field, on dark: it reads over a bubble
@@ -187,6 +193,8 @@ func show_line(line: Label, text: String, y: float) -> void:
 
 # Handles the pause keys
 func _unhandled_input(event: InputEvent) -> void:
+	if options.visible:
+		return
 	if is_asking:
 		if event.is_action_pressed(prefix + "shoot") or event.is_action_pressed("ui_accept"):
 			is_asking = false
@@ -200,7 +208,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not has_ended():
 			toggle_pause()
 		get_viewport().set_input_as_handled()
-	elif (paused or has_ended()) and event is InputEventKey and event.pressed and not event.echo:
+	elif (paused or has_ended()) and event is InputEventKey and event.pressed and not event.echo and not Options.is_game_key(event):
 		match event.keycode:
 			KEY_R: do_row(Row.RESTART)
 			KEY_S: do_row(Row.SAVE)
@@ -211,6 +219,10 @@ func _process(_delta: float) -> void:
 	if end_screen.list.visible and end_screen.list.read_keys() == MenuList.Pressed.PICK:
 		do_row(rows[end_screen.list.chosen])
 	if not paused:
+		return
+	if options.visible:
+		options.read_keys()
+		pause_list.visible = not options.visible
 		return
 	match pause_list.read_keys():
 		MenuList.Pressed.PICK:
@@ -230,6 +242,9 @@ func do_row(row: Row, button := 0) -> void:
 		Row.SAVE:
 			if can_save():
 				save_replay()
+		Row.OPTIONS:
+			options.open()
+			pause_list.visible = false
 		Row.QUIT:
 			get_tree().change_scene_to_file(MENU)
 
@@ -264,6 +279,8 @@ func show_rows(list: MenuList) -> void:
 		rows.push_front(Row.RESUME)
 	if can_save():
 		rows.append(Row.SAVE)
+	if paused:
+		rows.append(Row.OPTIONS)
 	rows.append(Row.QUIT)
 	list.show_rows(rows.size(), row_text)
 
@@ -284,7 +301,7 @@ func read_input() -> int:
 # Saves what was played up to now
 func save_replay() -> void:
 	var path := replay.save(game)
-	show_line(note, "Saved: " + path.get_file().get_basename() if path != "" else "Not saved: " + replay.error, END_NOTE_Y if has_ended() else NOTE_Y)
+	show_line(note, "Saved: " + path.get_file().get_basename() if path != "" else "Not saved: " + replay.error, END_NOTE_Y if has_ended() else PAUSE_NOTE_Y)
 
 # Test for a game that ended. A replay goes on a little after that
 func has_ended() -> bool:

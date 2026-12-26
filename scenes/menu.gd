@@ -3,7 +3,7 @@ extends Node2D
 # The first scene: choose what to run. Up / down to choose, shoot (Z) or Enter
 # to start. "Stages" and "Spells" each open a list: every stage or card of
 # ecl/, then the packs'. "Replays": the ones saved, the last one first.
-# A stage opens a page to choose how to play it (SetupPage).
+# A stage opens a page to choose how to play it (SetupPage). "Options": OptionsPage.
 # Bomb (X) or Esc goes back. Drawn over the screen art
 # (ScreenLayout.FRAME), like the other scenes, the menu itself where the field goes.
 
@@ -11,25 +11,26 @@ const STAGES_DIR := "res://ecl/stages"
 const STAGE_PLAYER := "res://scenes/stage_player.tscn"
 const SPELL_TEST := "res://scenes/spell_test.tscn"
 
-enum Page { FIRST, STAGES, SPELLS, REPLAYS, SETUP }
+enum Page { FIRST, STAGES, SPELLS, REPLAYS, SETUP, OPTIONS }
 
 # The first page: [the list it opens, a line about it]
 const CHOICES := [
 	[Page.STAGES, "Plays a stage of ecl/stages or of a pack"],
 	[Page.SPELLS, "Tests a card of ecl/cards or of a pack, F1 for the keys"],
 	[Page.REPLAYS, "Watches a game you saved"],
+	[Page.OPTIONS, "Volume, keys, gamepad, window"],
 ]
-const NAMES := { Page.STAGES: "Stages", Page.SPELLS: "Spells", Page.REPLAYS: "Replays" }
+const NAMES := { Page.STAGES: "Stages", Page.SPELLS: "Spells", Page.REPLAYS: "Replays", Page.OPTIONS: "Options" }
 const NOTHING := { Page.STAGES: "No stage in ecl/stages", Page.SPELLS: "No card in ecl/cards",
 		Page.REPLAYS: "None yet: pause a stage to save one" }
 const TITLE := "IR5F_STG"
-const HINT := "Up/Down: choose    Z: start"
-const LIST_HINT := "Up/Down: choose    Z: play    X: back"
+const HINT := "Up/Down: choose    {shoot}: start"
+const LIST_HINT := "Up/Down: choose    {shoot}: play    {bomb}: back"
 
 # Places, px from the field's top (baselines)
 const TITLE_Y := 150.0
-const FIRST_CHOICE_Y := 240.0
-const CHOICE_STEP := 40.0   # px from a choice to the next one
+const FIRST_CHOICE_Y := 220.0
+const CHOICE_STEP := 38.0   # px from a choice to the next one
 const ABOUT_Y := 375.0      # the line about the chosen one
 const HINT_Y := 420.0
 const LIST_TITLE_Y := 70.0
@@ -49,9 +50,11 @@ var replays := {}        # path -> Replay, the ones already read
 var page: Node2D   # the menu, on the field's rectangle
 var list := MenuList.new()
 var setup := SetupPage.new()
+var options := OptionsPage.new()
 
 # Makes the menu
 func _ready() -> void:
+	Options.start()
 	var frame_art := Sprite2D.new()
 	frame_art.centered = false
 	frame_art.texture = load(ScreenLayout.FRAME)
@@ -63,6 +66,9 @@ func _ready() -> void:
 	add_child(page)
 	page.add_child(list)
 	page.add_child(setup)
+	page.add_child(options)
+	options.visible = false
+	options.left.connect(go_back)
 	setup.started.connect(play_stage)
 	setup.left.connect(func(): open_page(Page.STAGES, setup.stage))
 	open_page(Page.FIRST)
@@ -92,6 +98,9 @@ func _process(_delta: float) -> void:
 	if current == Page.SETUP:
 		setup.read_keys()
 		return
+	if current == Page.OPTIONS:
+		options.read_keys()
+		return
 	var before := list.chosen
 	match list.read_keys():
 		MenuList.Pressed.PICK: start_chosen()
@@ -109,10 +118,12 @@ func open_page(to: Page, script := "") -> void:
 			scores = Scores.load_file()
 		Page.REPLAYS: scripts = Replay.list_files()
 		_: scripts = PackedStringArray()
-	list.visible = to != Page.SETUP
+	list.visible = to != Page.SETUP and to != Page.OPTIONS
 	setup.visible = to == Page.SETUP
 	if to == Page.SETUP:
 		setup.open(script)
+	elif to == Page.OPTIONS:
+		options.open()
 	else:
 		list.top = FIRST_CHOICE_Y if to == Page.FIRST else FIRST_ROW_Y
 		list.step = CHOICE_STEP if to == Page.FIRST else ROW_STEP
@@ -181,15 +192,15 @@ func row_text(k: int) -> Array:
 # Draws what's around the list
 func draw_page() -> void:
 	page.draw_rect(Rect2(Vector2.ZERO, Vector2(ScreenLayout.FIELD_SIZE)), SHADE)
-	if current == Page.SETUP:
+	if not list.visible:
 		return
 	if current == Page.FIRST:
 		MenuList.draw_centered(page, TITLE, TITLE_Y, UiFont.HUGE, MenuList.TEXT)
 		MenuList.draw_centered(page, CHOICES[list.chosen][1], ABOUT_Y, UiFont.SMALL, MenuList.TEXT)
-		MenuList.draw_centered(page, HINT, HINT_Y, UiFont.SMALL, MenuList.DIM)
+		MenuList.draw_centered(page, Options.with_keys(HINT), HINT_Y, UiFont.SMALL, MenuList.DIM)
 		return
 	MenuList.draw_centered(page, NAMES[current], LIST_TITLE_Y, UiFont.HUGE, MenuList.TEXT)
-	MenuList.draw_centered(page, LIST_HINT, HINT_Y, UiFont.SMALL, MenuList.DIM)
+	MenuList.draw_centered(page, Options.with_keys(LIST_HINT), HINT_Y, UiFont.SMALL, MenuList.DIM)
 	if scripts.is_empty():
 		MenuList.draw_centered(page, NOTHING[current], FIRST_ROW_Y, UiFont.SMALL, MenuList.TEXT)
 		return

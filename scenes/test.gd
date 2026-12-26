@@ -25,6 +25,7 @@ var paused := false   # toggled by the pause action (p1_pause)
 
 # Starts the test scene
 func _ready() -> void:
+	Options.start()
 	game = GameState.new()
 	player = game.player
 	bullet_manager = game.bullets

@@ -96,6 +96,7 @@ static func list_cards() -> PackedStringArray:
 
 # Starts the card tester
 func _ready() -> void:
+	Options.start()
 	cards = list_cards()
 	card = maxi(0, cards.find(chosen_card if chosen_card != "" else ScriptFolder.find(CARDS_DIR) + "/" + START_CARD))
 
@@ -214,7 +215,7 @@ func is_action(event: InputEvent, action: String) -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_action(event, "pause"):
 		toggle_pause()
-	elif is_action(event, "render"):
+	elif is_action(event, "render") and not Options.is_game_key(event):
 		next_render_mode()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
@@ -252,7 +253,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					infinite_lives = true
 				start()
-			KEY_S:
+			KEY_S when not Options.is_game_key(event):
 				var path := replay.save(game) if card_ok else ""
 				saved = "replay saved: " + path.get_file().get_basename() if path != "" else "replay not saved: " + (replay.error if card_ok else "the card has mistakes")
 			KEY_F11:

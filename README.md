@@ -70,12 +70,19 @@ class TestSign : SpellCard {
    player (`scenes/stage_player.tscn`): it then plays the stage set by
    `stage_path` in the inspector, from its `start_section` if there's one.
 
-Controls: arrows to move, Z to shoot, Shift to focus, X to bomb, F to pause
-(or Esc in the stage player). A paused stage shows a list: go on, play it again
-(with your edits to its files), save a replay, go back to the menu. R, S and Q do
-the last three too, also once the stage is over: a screen then says how it went
-(score, cards captured, lives lost, bombs, graze), with the same list. In the
-spell test, Esc goes back to the menu.
+Controls (the options change them): arrows to move, Z to shoot, Shift to focus, X
+to bomb, F to pause (or Esc in the stage player). A paused stage shows a list: go
+on, play it again (with your edits to its files), save a replay, the options, go
+back to the menu. R, S and Q play it again, save and quit too, also once the stage
+is over: a screen then says how it went (score, cards captured, lives lost, bombs,
+graze), with the same list. In the spell test, Esc goes back to the menu.
+
+### Options
+
+In the menu, and while a stage is paused: the volume of the music and of the
+sounds, the size of the window, the keys, and the buttons of a gamepad (it works
+without setting anything: the stick or the d-pad, A to shoot, B to bomb, RB to
+focus, Start to pause). They're kept in `settings.json`, in the game's user folder.
 
 ### Scores
 

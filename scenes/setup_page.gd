@@ -12,7 +12,7 @@ signal left                         # back to the list
 const SETTINGS := "user://settings.json"
 const DIFFICULTIES := ["EASY", "NORMAL", "HARD", "LUNATIC"]
 const USUAL_LEVEL := 1
-const HINT := "Left/Right: change    Z: start    X: back"
+const HINT := "Left/Right: change    {shoot}: start    {bomb}: back"
 
 # Places, px from the field's top (baselines)
 const TITLE_Y := 90.0
@@ -182,4 +182,4 @@ func _draw() -> void:
 	MenuList.draw_centered(self, lines[1], CARDS_Y, UiFont.SMALL, MenuList.TEXT)
 	var about := current_character().error
 	MenuList.draw_centered(self, MenuList.cut(about if about != "" else current_character().title, ABOUT_LETTERS), ABOUT_Y, UiFont.SMALL, MenuList.TEXT)
-	MenuList.draw_centered(self, HINT, HINT_Y, UiFont.SMALL, MenuList.DIM)
+	MenuList.draw_centered(self, Options.with_keys(HINT), HINT_Y, UiFont.SMALL, MenuList.DIM)

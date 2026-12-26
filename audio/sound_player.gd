@@ -56,7 +56,7 @@ const FILES := [
 const VOLUME_DB := -4.0   # all sound effects (a settings menu can change `volume_db`)
 const VOICES := 3         # how many copies of one sound can overlap
 const MIN_GAP := 4        # frames before the same sound can start again (stops a busy card from machine-gunning it)
-const BUS := &"Master"
+const BUS := Options.SOUNDS
 const PITCH_BUSES := 8    # how many different shifts can be heard at once; one more takes the oldest's
 const PITCH_BUS_NAME := "SfxPitch%d"
 const PITCH_FFT := AudioEffectPitchShift.FFT_SIZE_1024   # bigger = cleaner low sounds, but later
@@ -78,6 +78,7 @@ var frame := 0
 
 # Loads the sounds
 func _ready() -> void:
+	Options.find_bus(BUS)   # before the pitch buses: a bus only sends to one before it
 	if FILES.size() != ECLNames.Sounds.size():
 		push_error("SoundPlayer: FILES has %d entries, ECLNames.Sounds %d" % [FILES.size(), ECLNames.Sounds.size()])
 	for sound in AssetList.sounds.size():

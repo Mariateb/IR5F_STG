@@ -13,7 +13,7 @@ class_name MusicPlayer
 # (rollback) brings back the right track. The tracks: assets/assets.json.
 # ---------------------------------------------------------------------------
 
-const BUS := "Master"
+const BUS := Options.MUSIC
 const LATE := 30         # frames: a track that started before that goes on from where it should be
 const SILENT := -60.0   # dB a track fades down to before it stops
 
@@ -23,6 +23,9 @@ var playing: AudioStreamPlayer = null   # the current track, null = silence
 var track := -1                         # its number (-1 also for the scene's own music)
 var serial := 0                         # the last MUS heard (EnemyState.music_serial)
 var leaving := []                       # tracks fading out: { player, left, total, from }
+
+func _ready() -> void:
+	Options.find_bus(BUS)
 
 # Plays a stream (a scene's own music, before its script chooses one)
 func play_stream(stream: AudioStream, db := volume_db) -> void:

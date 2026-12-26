@@ -45,9 +45,13 @@ func read_keys() -> Pressed:
 		choose(chosen - 1)
 	elif Input.is_action_just_pressed("p1_down"):
 		choose(chosen + 1)
-	elif Input.is_action_just_pressed("p1_shoot") or Input.is_action_just_pressed("ui_accept"):
+	elif Input.is_action_just_pressed("p1_shoot"):
 		return Pressed.PICK
-	elif Input.is_action_just_pressed("p1_bomb") or Input.is_action_just_pressed("ui_cancel"):
+	elif Input.is_action_just_pressed("p1_bomb"):
+		return Pressed.BACK
+	elif Input.is_action_just_pressed("ui_accept"):   # after: the player may have put a bomb on Space
+		return Pressed.PICK
+	elif Input.is_action_just_pressed("ui_cancel"):
 		return Pressed.BACK
 	elif Input.is_action_just_pressed("p1_left"):
 		return Pressed.LEFT

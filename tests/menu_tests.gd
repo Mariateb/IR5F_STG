@@ -19,6 +19,8 @@ func test_menus(_cards: PackedStringArray) -> void:
 	await choose_setup()
 	check_errors("the setup page")
 	await refuse_character()
+	await use_options()
+	check_errors("the options")
 	await use_pause()
 	await pause_replay()
 	check_errors("the pause menu")
@@ -33,7 +35,7 @@ func test_menus(_cards: PackedStringArray) -> void:
 	OS.remove_logger(listener)
 	clean_up()
 	if runner.failures.is_empty():
-		print("  ok lists, settings, the setup page, the pause menu, the end screen, practice")
+		print("  ok lists, settings, the setup page, the options, the pause menu, the end screen, practice")
 
 func test_scores(_cards: PackedStringArray) -> void:
 	OS.add_logger(listener)
@@ -61,6 +63,7 @@ func check_errors(what: String) -> void:
 	listener.forget()
 
 func clean_up() -> void:
+	Options.reset()
 	SetupPage.settings_path = "user://tests_settings.json"
 	StagePlayer.chosen_stage = ""
 	StagePlayer.chosen_start = {}
@@ -217,7 +220,159 @@ func choose_setup() -> void:
 	expect("the menu is back on the stage", [menu.current, menu.scripts[menu.list.chosen]], [menu.Page.STAGES, STAGE])
 	await tap("p1_bomb")
 	await tap("p1_bomb")   # nothing to go back to
-	expect("the first page", [menu.current, menu.list.chosen, menu.list.count], [menu.Page.FIRST, 0, 3])
+	expect("the first page", [menu.current, menu.list.chosen, menu.list.count], [menu.Page.FIRST, 0, 4])
+
+# ---------------------------------------------------------------------------
+# The options
+# ---------------------------------------------------------------------------
+
+func send_button(button: int) -> void:
+	for pressed in [true, false]:
+		var event: InputEvent
+		if button >= Options.TRIGGER:
+			event = InputEventJoypadMotion.new()
+			event.axis = button - Options.TRIGGER
+			event.axis_value = 1.0 if pressed else 0.0
+		else:
+			event = InputEventJoypadButton.new()
+			event.button_index = button
+			event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await wait_frames(2)
+
+# The buttons (IN_*) held with a key, then with nothing. The page doesn't see it
+func held_by(key: Key) -> int:
+	runner.current_scene.set_process(false)
+	send_key(key)
+	var held := PlayerInput.read("p1_")
+	send_key(key, false)
+	expect("%s let go" % OS.get_keycode_string(key), PlayerInput.read("p1_"), 0)
+	return held
+
+func go_on() -> void:
+	await wait_frames(2)
+	runner.current_scene.set_process(true)
+
+func bus_of(name: StringName) -> Array:
+	var bus := AudioServer.get_bus_index(name)
+	return [roundi(AudioServer.get_bus_volume_linear(bus) * 100), AudioServer.is_bus_mute(bus)]
+
+func use_options() -> void:
+	var usual_keys := Options.usual_keys.duplicate()
+	expect("the usual keys", [usual_keys.size(), usual_keys.shoot, usual_keys.up], [9, KEY_Z, KEY_UP])
+	# A file that makes no sense gives the usual ones
+	var good := usual_keys.duplicate()
+	good.shoot = KEY_SPACE
+	for case in [[good, true], [{}, false], [[], false], [3, false], [good.merged({ "bomb": KEY_SPACE }, true), false], [good.merged({ "bomb": KEY_ESCAPE }, true), false],
+			[good.merged({ "bomb": -4 }, true), false], [good.merged({ "bomb": 90.5 }, true), false], [good.merged({ "bomb": "X" }, true), false], [good.merged({ "bomb": 1e300 }, true), false]]:
+		write_text(JSON.stringify({ "keys": case[0], "music": 11, "sounds": -1, "window": 721, "pad": { "shoot": 0 } }))
+		Options.load_file()
+		expect("keys %s" % [case[0]], [Options.keys == (good if case[1] else usual_keys), Options.music, Options.sounds, Options.window, Options.pad], [true, 10, 10, 720, Options.USUAL_PAD])
+	Options.reset()
+	write_text('{"level": 2}')
+	StagePlayer.chosen_replay = ""
+	StagePlayer.chosen_stage = ""
+	SpellTest.chosen_card = ""
+	var menu := await open(MENU)
+	await tap("p1_up")
+	await tap("p1_shoot")
+	var page: OptionsPage = menu.options
+	expect("the options open", [menu.current, page.visible, menu.list.visible, page.row_text(0), page.row_text(2)], [menu.Page.OPTIONS, true, false, ["Music", "< 100 % >"], ["Window", "< 960 x 720 >"]])
+	await tap("p1_right")
+	expect("no louder than 100 %", [Options.music, bus_of(&"Music")], [10, [100, false]])
+	for k in 5:
+		await tap("p1_left")
+	expect("half the music", [page.row_text(0)[1], bus_of(&"Music"), bus_of(&"Sounds")], ["< 50 % >", [25, false], [100, false]])
+	await tap("p1_down")
+	for k in 11:
+		await tap("p1_left")
+	expect("no sounds", [Options.sounds, bus_of(&"Sounds")[1], bus_of(&"Music")[1]], [0, true, false])
+	await tap("p1_down")
+	var windows := Options.list_windows()
+	await tap("p1_right")
+	expect("the window", [windows.back(), windows.has(720) or windows.size() == 2, Options.window in windows], [Options.FULLSCREEN, true, true])
+	# Keys: a new one, one that's taken, ones that can't be, and Esc
+	await tap("p1_down")
+	await tap("p1_shoot")
+	expect("the keys", [page.page, page.list.count, page.row_text(4)], [OptionsPage.Page.KEYS, 9, ["Shoot", "Z"]])
+	page.list.choose(4)
+	await tap("p1_shoot")
+	expect("it waits", [page.waiting, page.row_text(4)], ["shoot", ["Shoot", "..."]])
+	await tap_key(KEY_F5)
+	await tap_key(KEY_ENTER)
+	expect("keys it refuses", page.waiting, "shoot")
+	await tap_key(KEY_SPACE)
+	expect("a new key", [page.waiting, page.row_text(4), page.list.chosen, page.page], ["", ["Shoot", "Space"], 4, OptionsPage.Page.KEYS])
+	await wait_frames(3)
+	expect("what they press", [held_by(KEY_SPACE), held_by(KEY_Z), held_by(KEY_X)], [PlayerState.IN_SHOT, 0, PlayerState.IN_BOMB])
+	await go_on()
+	expect("the hints", Options.with_keys("{shoot}: play    {bomb}: back"), "Space: play    X: back")
+	page.list.choose(6)
+	await tap_key(KEY_SPACE)
+	expect("the new key chooses", page.waiting, "bomb")
+	await tap_key(KEY_SPACE)
+	await wait_frames(3)
+	expect("a key that was taken", [Options.keys.bomb, Options.keys.shoot, held_by(KEY_SPACE), held_by(KEY_X)], [KEY_SPACE, KEY_X, PlayerState.IN_BOMB, PlayerState.IN_SHOT])
+	await go_on()
+	await tap_key(KEY_X)
+	await tap_key(KEY_ESCAPE)
+	expect("Esc changes nothing", [page.waiting, Options.keys.bomb, page.page], ["", KEY_SPACE, OptionsPage.Page.KEYS])
+	await wait_frames(3)
+	await tap_key(KEY_SPACE)   # the bomb now, though it's also ui_accept
+	expect("back by the new key", [page.page, page.list.chosen, page.waiting], [OptionsPage.Page.ALL, 3, ""])
+	# The gamepad
+	await tap("p1_down")
+	await tap("p1_shoot")
+	expect("the gamepad", [page.page, page.list.count, page.row_text(0), page.row_text(1)], [OptionsPage.Page.PAD, 5, ["Shoot", "A"], ["Focus", "RB"]])
+	page.list.choose(1)
+	await tap("p1_shoot")
+	await tap_key(KEY_T)
+	await send_button(JOY_BUTTON_DPAD_UP)
+	expect("not a button for that", page.waiting, "focus")
+	await send_button(Options.TRIGGER + JOY_AXIS_TRIGGER_RIGHT)
+	expect("a trigger", [page.waiting, page.row_text(1)], ["", ["Focus", "RT"]])
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	var seen := []
+	for value in [0.2, -0.8, 0.8, 0.0]:
+		stick.axis_value = value
+		Input.parse_input_event(stick.duplicate())
+		Input.flush_buffered_events()
+		seen.append(PlayerInput.read("p1_"))
+	expect("the stick", seen, [0, PlayerState.IN_LEFT, PlayerState.IN_RIGHT, 0])
+	await wait_frames(3)
+	await tap("p1_bomb")
+	await tap("p1_bomb")
+	expect("back to the menu", [menu.current, menu.list.chosen, page.visible], [menu.Page.FIRST, 3, false])
+	# Written with the rest, and read again
+	var kept := [Options.music, Options.sounds, Options.window, Options.keys.duplicate(), Options.pad.duplicate()]
+	Options.reset()
+	Options.load_file()
+	expect("the options are kept", [Options.music, Options.sounds, Options.window, Options.keys, Options.pad], kept)
+	expect("the rest of the file", SavedFile.read(SETTINGS).get("level"), 2.0)
+	# A player on S: it isn't the shortcut anymore. And back to the usual ones, from the pause menu
+	Options.change(Options.keys, "down", KEY_S)
+	StagePlayer.chosen_stage = STAGE
+	StagePlayer.chosen_start = {}
+	var player: StagePlayer = await open(PLAYER)
+	await wait_steps(5)
+	await tap_key(KEY_ESCAPE)
+	await tap_key(KEY_S)
+	expect("S goes down", [player.pause_list.chosen, player.note.visible], [1, false])
+	await tap_key(KEY_S)
+	await tap_key(KEY_S)
+	await tap("p1_shoot")
+	expect("the options, paused", [player.options.visible, player.pause_list.visible], [true, false])
+	await tap("p1_up")
+	await tap("p1_shoot")
+	expect("the usual ones", [Options.keys, Options.pad, Options.music, Options.window], [usual_keys, Options.USUAL_PAD, 10, 720])
+	await wait_frames(3)
+	await tap_key(KEY_ESCAPE)
+	await wait_steps(3)
+	expect("Esc closes the options only", [player.options.visible, player.pause_list.visible, player.paused], [false, true, true])
+	await tap_key(KEY_ESCAPE)
+	expect("then the pause", player.paused, false)
 
 # A character whose file is wrong is shown, but doesn't play
 func refuse_character() -> void:
@@ -304,7 +459,7 @@ func use_pause() -> void:
 		var frame := player.game.frame
 		await wait_steps(5)
 		expect("%s pauses" % OS.get_keycode_string(key), [player.paused, player.pause_veil.visible, player.game.frame, rows_of(player), player.pause_list.chosen],
-				[true, true, frame, ["Resume", "Restart", "Save replay", "Quit to menu"], 0])
+				[true, true, frame, ["Resume", "Restart", "Save replay", "Options", "Quit to menu"], 0])
 		await tap("p1_down")
 		await tap_key(key)
 		await wait_steps(5)
@@ -410,7 +565,7 @@ func pause_replay() -> void:
 	await tap_key(KEY_ESCAPE)
 	var frame := player.game.frame
 	await wait_steps(5)
-	expect("a replay pauses", [player.paused, player.game.frame, rows_of(player)], [true, frame, ["Resume", "Watch again", "Quit to menu"]])
+	expect("a replay pauses", [player.paused, player.game.frame, rows_of(player)], [true, frame, ["Resume", "Watch again", "Options", "Quit to menu"]])
 	await tap_key(KEY_S)
 	expect("nothing to save", player.note.visible, false)
 	await tap("p1_shoot")
