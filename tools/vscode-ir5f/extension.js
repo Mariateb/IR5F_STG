@@ -44,6 +44,9 @@ function entries(lines, line, start, end, folder = "") {
 	return own ? [own] : has("=" + word) ? choose(docs["=" + word], place) : [];
 }
 
+// The variables that take orders: type -> the "for" of its entries
+const HANDLES = { Laser: "laser", Plane: "plane" };
+
 // What a word after a dot means: turn isn't the same in beam.turn (a Laser) and
 // in Rice.all.turn, nor clear in marks.clear (a list)
 function findAfterDot(lines, whole, word, place) {
@@ -51,11 +54,13 @@ function findAfterDot(lines, whole, word, place) {
 	const own = findDeclaration(lines, whole.split(".").slice(-2)[0]);
 	const ofList = list.filter(e => e.for === "list");
 	if (ofList.length && own && own.sig.includes("[]")) return ofList;
-	const ofLaser = list.filter(e => e.for === "laser");
-	if (!ofLaser.length) return choose(list, place);
-	if (own && own.sig.replace(VISIBILITY, "").startsWith("Laser ")) return ofLaser;
-	const others = list.filter(e => e.for !== "laser");
-	return others.length ? choose(others, place) : has(word) ? choose(docs[word], place) : ofLaser;
+	const ofHandles = list.filter(e => Object.values(HANDLES).includes(e.for));
+	if (!ofHandles.length) return choose(list, place);
+	const type = own ? own.sig.replace(VISIBILITY, "").split(" ")[0] : "";
+	const ofType = ofHandles.filter(e => e.for === HANDLES[type]);
+	if (ofType.length) return ofType;
+	const others = list.filter(e => !ofHandles.includes(e));
+	return others.length ? choose(others, place) : has(word) ? choose(docs[word], place) : ofHandles;
 }
 
 // Of the meanings of a word, the one for this place of the script

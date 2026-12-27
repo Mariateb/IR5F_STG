@@ -465,7 +465,10 @@ The size of the corridor.
 Background.set_size(800px, 600px, over=3s);
 ```
 
-See: Background.set_texture
+> Without a size for its image, a side stretches it: give `Background.set_texture` a `size` in a wide corridor.
+> For open water or a wide sky, hide the sides and add planes instead.
+
+See: Background.set_texture, Background.hide_side, Background.add_floor
 
 ## Background.set_texture
 What a side of the corridor looks like.
@@ -473,13 +476,139 @@ What a side of the corridor looks like.
 - side: which one: `Side.FLOOR`, `Side.CEILING`, `Side.LEFT`, `Side.RIGHT`, both `Side.WALLS`, or `Side.ALL`.
 - surface: one of `Surface`, or one of yours from `assets/assets.json`.
 - over: how long the change takes: the old one fades into the new one.
+- size: how wide the image is; it's then repeated. 0 stretches it over the whole side.
 
 ```
 Background.set_texture(Side.FLOOR, Surface.STONE_FLOOR);
 Background.set_texture(Side.WALLS, Surface.SHOJI_WALL, over=2s);
+Background.set_texture(Side.FLOOR, Surface.WOOD_FLOOR, size=160px);
 ```
 
-See: Side, Surface
+> On a wall, the size is how tall the image is.
+> Transparent parts of an image show what's behind it.
+
+See: Side, Surface, Background.get_side, plane.set_texture
+
+## Background.hide_side
+Hides a side of the corridor: what's behind it shows, or the color of the fog.
+
+- side: which one, as in `Background.set_texture`.
+- over: how long it takes to fade out.
+
+```
+Background.hide_side(Side.WALLS, over=2s);
+Background.hide_side(Side.CEILING, over=2s);
+```
+
+See: Background.show_side, Background.add_floor
+
+## Background.show_side
+Shows a side of the corridor that was hidden.
+
+- side: which one, as in `Background.set_texture`.
+- over: how long it takes to fade in.
+
+```
+Background.hide_side(Side.WALLS);
+wait(5s);
+Background.show_side(Side.WALLS, over=2s);
+```
+
+See: Background.hide_side
+
+## Background.get_side
+A side of the corridor as a `Plane`, to change it like one: its color, its opacity, how its image slides.
+
+- side: which one. `Side.WALLS` and `Side.ALL` change several at once.
+
+```
+Plane walls = Background.get_side(Side.WALLS);
+walls.set_tint(255, 120, 120, over=2s);
+walls.set_scroll((0px, 3px));
+```
+
+> A side can't be moved, turned, resized or removed: `Background.set_size` changes the corridor, and `Background.hide_side` hides it.
+
+See: Plane, Background.hide_side
+
+## Background.add_floor
+Adds a floor, anywhere under the camera, and gives it back as a `Plane`.
+
+- surface: its image: one of `Surface`, or one of yours from `assets/assets.json`.
+- y: how high it is. 0 is the middle of the corridor, and the camera is at 120px.
+- x: where its middle is.
+- width: from its left edge to its right edge. 0 is as far as one can see.
+- texture_size: how wide the image is; it's then repeated. 0 stretches it over the width.
+- opacity: 1x is solid, 0x can't be seen.
+- glow: how much its bright parts shine, up to 2x.
+
+```
+Background.hide_side(Side.ALL);
+Background.add_floor(Surface.WATER, y=-420px, texture_size=360px);        // a river, far below
+Background.add_floor(Surface.WOOD_FLOOR, y=-200px, width=340px, texture_size=340px);
+```
+
+> It comes at once. To fade it in, add it with `opacity=0x`, then use `set_opacity`.
+
+See: Plane, Background.add_plane, Background.hide_side
+
+## Background.add_ceiling
+Adds a ceiling, and gives it back as a `Plane`. It's a floor above the camera.
+
+- surface: its image, as in `Background.add_floor`.
+- y: how high it is. The camera is at 120px.
+- x: where its middle is.
+- width: from its left edge to its right edge. 0 is as far as one can see.
+- texture_size: how wide the image is; it's then repeated. 0 stretches it over the width.
+- opacity: 1x is solid, 0x can't be seen.
+- glow: how much its bright parts shine, up to 2x.
+
+```
+Background.hide_side(Side.CEILING);
+Background.add_ceiling(Surface.STARS, y=600px, texture_size=500px);
+```
+
+See: Background.add_floor
+
+## Background.add_wall
+Adds an upright wall along the way, and gives it back as a `Plane`.
+
+- surface: its image, as in `Background.add_floor`.
+- x: where it is: negative on the left, positive on the right.
+- y: how high its middle is.
+- height: from its bottom to its top. 0 is as far as one can see.
+- texture_size: how tall the image is; it's then repeated. 0 stretches it over the height.
+- opacity: 1x is solid, 0x can't be seen.
+- glow: how much its bright parts shine, up to 2x.
+
+```
+Background.hide_side(Side.WALLS);
+Background.add_wall(Surface.BRICK_WALL, x=-300px, y=-150px, height=100px, texture_size=100px);   // two low walls
+Background.add_wall(Surface.BRICK_WALL, x=300px, y=-150px, height=100px, texture_size=100px);
+```
+
+> For a wall across the way, use `Background.add_box`.
+
+See: Background.add_plane, Background.add_box
+
+## Background.add_plane
+Adds a plane at any angle, and gives it back.
+
+- surface: its image, as in `Background.add_floor`.
+- at: where its middle is, across the corridor. (0px, 0px) is the middle of the corridor, and y goes up.
+- angle: 0deg is flat, like a floor. 20deg is higher on its right, and 90deg is upright.
+- width: from one edge to the other. 0 is as far as one can see.
+- texture_size: how wide the image is; it's then repeated. 0 stretches it over the width.
+- opacity: 1x is solid, 0x can't be seen.
+- glow: how much its bright parts shine, up to 2x.
+
+```
+Background.hide_side(Side.ALL);
+Background.add_plane(Surface.STONE_FLOOR, at=(-200px, -100px), angle=-40deg, width=400px);   // a valley
+Background.add_plane(Surface.STONE_FLOOR, at=(200px, -100px), angle=40deg, width=400px);
+```
+
+See: Background.add_floor, Background.add_wall, plane.set_angle
 
 ## Background.set_fog
 The fog at the end of the corridor, which hides where it stops.
@@ -852,3 +981,150 @@ Background.set_haze_color(180, 200, 255);
 ```
 
 See: Background.set_haze
+
+# plane
+
+## move_to
+Moves the plane across the corridor.
+
+- to: where its middle goes. (0px, 0px) is the middle of the corridor, and y goes up.
+- over: how long it takes. 0 is at once.
+- ease: how the change speeds up and slows down.
+
+```
+Plane water = Background.add_floor(Surface.WATER, y=-300px);
+water.move_to((0px, -180px), over=10s, ease=Easing.IN_OUT_SINE);      // the water rises
+```
+
+See: Background.add_plane
+
+## set_angle
+Turns the plane around the way ahead.
+
+- angle: 0deg is flat, like a floor. 20deg is higher on its right, and 90deg is upright.
+- over: how long it takes. 0 is at once.
+- ease: how the change speeds up and slows down.
+
+```
+Plane deck = Background.add_floor(Surface.WOOD_FLOOR, y=-200px, width=500px);
+deck.set_angle(8deg, over=2s, ease=Easing.IN_OUT_SINE);
+```
+
+See: Background.add_plane
+
+## set_width
+Changes how wide the plane is.
+
+- width: from one edge to the other. 0 is as far as one can see.
+- over: how long it takes. 0 is at once.
+- ease: how the change speeds up and slows down.
+
+```
+Plane path = Background.add_floor(Surface.STONE_FLOOR, y=-200px, width=400px);
+path.set_width(120px, over=3s);
+```
+
+> From 0 or to 0, it changes at once.
+
+See: plane.set_texture_size
+
+## set_texture
+Gives the plane another image.
+
+- surface: one of `Surface`, or one of yours from `assets/assets.json`.
+- over: how long the change takes: the old one fades into the new one.
+- size: how wide the image is; it's then repeated. 0 stretches it over the plane's width.
+
+```
+Plane ground = Background.add_floor(Surface.STONE_FLOOR, y=-200px);
+ground.set_texture(Surface.WATER, over=3s);
+```
+
+See: plane.set_texture_size, Surface
+
+## set_texture_size
+Changes the size of the plane's image, without changing the plane.
+
+- size: how wide the image is; it's then repeated. 0 stretches it over the plane's width.
+- over: how long it takes. 0 is at once.
+- ease: how the change speeds up and slows down.
+
+```
+Plane sky = Background.add_ceiling(Surface.STARS, y=500px);
+sky.set_texture_size(900px, over=4s);
+```
+
+> From 0 or to 0, it changes at once.
+
+See: plane.set_width
+
+## set_opacity
+Makes the plane more or less see-through.
+
+- opacity: 1x is solid, 0x can't be seen.
+- over: how long it takes. 0 is at once.
+
+```
+Plane water = Background.add_floor(Surface.WATER, y=-200px, opacity=0x);
+water.set_opacity(1x, over=2s);
+```
+
+See: plane.remove, Background.hide_side
+
+## set_tint
+Colors the plane: its image is multiplied by this color.
+
+- red: 0 to 255.
+- green: 0 to 255.
+- blue: 0 to 255. (255, 255, 255) is the image as it is.
+- over: how long it takes. 0 is at once.
+
+```
+Plane water = Background.add_floor(Surface.WATER, y=-200px);
+water.set_tint(255, 90, 90, over=3s);
+```
+
+> A tint only darkens: `Background.set_brightness` lights up the whole background.
+
+See: Background.set_brightness
+
+## set_scroll
+Makes the plane's image slide on its own, besides the travel of the camera.
+
+- speed: how far it goes each frame: x across the plane, y toward the camera. (0px, 0px) stops it.
+- over: how long it takes to get to that speed. 0 is at once.
+
+```
+Plane clouds = Background.add_floor(Surface.WATER, y=-400px, texture_size=600px);
+clouds.set_scroll((1px, 0.5px), over=2s);
+```
+
+> On a wall, x is upward.
+
+See: Background.set_speed
+
+## set_glow
+Makes the bright parts of the plane shine.
+
+- amount: 0x is none, 1x is full, up to 2x.
+- over: how long it takes. 0 is at once.
+
+```
+Plane sky = Background.add_ceiling(Surface.STARS, y=500px);
+sky.set_glow(1x, over=1s);
+```
+
+See: Background.set_glow
+
+## remove
+Fades the plane out, then removes it.
+
+- over: how long it takes. 0 is at once.
+
+```
+Plane water = Background.add_floor(Surface.WATER, y=-200px);
+wait(10s);
+water.remove(over=2s);
+```
+
+See: plane.set_opacity

@@ -5,11 +5,13 @@ class_name SceneryRenderer
 # Draws the stage background (SceneryState) at the bottom of the field.
 # It only reads the state, so it shows the same thing in replays and after a
 # rollback. Layers, bottom to top:
-#   corridor   a small 3D scene (four textured sides, objects, boxes, fog) drawn
+#   corridor   a small 3D scene (planes, objects, boxes, fog) drawn
 #              into its own image (a SubViewport) at the field's resolution.
 #              Objects (GOB / GOR) and boxes (GBX / GBR) are real geometry: hidden
 #              by what's in front, in perspective, only the faces turned to the
-#              camera drawn
+#              camera drawn. The planes (SceneryPlanes) are the corridor's four
+#              sides and the script's own. The see-through ones are drawn after
+#              everything solid, in the order they were added, then the flat objects
 #              Objects with a GLOW are drawn a second time, shining alone on
 #              black, into a half-size image that BackgroundEffects blurs
 #   images     still backgrounds (GIM), crossfading
@@ -25,15 +27,25 @@ const MARGIN := 16.0       # px drawn past each edge of the field, so shaking ne
 const LENGTH := 6000.0     # px: how far ahead the corridor's sides reach
 const BEHIND_PX := 600.0   # px of corridor behind the camera (seen when looking down or back)
 
-const SIDE_SHADER := """
+# The planes. Their image is placed by where they are in the world, so a plane
+# can be cut anywhere. %s: the alpha line (see-through planes)
+const PLANE_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_b : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float mix_b;          // 0: tex_a, 1: tex_b
-uniform bool upright;         // walls: the image stands up (top = ceiling)
-uniform float flip;           // 1 or -1: which way the wall's image runs along the corridor
-uniform float across_size;    // the side's width (floor, ceiling) or height (walls), px
+uniform bool upright;         // the image stands up, as on a wall (top = up)
+uniform float flip;           // 1 or -1: which way an upright image runs along the corridor
+uniform vec2 middle;          // of the plane, across the corridor, px
+uniform vec2 across_way;      // which way it goes across (1 0: a floor, 0 1: a wall)
+uniform vec2 across_size;     // px across one repeat of tex_a / tex_b covers
+uniform float slide;          // how far the image has slid across, px
+uniform vec3 tint;            // 0-1, as seen
+uniform float opacity;
+uniform float glow;           // 0-1: how much its bright parts shine in the glow image
+const float GLOW_FROM = 0.65; // as in SOLID_SHADER
+const float GLOW_FULL = 0.9;
 uniform vec2 tile;            // px of corridor one repeat of tex_a / tex_b covers
 uniform vec2 offset;          // how far each texture has scrolled (0-1 of a repeat)
 uniform float light;
@@ -46,20 +58,28 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-vec2 side_uv(float tile_len, float scroll) {
+vec2 plane_uv(float size, float tile_len, float scroll) {
 	float along = -world.z / tile_len + scroll;
+	float across = (dot(world.xy - middle, across_way) - slide) / size;
 	if (upright) {
-		return vec2(flip * along, 0.5 - world.y / across_size);
+		return vec2(flip * along, 0.5 - across);
 	}
-	return vec2(world.x / across_size + 0.5, -along);
+	return vec2(across + 0.5, -along);
 }
 
 void fragment() {
-	vec3 a = texture(tex_a, side_uv(tile.x, offset.x)).rgb;
-	vec3 b = texture(tex_b, side_uv(tile.y, offset.y)).rgb;
-	vec3 c = mix(a, b, mix_b) * light;
+	vec4 a = texture(tex_a, plane_uv(across_size.x, tile.x, offset.x));
+	vec4 b = texture(tex_b, plane_uv(across_size.y, tile.y, offset.y));
+	vec4 c = mix(a, b, mix_b);
+	c.rgb *= pow(tint, vec3(2.2));   // 3D colors are linear here
 	float fog = smoothstep(fog_near, fog_far, length(VERTEX));
-	ALBEDO = (CAMERA_VISIBLE_LAYERS & 2u) != 0u ? vec3(0.0) : mix(c, fog_color * min(light, 1.0), fog);   // black in the glow image
+	if ((CAMERA_VISIBLE_LAYERS & 2u) != 0u) {   // the glow image: only what shines, hiding what's behind
+		float bright = smoothstep(GLOW_FROM, GLOW_FULL, pow(max(c.r, max(c.g, c.b)), 1.0 / 2.2));
+		ALBEDO = c.rgb * pow(bright * glow * min(light, 1.0) * (1.0 - fog), 2.2);
+	} else {
+		ALBEDO = mix(c.rgb * light, fog_color * min(light, 1.0), fog);
+	}
+	%s
 }
 """
 
@@ -157,8 +177,10 @@ var state: SceneryState
 var viewport: SubViewport
 var camera: Camera3D
 var environment: Environment
-var sides: Array[MeshInstance3D] = []
-var side_materials: Array[ShaderMaterial] = []
+var planes: Array[MeshInstance3D] = []            # one per SceneryPlanes slot
+var plane_materials: Array[ShaderMaterial] = []
+var clear_materials: Array[ShaderMaterial] = []   # the same, see-through
+const PLANE_PRIORITY := -32                       # of the first see-through plane: under the flat objects
 var corridor: Sprite2D
 var images: Node2D
 var box_mesh := BoxMesh.new()          # 1 x 1 x 1
@@ -216,18 +238,22 @@ func _init(p_state: SceneryState) -> void:
 	glow_camera.environment = black
 	glow_viewport.add_child(glow_camera)
 	var shader := Shader.new()
-	shader.code = SIDE_SHADER
-	for k in SceneryState.SIDES:
+	shader.code = PLANE_SHADER % ""
+	var clear_shader := Shader.new()
+	clear_shader.code = PLANE_SHADER % "ALPHA = c.a * opacity;"
+	for k in SceneryPlanes.MAX_PLANES:
 		var mesh := MeshInstance3D.new()
 		var plane := PlaneMesh.new()   # 1 x 1, flat in X-Z, facing up
 		plane.size = Vector2(1, 1)
 		mesh.mesh = plane
-		var material := ShaderMaterial.new()
-		material.shader = shader
-		mesh.material_override = material
+		mesh.visible = false
 		viewport.add_child(mesh)
-		sides.append(mesh)
-		side_materials.append(material)
+		planes.append(mesh)
+		plane_materials.append(ShaderMaterial.new())
+		plane_materials[k].shader = shader
+		clear_materials.append(ShaderMaterial.new())
+		clear_materials[k].shader = clear_shader
+		clear_materials[k].render_priority = PLANE_PRIORITY + k
 
 	box_mesh.size = Vector3.ONE
 	flat_mesh.size = Vector2.ONE
@@ -336,37 +362,71 @@ func update_corridor(fog_color: Color, light: float) -> void:
 			Vector3(px(v[P.CAM_X]), px(v[P.CAM_Y]), 0.0))
 	environment.background_color = fog_color * minf(light, 1.0)
 
-	# The four sides: floor, ceiling, left wall, right wall
+	for k in SceneryPlanes.MAX_PLANES:
+		update_plane(k, w, h, travel, fog_color, light)
+
+# Where a plane is: [its middle, its angle, its width (0: as far as one can see)]
+func plane_place(k: int, w: float, h: float) -> Array:
+	match k:
+		ECLNames.Sides.FLOOR: return [Vector2(0, -h / 2), 0.0, w]
+		ECLNames.Sides.CEILING: return [Vector2(0, h / 2), 0.0, w]
+		ECLNames.Sides.LEFT_WALL: return [Vector2(-w / 2, 0), PI / 2, h]
+		ECLNames.Sides.RIGHT_WALL: return [Vector2(w / 2, 0), PI / 2, h]
+	var at := k * SceneryPlanes.Param.COUNT
+	var v := state.planes.value
+	return [Vector2(px(v[at + SceneryPlanes.Param.X]), px(v[at + SceneryPlanes.Param.Y])), to_rad(v[at + SceneryPlanes.Param.ANGLE]), px(v[at + SceneryPlanes.Param.WIDTH])]
+
+# Places a plane and gives its material what it needs. w, h: the corridor's size
+func update_plane(k: int, w: float, h: float, travel: float, fog_color: Color, light: float) -> void:
+	var P := SceneryPlanes.Param
+	var p := state.planes
+	var v := p.value.slice(k * P.COUNT, (k + 1) * P.COUNT)
+	planes[k].visible = p.is_used[k] == 1 and v[P.OPACITY] > 0
+	if not planes[k].visible:
+		return
+	var place := plane_place(k, w, h)
+	var middle: Vector2 = place[0]
+	var way := Vector2.from_angle(place[1])
+	var width: float = place[2]
+	# The shape: the 1 x 1 plane stretched (width x length) and turned. With no
+	# width, it's cut around the camera, past what can be seen
 	var length := LENGTH + BEHIND_PX
-	var mid_z := (BEHIND_PX - LENGTH) / 2.0
-	# Each one: the 1 x 1 plane stretched (width or height x length), turned to face inward, moved into place
-	var xforms := [
-		Transform3D(Basis.from_scale(Vector3(w, 1, length)), Vector3(0, -h / 2, mid_z)),
-		Transform3D(Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3(w, 1, length)), Vector3(0, h / 2, mid_z)),
-		Transform3D(Basis(Vector3.BACK, -PI / 2) * Basis.from_scale(Vector3(h, 1, length)), Vector3(-w / 2, 0, mid_z)),
-		Transform3D(Basis(Vector3.BACK, PI / 2) * Basis.from_scale(Vector3(h, 1, length)), Vector3(w / 2, 0, mid_z)),
-	]
-	for k in SceneryState.SIDES:
-		var x: Transform3D = xforms[k]
-		sides[k].transform = x
-		var m := side_materials[k]
-		var upright := k >= ECLNames.Sides.LEFT_WALL
-		var across := h if upright else w
-		var tex_a := SceneryCatalog.surface(state.side_from[k])
-		var tex_b := SceneryCatalog.surface(state.side_to[k])
-		var tile := Vector2(repeat_length(tex_a, across, upright), repeat_length(tex_b, across, upright))
-		m.set_shader_parameter("tex_a", tex_a)
-		m.set_shader_parameter("tex_b", tex_b)
-		m.set_shader_parameter("mix_b", v[P.SIDE_MIX_0 + k] / 256.0)
-		m.set_shader_parameter("upright", upright)
-		m.set_shader_parameter("flip", -1.0 if k == ECLNames.Sides.RIGHT_WALL else 1.0)
-		m.set_shader_parameter("across_size", across)
-		m.set_shader_parameter("tile", tile)
-		m.set_shader_parameter("offset", Vector2(fposmod(travel, tile.x) / tile.x, fposmod(travel, tile.y) / tile.y))
-		m.set_shader_parameter("light", light)
-		m.set_shader_parameter("fog_color", fog_color)
-		m.set_shader_parameter("fog_near", px(v[P.FOG_NEAR]))
-		m.set_shader_parameter("fog_far", px(v[P.FOG_FAR]))
+	var shown := middle
+	if width == 0.0:
+		shown = middle + way * way.dot(Vector2(camera.position.x, camera.position.y) - middle)
+	planes[k].transform = Transform3D(
+			Basis(Vector3.BACK, place[1]) * Basis.from_scale(Vector3(width if width > 0.0 else 2.0 * LENGTH, 1, length)),
+			Vector3(shown.x, shown.y, (BEHIND_PX - LENGTH) / 2.0))
+
+	var tex_a := SceneryCatalog.surface(p.surface_from[k])
+	var tex_b := SceneryCatalog.surface(p.surface_to[k])
+	var upright := p.is_upright[k] == 1
+	var stretched := width if width > 0.0 else px(SceneryPlanes.DEFAULT_SIZE)
+	var across := Vector2(px(p.size_from[k]) if p.size_from[k] > 0 else stretched, px(v[P.SIZE]) if v[P.SIZE] > 0 else stretched)
+	var tile := Vector2(repeat_length(tex_a, across.x, upright), repeat_length(tex_b, across.y, upright))
+	var gone := travel + px(p.slide_y[k])
+	var see_through: bool = v[P.OPACITY] < SceneryPlanes.FULL or SceneryCatalog.has_holes(tex_a) or SceneryCatalog.has_holes(tex_b)
+	var m := clear_materials[k] if see_through else plane_materials[k]
+	planes[k].material_override = m
+	glowing = glowing or v[P.GLOW] > 0
+	m.set_shader_parameter("tex_a", tex_a)
+	m.set_shader_parameter("tex_b", tex_b)
+	m.set_shader_parameter("mix_b", v[P.MIX] / 256.0)
+	m.set_shader_parameter("upright", upright)
+	m.set_shader_parameter("flip", -1.0 if middle.x > 0.0 else 1.0)
+	m.set_shader_parameter("middle", middle)
+	m.set_shader_parameter("across_way", way)
+	m.set_shader_parameter("across_size", across)
+	m.set_shader_parameter("slide", px(p.slide_x[k]))
+	m.set_shader_parameter("tile", tile)
+	m.set_shader_parameter("offset", Vector2(fposmod(gone, tile.x) / tile.x, fposmod(gone, tile.y) / tile.y))
+	m.set_shader_parameter("tint", Vector3(v[P.RED], v[P.GREEN], v[P.BLUE]) / 255.0)
+	m.set_shader_parameter("opacity", v[P.OPACITY] / 256.0)
+	m.set_shader_parameter("glow", v[P.GLOW] / float(SceneryState.MAX_OBJECT_GLOW))
+	m.set_shader_parameter("light", light)
+	m.set_shader_parameter("fog_color", fog_color)
+	m.set_shader_parameter("fog_near", px(state.value[SceneryState.Param.FOG_NEAR]))
+	m.set_shader_parameter("fog_far", px(state.value[SceneryState.Param.FOG_FAR]))
 
 # Length of one texture repeat
 func repeat_length(tex: Texture2D, across: float, upright: bool) -> float:

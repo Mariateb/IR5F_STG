@@ -1944,6 +1944,26 @@ beam.end();
 
 See: fire_beam, laser.turn, laser.end, Group
 
+## Plane
+`Plane name = Background.add_floor(...);`
+
+A flat surface of the background, kept in a variable or a field so it can be changed later. `Background.add_floor`, `add_ceiling`, `add_wall` and `add_plane` give it back, and `Background.get_side` gives a side of the corridor.
+
+```
+Plane water = Background.add_floor(Surface.WATER, y=-200px, texture_size=320px);
+water.set_scroll((0px, 1px));
+wait(5s);
+water.remove(over=2s);
+```
+
+> A plane goes along the whole corridor. For something that ends, like a platform, use `Background.add_box`.
+> There can be 12 at once, besides the corridor's sides.
+> Once it's removed, its methods do nothing: no need to check.
+> See-through planes are drawn in the order they were added, and the flat objects (`Prop.LANTERN`...) after them.
+> Use `Plane name = null;` for a field that will hold one later.
+
+See: Background.add_floor, Background.get_side, plane.set_opacity, plane.remove
+
 ## Task
 `Task name = start(...);`
 

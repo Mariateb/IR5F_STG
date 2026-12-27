@@ -1307,14 +1307,42 @@ BSQ LOOK 0 KNIFE RED # and turn into a red knife</code></pre>
 <p class="sig"><code><span class="name">GSZ</span> <var>WIDTH</var> <var>HEIGHT</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GSZ">&para;</a></p>
 <div class="body">
 <p class="meaning">back<b>G</b>round corridor <b>S</b>i<b>Z</b>e &mdash; Corridor size (default px(320) px(400)).</p>
-<p>Widen it for open areas (with GTX ALL_SIDES STARS / FLOOR WATER, it stops looking like a corridor).</p>
+<p>For open areas, hide the sides (GPS (ALL_SIDES + 1) PLANE_OPACITY 0 LINEAR 0) and add planes (GPL).</p>
 </div>
 </div>
 <div class="op" id="op-GTX">
-<p class="sig"><code><span class="name">GTX</span> <var>SIDE</var> <var>SURFACE</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GTX">&para;</a></p>
+<p class="sig"><code><span class="name">GTX</span> <var>SIDE</var> <var>SURFACE</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>SIZE</var>]</span></code><a class="anchor" href="#op-GTX">&para;</a></p>
 <div class="body">
 <p class="meaning">back<b>G</b>round <b>T</b>e<b>X</b>ture &mdash; A side&#x27;s look, crossfading over FRAMES. SIDE: FLOOR CEILING LEFT_WALL RIGHT_WALL WALLS ALL_SIDES.</p>
-<p>Each side crossfades from its current surface. SURFACE names: see the name tables.</p>
+<p>SIZE: how wide one repeat of the image is (0: as wide as the side). Each side crossfades from its current surface. SURFACE names: see the name tables.</p>
+</div>
+</div>
+<div class="op" id="op-GPL">
+<p class="sig"><code><span class="name">GPL</span> <var>SURFACE</var> <var>X</var> <var>Y</var> <span class="opt">[<var>ANGLE</var>]</span> <span class="opt">[<var>WIDTH</var>]</span> <span class="opt">[<var>SIZE</var>]</span> <span class="opt">[<var>OPACITY</var>]</span> <span class="opt">[<var>GLOW</var>]</span> <span class="opt">[<var>UPRIGHT</var>]</span></code><a class="anchor" href="#op-GPL">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>P</b><b>L</b>ane &mdash; Adds a plane along the corridor, its middle at X Y (0 0 = the corridor's middle, Y up).</p>
+<p><code>$PLANE</code> is its number: keep it in a variable. ANGLE 0 is flat, like a floor, and deg(90) upright, like a wall. WIDTH 0: as far as one can see. SIZE: how wide one repeat of the image is (0: as wide as the plane). UPRIGHT 1: the image stands up, as on a wall. 12 planes at most.</p>
+</div>
+</div>
+<div class="op" id="op-GPS">
+<p class="sig"><code><span class="name">GPS</span> <var>PLANE</var> <var>SETTING</var> <var>FRAMES</var> <var>EASE</var> <var>A</var> <span class="opt">[<var>B</var>]</span> <span class="opt">[<var>C</var>]</span></code><a class="anchor" href="#op-GPS">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>P</b>lane <b>S</b>etting &mdash; Changes a setting of a plane.</p>
+<p>PLANE_POSITION X Y, PLANE_ANGLE, PLANE_WIDTH, PLANE_SIZE, PLANE_OPACITY (0-256), PLANE_TINT RED GREEN BLUE (0-255), PLANE_SCROLL X Y (px a frame: across, and toward the camera), PLANE_GLOW. PLANE is also a side of the corridor: (FLOOR + 1), (WALLS + 1)... Those can't be moved, turned or resized. Nothing happens if the plane is gone.</p>
+</div>
+</div>
+<div class="op" id="op-GPT">
+<p class="sig"><code><span class="name">GPT</span> <var>PLANE</var> <var>SURFACE</var> <span class="opt">[<var>SIZE</var>]</span> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GPT">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>P</b>lane <b>T</b>exture &mdash; Another image on a plane, crossfading over FRAMES.</p>
+<p>SIZE as in GPL.</p>
+</div>
+</div>
+<div class="op" id="op-GPX">
+<p class="sig"><code><span class="name">GPX</span> <var>PLANE</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GPX">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>P</b>lane e<b>X</b>it &mdash; Fades a plane out, then removes it.</p>
+<p>A side of the corridor can't be removed: give it a PLANE_OPACITY of 0.</p>
 </div>
 </div>
 <div class="op" id="op-GFG">
@@ -1758,6 +1786,10 @@ SPC 30 px(2) ACROSS 0 2              # one every 2 frames, each square to the cu
 <tr><td><a href="#op-GSP"><code>GSP</code></a></td><td>back<b>G</b>round <b>SP</b>eed</td><td>Background: Camera and travel</td></tr>
 <tr><td><a href="#op-GSZ"><code>GSZ</code></a></td><td>back<b>G</b>round corridor <b>S</b>i<b>Z</b>e</td><td>Background: Corridor</td></tr>
 <tr><td><a href="#op-GTX"><code>GTX</code></a></td><td>back<b>G</b>round <b>T</b>e<b>X</b>ture</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GPL"><code>GPL</code></a></td><td>back<b>G</b>round <b>P</b><b>L</b>ane</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GPS"><code>GPS</code></a></td><td>back<b>G</b>round <b>P</b>lane <b>S</b>etting</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GPT"><code>GPT</code></a></td><td>back<b>G</b>round <b>P</b>lane <b>T</b>exture</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GPX"><code>GPX</code></a></td><td>back<b>G</b>round <b>P</b>lane e<b>X</b>it</td><td>Background: Corridor</td></tr>
 <tr><td><a href="#op-GVC"><code>GVC</code></a></td><td>back<b>G</b>round <b>V</b>ignette <b>C</b>olor</td><td>Background: Effects</td></tr>
 <tr><td><a href="#op-p-HOM"><code>HOM</code></a></td><td><b>HOM</b>ing</td><td>Player scripts</td></tr>
 <tr><td><a href="#op-p-INV"><code>INV</code></a></td><td><b>INV</b>incible</td><td>Player scripts (bombs)</td></tr>

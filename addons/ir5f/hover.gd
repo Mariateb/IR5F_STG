@@ -66,6 +66,9 @@ func entries(lines: PackedStringArray, line: int, word: String, start: int, end:
 		return choose(docs[word], place)
 	return [own] if not own.is_empty() else choose(docs.get("=" + word, []), place)
 
+# The variables that take orders: type -> the "for" of its entries
+const HANDLES := { "Laser": "laser", "Plane": "plane" }
+
 # What a word after a dot means: turn isn't the same in beam.turn (a Laser) and
 # in Rice.all.turn, nor clear in marks.clear (a list)
 func find_after_dot(lines: PackedStringArray, path: String, word: String, place: String) -> Array:
@@ -74,13 +77,15 @@ func find_after_dot(lines: PackedStringArray, path: String, word: String, place:
 	var of_list := list.filter(func(e): return e.get("for", "") == "list")
 	if not of_list.is_empty() and declared.contains("[]"):
 		return of_list
-	var of_laser := list.filter(func(e): return e.get("for", "") == "laser")
-	if of_laser.is_empty():
+	var of_handles := list.filter(func(e): return e.get("for", "") in HANDLES.values())
+	if of_handles.is_empty():
 		return choose(list, place)
-	if visibility_at.sub(declared, "").begins_with("Laser "):
-		return of_laser
-	var others := list.filter(func(e): return not e in of_laser)
-	return choose(others, place) if not others.is_empty() else choose(docs[word], place) if docs.has(word) else of_laser
+	var type := visibility_at.sub(declared, "").get_slice(" ", 0)
+	var of_type := of_handles.filter(func(e): return e["for"] == HANDLES.get(type, ""))
+	if not of_type.is_empty():
+		return of_type
+	var others := list.filter(func(e): return not e in of_handles)
+	return choose(others, place) if not others.is_empty() else choose(docs[word], place) if docs.has(word) else of_handles
 
 # Of the meanings of a word, the one for this place of the script
 func choose(list: Array, place: String) -> Array:

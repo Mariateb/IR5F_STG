@@ -367,9 +367,9 @@ func test_limits(cards: PackedStringArray) -> void:
 # Every background value
 func scenery_fingerprint(scenery: SceneryState) -> String:
 	var values := []
-	for prop in scenery.get_property_list():
-		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			values.append(scenery.get(prop.name))
+	for part: Object in [scenery, scenery.planes]:
+		for name in GameState.state_names(part):
+			values.append(part.get(name))
 	return var_to_str(values)
 
 # Every stage works

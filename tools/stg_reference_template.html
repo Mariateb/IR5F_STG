@@ -624,6 +624,15 @@ class ClockHall : Stage {
 <p>Most of these change over the time <b>over</b>, or at once without it.</p>
 {{background}}
 
+<h3 id="planes">Planes: floors, walls and water without a corridor</h3>
+<p>The corridor is four planes: a floor, a ceiling and two walls. They can be hidden, and others added anywhere, each with its own image, size, color, opacity and movement:</p>
+<pre><code>Background.hide_side(Side.ALL);
+Background.add_floor(Surface.WATER, y=-200px, texture_size=300px);
+Plane ripples = Background.add_floor(Surface.WATER, y=-199px, texture_size=460px, opacity=0.4x);
+ripples.set_scroll((0.4px, 0.3px));</code></pre>
+{{entry:classes/Plane}}
+{{plane}}
+
 <h3 id="stage-flow"><span class="num">7.1</span>Timeline, sections and routes</h3>
 {{entry:language/timeline}}
 {{entry:language/beat}}

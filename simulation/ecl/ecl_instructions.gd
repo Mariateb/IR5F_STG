@@ -48,6 +48,7 @@ enum Opcodes {
 	ESP, EBS, SEC, RST, NXT, KEP,
 	GSP, GCA, GCP, GFV,
 	GSZ, GTX, GFG, GFC, GLT,
+	GPL, GPS, GPT, GPX,
 	GOB, GOR, GBX, GBR, GOX,
 	GIM, GSC,
 	GFX, GVC, GHC, GGA,
@@ -248,6 +249,10 @@ const MEANINGS := {
 	"GFV": "backGround Field of View",
 	"GSZ": "backGround corridor SiZe",
 	"GTX": "backGround TeXture",
+	"GPL": "backGround PLane",
+	"GPS": "backGround Plane Setting",
+	"GPT": "backGround Plane Texture",
+	"GPX": "backGround Plane eXit",
 	"GFG": "backGround FoG",
 	"GFC": "backGround Fog Color",
 	"GLT": "backGround LighT",
@@ -523,10 +528,16 @@ const FAMILIES := [
 	], "stage"],
 	["G: BACKGROUND - CORRIDOR", [
 		["GSZ WIDTH HEIGHT [FRAMES] [EASE]", "corridor size (default px(320) px(400))"],
-		["GTX SIDE SURFACE [FRAMES]", "a side's look, crossfading over FRAMES. SIDE: FLOOR CEILING LEFT_WALL RIGHT_WALL WALLS ALL_SIDES"],
+		["GTX SIDE SURFACE [FRAMES] [SIZE]", "a side's look, crossfading over FRAMES. SIDE: FLOOR CEILING LEFT_WALL RIGHT_WALL WALLS ALL_SIDES. SIZE: how wide one repeat of the image is (0: as wide as the side)"],
 		["GFG NEAR FAR [FRAMES] [EASE]", "fog: starts NEAR away, full at FAR (default px(350) px(1500))"],
 		["GFC RED GREEN BLUE [FRAMES]", "fog color, also the color past the fog (0-255 each)"],
 		["GLT LEVEL [FRAMES]", "brightness of the background: 256 normal, 0 black, above 256 brighter"],
+	], "stage"],
+	["G: BACKGROUND - PLANES (along the corridor, anywhere)", [
+		["GPL SURFACE X Y [ANGLE] [WIDTH] [SIZE] [OPACITY] [GLOW] [UPRIGHT]", "adds a plane whose middle is at X Y (0 0 = the corridor's middle, Y up): $PLANE is its number. ANGLE 0: flat, like a floor; deg(90): upright, like a wall. WIDTH 0: as far as one can see. SIZE: how wide one repeat of the image is (0: as wide as the plane). UPRIGHT 1: the image stands up, as on a wall", { 6: 256 }],
+		["GPS PLANE SETTING FRAMES EASE A [B] [C]", "changes a setting: PLANE_POSITION X Y, PLANE_ANGLE, PLANE_WIDTH, PLANE_SIZE, PLANE_OPACITY (0-256), PLANE_TINT RED GREEN BLUE (0-255, 255 255 255 = none), PLANE_SCROLL X Y (px a frame: across, and toward the camera), PLANE_GLOW. PLANE: $PLANE kept in a variable, or a side of the corridor: (FLOOR + 1), (WALLS + 1)... Nothing happens if it's gone"],
+		["GPT PLANE SURFACE [SIZE] [FRAMES]", "another image on a plane, crossfading"],
+		["GPX PLANE [FRAMES]", "fades a plane out, then removes it"],
 	], "stage"],
 	["G: BACKGROUND - OBJECTS (3D, in the corridor)", [
 		["GOB OBJECT X Y [SIZE] [DISTANCE] [GLOW]", "one object centered on X Y, DISTANCE ahead (0: at the end of the fog). SIZE 256 = its image's size. PILLAR is a box, the others are flat and face the camera's way. GLOW 256: its bright parts shine (up to 512)", { 3: 256 }],
@@ -556,7 +567,7 @@ const GUIDE := """# Full documentation: ecl/ecl_reference.html (open it in a bro
 #                       $BOSSX $BOSSY $BOSSHP (a boss must be there), $MOVING (1 until a MOV arrives)
 #                       $SELFX $SELFY (this enemy, even in an event thread)
 #                       $NEW (the last enemy spawned, 0 if none), $LASER (the last laser fired, 0 if none), $RES $RES2 (what the last CAL returned),
-#                       $TASK (the last thread started by TGO)
+#                       $TASK (the last thread started by TGO), $PLANE (the last plane added by GPL, 0 if none)
 #                       $LIVES $BOMBS $POWER (hundredths) $GRAZE $FOCUS $BOMBING (the player's)
 #                       $SAYING (1 while the bubble of a DSY of this thread is there)
 #                       $STAGE (the stage's number, 0 if none is running)
@@ -582,6 +593,7 @@ const GUIDE := """# Full documentation: ecl/ecl_reference.html (open it in a bro
 #   SURFACE ({surfaces}),
 #   IMAGE ({images}, or CORRIDOR), OBJECT ({props}),
 #   SPELL ({spells}, or OFF). The art: assets/scenery, listed in SceneryCatalog
+#   SETTING of a plane ({planes})
 #   EFFECT ({effects})
 #
 # ASSIGNMENTS:   $A = EXPR    $A += EXPR   (also -= *= /= %=)   spaces allowed
@@ -682,6 +694,7 @@ static func reference_text() -> String:
 	var guide := GUIDE.format({
 		"sounds": names_text(ECLNames.Sounds),
 		"sides": names_text(ECLNames.Sides),
+		"planes": names_text(ECLNames.PlaneSettings),
 		"surfaces": names_text(ECLNames.Surfaces),
 		"images": names_text(ECLNames.Images),
 		"props": names_text(ECLNames.Props),

@@ -38,6 +38,7 @@ const BUILTIN_VARS := {
 	"$MOVING": EnemyManager.VAR_MOVING,
 	"$NEW": EnemyManager.VAR_NEW,
 	"$LASER": EnemyManager.VAR_LASER,
+	"$PLANE": EnemyManager.VAR_PLANE,
 	"$RES": EnemyManager.VAR_RESULT,
 	"$RES2": EnemyManager.VAR_RESULT2,
 	"$MAXHP": EnemyManager.VAR_MAX_HP,

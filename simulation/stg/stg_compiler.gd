@@ -743,7 +743,7 @@ func scan_tokens(tokens: Array) -> void:
 # Test for a name the language already has
 static func is_taken(name: String) -> bool:
 	return StgLibrary.CLASSES.has(name) or StgLibrary.NAMES.has(name) or name in OBJECT_TYPES or name == StgLibrary.TEAM_CARD \
-			or name in StgLibrary.VALUE_TYPES + ["Point", "Player", "Field", "Background", "Screen", "Panel", "Camera", "Rules", "Sprite", "Option", "Task", "Laser", "Text", "Object"]
+			or name in StgLibrary.VALUE_TYPES + ["Point", "Player", "Field", "Background", "Screen", "Panel", "Camera", "Rules", "Sprite", "Option", "Text", "Object"] + StgLibrary.HANDLES
 
 # enum Phase { CALM, ANGRY }: a type, whose values are 0, 1, 2...
 func add_enum(node: Dictionary) -> void:
@@ -1078,7 +1078,7 @@ func declare_list(node: Dictionary) -> void:
 		err(node.line, "a list needs its values: %s[] %s = [%s, ...];" % [node.type, node.name, "..." if type == "?" else wanted_text(type).get_slice("like ", 1)])
 	elif is_enemy(type):
 		err(node.line, "a list holds values that never change: enemies can't go in it")
-	elif type in ["Task", "Laser"]:
+	elif type in StgLibrary.HANDLES:
 		err(node.line, "a list holds values that never change: a %s can't go in it%s" % [type, " (for several lasers, fire them into a Group)" if type == "Laser" else ""])
 	elif node.value.items.size() > MAX_LIST:
 		err(node.line, "a list holds %d values at most" % MAX_LIST)
@@ -1119,7 +1119,7 @@ func var_type(type: String, line: int) -> String:
 			return enemy_type(type)
 		if interfaces.has(type):
 			return enemy_type(type)
-		if type in ["Task", "Laser", "Text"]:
+		if type in StgLibrary.HANDLES + ["Text"]:
 			return type
 	if StgLibrary.NAMES.has(type) and StgLibrary.NAMES[type].size() == 2:
 		return type
@@ -2286,7 +2286,7 @@ func fits(type: String, v: Dictionary) -> bool:
 		return true
 	if type in ["Text", "text"] and v.t in ["Text", "text"]:
 		return true
-	if type in ["Task", "Laser"] and v.t == "null":
+	if type in StgLibrary.HANDLES and v.t == "null":
 		return true
 	if type == "bool":
 		return v.t == "int"

@@ -45,6 +45,7 @@ const UNIT_HINTS := {
 	"null": "null",
 	"Task": "a running method, like start(spiral())",
 	"Laser": "a laser, like Light.fire_beam(...)",
+	"Plane": "a plane of the background, like Background.add_floor(...)",
 	"percent": "a percentage, like 50%",
 	"bool": "true or false",
 }
@@ -409,7 +410,13 @@ const FUNCTIONS := {
 	"Background.move_camera": ["Point at, Frames over=0, Easing ease=LINEAR", "GCP {at} {over} {ease}"],
 	"Background.set_view_angle": ["Angle angle, Frames over=0, Easing ease=LINEAR", "GFV {angle} {over} {ease}"],
 	"Background.set_size": ["Length width, Length height, Frames over=0, Easing ease=LINEAR", "GSZ {width} {height} {over} {ease}"],
-	"Background.set_texture": ["Side side, Surface surface, Frames over=0", "GTX {side} {surface} {over}"],
+	"Background.set_texture": ["Side side, Surface surface, Frames over=0, Length size=0", "GTX {side} {surface} {over} {size}"],
+	"Background.hide_side": ["Side side, Frames over=0", "GPS ({side} + 1) PLANE_OPACITY {over} LINEAR 0"],
+	"Background.show_side": ["Side side, Frames over=0", "GPS ({side} + 1) PLANE_OPACITY {over} LINEAR 256"],
+	"Background.add_floor": ["Surface surface, Length y=-51200, Length x=0, Length width=0, Length texture_size=81920, Scale opacity=256, Scale glow=0", "GPL {surface} {x} {y} 0 {width} {texture_size} {opacity} {glow}"],
+	"Background.add_ceiling": ["Surface surface, Length y=51200, Length x=0, Length width=0, Length texture_size=81920, Scale opacity=256, Scale glow=0", "GPL {surface} {x} {y} 0 {width} {texture_size} {opacity} {glow}"],
+	"Background.add_wall": ["Surface surface, Length x, Length y=0, Length height=0, Length texture_size=81920, Scale opacity=256, Scale glow=0", "GPL {surface} {x} {y} 1024 {height} {texture_size} {opacity} {glow} 1"],
+	"Background.add_plane": ["Surface surface, Point at, Angle angle=0, Length width=0, Length texture_size=81920, Scale opacity=256, Scale glow=0", "GPL {surface} {at} {angle} {width} {texture_size} {opacity} {glow}"],
 	"Background.set_fog": ["Length near, Length far, Frames over=0, Easing ease=LINEAR", "GFG {near} {far} {over} {ease}"],
 	"Background.set_fog_color": ["int red, int green, int blue, Frames over=0", "GFC {red} {green} {blue} {over}"],
 	"Background.set_brightness": ["Scale level, Frames over=0", "GLT {level} {over}"],
@@ -626,6 +633,29 @@ const LASER_VALUES := {
 	"is_alive": ["int", "laser_alive({laser})"],
 	"is_on": ["int", "laser_on({laser})"],
 }
+
+# What gives back a Plane, and how: the number of the one it added, or of a side
+const PLANE_MAKERS := {
+	"Background.add_floor": "$PLANE", "Background.add_ceiling": "$PLANE", "Background.add_wall": "$PLANE", "Background.add_plane": "$PLANE",
+}
+const GET_SIDE := ["Side side", "Plane"]   # Background.get_side
+
+# Methods of a plane of the background kept in a variable. {plane}: its number in ECL
+const PLANE_METHODS := {
+	"move_to": ["Point to, Frames over=0, Easing ease=LINEAR", "GPS {plane} PLANE_POSITION {over} {ease} {to}"],
+	"set_angle": ["Angle angle, Frames over=0, Easing ease=LINEAR", "GPS {plane} PLANE_ANGLE {over} {ease} {angle}"],
+	"set_width": ["Length width, Frames over=0, Easing ease=LINEAR", "GPS {plane} PLANE_WIDTH {over} {ease} {width}"],
+	"set_texture": ["Surface surface, Frames over=0, Length size=81920", "GPT {plane} {surface} {size} {over}"],
+	"set_texture_size": ["Length size, Frames over=0, Easing ease=LINEAR", "GPS {plane} PLANE_SIZE {over} {ease} {size}"],
+	"set_opacity": ["Scale opacity, Frames over=0", "GPS {plane} PLANE_OPACITY {over} LINEAR {opacity}"],
+	"set_tint": ["int red, int green, int blue, Frames over=0", "GPS {plane} PLANE_TINT {over} LINEAR {red} {green} {blue}"],
+	"set_scroll": ["Point speed, Frames over=0", "GPS {plane} PLANE_SCROLL {over} LINEAR {speed}"],
+	"set_glow": ["Scale amount, Frames over=0", "GPS {plane} PLANE_GLOW {over} LINEAR {amount}"],
+	"remove": ["Frames over=0", "GPX {plane} {over}"],
+}
+
+# Types that are a number kept in a variable, to give orders with
+const HANDLES := ["Task", "Laser", "Plane"]
 
 # ---------------------------------------------------------------------------
 # The player's shots

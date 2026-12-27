@@ -1,7 +1,7 @@
 // Misty lake: a second stage. About two minutes.
 //    Fairies glide along curves over the water. The mist gets thicker on the
 //    way, and a short talk opens the fight with the boss.
-//    Shows: enemies on a path (Bezier, move_along), a dialogue, the haze and the
+//    Shows: open water made of two planes, enemies on a path (Bezier, move_along), a dialogue, the haze and the
 //    camera, a boss with familiars and lasers.
 //    Start in the middle with start_section = "mist" or "boss".
 
@@ -177,9 +177,13 @@ class LakeBoss : Boss {
 
 class MistyLake : Stage {
 	void main() {
-		Background.set_texture(Side.FLOOR, Surface.WATER);
-		Background.set_texture(Side.WALLS, Surface.STARS);
-		Background.set_texture(Side.CEILING, Surface.STARS);
+		// No walls: the water goes on until the mist hides it. The second one
+		// slides over the first, so it never looks still
+		Background.hide_side(Side.ALL);
+		Background.add_floor(Surface.WATER, y=-200px, texture_size=300px);
+		Plane ripples = Background.add_floor(Surface.WATER, y=-199px, texture_size=460px, opacity=0.4x);
+		ripples.set_scroll((0.4px, 0.3px));
+		Background.turn_camera(-34deg);
 		Background.set_fog_color(40, 60, 80);
 		Background.set_haze_color(170, 195, 215);
 		Background.set_speed(1.5px, over=2s);
@@ -196,7 +200,7 @@ class MistyLake : Stage {
 		// Thicker, and they come from both sides
 		section("mist");
 		Background.set_haze(0.4x, over=4s);
-		Background.turn_camera(-30deg, over=4s, ease=Easing.IN_OUT_SINE);
+		Background.turn_camera(-26deg, over=4s, ease=Easing.IN_OUT_SINE);
 		repeat 2 {
 			start(This.cross(1, 6));
 			This.cross(-1, 6);

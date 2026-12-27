@@ -65,6 +65,7 @@ extends SceneTree
 #   slow_motion  the game skips frames and stays the same, no key is lost, what's drawn is
 #              in between (tests/speed_tests.gd)
 #   ghosts     bullets and lasers that can't hit (tests/ghost_tests.gd)
+#   planes     the surfaces of the background, and the corridor's sides (tests/plane_tests.gd)
 #   scores     the best scores and the cards captured: what counts, damaged files
 #
 # Exits with code 1 if anything failed.
@@ -74,7 +75,7 @@ extends SceneTree
 const TESTS := {
 	"compile": "engine", "golden": "engine", "core": "engine", "random": "random", "lasers": "engine", "heavy": "engine", "draw": "engine", "rollback": "engine",
 	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "frames": "stg", "errors": "stg", "damaged": "damage", "absurd": "damage", "docs": "docs",
-	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression", "long": "long", "two_games": "pair", "replays": "replay", "replay_files": "replay", "menus": "menu", "scores": "menu", "look": "look", "slow_motion": "speed", "ghosts": "ghost",
+	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression", "long": "long", "two_games": "pair", "replays": "replay", "replay_files": "replay", "menus": "menu", "scores": "menu", "look": "look", "slow_motion": "speed", "ghosts": "ghost", "planes": "plane",
 }
 
 const CARDS_DIR := "res://ecl/cards"   # default cards folder (--cards to change)

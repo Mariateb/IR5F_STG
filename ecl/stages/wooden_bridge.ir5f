@@ -1,6 +1,6 @@
 // Wooden bridge: a first stage. About two minutes.
 //    Fairies in rows, a midboss, a few more fairies, a boss with two health bars.
-//    Shows: a timeline, spawn_row, a midboss, a boss, the corridor behind.
+//    Shows: a timeline, spawn_row, a midboss, a boss, a background without walls.
 //    Start in the middle with start_section = "midboss" or "boss".
 
 class Rice : Bullet { shape = Shape.RICE; color = Color.BLUE; spawn_time = Speed.FAST; }
@@ -154,9 +154,10 @@ class BridgeBoss : Boss {
 
 class WoodenBridge : Stage {
 	void main() {
-		Background.set_texture(Side.FLOOR, Surface.WOOD_FLOOR);
-		Background.set_texture(Side.WALLS, Surface.STARS);
-		Background.set_texture(Side.CEILING, Surface.STARS);
+		Background.hide_side(Side.ALL);
+		Background.add_floor(Surface.WATER, y=-420px, texture_size=360px);           // the river, far below
+		Background.add_floor(Surface.WOOD_FLOOR, y=-200px, width=340px, texture_size=340px);
+		Background.set_fog_color(16, 20, 44);
 		Background.set_speed(2px, over=2s);
 		Background.add_object_row(Prop.LANTERN, at=(-140px, -40px), spacing=260px, glow=1x);
 		Background.add_object_row(Prop.LANTERN, at=(140px, -40px), spacing=260px, glow=1x);

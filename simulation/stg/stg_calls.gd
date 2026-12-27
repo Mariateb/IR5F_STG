@@ -43,6 +43,7 @@ func write_call(node: Dictionary) -> void:
 	var other := compiler.evaluator.enemy_before_dot(name, line)
 	var task := compiler.evaluator.task_before_dot(name)
 	var laser := compiler.evaluator.laser_before_dot(name)
+	var plane := compiler.evaluator.plane_before_dot(name)
 	var talker := speaker_before_dot(name, line)
 	var bullet := compiler.bullet_before_dot(name)
 	if talker != "":
@@ -50,7 +51,9 @@ func write_call(node: Dictionary) -> void:
 	elif not bullet.is_empty():
 		compiler.write_bullet_order(bullet, node)
 	elif not laser.is_empty():
-		write_laser_order(laser, node)
+		write_handle_order(laser, "Laser", StgLibrary.LASER_METHODS, node)
+	elif not plane.is_empty():
+		write_handle_order(plane, "Plane", StgLibrary.PLANE_METHODS, node)
 	elif not task.is_empty():
 		if name.ends_with(".stop"):
 			bind("", node.args, line, name)
@@ -176,14 +179,14 @@ func eval_question(who: String, node: Dictionary) -> Dictionary:
 	compiler.emit("%s = $ANSWER" % chosen, line)
 	return { "t": "int", "x": chosen, "c": false }
 
-# beam.turn(45deg, over=60f): orders to one laser
-func write_laser_order(laser: Dictionary, node: Dictionary) -> void:
-	if not StgLibrary.LASER_METHODS.has(laser.member):
-		compiler.err(node.line, "a Laser has no %s()%s (it has: %s)" % [laser.member, StgCompiler.did_you_mean(laser.member, StgLibrary.LASER_METHODS.keys()), ", ".join(StgLibrary.LASER_METHODS.keys())])
+# beam.turn(45deg, over=60f), water.set_opacity(0x): orders to one laser, one plane
+func write_handle_order(handle: Dictionary, type: String, methods: Dictionary, node: Dictionary) -> void:
+	if not methods.has(handle.member):
+		compiler.err(node.line, "a %s has no %s()%s (it has: %s)" % [type, handle.member, StgCompiler.did_you_mean(handle.member, methods.keys()), ", ".join(methods.keys())])
 		return
-	var rule: Array = StgLibrary.LASER_METHODS[laser.member]
+	var rule: Array = methods[handle.member]
 	var values := bind(rule[0], node.args, node.line, node.path)
-	values["laser"] = laser.x
+	values[type.to_lower()] = handle.x
 	compiler.emit(rule[1].format(values), node.line)
 
 # left.move_to(...), left.start(attack(3)): another enemy does it

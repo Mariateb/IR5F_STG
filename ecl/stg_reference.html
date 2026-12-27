@@ -5021,11 +5021,16 @@ Background.set_speed(<span class="nu">8px</span>, over=<span class="nu">3s</span
 </table>
 <h5>Return value</h5>
 <p>(none)</p>
+<h5>Notes</h5>
+<p>Without a size for its image, a side stretches it: give <code>Background.set_texture</code> a <code>size</code> in a wide corridor.</p>
+<p>For open water or a wide sky, hide the sides and add planes instead.</p>
 <h5>Example</h5>
 <pre class="example">Background.set_size(<span class="nu">800px</span>, <span class="nu">600px</span>, over=<span class="nu">3s</span>);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#Background.set_texture"><code>Background.set_texture</code></a></td><td>What a side of the corridor looks like.</td></tr>
+<tr><td><a href="#Background.hide_side"><code>Background.hide_side</code></a></td><td>Hides a side of the corridor: what's behind it shows, or the color of the fog.</td></tr>
+<tr><td><a href="#Background.add_floor"><code>Background.add_floor</code></a></td><td>Adds a floor, anywhere under the camera, and gives it back as a <code>Plane</code>.</td></tr>
 </table>
 </div>
 <div class="entry" id="Background.set_texture">
@@ -5035,7 +5040,8 @@ Background.set_speed(<span class="nu">8px</span>, over=<span class="nu">3s</span
 <tr><td><pre><span class="kw">void</span> Background.set_texture(
     <span class="ty">Side</span> side,
     <span class="ty">Surface</span> surface,
-    <span class="ty">Frames</span> over = <span class="nu">0f</span> );</pre></td></tr>
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Length</span> size = <span class="nu">0px</span> );</pre></td></tr>
 </table>
 <p>What a side of the corridor looks like.</p>
 <h5>Parameters</h5>
@@ -5043,16 +5049,242 @@ Background.set_speed(<span class="nu">8px</span>, over=<span class="nu">3s</span
 <tr><td class="par-name">side</td><td class="par-dash">-</td><td>Which one: <code>Side.FLOOR</code>, <code>Side.CEILING</code>, <code>Side.LEFT</code>, <code>Side.RIGHT</code>, both <code>Side.WALLS</code>, or <code>Side.ALL</code>.</td></tr>
 <tr><td class="par-name">surface</td><td class="par-dash">-</td><td>One of <code>Surface</code>, or one of yours from <code>assets/assets.json</code>.</td></tr>
 <tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long the change takes: the old one fades into the new one.</td></tr>
+<tr><td class="par-name">size</td><td class="par-dash">-</td><td>How wide the image is; it's then repeated. 0 stretches it over the whole side.</td></tr>
 </table>
 <h5>Return value</h5>
 <p>(none)</p>
+<h5>Notes</h5>
+<p>On a wall, the size is how tall the image is.</p>
+<p>Transparent parts of an image show what's behind it.</p>
 <h5>Example</h5>
 <pre class="example">Background.set_texture(<span class="ty">Side</span>.FLOOR, <span class="ty">Surface</span>.STONE_FLOOR);
-Background.set_texture(<span class="ty">Side</span>.WALLS, <span class="ty">Surface</span>.SHOJI_WALL, over=<span class="nu">2s</span>);</pre>
+Background.set_texture(<span class="ty">Side</span>.WALLS, <span class="ty">Surface</span>.SHOJI_WALL, over=<span class="nu">2s</span>);
+Background.set_texture(<span class="ty">Side</span>.FLOOR, <span class="ty">Surface</span>.WOOD_FLOOR, size=<span class="nu">160px</span>);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#Side"><code>Side</code></a></td><td>The sides of the corridor in the background.</td></tr>
 <tr><td><a href="#Surface"><code>Surface</code></a></td><td>What the sides of the corridor and the boxes can be covered with, with yours from <code>assets/assets.json</code>.</td></tr>
+<tr><td><a href="#Background.get_side"><code>Background.get_side</code></a></td><td>A side of the corridor as a <code>Plane</code>, to change it like one: its color, its opacity, how its image slides.</td></tr>
+<tr><td><a href="#plane_set_texture"><code>water.set_texture</code></a></td><td>Gives the plane another image.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.hide_side">
+<h4 class="entry-title">Background.hide_side</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Background.hide_side(<span class="ty">Side</span> side, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Hides a side of the corridor: what's behind it shows, or the color of the fog.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">side</td><td class="par-dash">-</td><td>Which one, as in <code>Background.set_texture</code>.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes to fade out.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Background.hide_side(<span class="ty">Side</span>.WALLS, over=<span class="nu">2s</span>);
+Background.hide_side(<span class="ty">Side</span>.CEILING, over=<span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.show_side"><code>Background.show_side</code></a></td><td>Shows a side of the corridor that was hidden.</td></tr>
+<tr><td><a href="#Background.add_floor"><code>Background.add_floor</code></a></td><td>Adds a floor, anywhere under the camera, and gives it back as a <code>Plane</code>.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.show_side">
+<h4 class="entry-title">Background.show_side</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Background.show_side(<span class="ty">Side</span> side, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Shows a side of the corridor that was hidden.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">side</td><td class="par-dash">-</td><td>Which one, as in <code>Background.set_texture</code>.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes to fade in.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Background.hide_side(<span class="ty">Side</span>.WALLS);
+wait(<span class="nu">5s</span>);
+Background.show_side(<span class="ty">Side</span>.WALLS, over=<span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.hide_side"><code>Background.hide_side</code></a></td><td>Hides a side of the corridor: what's behind it shows, or the color of the fog.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.get_side">
+<h4 class="entry-title">Background.get_side</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre>Plane Background.get_side(<span class="ty">Side</span> side);</pre></td></tr>
+</table>
+<p>A side of the corridor as a <code>Plane</code>, to change it like one: its color, its opacity, how its image slides.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">side</td><td class="par-dash">-</td><td>Which one. <code>Side.WALLS</code> and <code>Side.ALL</code> change several at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>A value of type <code>Plane</code>.</p>
+<h5>Notes</h5>
+<p>A side can't be moved, turned, resized or removed: <code>Background.set_size</code> changes the corridor, and <code>Background.hide_side</code> hides it.</p>
+<h5>Example</h5>
+<pre class="example">Plane walls = Background.get_side(<span class="ty">Side</span>.WALLS);
+walls.set_tint(<span class="nu">255</span>, <span class="nu">120</span>, <span class="nu">120</span>, over=<span class="nu">2s</span>);
+walls.set_scroll((<span class="nu">0px</span>, <span class="nu">3px</span>));</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>Plane</code></td><td>A flat surface of the background, kept in a variable or a field so it can be changed later.</td></tr>
+<tr><td><a href="#Background.hide_side"><code>Background.hide_side</code></a></td><td>Hides a side of the corridor: what's behind it shows, or the color of the fog.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.add_floor">
+<h4 class="entry-title">Background.add_floor</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre>Plane Background.add_floor(
+    <span class="ty">Surface</span> surface,
+    <span class="ty">Length</span> y = -<span class="nu">200px</span>,
+    <span class="ty">Length</span> x = <span class="nu">0px</span>,
+    <span class="ty">Length</span> width = <span class="nu">0px</span>,
+    <span class="ty">Length</span> texture_size = <span class="nu">320px</span>,
+    <span class="ty">Scale</span> opacity = <span class="nu">1x</span>,
+    <span class="ty">Scale</span> glow = <span class="nu">0x</span> );</pre></td></tr>
+</table>
+<p>Adds a floor, anywhere under the camera, and gives it back as a <code>Plane</code>.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">surface</td><td class="par-dash">-</td><td>Its image: one of <code>Surface</code>, or one of yours from <code>assets/assets.json</code>.</td></tr>
+<tr><td class="par-name">y</td><td class="par-dash">-</td><td>How high it is. 0 is the middle of the corridor, and the camera is at 120px.</td></tr>
+<tr><td class="par-name">x</td><td class="par-dash">-</td><td>Where its middle is.</td></tr>
+<tr><td class="par-name">width</td><td class="par-dash">-</td><td>From its left edge to its right edge. 0 is as far as one can see.</td></tr>
+<tr><td class="par-name">texture_size</td><td class="par-dash">-</td><td>How wide the image is; it's then repeated. 0 stretches it over the width.</td></tr>
+<tr><td class="par-name">opacity</td><td class="par-dash">-</td><td>1x is solid, 0x can't be seen.</td></tr>
+<tr><td class="par-name">glow</td><td class="par-dash">-</td><td>How much its bright parts shine, up to 2x.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>A value of type <code>Plane</code>.</p>
+<h5>Notes</h5>
+<p>It comes at once. To fade it in, add it with <code>opacity=0x</code>, then use <code>set_opacity</code>.</p>
+<h5>Example</h5>
+<pre class="example">Background.hide_side(<span class="ty">Side</span>.ALL);
+Background.add_floor(<span class="ty">Surface</span>.WATER, y=-<span class="nu">420px</span>, texture_size=<span class="nu">360px</span>);        <span class="co">// a river, far below</span>
+Background.add_floor(<span class="ty">Surface</span>.WOOD_FLOOR, y=-<span class="nu">200px</span>, width=<span class="nu">340px</span>, texture_size=<span class="nu">340px</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>Plane</code></td><td>A flat surface of the background, kept in a variable or a field so it can be changed later.</td></tr>
+<tr><td><a href="#Background.add_plane"><code>Background.add_plane</code></a></td><td>Adds a plane at any angle, and gives it back.</td></tr>
+<tr><td><a href="#Background.hide_side"><code>Background.hide_side</code></a></td><td>Hides a side of the corridor: what's behind it shows, or the color of the fog.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.add_ceiling">
+<h4 class="entry-title">Background.add_ceiling</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre>Plane Background.add_ceiling(
+    <span class="ty">Surface</span> surface,
+    <span class="ty">Length</span> y = <span class="nu">200px</span>,
+    <span class="ty">Length</span> x = <span class="nu">0px</span>,
+    <span class="ty">Length</span> width = <span class="nu">0px</span>,
+    <span class="ty">Length</span> texture_size = <span class="nu">320px</span>,
+    <span class="ty">Scale</span> opacity = <span class="nu">1x</span>,
+    <span class="ty">Scale</span> glow = <span class="nu">0x</span> );</pre></td></tr>
+</table>
+<p>Adds a ceiling, and gives it back as a <code>Plane</code>. It's a floor above the camera.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">surface</td><td class="par-dash">-</td><td>Its image, as in <code>Background.add_floor</code>.</td></tr>
+<tr><td class="par-name">y</td><td class="par-dash">-</td><td>How high it is. The camera is at 120px.</td></tr>
+<tr><td class="par-name">x</td><td class="par-dash">-</td><td>Where its middle is.</td></tr>
+<tr><td class="par-name">width</td><td class="par-dash">-</td><td>From its left edge to its right edge. 0 is as far as one can see.</td></tr>
+<tr><td class="par-name">texture_size</td><td class="par-dash">-</td><td>How wide the image is; it's then repeated. 0 stretches it over the width.</td></tr>
+<tr><td class="par-name">opacity</td><td class="par-dash">-</td><td>1x is solid, 0x can't be seen.</td></tr>
+<tr><td class="par-name">glow</td><td class="par-dash">-</td><td>How much its bright parts shine, up to 2x.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>A value of type <code>Plane</code>.</p>
+<h5>Example</h5>
+<pre class="example">Background.hide_side(<span class="ty">Side</span>.CEILING);
+Background.add_ceiling(<span class="ty">Surface</span>.STARS, y=<span class="nu">600px</span>, texture_size=<span class="nu">500px</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.add_floor"><code>Background.add_floor</code></a></td><td>Adds a floor, anywhere under the camera, and gives it back as a <code>Plane</code>.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.add_wall">
+<h4 class="entry-title">Background.add_wall</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre>Plane Background.add_wall(
+    <span class="ty">Surface</span> surface,
+    <span class="ty">Length</span> x,
+    <span class="ty">Length</span> y = <span class="nu">0px</span>,
+    <span class="ty">Length</span> height = <span class="nu">0px</span>,
+    <span class="ty">Length</span> texture_size = <span class="nu">320px</span>,
+    <span class="ty">Scale</span> opacity = <span class="nu">1x</span>,
+    <span class="ty">Scale</span> glow = <span class="nu">0x</span> );</pre></td></tr>
+</table>
+<p>Adds an upright wall along the way, and gives it back as a <code>Plane</code>.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">surface</td><td class="par-dash">-</td><td>Its image, as in <code>Background.add_floor</code>.</td></tr>
+<tr><td class="par-name">x</td><td class="par-dash">-</td><td>Where it is: negative on the left, positive on the right.</td></tr>
+<tr><td class="par-name">y</td><td class="par-dash">-</td><td>How high its middle is.</td></tr>
+<tr><td class="par-name">height</td><td class="par-dash">-</td><td>From its bottom to its top. 0 is as far as one can see.</td></tr>
+<tr><td class="par-name">texture_size</td><td class="par-dash">-</td><td>How tall the image is; it's then repeated. 0 stretches it over the height.</td></tr>
+<tr><td class="par-name">opacity</td><td class="par-dash">-</td><td>1x is solid, 0x can't be seen.</td></tr>
+<tr><td class="par-name">glow</td><td class="par-dash">-</td><td>How much its bright parts shine, up to 2x.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>A value of type <code>Plane</code>.</p>
+<h5>Notes</h5>
+<p>For a wall across the way, use <code>Background.add_box</code>.</p>
+<h5>Example</h5>
+<pre class="example">Background.hide_side(<span class="ty">Side</span>.WALLS);
+Background.add_wall(<span class="ty">Surface</span>.BRICK_WALL, x=-<span class="nu">300px</span>, y=-<span class="nu">150px</span>, height=<span class="nu">100px</span>, texture_size=<span class="nu">100px</span>);   <span class="co">// two low walls</span>
+Background.add_wall(<span class="ty">Surface</span>.BRICK_WALL, x=<span class="nu">300px</span>, y=-<span class="nu">150px</span>, height=<span class="nu">100px</span>, texture_size=<span class="nu">100px</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.add_plane"><code>Background.add_plane</code></a></td><td>Adds a plane at any angle, and gives it back.</td></tr>
+<tr><td><a href="#Background.add_box"><code>Background.add_box</code></a></td><td>Puts a 3D box in the corridor, every face covered with a surface: a wall, a step, a beam.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.add_plane">
+<h4 class="entry-title">Background.add_plane</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre>Plane Background.add_plane(
+    <span class="ty">Surface</span> surface,
+    <span class="ty">Point</span> <span class="kw">at</span>,
+    <span class="ty">Angle</span> angle = <span class="nu">0deg</span>,
+    <span class="ty">Length</span> width = <span class="nu">0px</span>,
+    <span class="ty">Length</span> texture_size = <span class="nu">320px</span>,
+    <span class="ty">Scale</span> opacity = <span class="nu">1x</span>,
+    <span class="ty">Scale</span> glow = <span class="nu">0x</span> );</pre></td></tr>
+</table>
+<p>Adds a plane at any angle, and gives it back.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">surface</td><td class="par-dash">-</td><td>Its image, as in <code>Background.add_floor</code>.</td></tr>
+<tr><td class="par-name">at</td><td class="par-dash">-</td><td>Where its middle is, across the corridor. (0px, 0px) is the middle of the corridor, and y goes up.</td></tr>
+<tr><td class="par-name">angle</td><td class="par-dash">-</td><td>0deg is flat, like a floor. 20deg is higher on its right, and 90deg is upright.</td></tr>
+<tr><td class="par-name">width</td><td class="par-dash">-</td><td>From one edge to the other. 0 is as far as one can see.</td></tr>
+<tr><td class="par-name">texture_size</td><td class="par-dash">-</td><td>How wide the image is; it's then repeated. 0 stretches it over the width.</td></tr>
+<tr><td class="par-name">opacity</td><td class="par-dash">-</td><td>1x is solid, 0x can't be seen.</td></tr>
+<tr><td class="par-name">glow</td><td class="par-dash">-</td><td>How much its bright parts shine, up to 2x.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>A value of type <code>Plane</code>.</p>
+<h5>Example</h5>
+<pre class="example">Background.hide_side(<span class="ty">Side</span>.ALL);
+Background.add_plane(<span class="ty">Surface</span>.STONE_FLOOR, <span class="kw">at</span>=(-<span class="nu">200px</span>, -<span class="nu">100px</span>), angle=-<span class="nu">40deg</span>, width=<span class="nu">400px</span>);   <span class="co">// a valley</span>
+Background.add_plane(<span class="ty">Surface</span>.STONE_FLOOR, <span class="kw">at</span>=(<span class="nu">200px</span>, -<span class="nu">100px</span>), angle=<span class="nu">40deg</span>, width=<span class="nu">400px</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.add_floor"><code>Background.add_floor</code></a></td><td>Adds a floor, anywhere under the camera, and gives it back as a <code>Plane</code>.</td></tr>
+<tr><td><a href="#Background.add_wall"><code>Background.add_wall</code></a></td><td>Adds an upright wall along the way, and gives it back as a <code>Plane</code>.</td></tr>
+<tr><td><a href="#plane_set_angle"><code>water.set_angle</code></a></td><td>Turns the plane around the way ahead.</td></tr>
 </table>
 </div>
 <div class="entry" id="Background.set_fog">
@@ -5762,6 +5994,297 @@ Background.set_haze_color(<span class="nu">180</span>, <span class="nu">200</spa
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#Background.set_haze"><code>Background.set_haze</code></a></td><td>Clouds of fog that drift over the background.</td></tr>
+</table>
+</div>
+
+
+<h3 id="planes">Planes: floors, walls and water without a corridor</h3>
+<p>The corridor is four planes: a floor, a ceiling and two walls. They can be hidden, and others added anywhere, each with its own image, size, color, opacity and movement:</p>
+<pre class="example">Background.hide_side(<span class="ty">Side</span>.ALL);
+Background.add_floor(<span class="ty">Surface</span>.WATER, y=-<span class="nu">200px</span>, texture_size=<span class="nu">300px</span>);
+Plane ripples = Background.add_floor(<span class="ty">Surface</span>.WATER, y=-<span class="nu">199px</span>, texture_size=<span class="nu">460px</span>, opacity=<span class="nu">0.4x</span>);
+ripples.set_scroll((<span class="nu">0.4px</span>, <span class="nu">0.3px</span>));</pre>
+<div class="entry" id="Plane">
+<h4 class="entry-title">Plane</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Classes</span></td></tr>
+<tr><td><pre>Plane name = Background.add_floor(...);</pre></td></tr>
+</table>
+<p>A flat surface of the background, kept in a variable or a field so it can be changed later. <code>Background.add_floor</code>, <code>add_ceiling</code>, <code>add_wall</code> and <code>add_plane</code> give it back, and <code>Background.get_side</code> gives a side of the corridor.</p>
+<h5>Notes</h5>
+<p>A plane goes along the whole corridor. For something that ends, like a platform, use <code>Background.add_box</code>.</p>
+<p>There can be 12 at once, besides the corridor's sides.</p>
+<p>Once it's removed, its methods do nothing: no need to check.</p>
+<p>See-through planes are drawn in the order they were added, and the flat objects (<code>Prop.LANTERN</code>...) after them.</p>
+<p>Use <code>Plane name = null;</code> for a field that will hold one later.</p>
+<h5>Example</h5>
+<pre class="example">Plane water = Background.add_floor(<span class="ty">Surface</span>.WATER, y=-<span class="nu">200px</span>, texture_size=<span class="nu">320px</span>);
+water.set_scroll((<span class="nu">0px</span>, <span class="nu">1px</span>));
+wait(<span class="nu">5s</span>);
+water.remove(over=<span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.add_floor"><code>Background.add_floor</code></a></td><td>Adds a floor, anywhere under the camera, and gives it back as a <code>Plane</code>.</td></tr>
+<tr><td><a href="#Background.get_side"><code>Background.get_side</code></a></td><td>A side of the corridor as a <code>Plane</code>, to change it like one: its color, its opacity, how its image slides.</td></tr>
+<tr><td><a href="#plane_set_opacity"><code>water.set_opacity</code></a></td><td>Makes the plane more or less see-through.</td></tr>
+<tr><td><a href="#plane_remove"><code>water.remove</code></a></td><td>Fades the plane out, then removes it.</td></tr>
+</table>
+</div>
+
+<div class="entry" id="plane_move_to">
+<h4 class="entry-title">water.move_to</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Planes of the background</span> &middot; On a plane of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> water.move_to(
+    <span class="ty">Point</span> to,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Moves the plane across the corridor.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">to</td><td class="par-dash">-</td><td>Where its middle goes. (0px, 0px) is the middle of the corridor, and y goes up.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Plane water = Background.add_floor(<span class="ty">Surface</span>.WATER, y=-<span class="nu">300px</span>);
+water.move_to((<span class="nu">0px</span>, -<span class="nu">180px</span>), over=<span class="nu">10s</span>, ease=<span class="ty">Easing</span>.IN_OUT_SINE);      <span class="co">// the water rises</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.add_plane"><code>Background.add_plane</code></a></td><td>Adds a plane at any angle, and gives it back.</td></tr>
+</table>
+</div>
+<div class="entry" id="plane_set_angle">
+<h4 class="entry-title">water.set_angle</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Planes of the background</span> &middot; On a plane of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> water.set_angle(
+    <span class="ty">Angle</span> angle,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Turns the plane around the way ahead.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">angle</td><td class="par-dash">-</td><td>0deg is flat, like a floor. 20deg is higher on its right, and 90deg is upright.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Plane deck = Background.add_floor(<span class="ty">Surface</span>.WOOD_FLOOR, y=-<span class="nu">200px</span>, width=<span class="nu">500px</span>);
+deck.set_angle(<span class="nu">8deg</span>, over=<span class="nu">2s</span>, ease=<span class="ty">Easing</span>.IN_OUT_SINE);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.add_plane"><code>Background.add_plane</code></a></td><td>Adds a plane at any angle, and gives it back.</td></tr>
+</table>
+</div>
+<div class="entry" id="plane_set_width">
+<h4 class="entry-title">water.set_width</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Planes of the background</span> &middot; On a plane of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> water.set_width(
+    <span class="ty">Length</span> width,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Changes how wide the plane is.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">width</td><td class="par-dash">-</td><td>From one edge to the other. 0 is as far as one can see.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>From 0 or to 0, it changes at once.</p>
+<h5>Example</h5>
+<pre class="example">Plane path = Background.add_floor(<span class="ty">Surface</span>.STONE_FLOOR, y=-<span class="nu">200px</span>, width=<span class="nu">400px</span>);
+path.set_width(<span class="nu">120px</span>, over=<span class="nu">3s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#plane_set_texture_size"><code>water.set_texture_size</code></a></td><td>Changes the size of the plane's image, without changing the plane.</td></tr>
+</table>
+</div>
+<div class="entry" id="plane_set_texture">
+<h4 class="entry-title">water.set_texture</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Planes of the background</span> &middot; On a plane of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> water.set_texture(
+    <span class="ty">Surface</span> surface,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Length</span> size = <span class="nu">320px</span> );</pre></td></tr>
+</table>
+<p>Gives the plane another image.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">surface</td><td class="par-dash">-</td><td>One of <code>Surface</code>, or one of yours from <code>assets/assets.json</code>.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long the change takes: the old one fades into the new one.</td></tr>
+<tr><td class="par-name">size</td><td class="par-dash">-</td><td>How wide the image is; it's then repeated. 0 stretches it over the plane's width.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Plane ground = Background.add_floor(<span class="ty">Surface</span>.STONE_FLOOR, y=-<span class="nu">200px</span>);
+ground.set_texture(<span class="ty">Surface</span>.WATER, over=<span class="nu">3s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#plane_set_texture_size"><code>water.set_texture_size</code></a></td><td>Changes the size of the plane's image, without changing the plane.</td></tr>
+<tr><td><a href="#Surface"><code>Surface</code></a></td><td>What the sides of the corridor and the boxes can be covered with, with yours from <code>assets/assets.json</code>.</td></tr>
+</table>
+</div>
+<div class="entry" id="plane_set_texture_size">
+<h4 class="entry-title">water.set_texture_size</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Planes of the background</span> &middot; On a plane of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> water.set_texture_size(
+    <span class="ty">Length</span> size,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Changes the size of the plane's image, without changing the plane.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">size</td><td class="par-dash">-</td><td>How wide the image is; it's then repeated. 0 stretches it over the plane's width.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>From 0 or to 0, it changes at once.</p>
+<h5>Example</h5>
+<pre class="example">Plane sky = Background.add_ceiling(<span class="ty">Surface</span>.STARS, y=<span class="nu">500px</span>);
+sky.set_texture_size(<span class="nu">900px</span>, over=<span class="nu">4s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#plane_set_width"><code>water.set_width</code></a></td><td>Changes how wide the plane is.</td></tr>
+</table>
+</div>
+<div class="entry" id="plane_set_opacity">
+<h4 class="entry-title">water.set_opacity</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Planes of the background</span> &middot; On a plane of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> water.set_opacity(<span class="ty">Scale</span> opacity, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Makes the plane more or less see-through.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">opacity</td><td class="par-dash">-</td><td>1x is solid, 0x can't be seen.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Plane water = Background.add_floor(<span class="ty">Surface</span>.WATER, y=-<span class="nu">200px</span>, opacity=<span class="nu">0x</span>);
+water.set_opacity(<span class="nu">1x</span>, over=<span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#plane_remove"><code>water.remove</code></a></td><td>Fades the plane out, then removes it.</td></tr>
+<tr><td><a href="#Background.hide_side"><code>Background.hide_side</code></a></td><td>Hides a side of the corridor: what's behind it shows, or the color of the fog.</td></tr>
+</table>
+</div>
+<div class="entry" id="plane_set_tint">
+<h4 class="entry-title">water.set_tint</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Planes of the background</span> &middot; On a plane of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> water.set_tint(
+    <span class="ty">int</span> red,
+    <span class="ty">int</span> green,
+    <span class="ty">int</span> blue,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span> );</pre></td></tr>
+</table>
+<p>Colors the plane: its image is multiplied by this color.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">red</td><td class="par-dash">-</td><td>0 to 255.</td></tr>
+<tr><td class="par-name">green</td><td class="par-dash">-</td><td>0 to 255.</td></tr>
+<tr><td class="par-name">blue</td><td class="par-dash">-</td><td>0 to 255. (255, 255, 255) is the image as it is.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>A tint only darkens: <code>Background.set_brightness</code> lights up the whole background.</p>
+<h5>Example</h5>
+<pre class="example">Plane water = Background.add_floor(<span class="ty">Surface</span>.WATER, y=-<span class="nu">200px</span>);
+water.set_tint(<span class="nu">255</span>, <span class="nu">90</span>, <span class="nu">90</span>, over=<span class="nu">3s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_brightness"><code>Background.set_brightness</code></a></td><td>How bright the background is.</td></tr>
+</table>
+</div>
+<div class="entry" id="plane_set_scroll">
+<h4 class="entry-title">water.set_scroll</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Planes of the background</span> &middot; On a plane of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> water.set_scroll(<span class="ty">Point</span> speed, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Makes the plane's image slide on its own, besides the travel of the camera.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">speed</td><td class="par-dash">-</td><td>How far it goes each frame: x across the plane, y toward the camera. (0px, 0px) stops it.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes to get to that speed. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>On a wall, x is upward.</p>
+<h5>Example</h5>
+<pre class="example">Plane clouds = Background.add_floor(<span class="ty">Surface</span>.WATER, y=-<span class="nu">400px</span>, texture_size=<span class="nu">600px</span>);
+clouds.set_scroll((<span class="nu">1px</span>, <span class="nu">0.5px</span>), over=<span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_speed"><code>Background.set_speed</code></a></td><td>How fast the camera goes through the corridor.</td></tr>
+</table>
+</div>
+<div class="entry" id="plane_set_glow">
+<h4 class="entry-title">water.set_glow</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Planes of the background</span> &middot; On a plane of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> water.set_glow(<span class="ty">Scale</span> amount, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Makes the bright parts of the plane shine.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">amount</td><td class="par-dash">-</td><td>0x is none, 1x is full, up to 2x.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Plane sky = Background.add_ceiling(<span class="ty">Surface</span>.STARS, y=<span class="nu">500px</span>);
+sky.set_glow(<span class="nu">1x</span>, over=<span class="nu">1s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_glow"><code>Background.set_glow</code></a></td><td>Makes every bright part of the background shine around itself.</td></tr>
+</table>
+</div>
+<div class="entry" id="plane_remove">
+<h4 class="entry-title">water.remove</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Planes of the background</span> &middot; On a plane of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> water.remove(<span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Fades the plane out, then removes it.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Plane water = Background.add_floor(<span class="ty">Surface</span>.WATER, y=-<span class="nu">200px</span>);
+wait(<span class="nu">10s</span>);
+water.remove(over=<span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#plane_set_opacity"><code>water.set_opacity</code></a></td><td>Makes the plane more or less see-through.</td></tr>
 </table>
 </div>
 

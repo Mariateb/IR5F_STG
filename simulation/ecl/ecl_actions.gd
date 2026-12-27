@@ -228,6 +228,10 @@ func build_actions() -> void:
 	actions[O.GFV] = op_scenery
 	actions[O.GSZ] = op_scenery
 	actions[O.GTX] = op_scenery
+	actions[O.GPL] = op_scenery
+	actions[O.GPS] = op_scenery
+	actions[O.GPT] = op_scenery
+	actions[O.GPX] = op_scenery
 	actions[O.GFG] = op_scenery
 	actions[O.GFC] = op_scenery
 	actions[O.GLT] = op_scenery
@@ -1581,7 +1585,18 @@ func run_scenery(enemy: int, opcode: int, mask: int) -> void:
 			scenery.set_param(P.WIDTH, maxi(a[0], 1), a[2], a[3])
 			scenery.set_param(P.HEIGHT, maxi(a[1], 1), a[2], a[3])
 		ECLInstructions.Opcodes.GTX:
-			scenery.set_surface(a[0], a[1], a[2])
+			if a[0] < 0 or a[0] >= ECLNames.Sides.size():
+				ScriptReport.error("GTX: unknown side %d" % a[0])
+				return
+			scenery.planes.set_surface("GTX", a[0] + 1, a[1], a[3], a[2])
+		ECLInstructions.Opcodes.GPL:
+			scenery.planes.add(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8] != 0)
+		ECLInstructions.Opcodes.GPS:
+			scenery.planes.change(a[0], a[1], [a[4], a[5], a[6]], a[2], a[3])
+		ECLInstructions.Opcodes.GPT:
+			scenery.planes.set_surface("GPT", a[0], a[1], a[2], a[3])
+		ECLInstructions.Opcodes.GPX:
+			scenery.planes.remove(a[0], a[1])
 		ECLInstructions.Opcodes.GFG:
 			scenery.set_param(P.FOG_NEAR, a[0], a[2], a[3])
 			scenery.set_param(P.FOG_FAR, maxi(a[1], a[0] + 1), a[2], a[3])

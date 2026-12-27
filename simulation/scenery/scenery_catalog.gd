@@ -13,8 +13,9 @@ class_name SceneryCatalog
 #             corridor, the top of the image = farther away; it repeats from
 #             top to bottom as the camera travels. Walls: drawn upright (top =
 #             ceiling), left to right = along the corridor; repeats sideways.
-#             Each image is stretched across its whole side, and repeated
-#             along the corridor keeping its proportions.
+#             Each image is stretched across its whole side, or as wide as the
+#             script says (texture_size), and repeated keeping its proportions.
+#             Transparent parts show what's behind.
 #   images    still backgrounds (GIM), scaled to cover the whole field
 #   props     objects (GOB / GOR): real 3D shapes in the corridor, as many px
 #             tall as the image at SIZE 256. A flat rectangle showing the image
@@ -56,6 +57,7 @@ const SPELLS := [     # ECLNames.SpellBacks
 
 # Loaded textures, with mipmaps (they are drawn small and far away a lot)
 static var cache := {}
+static var holes := {}   # texture -> it has transparent parts
 
 # Loads the background art
 static func _static_init() -> void:
@@ -66,6 +68,14 @@ static func _static_init() -> void:
 # Texture of a surface
 static func surface(id: int) -> Texture2D:
 	return texture("surfaces", SURFACES, id)
+
+# Test for an image with transparent parts
+static func has_holes(tex: Texture2D) -> bool:
+	if tex == null:
+		return false
+	if not holes.has(tex):
+		holes[tex] = tex.get_image().detect_alpha() != Image.ALPHA_NONE
+	return holes[tex]
 
 # Texture of a still image
 static func image(id: int) -> Texture2D:

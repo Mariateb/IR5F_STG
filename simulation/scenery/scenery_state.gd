@@ -29,7 +29,6 @@ enum Param {
 	IMAGE_MIX,             # 0 = corridor, 256 = still image
 	IMAGE_SWAP,            # crossfade from image_from to image_to
 	SPELL_MIX,             # spell card background's opacity
-	SIDE_MIX_0, SIDE_MIX_1, SIDE_MIX_2, SIDE_MIX_3,   # crossfade of each side's surface
 	FX_BLUR,               # effects (GFX), in ECLNames.Effects order: blur radius in units
 	FX_GLOW,               # glow intensity, 256 = full, up to 4x
 	FX_GLOW_LEVEL,         # brightness that starts glowing, 0-256
@@ -46,7 +45,7 @@ enum Param {
 	FX_HAZE_R, FX_HAZE_G, FX_HAZE_B,               # haze color, 0-255 (GHC)
 	FX_GLOW_X, FX_GLOW_Y, FX_GLOW_RADIUS,          # glow area in field units, radius 0 = everywhere (GGA)
 }
-const PARAMS := 44
+const PARAMS := 40
 const MAX_WOBBLE := 12 * 256   # px: less than the background's margin, so its edges never show
 const MAX_GLOW := 4 * 256             # glow intensity, 4x full
 const MAX_OBJECT_GLOW := 2 * 256      # an object's own glow, 2x full
@@ -55,7 +54,6 @@ const MAX_FX_SPEED := 8 * 256  # wobble / haze speed limit, either way
 const MAX_BLUR := 24 * 256  # px: blur and glow radius limit
 const FULL := 256          # a mix all the way
 const NONE := -1           # no image / no spell background
-const SIDES := 4           # floor, ceiling, left wall, right wall (ECLNames.Sides order)
 
 const MAX_OBJECTS := 64    # single objects and boxes (GOB, GBX) at once
 const MAX_ROWS := 8        # rows of them (GOR, GBR) at once
@@ -109,8 +107,7 @@ var ticks := 0                           # frames so far (animations)
 var wobble_phase := 0                    # angle units, + WOBBLE_SPEED a frame
 var haze_drift := 0                      # units, + HAZE_SPEED a frame
 
-var side_from := PackedInt32Array()      # each side's surface; while a side crossfades,
-var side_to := PackedInt32Array()        # it shows side_from fading into side_to
+var planes := SceneryPlanes.new(DEFAULT_SURFACES)   # the corridor's sides and the script's planes: its own part of GameState
 var image_from := NONE                   # still images (GIM)
 var image_to := NONE
 var spell := NONE                        # spell card background (GSC)
@@ -145,8 +142,6 @@ func _init() -> void:
 	value = defaults()
 	for a in [tween_from, tween_to, tween_elapsed, tween_total, tween_ease]:
 		a.resize(PARAMS)
-	side_from = PackedInt32Array(DEFAULT_SURFACES)
-	side_to = PackedInt32Array(DEFAULT_SURFACES)
 	for a in [obj_prop, obj_x, obj_y, obj_z, obj_size, obj_w, obj_h, obj_d, obj_glow]:
 		a.resize(MAX_OBJECTS)
 	for a in [row_prop, row_x, row_y, row_spacing, row_size, row_w, row_h, row_d, row_glow, row_start, row_end]:
@@ -197,27 +192,6 @@ func set_glow_area(x: int, y: int, radius: int, frames: int, easing: int) -> voi
 	set_param(Param.FX_GLOW_X, x, frames, easing)
 	set_param(Param.FX_GLOW_Y, y, frames, easing)
 	set_param(Param.FX_GLOW_RADIUS, clampi(radius, 0, MAX_GLOW_RADIUS), frames, easing)
-
-# GTX: changes a side's surface
-func set_surface(side: int, surface: int, frames: int) -> void:
-	if surface < 0 or surface >= AssetList.surfaces.size():
-		ScriptReport.error("GTX: unknown surface %d" % surface)
-		return
-	var which: Array = [side]
-	if side == ECLNames.Sides.WALLS:
-		which = [ECLNames.Sides.LEFT_WALL, ECLNames.Sides.RIGHT_WALL]
-	elif side == ECLNames.Sides.ALL_SIDES:
-		which = range(SIDES)
-	elif side < 0 or side >= SIDES:
-		ScriptReport.error("GTX: unknown side %d" % side)
-		return
-	for k in which:
-		# Fading already: start the new fade from what shows most now
-		if value[Param.SIDE_MIX_0 + k] * 2 >= FULL:
-			side_from[k] = side_to[k]
-		side_to[k] = surface
-		value[Param.SIDE_MIX_0 + k] = 0
-		set_param(Param.SIDE_MIX_0 + k, FULL, frames)
 
 # GIM: shows a still image
 func set_image(image: int, frames: int) -> void:
@@ -343,6 +317,7 @@ func step() -> void:
 				value[p] = tween_to[p]
 				tween_total[p] = 0
 				finish(p)
+	planes.step()
 	travel += value[Param.SPEED]
 	ticks += 1
 	wobble_phase = (wobble_phase + value[Param.FX_WOBBLE_SPEED]) & GameBoard.ANGLE_MASK
@@ -358,11 +333,7 @@ func step() -> void:
 
 # End of a change
 func finish(p: int) -> void:
-	if p >= Param.SIDE_MIX_0 and p <= Param.SIDE_MIX_3 and value[p] >= FULL:
-		var k := p - Param.SIDE_MIX_0
-		side_from[k] = side_to[k]
-		value[p] = 0
-	elif p == Param.IMAGE_SWAP and value[p] >= FULL:
+	if p == Param.IMAGE_SWAP and value[p] >= FULL:
 		image_from = image_to
 		value[p] = 0
 	elif p == Param.IMAGE_MIX and value[p] <= 0:

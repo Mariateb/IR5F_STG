@@ -82,6 +82,7 @@ const VAR_RESULT2 := 129
 const VAR_MAX_HP := 131   # its HP when it came (or at the last EHP)
 const VAR_TASK := 130     # the last thread started (task_number)
 const VAR_LASER := 138    # the last laser fired (laser_number)
+const VAR_PLANE := 156    # the last plane added to the background (SceneryPlanes.plane_number)
 # The player
 const VAR_LIVES := 132
 const VAR_BOMBS := 133

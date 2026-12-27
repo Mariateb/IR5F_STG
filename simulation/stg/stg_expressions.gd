@@ -381,6 +381,14 @@ func laser_before_dot(path: String) -> Dictionary:
 		return {}
 	return { "x": "$%d" % entry.slot, "member": path.substr(dot + 1) }
 
+# The Plane kept in a variable before the dot, and what comes after it. {} if none
+func plane_before_dot(path: String) -> Dictionary:
+	var dot := path.rfind(".")
+	var entry := compiler.find_name(path.left(maxi(dot, 0)))
+	if entry.get("k") != "var" or entry.type != "Plane" or (entry.routine != -1 and entry.routine != compiler.routine):
+		return {}
+	return { "x": "$%d" % entry.slot, "member": path.substr(dot + 1) }
+
 # beam.angle, beam.tip
 func laser_value(laser: Dictionary, line: int) -> Dictionary:
 	var name: String = laser.member.get_slice(".", 0)
@@ -569,6 +577,18 @@ func eval_call(node: Dictionary) -> Dictionary:
 				var running := compiler.new_temp(line)
 				compiler.emit("%s = $TASK" % running, line)
 				return { "t": "Task", "x": running, "c": false }
+	if name == "Background.get_side":
+		if compiler.side != StgCompiler.Side.ENEMY:
+			return compiler.bad(line, "%s is for stages, enemies and attacks" % name)
+		var asked := compiler.call_writer.bind(StgLibrary.GET_SIDE[0], node.args, line, name)
+		return { "t": "Plane", "x": "(%s + 1)" % asked.side, "c": false }
+	if StgLibrary.PLANE_MAKERS.has(name) and compiler.side == StgCompiler.Side.ENEMY:
+		if not in_method():
+			return compiler.bad(line, "%s() only works in a method" % name)
+		compiler.call_writer.write_call(node)
+		var plane := compiler.new_temp(line)
+		compiler.emit("%s = %s" % [plane, StgLibrary.PLANE_MAKERS[name]], line)
+		return { "t": "Plane", "x": plane, "c": false }
 	if name == "ask" or name.ends_with(".ask"):
 		var who := compiler.call_writer.speaker_before_dot(name, line)
 		if who != "":
@@ -701,7 +721,7 @@ func eval_math(node: Dictionary) -> Dictionary:
 			type = all[p.name].t
 	if type == "":
 		type = "int"
-	if type in StgCompiler.OBJECT_TYPES or StgCompiler.is_enemy(type) or type in ["Point", "text", "place", "class", "Sprite", "null", "Task", "Laser", "Text"]:
+	if type in StgCompiler.OBJECT_TYPES or StgCompiler.is_enemy(type) or type in ["Point", "text", "place", "class", "Sprite", "null", "Text"] + StgLibrary.HANDLES:
 		return compiler.bad(line, "%s works with numbers, not with a %s" % [name, type])
 	for p in params:
 		compiler.need(type if p.type == "T" else p.type, all[p.name], line, p.name)
@@ -754,8 +774,8 @@ func binary(op: String, a: Dictionary, b: Dictionary, line: int) -> Dictionary:
 		b = place_of(b)
 	if (StgCompiler.is_enemy(a.t) or StgCompiler.is_enemy(b.t)) and op in ["<", "<=", ">", ">="]:
 		return compiler.bad(line, "enemies can only be compared with == and !=")
-	if (a.t in ["Task", "Laser", "Text"] or b.t in ["Task", "Laser", "Text"]) and op in ["<", "<=", ">", ">="]:
-		return compiler.bad(line, "a %s can only be compared with == and !=" % (a.t if a.t in ["Task", "Laser", "Text"] else b.t))
+	if (a.t in StgLibrary.HANDLES + ["Text"] or b.t in StgLibrary.HANDLES + ["Text"]) and op in ["<", "<=", ">", ">="]:
+		return compiler.bad(line, "a %s can only be compared with == and !=" % (a.t if a.t in StgLibrary.HANDLES + ["Text"] else b.t))
 	if op in ["==", "!=", "<", "<=", ">", ">="]:
 		if not (compiler.fits(a.t, b) or compiler.fits(b.t, a)) or a.t in StgCompiler.OBJECT_TYPES or a.t in ["Point", "text", "place", "class", "Sprite"]:
 			return compiler.bad(line, "can't compare %s with %s" % [StgCompiler.wanted_text(a.t).get_slice(",", 0), StgCompiler.wanted_text(b.t).get_slice(",", 0)])
