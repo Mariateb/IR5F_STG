@@ -1,0 +1,183 @@
+// Great hall: a last stage. About two minutes.
+//    Guards in formation, then the two bosses of the hall. They fight an attack
+//    each, then share a card.
+//    Shows: enemies in a ring, a big enemy whose defeat clears the field, a team
+//    of bosses (BossTeam) with an attack they do together (TeamCard).
+//    Start in the middle with start_section = "guards" or "boss".
+
+class Rice : Bullet { shape = Shape.RICE; color = Color.PURPLE; spawn_time = Speed.FAST; }
+class Knife : Bullet { shape = Shape.KNIFE; color = Color.RED; spawn_time = Speed.FAST; }
+class Star : Bullet { shape = Shape.STAR; color = Color.CYAN; spawn_time = Speed.FAST; }
+
+// ---------------------------------------------------------------------------
+// Guards
+// ---------------------------------------------------------------------------
+
+class Guard : Enemy {
+	look = Look.FAIRY_RED;
+	hp = 26;
+	power_items = 1;
+	point_items = 1;
+
+	void main() {
+		move(Direction.DOWN, speed=1.5px);
+		wait(random(40f, 80f));
+		play_sound(Sound.ATTACK_BRIGHT);
+		Knife.fire_layers(1, 3 | 4 | 5 | 6, angle_to_player, slowest=2px, fastest=3.2px);
+	}
+}
+
+class Captain : Enemy {
+	look = Look.FAIRY_BIG;
+	hp = 460;
+	power_items = 6;
+	point_items = 8;
+
+	void main() {
+		move_to((This.x, 110px), 50f, Easing.OUT, wait=true);
+		Angle turn = random_angle();
+		repeat 14 {
+			play_sound(Sound.ATTACK_MID);
+			Rice.fire_ring(12 | 15 | 18 | 22, turn, speed=1.8px);
+			turn += 9deg;
+			wait(28f);
+		}
+		move(Direction.UP, speed=1.5px);
+	}
+
+	void on_death() {
+		play_sound(Sound.TWINKLE);
+		clear_bullets(fade=Speed.NORMAL);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The bosses: one throws knives, the other fills the hall with stars
+// ---------------------------------------------------------------------------
+
+class KnifeAttack : NonSpell {
+	hp = 1500;
+	time = 30s;
+
+	void main() {
+		every 66f | 58f | 50f | 42f {
+			Angle aim = angle_to_player;
+			for (int i = 0; i < 4; i++) {
+				play_sound(Sound.ATTACK_BRIGHT);
+				Knife.fire_fan(3 | 5 | 5 | 7, aim, spread=60deg, speed=2.2px + 0.3px * i);
+				wait(5f);
+			}
+		}
+	}
+}
+
+class StarAttack : NonSpell {
+	hp = 1500;
+	time = 30s;
+
+	void main() {
+		Angle turn = 0deg;
+		every 34f | 29f | 25f | 21f {
+			play_sound(Sound.ATTACK_MID);
+			Star.fire_ring(10 | 12 | 15 | 18, turn, speed=1.4px);
+			turn += 8deg;
+		}
+	}
+}
+
+// They walk around each other. One's stars fill the hall, the other's knives
+// come through them
+class TogetherCard : SpellCard, TeamCard {
+	name = "Dance of the Hall";
+	hp = 3400;
+	time = 60s;
+	life_pieces = 1;
+
+	void main() {
+		This.bosses[0].orbit((Field.center.x, 120px), radius=80px, angle=180deg, spin=0.8deg);
+		This.bosses[1].orbit((Field.center.x, 120px), radius=80px, angle=0deg, spin=0.8deg);
+		start(This.throw_knives());
+		Angle turn = 0deg;
+		every 14f | 12f | 10f | 9f {
+			play_sound(Sound.TWINKLE_SHORT);
+			Star.fire_ring(5 | 6 | 7 | 8, turn, speed=1.6px, at=This.bosses[1]);
+			turn += 17deg;
+		}
+	}
+
+	void throw_knives() {
+		wait(60f);
+		every 80f | 70f | 60f | 50f {
+			play_sound(Sound.ATTACK_BRIGHT);
+			Knife.fire_ring(14 | 18 | 22 | 27, angle_to_player, speed=2.4px, at=This.bosses[0]);
+			wait(8f);
+			Knife.fire_ring(14 | 18 | 22 | 27, angle_to_player, speed=2.4px, at=This.bosses[0]);
+		}
+	}
+}
+
+class KnifeBoss : Boss {
+	name = "Boss 1";
+	look = Look.FAIRY_BIG;
+	position = (100px, 110px);
+	health_bar = HealthBar.AROUND;
+	bars = [[KnifeAttack], [TogetherCard]];
+}
+
+class StarBoss : Boss {
+	name = "Boss 2";
+	look = Look.FAIRY_BIG;
+	position = (284px, 110px);
+	health_bar = HealthBar.AROUND;
+	bars = [[StarAttack], [TogetherCard]];
+}
+
+class HallBosses : BossTeam {
+	bosses = [KnifeBoss, StarBoss];
+	next_attack = NextAttack.ALL_DOWN;       // the card waits for both
+
+	void on_defeat() { play_sound(Sound.DEFEATED); }
+}
+
+// ---------------------------------------------------------------------------
+// The stage
+// ---------------------------------------------------------------------------
+
+class GreatHall : Stage {
+	void main() {
+		Background.set_texture(Side.FLOOR, Surface.STONE_FLOOR);
+		Background.set_texture(Side.WALLS, Surface.BRICK_WALL);
+		Background.set_texture(Side.CEILING, Surface.BEAM_CEILING);
+		Background.set_speed(2.5px, over=2s);
+		Background.add_object_row(Prop.PILLAR, at=(-150px, -50px), spacing=240px);
+		Background.add_object_row(Prop.PILLAR, at=(150px, -50px), spacing=240px);
+		wait(2s);
+
+		spawn_row(Guard, 5, from=(60px, -16px), to=(200px, -16px), every=14f);
+		wait(2s);
+		spawn_row(Guard, 5, from=(324px, -16px), to=(184px, -16px), every=14f);
+		wait(3s);
+		spawn(Captain, at=(Field.center.x, -24px));
+		wait(2s);
+		wait_until(enemy_count == 0);
+
+		// Rings of guards, and a captain on each side
+		section("guards");
+		repeat 3 {
+			spawn_ring(Guard, 6, radius=44px, at=(random(100px, 284px), -60px));
+			wait(3.5s);
+		}
+		spawn_row(Captain, 2, from=(100px, -24px), to=(284px, -24px));
+		wait(2s);
+		wait_until(enemy_count == 0);
+		wait(1s);
+
+		section("boss");
+		Background.set_speed(0.8px, over=3s);
+		wait(1s);
+		spawn(HallBosses);
+		wait(2f);
+		wait_until(!This.boss.is_alive);
+		wait(3s);
+	}
+}

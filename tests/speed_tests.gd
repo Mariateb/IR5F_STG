@@ -3,7 +3,7 @@ extends "res://tests/test_group.gd"
 # say if it looks smooth: only that things are drawn between two frames.
 
 const FRAMES := 400   # of the world
-const CARDS := ["02_paper_birds", "06_prism", "10_lake", "15_courier"]   # rotations, lasers, waves, everything
+const CARDS := ["06_snowflakes", "12_ribbons", "13_still_water", "20_last_light"]   # rotations, lasers, zones, a fast one
 const HALF := 128
 const COMMON := "class Rice : Bullet { shape = Shape.RICE; color = Color.RED; }\n"
 

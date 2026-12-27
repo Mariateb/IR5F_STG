@@ -1,0 +1,42 @@
+// 9. Lighthouse
+//    Beams turn around the boss like the light of a lighthouse. Walk with them,
+//    and turn back when they do.
+//    Shows: fire_beam with its warning and its spin, circle, a loop on angles
+
+class Light : Bullet {
+	shape = Shape.LASER;
+	color = Color.YELLOW;
+}
+
+class Foam : Bullet {
+	shape = Shape.ORB;
+	color = Color.BLUE;
+	spawn_time = Speed.FAST;
+}
+
+class Lighthouse : SpellCard {
+	name = "Lighthouse";
+	hp = 2800;
+	time = 50s;
+	position = (Field.center.x, 130px);
+
+	void main() {
+		int way = 1;
+		forever {
+			// The player starts between two of them
+			play_sound(Sound.CHARGE);
+			for (Angle a in circle(4 | 5 | 5 | 6, angle_to_player + 36deg)) {
+				Light.fire_beam(a, length=520px, width=14px, warning=50f, duration=220f, spin=way * 0.35deg);
+			}
+			wait(50f);
+			play_sound(Sound.LASER_LONG);
+			repeat 5 {
+				play_sound(Sound.ATTACK_MID);
+				Foam.fire_ring(10 | 13 | 16 | 20, random_angle(), speed=1.5px);
+				wait(44f);
+			}
+			way = -way;
+			wait(20f);
+		}
+	}
+}

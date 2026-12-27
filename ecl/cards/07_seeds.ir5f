@@ -1,0 +1,48 @@
+// 7. Seeds
+//    Big seeds are sown in a fan. Each opens into a flower where it stops, so
+//    look at where they are going, not at where they are.
+//    Shows: burst, on_burst, a value given to on_burst (This.value), fire_layers
+
+class Seed : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.GREEN;
+	spawn_time = Speed.FAST;
+
+	void main() {
+		accelerate(-0.05px, 50f);
+		burst(value=8 | 10 | 12 | 14);
+	}
+
+	void on_burst() {
+		play_sound(Sound.TWINKLE_SHORT);
+		Petal.fire_layers(This.value, 2, This.angle, slowest=1px, fastest=1.5px);
+	}
+}
+
+class Petal : Bullet {
+	shape = Shape.INVERTED_RICE;
+	color = Color.PINK;
+	spawn_time = Speed.FAST;
+}
+
+class Seeds : SpellCard {
+	name = "Seeds";
+	hp = 2600;
+	time = 50s;
+	position = (Field.center.x, 80px);
+
+	void main() {
+		int way = 1;
+		forever {
+			// Sown from one side to the other, then back
+			for (int i = 0; i < 6; i++) {
+				play_sound(Sound.ATTACK_MID);
+				Seed.fire(Direction.DOWN + way * (75deg - 30deg * i), speed=random(3.2px, 4.6px));
+				wait(12f | 11f | 10f | 9f);
+			}
+			way = -way;
+			wait(60f | 50f | 42f | 34f);
+			move_randomly(60px, 16px, 30f, Easing.IN_OUT_SINE);
+		}
+	}
+}

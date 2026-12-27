@@ -1,0 +1,36 @@
+// 11. Sliding doors
+//    Walls come down, each with a door a little further along than the last.
+//    Shows: fire_wall and its gap, clamp to keep it on the field
+
+class Slat : Bullet {
+	shape = Shape.OFUDA;
+	color = Color.WHITE;
+}
+
+class Latch : Bullet {
+	shape = Shape.BIG_RICE;
+	color = Color.RED;
+	spawn_time = Speed.FAST;
+}
+
+class SlidingDoors : SpellCard {
+	name = "Sliding Doors";
+	hp = 2800;
+	time = 50s;
+	position = (Field.center.x, 70px);
+
+	void main() {
+		Length door = Field.center.x;
+		int count = 0;
+		every 52f | 46f | 40f | 34f {
+			play_sound(Sound.ATTACK_DARK);
+			Slat.fire_wall(20 | 22 | 24 | 26, Direction.DOWN, gap=80px | 74px | 68px | 62px, gap_at=(door, 0px), speed=1.7px, at=(Field.center.x, -8px));
+			door = clamp(door + random(-80px, 80px), 50px, Field.width - 50px);
+			count++;
+			if (count % 3 == 0) {
+				play_sound(Sound.ATTACK_BRIGHT);
+				mirrored { Latch.fire_fan(2 | 3 | 4 | 5, 60deg, spread=40deg, speed=2.4px); }
+			}
+		}
+	}
+}

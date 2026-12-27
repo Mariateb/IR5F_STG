@@ -1,0 +1,226 @@
+// Misty lake: a second stage. About two minutes.
+//    Fairies glide along curves over the water. The mist gets thicker on the
+//    way, and a short talk opens the fight with the boss.
+//    Shows: enemies on a path (Bezier, move_along), a dialogue, the haze and the
+//    camera, a boss with familiars and lasers.
+//    Start in the middle with start_section = "mist" or "boss".
+
+class Drop : Bullet { shape = Shape.SMALL_ORB; color = Color.CYAN; spawn_time = Speed.FAST; }
+class Dart : Bullet { shape = Shape.KUNAI; color = Color.BLUE; spawn_time = Speed.FAST; }
+class Bubble : Bullet { shape = Shape.BIG_ORB; color = Color.TEAL; spawn_time = Speed.NORMAL; }
+class Reed : Bullet { shape = Shape.LASER; color = Color.GREEN; }
+
+// ---------------------------------------------------------------------------
+// Fairies
+// ---------------------------------------------------------------------------
+
+// Skims the lake from one side to the other. `side` is where it goes: 1 is right
+class Skimmer : Enemy {
+	look = Look.FAIRY_BLUE;
+	hp = 16;
+	power_items = 1;
+	point_items = 1;
+	int side = 1;
+
+	void main() {
+		start(This.sprinkle());
+		Length far = Field.center.x + This.side * 220px;
+		move_along(Bezier(This, (This.x + This.side * 60px, 260px), (far - This.side * 60px, 260px), (far, 40px)), 220f, Easing.LINEAR, wait=true);
+		disappear();
+	}
+
+	void sprinkle() {
+		wait(40f);
+		repeat 3 {
+			play_sound(Sound.ATTACK_MID);
+			Drop.fire_ring(5 | 6 | 8 | 10, angle_to_player, speed=1.6px);
+			wait(50f);
+		}
+	}
+}
+
+// Comes out of the mist and pours a spiral
+class Spinner : Enemy {
+	look = Look.FAIRY_RED;
+	hp = 180;
+	power_items = 4;
+	point_items = 4;
+
+	void main() {
+		move_to((This.x, 100px), 60f, Easing.OUT, wait=true);
+		Angle turn = random_angle();
+		repeat 40 {
+			play_sound(Sound.TWINKLE_SHORT);
+			Dart.fire_ring(3 | 4 | 4 | 5, turn, speed=1.9px);
+			turn += 11deg;
+			wait(8f);
+		}
+		move(Direction.UP, speed=1.5px);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The boss
+// ---------------------------------------------------------------------------
+
+class Meeting : Dialogue {
+	void main() {
+		This.boss.say("Nobody finds this place in the mist.");
+		Player.say("I just went where it was thickest.", face=Face.CONFIDENT);
+		This.boss.say("Then you won't find your way back.");
+	}
+}
+
+class NonSpell1 : NonSpell {
+	hp = 1500;
+	time = 28s;
+
+	void main() {
+		int way = 1;
+		forever {
+			Angle first = angle_to_player - way * 60deg;
+			for (int i = 0; i < 9; i++) {
+				play_sound(Sound.ATTACK_MID);
+				Dart.fire_layers(2 | 3 | 3 | 4, 3, first + way * i * 15deg, slowest=1.6px, fastest=2.8px);
+				wait(6f);
+			}
+			way = -way;
+			Bubble.fire_ring(9 | 11 | 13 | 16, random_angle(), speed=1.3px);
+			move_randomly(80px, 20px, 50f | 44f | 38f | 32f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+}
+
+// Reeds grow from the bottom of the field, a line first
+class ReedsCard : SpellCard {
+	name = "Reeds";
+	hp = 2200;
+	time = 45s;
+	position = (Field.center.x, 90px);
+
+	void main() {
+		start(This.grow());
+		every 40f | 34f | 29f | 24f {
+			play_sound(Sound.ATTACK_DARK);
+			Drop.fire_ring(16 | 20 | 24 | 30, random_angle(), speed=1.7px);
+		}
+	}
+
+	// Four at once, always with a lane under the player's feet or next to it
+	void grow() {
+		forever {
+			play_sound(Sound.CHARGE);
+			Length first = random(20px, 90px);
+			for (int i = 0; i < 4; i++) {
+				Reed.fire_beam(Direction.UP, length=300px, width=14px, warning=60f, duration=70f, at=(first + i * 90px, Field.height + 6px));
+			}
+			wait(60f);
+			play_sound(Sound.LASER_SHORT);
+			wait(110f | 100f | 90f | 80f);
+		}
+	}
+}
+
+// Two of them on each side of the boss
+class Firefly : Enemy {
+	look = Look.FAIRY_BLUE;
+	radius = 0px;                            // can't be shot
+	Angle place = 0deg;
+
+	void main() {
+		orbit_parent(80px, This.place, spin=1deg);
+		wait(40f);
+		every 26f | 22f | 19f | 16f {
+			play_sound(Sound.TWINKLE_SHORT);
+			Drop.fire_fan(3 | 3 | 4 | 5, angle_to(This.parent), spread=70deg, speed=1.7px, color=Color.YELLOW);
+		}
+	}
+}
+
+class FirefliesCard : SpellCard {
+	name = "Fireflies";
+	hp = 2800;
+	time = 55s;
+	position = (Field.center.x, 120px);
+	life_pieces = 1;
+
+	void main() {
+		for (Angle a in circle(4)) { summon(Firefly(place=a), at=This); }
+		wait(60f);
+		every 90f | 78f | 66f | 56f {
+			play_sound(Sound.ATTACK_DARK);
+			Bubble.fire_fan(5 | 5 | 7 | 7, angle_to_player, spread=100deg, speed=1.8px);
+		}
+	}
+}
+
+class LakeBoss : Boss {
+	name = "Boss";
+	look = Look.FAIRY_BIG;
+	portrait = Portrait.PLACEHOLDER_BLUE;
+	bars = [[NonSpell1, ReedsCard], [FirefliesCard]];
+
+	void on_start() {
+		move_to((Field.center.x, 100px), 60f, Easing.OUT, wait=true);
+		run(Meeting());
+	}
+
+	void on_defeat() {
+		play_sound(Sound.DEFEATED);
+		Background.set_haze(0x, over=3s);    // the mist lifts
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The stage
+// ---------------------------------------------------------------------------
+
+class MistyLake : Stage {
+	void main() {
+		Background.set_texture(Side.FLOOR, Surface.WATER);
+		Background.set_texture(Side.WALLS, Surface.STARS);
+		Background.set_texture(Side.CEILING, Surface.STARS);
+		Background.set_fog_color(40, 60, 80);
+		Background.set_haze_color(170, 195, 215);
+		Background.set_speed(1.5px, over=2s);
+		wait(2s);
+
+		This.cross(1, 8);
+		wait(2s);
+		This.cross(-1, 8);
+		wait(3s);
+		spawn_row(Spinner, 2, from=(100px, -20px), to=(284px, -20px));
+		wait(2s);
+		wait_until(enemy_count == 0);
+
+		// Thicker, and they come from both sides
+		section("mist");
+		Background.set_haze(0.4x, over=4s);
+		Background.turn_camera(-30deg, over=4s, ease=Easing.IN_OUT_SINE);
+		repeat 2 {
+			start(This.cross(1, 6));
+			This.cross(-1, 6);
+			spawn(Spinner, at=(random(120px, 264px), -20px));
+			wait(4s);
+		}
+		wait_until(enemy_count == 0);
+		wait(1s);
+
+		section("boss");
+		Background.set_haze(0.4x, over=2s);
+		Background.set_speed(0.6px, over=3s);
+		wait(1s);
+		spawn(LakeBoss);
+		wait(2f);
+		wait_until(!This.boss.is_alive);
+		wait(3s);
+	}
+
+	// A line of skimmers, one behind the other
+	void cross(int side, int amount) {
+		repeat amount {
+			spawn(Skimmer(side=side), at=(Field.center.x - side * 200px, 20px));
+			wait(18f);
+		}
+	}
+}

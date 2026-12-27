@@ -1,0 +1,47 @@
+// 5. Knife circle
+//    The knives fly out, hang in the air, then all turn to the player. Don't
+//    stand where they looked: move once they have turned.
+//    Shows: the steps of a bullet (accelerate, wait, set_look, aim_at_player)
+
+class Knife : Bullet {
+	shape = Shape.KNIFE;
+	color = Color.BLUE;
+	spawn_time = Speed.FAST;
+
+	void main() {
+		accelerate(-0.1px, 34f);
+		wait(20f);
+		set_look(Shape.KNIFE, Color.RED);    // the warning
+		aim_at_player(speed=0.1px);
+		wait(14f);
+		accelerate(0.08px, 40f);
+	}
+}
+
+class Orb : Bullet {
+	shape = Shape.ORB;
+	color = Color.WHITE;
+	spawn_time = Speed.FAST;
+}
+
+class KnifeCircle : SpellCard {
+	name = "Circle of Knives";
+	hp = 2600;
+	time = 50s;
+	position = (Field.center.x, 110px);
+
+	void main() {
+		forever {
+			Angle first = random_angle();
+			for (int i = 0; i < 3; i++) {
+				play_sound(Sound.ATTACK_MID);
+				Knife.fire_ring(10 | 13 | 16 | 20, first + i * 9deg, speed=3.4px + 0.5px * i);
+				wait(14f);
+			}
+			wait(40f);
+			play_sound(Sound.ATTACK_DARK);
+			Orb.fire_ring(16 | 20 | 24 | 30, random_angle(), speed=1.6px);
+			move_randomly(80px, 20px, 50f | 44f | 38f | 32f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+}

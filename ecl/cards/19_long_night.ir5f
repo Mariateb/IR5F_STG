@@ -1,0 +1,50 @@
+// 19. Long night
+//    The boss can't be shot: last until morning. Stars that leave by one side
+//    come back by the other, and in the second half the sky turns around.
+//    Shows: TimeoutCard, orbit, wraps, on_time_left
+
+class Star : Bullet {
+	shape = Shape.STAR;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;
+	rotation = Rotation.SPIN;
+	rotation_angle = 4deg;
+	wraps = 1;
+	walls = Wall.SIDES;
+}
+
+class Night : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.BLUE;
+	spawn_time = Speed.NORMAL;
+}
+
+class LongNight : TimeoutCard {
+	name = "Long Night";
+	time = 40s;
+	position = (Field.center.x, 80px);
+
+	void main() {
+		on_time_left(20s) {
+			play_sound(Sound.CAUTION);
+			This.turn_sky(-1, 9f | 8f | 7f | 6f);
+		}
+		This.turn_sky(1, 12f | 10f | 9f | 8f);
+	}
+
+	void turn_sky(int way, Frames pause) {
+		orbit((Field.center.x, 120px), radius=40px, angle=-90deg, spin=way * 1.5deg);
+		Angle turn = 0deg;
+		int count = 0;
+		every pause {
+			play_sound(Sound.TWINKLE_SHORT);
+			Star.fire_ring(4 | 5 | 5 | 6, turn, speed=1.9px, color=way > 0 ? Color.YELLOW : Color.PINK);
+			turn += way * 11deg;
+			count++;
+			if (count % 10 == 0) {
+				play_sound(Sound.ATTACK_DARK);
+				Night.fire_ring(8 | 10 | 12 | 14, angle_to_player, speed=1.5px);
+			}
+		}
+	}
+}

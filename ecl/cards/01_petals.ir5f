@@ -1,0 +1,41 @@
+// 1. Petals
+//    Two rings of petals that turn against each other, and now and then a few
+//    aimed at the player.
+//    Shows: a bullet class, every, fire_ring, fire_fan, values by difficulty
+//    (easy | normal | hard | lunatic)
+
+class Petal : Bullet {
+	shape = Shape.RICE;
+	color = Color.PINK;
+	spawn_time = Speed.FAST;                 // it can't hit while it appears
+}
+
+class Bud : Bullet {
+	shape = Shape.ORB;
+	color = Color.RED;
+	spawn_time = Speed.FAST;
+}
+
+class Petals : SpellCard {
+	name = "Falling Petals";
+	hp = 2200;
+	time = 45s;
+	position = (Field.center.x, 90px);
+
+	void main() {
+		Angle turn = 0deg;
+		int count = 0;
+		every 34f | 28f | 24f | 20f {
+			play_sound(Sound.ATTACK_MID);
+			Petal.fire_ring(14 | 18 | 22 | 26, turn, speed=1.7px);
+			Petal.fire_ring(14 | 18 | 22 | 26, -turn, speed=1.3px, color=Color.WHITE);
+			turn += 7deg;
+			count++;
+			if (count % 4 == 0) {
+				play_sound(Sound.ATTACK_BRIGHT);
+				Bud.fire_fan(3 | 3 | 5 | 5, angle_to_player, spread=36deg, speed=2.4px);
+			}
+			if (count % 8 == 0) { move_randomly(70px, 16px, 50f, Easing.IN_OUT_SINE); }
+		}
+	}
+}

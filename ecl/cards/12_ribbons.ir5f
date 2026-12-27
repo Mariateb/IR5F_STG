@@ -1,0 +1,44 @@
+// 12. Ribbons
+//    Long ribbons curl out to both sides and wrap around the player's way.
+//    Shows: curved lasers, whose steps make them wave
+
+class Ribbon : Bullet {
+	shape = Shape.LASER;
+	color = Color.RED;
+
+	void main() {
+		repeat 4 {
+			curve(1.6deg, 40f);
+			curve(-1.6deg, 40f);
+		}
+	}
+}
+
+class Bead : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;
+}
+
+class Ribbons : SpellCard {
+	name = "Ribbons";
+	hp = 2800;
+	time = 50s;
+	position = (Field.center.x, 100px);
+
+	void main() {
+		int count = 0;
+		every 84f | 74f | 64f | 54f {
+			play_sound(Sound.LASER_SHORT);
+			mirrored {
+				for (Angle a in circle(4 | 5 | 6 | 7, count * 13deg)) {
+					Ribbon.fire_curved_laser(a, speed=2.6px, length=34f, curve=0deg, width=9px, color=count % 2 == 0 ? Color.RED : Color.PURPLE);
+				}
+			}
+			wait(20f);
+			play_sound(Sound.TWINKLE_SHORT);
+			Bead.fire_ring(16 | 20 | 24 | 30, angle_to_player, speed=1.7px);
+			count++;
+		}
+	}
+}

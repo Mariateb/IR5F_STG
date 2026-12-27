@@ -1,0 +1,42 @@
+// 4. Rebound
+//    Kunai thrown at both walls come back across the field, slower than they
+//    left. The way through is the diamonds where they cross.
+//    Shows: bounces, walls, on_bounce, changing a bullet from its event
+
+class Kunai : Bullet {
+	shape = Shape.KUNAI;
+	color = Color.GREEN;
+	spawn_time = Speed.FAST;
+	bounces = 1;
+	walls = Wall.SIDES;
+
+	void on_bounce() { This.set_speed(1.5px); }
+}
+
+class Rice : Bullet {
+	shape = Shape.RICE;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;
+}
+
+class Rebound : SpellCard {
+	name = "Rebound";
+	hp = 2600;
+	time = 50s;
+	position = (Field.center.x, 80px);
+
+	void main() {
+		int count = 0;
+		every 70f | 60f | 52f | 44f {
+			// Each volley a bit lower than the one before, then from the top again
+			Angle aim = 8deg + count % 3 * 7deg;
+			repeat 3 {
+				play_sound(Sound.ATTACK_BRIGHT);
+				mirrored { Kunai.fire_fan(5 | 6 | 7 | 9, aim + 20deg, spread=50deg, speed=3px); }
+				wait(7f);
+			}
+			count++;
+			if (count % 2 == 0) { Rice.fire_fan(3 | 5 | 5 | 7, angle_to_player, spread=40deg, speed=2.2px); }
+		}
+	}
+}

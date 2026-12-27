@@ -105,24 +105,29 @@ footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; col
 
 <h2 id="first"><span class="num">1.</span>A first script</h2>
 <p>Save this as <code>ecl/cards/my_card.ir5f</code> and start the card tester: it lists every script in that folder, and F4 reloads the one being played.</p>
-<p>The examples there show most of what the language can do, each around one idea:</p>
+<p>The examples there are short, go from easy to hard, and show a few features each:</p>
 <table>
 <tr><th>Card</th><th>What it shows</th></tr>
-<tr><td><code>01_fireworks</code></td><td>Bullet classes and their fields, every way to fire (<code>fire</code>, rings, fans, layers, polygons, stars, walls), <code>burst</code>, trails, gravity, values by difficulty</td></tr>
-<tr><td><code>02_paper_birds</code></td><td>A bullet's <code>main</code>: stopping, turning, curving, homing, changing look; settings that change over time, <code>super</code></td></tr>
-<tr><td><code>03_billiards</code></td><td>Bullets that bounce, wrap, and touch other bullets; walls, warning lines, the 64x64 bullets</td></tr>
-<tr><td><code>04_clockwork</code></td><td>Stopping time, sending bullets back, <code>Group</code>, <code>Task</code>, beams that spin, <code>on_player_hit</code></td></tr>
-<tr><td><code>05_garden</code></td><td><code>Curve</code> classes, <code>Bezier</code>, bullets and a boss that follow them, <code>mirrored</code>, a pack, a pattern that extends the pack's</td></tr>
-<tr><td><code>06_prism</code></td><td>Beams, laser shots and curved lasers kept in variables and moved, bullets that a laser sets off</td></tr>
-<tr><td><code>07_puppets</code></td><td>Enemies with fields and HP, abstract classes and interfaces, a list of enemies and orders to them, <code>on_shot</code>, <code>on_death</code>, <code>on_hp</code></td></tr>
-<tr><td><code>08_storm</code></td><td>Pushing, pulling, slowing and closing in the player, warnings, zones, background and screen effects</td></tr>
-<tr><td><code>09_hourglass</code></td><td>A timeout card, walls, zones that slow bullets, attraction, a screen that turns over, <code>on_time_left</code></td></tr>
-<tr><td><code>10_lake</code></td><td>Drawing with <code>on_draw</code>, effects on the layers of the screen, a zone as big as half the field</td></tr>
-<tr><td><code>11_fools_gold</code></td><td>A card with a goal, items of your own, the panel, <code>Rules</code>, <code>on_graze</code>, a struct</td></tr>
-<tr><td><code>12_storyteller</code></td><td>A whole boss with dialogues, faces, and a question whose answer chooses the last card</td></tr>
-<tr><td><code>13_eclipse</code></td><td>Two bosses who fight together, with their own attacks and then with cards they share</td></tr>
-<tr><td><code>14_orrery</code></td><td>A Last Word: bullets in orbit around bullets, bullets with HP, sprite trails, attraction</td></tr>
-<tr><td><code>15_courier</code></td><td>A hard boss with three health bars: non-spells, cards that speed up, dashes behind warning lines, wind</td></tr>
+<tr><td><code>01_petals</code></td><td>A bullet class, <code>every</code>, rings and fans, values by difficulty</td></tr>
+<tr><td><code>02_twin_spirals</code></td><td><code>mirrored</code>, a spiral made with a variable, <code>repeat</code></td></tr>
+<tr><td><code>03_fountain</code></td><td>Gravity, <code>random</code>, two attacks at the same time with <code>start</code></td></tr>
+<tr><td><code>04_rebound</code></td><td>Bullets that bounce, <code>on_bounce</code></td></tr>
+<tr><td><code>05_knife_circle</code></td><td>The steps of a bullet: <code>accelerate</code>, <code>wait</code>, <code>set_look</code>, <code>aim_at_player</code></td></tr>
+<tr><td><code>06_snowflakes</code></td><td><code>fire_star</code>, images that spin, <code>at=</code></td></tr>
+<tr><td><code>07_seeds</code></td><td><code>burst</code>, <code>on_burst</code> and <code>This.value</code>, <code>fire_layers</code></td></tr>
+<tr><td><code>08_comets</code></td><td>Trails, a method with a parameter</td></tr>
+<tr><td><code>09_lighthouse</code></td><td>Beams with a warning and a spin, <code>circle</code></td></tr>
+<tr><td><code>10_attendants</code></td><td>Familiars: <code>summon</code>, <code>orbit_parent</code>, an enemy with a field</td></tr>
+<tr><td><code>11_sliding_doors</code></td><td><code>fire_wall</code> and its gap, <code>clamp</code></td></tr>
+<tr><td><code>12_ribbons</code></td><td>Curved lasers that wave</td></tr>
+<tr><td><code>13_still_water</code></td><td>A zone that slows bullets</td></tr>
+<tr><td><code>14_moonrise</code></td><td><code>attract</code>, drawing with <code>on_draw</code></td></tr>
+<tr><td><code>15_procession</code></td><td>Ghost bullets, orders to a whole class</td></tr>
+<tr><td><code>16_thunder</code></td><td>Warning lines, short beams, <code>Screen.shake</code></td></tr>
+<tr><td><code>17_rose_garden</code></td><td>A <code>Curve</code> class, <code>fire_along</code></td></tr>
+<tr><td><code>18_stopped_clock</code></td><td><code>stop_time</code>, bullets placed around the player</td></tr>
+<tr><td><code>19_long_night</code></td><td>A timeout card, <code>orbit</code>, <code>wraps</code>, <code>on_time_left</code></td></tr>
+<tr><td><code>20_last_light</code></td><td>A last card with three phases: <code>on_hp</code></td></tr>
 </table>
 <pre class="example"><span class="kw">class</span> Orb : <span class="ty">Bullet</span> {
     shape = <span class="ty">Shape</span>.ORB;

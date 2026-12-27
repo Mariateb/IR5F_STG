@@ -1,0 +1,59 @@
+// 10. Attendants
+//    Four fairies circle the boss and throw talismans outward. Shooting them
+//    down opens the field, until the next ones come.
+//    Shows: familiars (summon, orbit_parent), an Enemy class with a field
+
+class Talisman : Bullet {
+	shape = Shape.OFUDA;
+	color = Color.PURPLE;
+	spawn_time = Speed.FAST;
+}
+
+class Orb : Bullet {
+	shape = Shape.ORB;
+	color = Color.WHITE;
+	spawn_time = Speed.FAST;
+}
+
+class Attendant : Enemy {
+	look = Look.FAIRY_BLUE;
+	hp = 160;
+	Angle place = 0deg;                      // where it is on the circle
+
+	void main() {
+		orbit_parent(56px, This.place, spin=1.2deg);
+		wait(30f);
+		repeat 34 {
+			Angle outward = angle_to(This.parent) + 180deg;
+			Talisman.fire_fan(2 | 3 | 3 | 4, outward, spread=30deg, speed=1.9px);
+			wait(16f | 14f | 12f | 11f);
+		}
+		disappear();
+	}
+}
+
+class Attendants : SpellCard {
+	name = "Attendants";
+	hp = 3000;
+	time = 55s;
+	position = (Field.center.x, 120px);
+
+	void main() {
+		start(This.aim());
+		every 10s {
+			play_sound(Sound.ENERGY);
+			for (Angle a in circle(4)) { summon(Attendant(place=a), at=This); }
+		}
+	}
+
+	void aim() {
+		wait(60f);
+		every 80f | 70f | 60f | 50f {
+			play_sound(Sound.ATTACK_BRIGHT);
+			repeat 3 {
+				Orb.fire_fan(3 | 3 | 5 | 5, angle_to_player, spread=50deg, speed=2.6px);
+				wait(6f);
+			}
+		}
+	}
+}

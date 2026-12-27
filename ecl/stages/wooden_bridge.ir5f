@@ -1,0 +1,198 @@
+// Wooden bridge: a first stage. About two minutes.
+//    Fairies in rows, a midboss, a few more fairies, a boss with two health bars.
+//    Shows: a timeline, spawn_row, a midboss, a boss, the corridor behind.
+//    Start in the middle with start_section = "midboss" or "boss".
+
+class Rice : Bullet { shape = Shape.RICE; color = Color.BLUE; spawn_time = Speed.FAST; }
+class Orb : Bullet { shape = Shape.ORB; color = Color.RED; spawn_time = Speed.FAST; }
+class Leaf : Bullet { shape = Shape.INVERTED_RICE; color = Color.GREEN; spawn_time = Speed.FAST; }
+
+// ---------------------------------------------------------------------------
+// Fairies
+// ---------------------------------------------------------------------------
+
+// Flies down, aims once, and turns away. `bend` is the side it leaves by
+class Fairy : Enemy {
+	look = Look.FAIRY_BLUE;
+	hp = 14;
+	power_items = 1;
+	Angle bend = 0deg;
+
+	void main() {
+		move(Direction.DOWN, speed=1.8px);
+		wait(50f);
+		play_sound(Sound.ATTACK_MID);
+		Rice.fire_fan(1 | 3 | 3 | 5, angle_to_player, spread=30deg, speed=2px);
+		curve(This.bend, 90f);
+	}
+}
+
+// Stops, fires rings, and goes back up
+class RedFairy : Enemy {
+	look = Look.FAIRY_RED;
+	hp = 60;
+	power_items = 2;
+	point_items = 2;
+
+	void main() {
+		move_to((This.x, 90px), 50f, Easing.OUT, wait=true);
+		repeat 3 {
+			play_sound(Sound.ATTACK_BRIGHT);
+			Orb.fire_ring(10 | 13 | 16 | 20, angle_to_player, speed=1.7px);
+			wait(50f);
+		}
+		move(Direction.UP, speed=2px);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The bosses
+// ---------------------------------------------------------------------------
+
+class MidbossAttack : NonSpell {
+	hp = 1200;
+	time = 24s;
+
+	void main() {
+		forever {
+			for (int i = 0; i < 4; i++) {
+				play_sound(Sound.ATTACK_MID);
+				Rice.fire_ring(14 | 18 | 22 | 27, angle_to_player + i * 5deg, speed=1.6px + 0.2px * i);
+				wait(10f);
+			}
+			move_randomly(80px, 20px, 50f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+}
+
+class NonSpell1 : NonSpell {
+	hp = 1400;
+	time = 28s;
+
+	void main() {
+		int count = 0;
+		every 44f | 38f | 33f | 28f {
+			play_sound(Sound.ATTACK_MID);
+			mirrored { Leaf.fire_fan(5 | 6 | 7 | 9, 50deg, spread=70deg, speed=2px); }
+			count++;
+			if (count % 3 == 0) {
+				Orb.fire_fan(3 | 3 | 5 | 5, angle_to_player, spread=40deg, speed=2.4px);
+				move_randomly(70px, 16px, 40f, Easing.IN_OUT_SINE);
+			}
+		}
+	}
+}
+
+// Leaves blown off a branch: they slow down in the air, then drop
+class FallingLeaf : Leaf {
+	void main() {
+		accelerate(-0.06px, 50f);
+		set_angle(Direction.DOWN + 10deg);
+		accelerate(0.02px, 60f);
+	}
+}
+
+class LeavesCard : SpellCard {
+	name = "Falling Leaves";
+	hp = 2000;
+	time = 40s;
+	position = (Field.center.x, 90px);
+
+	void main() {
+		int count = 0;
+		every 30f | 25f | 21f | 17f {
+			play_sound(Sound.ATTACK_DARK);
+			FallingLeaf.fire_ring(12 | 15 | 18 | 22, random_angle(), speed=random(3px, 5.2px));
+			count++;
+			if (count % 5 == 0) { move_randomly(90px, 16px, 40f, Easing.IN_OUT_SINE); }
+		}
+	}
+}
+
+class LanternsCard : SpellCard {
+	name = "Lanterns on the Water";
+	hp = 2600;
+	time = 50s;
+	position = (Field.center.x, 90px);
+	life_pieces = 1;
+
+	void main() {
+		Angle turn = 0deg;
+		int count = 0;
+		every 10f | 9f | 8f | 7f {
+			play_sound(Sound.TWINKLE_SHORT);
+			Rice.fire_ring(4 | 5 | 5 | 6, turn, speed=1.8px, color=Color.YELLOW);
+			turn += 13deg;
+			count++;
+			if (count % 9 == 0) {
+				play_sound(Sound.ATTACK_DARK);
+				Orb.fire_ring(12 | 15 | 18 | 22, angle_to_player, speed=1.4px, color=Color.ORANGE);
+			}
+		}
+	}
+}
+
+class Midboss : Boss {
+	name = "Midboss";
+	look = Look.FAIRY_BIG;
+	position = (Field.center.x, 90px);
+	bars = [[MidbossAttack]];
+}
+
+class BridgeBoss : Boss {
+	name = "Boss";
+	look = Look.FAIRY_BIG;
+	position = (Field.center.x, 90px);
+	bars = [[NonSpell1, LeavesCard], [LanternsCard]];
+
+	void on_defeat() { play_sound(Sound.DEFEATED); }
+}
+
+// ---------------------------------------------------------------------------
+// The stage
+// ---------------------------------------------------------------------------
+
+class WoodenBridge : Stage {
+	void main() {
+		Background.set_texture(Side.FLOOR, Surface.WOOD_FLOOR);
+		Background.set_texture(Side.WALLS, Surface.STARS);
+		Background.set_texture(Side.CEILING, Surface.STARS);
+		Background.set_speed(2px, over=2s);
+		Background.add_object_row(Prop.LANTERN, at=(-140px, -40px), spacing=260px, glow=1x);
+		Background.add_object_row(Prop.LANTERN, at=(140px, -40px), spacing=260px, glow=1x);
+
+		timeline {
+			at 2s { spawn_row(Fairy(bend=0.8deg), 6, from=(60px, -16px), to=(140px, -16px), every=16f); }
+			at 6s { spawn_row(Fairy(bend=-0.8deg), 6, from=(324px, -16px), to=(244px, -16px), every=16f); }
+			at 11s { spawn_row(RedFairy, 2, from=(110px, -16px), to=(274px, -16px)); }
+			at 16s { spawn_row(Fairy, 9, from=(40px, -16px), to=(344px, -16px), every=10f); }
+			at 21s { spawn_row(RedFairy, 3, from=(80px, -16px), to=(304px, -16px), every=30f); }
+		}
+		wait(2s);
+		wait_until(enemy_count == 0);
+
+		section("midboss");
+		spawn(Midboss);
+		This.wait_for_boss();
+
+		repeat 2 {
+			spawn_row(Fairy(bend=0.8deg), 5, from=(40px, -16px), to=(120px, -16px), every=12f);
+			spawn_row(Fairy(bend=-0.8deg), 5, from=(344px, -16px), to=(264px, -16px), every=12f);
+			spawn(RedFairy, at=(Field.center.x, -16px));
+			wait(5s);
+		}
+
+		section("boss");
+		Background.set_speed(1px, over=3s);
+		wait(1s);
+		spawn(BridgeBoss);
+		This.wait_for_boss();
+		wait(2s);
+	}
+
+	void wait_for_boss() {
+		wait(2f);
+		wait_until(!This.boss.is_alive);
+		wait(2s);
+	}
+}

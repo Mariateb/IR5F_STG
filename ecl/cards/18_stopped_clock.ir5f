@@ -1,0 +1,51 @@
+// 18. Stopped clock
+//    Time stops, and knives appear all around the player. They aren't aimed
+//    quite at them: keep calm, and find the way out as they close in.
+//    Shows: stop_time, offset to place bullets around a point
+
+class Knife : Bullet {
+	shape = Shape.KNIFE;
+	color = Color.CYAN;
+	spawn_time = Speed.FAST;
+}
+
+class Trap : Knife {
+	color = Color.RED;
+	acceleration = 0.03px;
+	acceleration_time = 60f;
+}
+
+class StoppedClock : SpellCard {
+	name = "Stopped Clock";
+	hp = 3200;
+	time = 55s;
+	position = (Field.center.x, 100px);
+
+	void main() {
+		int way = 1;
+		forever {
+			Angle turn = random_angle();
+			repeat 5 {
+				play_sound(Sound.ATTACK_MID);
+				Knife.fire_ring(14 | 18 | 22 | 27, turn, speed=2.2px);
+				turn += way * 6deg;
+				wait(16f | 15f | 14f | 12f);
+			}
+			wait(20f);
+			This.close_in(way);
+			way = -way;
+			move_randomly(80px, 20px, 60f | 54f | 48f | 40f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+
+	// `way` says on which side of the player they all pass
+	void close_in(int way) {
+		stop_time {
+			for (Angle a in circle(12 | 14 | 16 | 20, random_angle())) {
+				Trap.fire(a + 180deg + way * 17deg, speed=0.5px, at=Player + offset(a, 100px));
+				wait(2f);
+			}
+			wait(10f);
+		}
+	}
+}

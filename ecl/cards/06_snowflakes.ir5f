@@ -1,0 +1,41 @@
+// 6. Snowflakes
+//    Big six-pointed flakes open slowly, while light snow falls between them.
+//    Shows: fire_star, a rotation of the image, at= to fire from elsewhere
+
+class Ice : Bullet {
+	shape = Shape.CRYSTAL;
+	color = Color.CYAN;
+	spawn_time = Speed.NORMAL;
+}
+
+class Snow : Bullet {
+	shape = Shape.STAR;
+	color = Color.WHITE;
+	rotation = Rotation.SPIN;
+	rotation_angle = 3deg;
+}
+
+class Snowflakes : SpellCard {
+	name = "Snowflakes";
+	hp = 2600;
+	time = 50s;
+	position = (Field.center.x, 100px);
+
+	void main() {
+		start(This.snow());
+		Angle turn = 0deg;
+		int side = 1;
+		every 60f | 52f | 46f | 40f {
+			play_sound(Sound.TWINKLE);
+			Ice.fire_star(6, 2 | 3 | 3 | 4, turn, speed=2px, inner=0.5x, at=This + (side * 50px, 0px));
+			turn += 11deg;
+			side = -side;
+		}
+	}
+
+	void snow() {
+		every 16f | 13f | 10f | 8f {
+			Snow.fire(Direction.DOWN + random(-12deg, 12deg), speed=random(0.9px, 1.5px), at=(random(0px, Field.width), -8px));
+		}
+	}
+}

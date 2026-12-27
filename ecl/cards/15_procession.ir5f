@@ -1,0 +1,50 @@
+// 15. Procession
+//    Red and blue spirits march out together. Only one color is there at a
+//    time: go through the ghosts, and be out of them before they turn solid.
+//    Shows: ghost, set_ghost on a whole class (Red.all), a field of the card
+
+class Red : Bullet {
+	shape = Shape.ORB;
+	color = Color.RED;
+}
+
+class Blue : Bullet {
+	shape = Shape.ORB;
+	color = Color.BLUE;
+}
+
+class Procession : SpellCard {
+	name = "Procession";
+	hp = 3000;
+	time = 55s;
+	position = (Field.center.x, 100px);
+
+	bool is_red_solid = true;
+
+	void main() {
+		start(This.change());
+		Angle turn = 0deg;
+		every 24f | 21f | 18f | 15f {
+			play_sound(Sound.ATTACK_MID);
+			Red.fire_ring(16 | 20 | 24 | 28, turn, speed=1.5px, ghost=!This.is_red_solid);
+			Blue.fire_ring(16 | 20 | 24 | 28, -turn, speed=1.5px, ghost=This.is_red_solid);
+			turn += 5deg;
+		}
+	}
+
+	// One fades at once, the other takes its time: nothing hits in between
+	void change() {
+		every 150f | 140f | 130f | 120f {
+			wait(40f);
+			play_sound(Sound.HORN);
+			This.is_red_solid = !This.is_red_solid;
+			if (This.is_red_solid) {
+				Blue.all.set_ghost(true, over=10f);
+				Red.all.set_ghost(false, over=40f);
+			} else {
+				Red.all.set_ghost(true, over=10f);
+				Blue.all.set_ghost(false, over=40f);
+			}
+		}
+	}
+}

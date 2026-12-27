@@ -1,0 +1,55 @@
+// 16. Thunder
+//    A line marks where lightning is about to fall. It strikes, and sparks fly
+//    out to both sides, slowly: stay close to it and slip between them.
+//    Shows: show_warning_line, a short beam, Screen.shake
+
+class Lightning : Bullet {
+	shape = Shape.LASER;
+	color = Color.YELLOW;
+}
+
+class Spark : Bullet {
+	shape = Shape.DART;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;
+}
+
+class Cloud : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.PURPLE;
+	spawn_time = Speed.NORMAL;
+}
+
+class Thunder : SpellCard {
+	name = "Thunder";
+	hp = 3000;
+	time = 55s;
+	position = (Field.center.x, 80px);
+
+	void main() {
+		int count = 0;
+		every 46f | 38f | 32f | 26f {
+			start(This.strike(clamp(Player.x + random(-50px, 50px), 10px, Field.width - 10px)));
+			count++;
+			if (count % 3 == 0) {
+				play_sound(Sound.ATTACK_DARK);
+				Cloud.fire_ring(9 | 11 | 13 | 16, random_angle(), speed=1.3px);
+			}
+			if (count % 6 == 0) { move_randomly(80px, 16px, 50f, Easing.IN_OUT_SINE); }
+		}
+	}
+
+	void strike(Length x) {
+		show_warning_line(Direction.DOWN, 45f, width=18px, at=(x, -10px));
+		wait(45f);
+		play_sound(Sound.LASER_SHORT);
+		Screen.shake(2px, 8f);
+		Lightning.fire_beam(Direction.DOWN, length=470px, width=16px, warning=0f, duration=10f, grow_time=2f, at=(x, -10px));
+		Length first = random(0px, 50px);
+		for (int i = 0; i < (8 | 9 | 10 | 12); i++) {
+			Point from = (x, first + i * (56px | 50px | 44px | 38px));
+			Spark.fire(random(-8deg, 8deg), speed=1.4px, at=from);
+			Spark.fire(180deg + random(-8deg, 8deg), speed=1.4px, at=from);
+		}
+	}
+}

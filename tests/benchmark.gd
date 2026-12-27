@@ -21,8 +21,8 @@ const SCENES := {
 	"stress": ["res://tests/cards/stress_test.txt", 2100, "", 1],
 	"stress2": ["res://tests/cards/stress_test_2.ir5f", 3000, "", 1],
 	"touching": ["res://tests/cards/many_touches.ir5f", 300, "", 1],
-	"scripts": ["res://ecl/cards/09_hourglass.ir5f", 1620, "", 3],
-	"lasers": ["res://ecl/cards/06_prism.ir5f", 1100, "", 3],
+	"scripts": ["res://ecl/cards/17_rose_garden.ir5f", 1100, "", 3],
+	"lasers": ["res://ecl/cards/12_ribbons.ir5f", 1100, "", 3],
 }
 const FRAMES := 300
 

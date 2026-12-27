@@ -1,0 +1,39 @@
+// 3. Fountain
+//    Water goes up and falls back over the whole field. Read where the drops
+//    come down, and step out of the way of the ripples.
+//    Shows: gravity, random, two attacks at the same time (start)
+
+class Drop : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.CYAN;
+	gravity = 0.02px;
+}
+
+class Ripple : Bullet {
+	shape = Shape.RING;
+	color = Color.BLUE;
+	spawn_time = Speed.FAST;
+}
+
+class Fountain : SpellCard {
+	name = "Fountain";
+	hp = 2400;
+	time = 45s;
+	position = (Field.center.x, 170px);
+
+	void main() {
+		start(This.ripple());
+		every 5f | 4f | 3f | 2f {
+			play_sound(Sound.TWINKLE_SHORT);
+			Drop.fire(Direction.UP + random(-40deg, 40deg), speed=random(1.8px, 2.9px));
+		}
+	}
+
+	void ripple() {
+		wait(60f);
+		every 100f | 86f | 74f | 62f {
+			play_sound(Sound.ATTACK_DARK);
+			Ripple.fire_ring(14 | 17 | 20 | 24, random_angle(), speed=1.4px);
+		}
+	}
+}

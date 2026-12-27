@@ -1,0 +1,76 @@
+// 20. Last light
+//    The last card of a game: the same turning star three times, each time with
+//    more around it. Fast, but its gaps are wide.
+//    Shows: on_hp, one method for every phase, effects on the background
+
+class Ray : Bullet {
+	shape = Shape.ARROWHEAD;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;
+}
+
+class Sun : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.ORANGE;
+	spawn_time = Speed.NORMAL;
+}
+
+class Flare : Bullet {
+	shape = Shape.FLASH;
+	color = Color.RED;
+	spawn_time = Speed.FAST;
+}
+
+class LastLight : SpellCard {
+	name = "Last Light";
+	hp = 4600;
+	time = 80s;
+	position = (Field.center.x, 120px);
+
+	void main() {
+		on_hp(66%) { This.shine(2); }
+		on_hp(33%) { This.shine(3); }
+		This.shine(1);
+	}
+
+	void shine(int phase) {
+		play_sound(phase == 3 ? Sound.CAUTION : Sound.HORN);
+		Screen.shake(2px * phase, 24f);
+		Background.set_vignette(0.2x * phase, over=1s);
+		clear_bullets(fade=Speed.NORMAL);
+		wait(50f);
+		if (phase >= 2) { start(This.throw_suns(phase)); }
+		if (phase == 3) { start(This.flare()); }
+
+		Angle turn = angle_to_player + 36deg;
+		int count = 0;
+		every 6f | 6f | 5f | 5f {
+			play_sound(Sound.ATTACK_MID);
+			Ray.fire_ring(5 | 5 | 5 | 6, turn, speed=3.2px);
+			Ray.fire_ring(5 | 5 | 5 | 6, -turn, speed=2.6px, color=Color.WHITE);
+			turn += count / 30 % 2 == 0 ? 7deg : -4deg;     // it swings back now and then
+			count++;
+		}
+	}
+
+	void throw_suns(int phase) {
+		every 100f - 12f * phase {
+			play_sound(Sound.ATTACK_DARK);
+			Sun.fire_ring(10 | 12 | 14 | 17, random_angle(), speed=1.9px);
+		}
+	}
+
+	void flare() {
+		wait(30f);
+		every 70f | 62f | 54f | 46f {
+			play_sound(Sound.ATTACK_BRIGHT);
+			Angle aim = angle_to_player;
+			for (int i = 0; i < 4; i++) {
+				Flare.fire_fan(2 | 2 | 4 | 4, aim, spread=20deg, speed=2.8px + 0.4px * i);
+				wait(3f);
+			}
+		}
+	}
+
+	void on_end() { Background.set_vignette(0x, over=1s); }
+}

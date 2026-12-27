@@ -1,0 +1,48 @@
+// 17. Rose garden
+//    The boss draws roses in the air, and they open as they come. Each has
+//    another number of petals, so the gaps are never in the same place.
+//    Shows: a curve of your own (Curve, get_point), fire_along
+
+// The radius goes up and down around the circle
+class Rose : Curve {
+	int petals = 5;
+	Angle tilt = 0deg;
+
+	Point get_point(Angle t) {
+		Length radius = 40px + sin(t * This.petals, 20px);
+		return (cos(t + This.tilt, radius), sin(t + This.tilt, radius));
+	}
+}
+
+class Petal : Bullet {
+	shape = Shape.RICE;
+	color = Color.RED;
+	spawn_time = Speed.FAST;
+}
+
+class Thorn : Bullet {
+	shape = Shape.DART;
+	color = Color.GREEN;
+	spawn_time = Speed.FAST;
+}
+
+class RoseGarden : SpellCard {
+	name = "Rose Garden";
+	hp = 3000;
+	time = 55s;
+	position = (Field.center.x, 110px);
+
+	void main() {
+		int petals = 3;
+		forever {
+			play_sound(Sound.TWINKLE);
+			Petal.fire_along(Rose(petals=petals, tilt=random_angle()), 40 | 50 | 60 | 72, speed=1.9px, direction=Along.EXPAND, color=petals % 2 == 0 ? Color.PINK : Color.RED);
+			petals = petals == 7 ? 3 : petals + 1;
+			wait(30f | 26f | 22f | 18f);
+			play_sound(Sound.ATTACK_BRIGHT);
+			Thorn.fire_fan(2 | 2 | 4 | 4, angle_to_player, spread=24deg, speed=2.8px);
+			wait(30f | 26f | 22f | 18f);
+			if (petals == 5) { move_randomly(70px, 20px, 40f, Easing.IN_OUT_SINE); }
+		}
+	}
+}

@@ -1,0 +1,70 @@
+// 14. Moonrise
+//    Rows of light cross the field, and the moon bends them on their way. Where
+//    it's safe depends on how high it is.
+//    Shows: attract, a familiar that can't be shot, on_draw
+
+class Ray : Bullet {
+	shape = Shape.RICE;
+	color = Color.WHITE;
+}
+
+class MoonDust : Bullet {
+	shape = Shape.ORB;
+	color = Color.PURPLE;
+	spawn_time = Speed.FAST;
+}
+
+class Moon : Enemy {
+	look = Look.INVISIBLE;
+	radius = 0px;                            // nothing to shoot or to touch
+
+	void main() {
+		start(This.pull());
+		forever {
+			move_to((Field.center.x, 170px), 4s, Easing.IN_OUT_SINE, wait=true);
+			move_to((Field.center.x, 290px), 4s, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+
+	void pull() {
+		forever {
+			Ray.all.attract(0.03px, radius=130px, time=20f, at=This);
+			wait(20f);
+		}
+	}
+
+	void on_draw() {
+		draw_circle(This, 22px, color=Color.YELLOW, opacity=0.5x);
+		draw_circle(This, 34px, width=1px, color=Color.YELLOW, opacity=0.4x);
+	}
+}
+
+class Moonrise : SpellCard {
+	name = "Moonrise";
+	hp = 2800;
+	time = 50s;
+	position = (Field.center.x, 80px);
+
+	void main() {
+		summon(Moon, at=(Field.center.x, 290px));
+		start(This.scatter());
+		int row = 0;
+		every 26f | 22f | 18f | 15f {
+			play_sound(Sound.TWINKLE_SHORT);
+			// One row from each side, never at the same height
+			Length shift = row % 4 * 14px;
+			Ray.fire_wall(6 | 7 | 8 | 9, Direction.RIGHT, width=330px, speed=2px, at=(-6px, 260px + shift));
+			Ray.fire_wall(6 | 7 | 8 | 9, Direction.LEFT, width=330px, speed=2px, at=(Field.width + 6px, 288px - shift), color=Color.CYAN);
+			row++;
+			wait(20f);
+		}
+	}
+
+	void scatter() {
+		wait(90f);
+		every 110f | 95f | 80f | 65f {
+			play_sound(Sound.ATTACK_DARK);
+			MoonDust.fire_ring(12 | 15 | 18 | 22, angle_to_player, speed=1.6px);
+		}
+	}
+}

@@ -1,0 +1,40 @@
+// 13. Still water
+//    The lower half of the field fills with water, which slows everything in
+//    it. The bullets pile up there, and all leave at once when it goes away.
+//    Shows: a zone that slows bullets (place_zone), sounds as warnings
+
+class Arrow : Bullet {
+	shape = Shape.ARROWHEAD;
+	color = Color.CYAN;
+	spawn_time = Speed.FAST;
+}
+
+class StillWater : SpellCard {
+	name = "Still Water";
+	hp = 2800;
+	time = 50s;
+	position = (Field.center.x, 90px);
+
+	void main() {
+		start(This.fill());
+		int count = 0;
+		every 22f | 18f | 16f | 13f {
+			play_sound(Sound.ATTACK_MID);
+			// Half a gap from the player, then a quarter to each side
+			int amount = 15 | 18 | 21 | 25;
+			Arrow.fire_ring(amount, angle_to_player + 180deg / amount + (count % 3 - 1) * 4deg, speed=2.8px);
+			count++;
+		}
+	}
+
+	void fill() {
+		forever {
+			wait(2s);
+			play_sound(Sound.ENERGY);
+			place_zone(size=(Field.width, 200px), speed=0.45x, color=Color.BLUE, time=5s, at=(Field.center.x, 348px));
+			wait(4s);
+			play_sound(Sound.CAUTION);       // it goes away in one second
+			wait(1s);
+		}
+	}
+}

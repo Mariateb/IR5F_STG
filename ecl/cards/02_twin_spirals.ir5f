@@ -1,0 +1,39 @@
+// 2. Twin spirals
+//    Two spirals, one the mirror of the other. They cross in front of the
+//    player and leave diamonds to move through.
+//    Shows: mirrored, a spiral made with a variable, repeat
+
+class Shard : Bullet {
+	shape = Shape.CRYSTAL;
+	color = Color.CYAN;
+	spawn_time = Speed.FAST;
+}
+
+class Orb : Bullet {
+	shape = Shape.ORB;
+	color = Color.BLUE;
+	spawn_time = Speed.FAST;
+}
+
+class TwinSpirals : SpellCard {
+	name = "Twin Spirals";
+	hp = 2400;
+	time = 45s;
+	position = (Field.center.x, 100px);
+
+	void main() {
+		Angle turn = 0deg;
+		forever {
+			repeat 36 {
+				play_sound(Sound.TWINKLE_SHORT);
+				mirrored { Shard.fire_ring(3 | 4 | 5 | 6, turn, speed=2px); }
+				turn += 8deg;
+				wait(6f);
+			}
+			wait(20f);
+			play_sound(Sound.ATTACK_DARK);
+			Orb.fire_ring(18 | 22 | 26 | 32, angle_to_player, speed=1.8px);
+			move_randomly(60px, 16px, 40f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+}

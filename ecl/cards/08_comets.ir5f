@@ -1,0 +1,58 @@
+// 8. Comets
+//    Comets cross the sky, and their dust hangs behind them before it falls.
+//    Shows: a trail, random, a method with a parameter
+
+class Dust : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.YELLOW;
+	spawn_time = Speed.NORMAL;
+
+	void main() {
+		set_speed(0px, wait=40f);
+		set_angle(Direction.DOWN);
+		accelerate(random(0.012px, 0.028px), 80f);   // each at its own speed: the line opens
+	}
+}
+
+class Comet : Bullet {
+	shape = Shape.BIG_STAR;
+	color = Color.ORANGE;
+	rotation = Rotation.SPIN;
+	rotation_angle = 5deg;
+	trail = Dust;
+	trail_every = 6f | 5f | 5f | 4f;
+}
+
+class Star : Bullet {
+	shape = Shape.STAR;
+	color = Color.BLUE;
+	spawn_time = Speed.FAST;
+}
+
+class Comets : SpellCard {
+	name = "Comets";
+	hp = 2800;
+	time = 50s;
+	position = (Field.center.x, 110px);
+
+	void main() {
+		int side = 1;
+		forever {
+			repeat 4 {
+				This.throw_comet(side);
+				side = -side;
+				wait(36f | 32f | 28f | 24f);
+			}
+			play_sound(Sound.ATTACK_DARK);
+			Star.fire_ring(14 | 18 | 22 | 28, angle_to_player, speed=2px);
+			wait(30f);
+		}
+	}
+
+	// From the top of one side to the other. 1 is from the left
+	void throw_comet(int side) {
+		play_sound(Sound.TWINKLE_SWEEP);
+		Point from = (Field.center.x - side * 200px, random(10px, 120px));
+		Comet.fire(Direction.DOWN - side * random(66deg, 80deg), speed=4px, at=from);
+	}
+}
