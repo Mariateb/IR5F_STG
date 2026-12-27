@@ -77,6 +77,11 @@ func apply_settings() -> void:
 		node.texture_filter = filter
 	for node in core_nodes:
 		node.visible = settings.merged_cores
+	for i in body_nodes.size():
+		var cell: int = [BulletCatalog.CELL_64, BulletCatalog.CELL_32, BulletCatalog.CELL_16][i]
+		for node in [body_nodes[i], core_nodes[i]]:
+			node.texture = SoftSheets.get_sheet(cell) if settings.antialias else BulletCatalog.get_sheet(cell)
+			(node.material as ShaderMaterial).set_shader_parameter("antialias", settings.antialias)
 
 # Builds the rotation and cell tables
 static func build_tables() -> void:
@@ -98,7 +103,7 @@ static func build_tables() -> void:
 			CELL_V[type * COLOR_COUNT + color] = region.position.y / sheet.y
 	measure_boxes(type_count)
 
-# Measures each sprite's size on the sheets
+# Measures each sprite's size on the sheets, and a texel more for its smooth edge
 static func measure_boxes(type_count: int) -> void:
 	CELL_BOX.resize(type_count * COLOR_COUNT * 4)
 	var images := {}
@@ -126,10 +131,19 @@ static func measure_boxes(type_count: int) -> void:
 					if minf(c.r, minf(c.g, c.b)) >= SpriteShaders.CORE_THRESHOLD - SpriteShaders.CORE_SOFTNESS:
 						core = core.max(reach)
 			var i := (type * COLOR_COUNT + color) * 4
-			CELL_BOX[i] = minf((body.x + 1.0) / half.x, 1.0) if body.x > 0.0 else 0.0
-			CELL_BOX[i + 1] = minf((body.y + 1.0) / half.y, 1.0) if body.y > 0.0 else 0.0
-			CELL_BOX[i + 2] = minf((core.x + 1.0) / half.x, 1.0) if core.x > 0.0 else 0.0
-			CELL_BOX[i + 3] = minf((core.y + 1.0) / half.y, 1.0) if core.y > 0.0 else 0.0
+			CELL_BOX[i] = (body.x + 1.0) / half.x if body.x > 0.0 else 0.0
+			CELL_BOX[i + 1] = (body.y + 1.0) / half.y if body.y > 0.0 else 0.0
+			CELL_BOX[i + 2] = (core.x + 1.0) / half.x if core.x > 0.0 else 0.0
+			CELL_BOX[i + 3] = (core.y + 1.0) / half.y if core.y > 0.0 else 0.0
+
+# Where the middle of each row's type is on a sheet (BulletCatalog.MIDDLES)
+static func middles_of(cell: int) -> PackedVector2Array:
+	var middles := PackedVector2Array()
+	middles.resize(SpriteShaders.MAX_ROWS)
+	for type: int in BulletCatalog.MIDDLES:
+		if BulletCatalog.CELL[type] == cell:
+			middles[BulletCatalog.ROW[type]] = BulletCatalog.MIDDLES[type]
+	return middles
 
 # Node drawing one sheet
 func make_body_node(cell: int) -> MultiMeshInstance2D:
@@ -157,6 +171,7 @@ func make_body_node(cell: int) -> MultiMeshInstance2D:
 
 	var material := SpriteShaders.material(SpriteShaders.BULLET_BODY)
 	material.set_shader_parameter("cell_uv", Vector2(cell, cell) / sheet.get_size())
+	material.set_shader_parameter("middles", middles_of(cell))
 
 	var node := MultiMeshInstance2D.new()
 	node.multimesh = mm
@@ -168,6 +183,7 @@ func make_body_node(cell: int) -> MultiMeshInstance2D:
 func make_core_node(body: MultiMeshInstance2D) -> MultiMeshInstance2D:
 	var material := SpriteShaders.material(SpriteShaders.BULLET_CORE)
 	material.set_shader_parameter("cell_uv", (body.material as ShaderMaterial).get_shader_parameter("cell_uv"))
+	material.set_shader_parameter("middles", (body.material as ShaderMaterial).get_shader_parameter("middles"))
 	var node := MultiMeshInstance2D.new()
 	node.multimesh = body.multimesh
 	node.texture = body.texture

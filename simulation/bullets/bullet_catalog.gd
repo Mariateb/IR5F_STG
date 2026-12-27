@@ -52,7 +52,7 @@ const TYPES := [
 	[32, 4, 2.4, 15.0],    # ARROW        (thin like the kunai)
 	[32, 5, 7.0, 15.0],    # HEART
 	[32, 6, 4.0, 14.0],    # BIG_RICE
-	[32, 7, 4.0, 15.0],    # QUAVER
+	[32, 7, 4.0, 24.0],    # QUAVER       (from its head: MIDDLES)
 	[32, 8, 3.0, 14.0],    # REST
 	[32, 9, 7.0, 14.0],    # BIG_STAR
 	[32, 10, 4.0, 11.0],   # BIG_FLASH
@@ -61,6 +61,13 @@ const TYPES := [
 	[64, 2, 20.0, 32.0],   # HUGE_YIN_YANG
 	[64, 3, 20.0, 31.0],   # HUGE_INVERTED_ORB
 ]
+
+# The types whose middle, where the hitbox is, isn't the middle of their cell: how
+# far it is from it (px). The bullet is there, and turns around it
+const MIDDLES := { ECLNames.BulletTypes.QUAVER: Vector2(-0.5, 9.0) }   # the note's head
+
+# The types that are a light: they fade out around their middle (SoftSheets)
+const GLOWS := [ECLNames.BulletTypes.FLASH, ECLNames.BulletTypes.BIG_FLASH, ECLNames.BulletTypes.HUGE_FLASH]
 
 # The first built-in types of the 32x32 and the 64x64 sheets
 const FIRST_32 := ECLNames.BulletTypes.BIG_ORB

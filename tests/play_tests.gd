@@ -29,12 +29,13 @@ func measure_edge(type: int) -> float:
 		sheet.decompress()
 	var cell := BulletCatalog.get_cell_size(type)
 	var far := 0.0
+	var middle: Vector2 = Vector2.ONE * cell / 2.0 + BulletCatalog.MIDDLES.get(type, Vector2.ZERO)
 	for color in ECLNames.BulletColors.size():
 		var at := Vector2i(BulletCatalog.get_region(type, color).position)
 		for y in cell:
 			for x in cell:
 				if sheet.get_pixel(at.x + x, at.y + y).a >= 0.25:
-					far = maxf(far, maxf(absf(x + 0.5 - cell / 2.0), absf(y + 0.5 - cell / 2.0)) + 0.5)
+					far = maxf(far, maxf(absf(x + 0.5 - middle.x), absf(y + 0.5 - middle.y)) + 0.5)
 	return far
 
 func test_hitbox(_cards: PackedStringArray) -> void:

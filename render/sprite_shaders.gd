@@ -10,7 +10,7 @@ class_name SpriteShaders
 # linear filtering, but only across the one screen pixel where two texels
 # meet. Pixels stay sharp, and rotated sprites get smooth edges instead of
 # jagged ones. The sample stays inside the sprite's own cell, so neighbors on
-# the sheet never bleed in. (Lasers are stretched and dithered: they get their
+# the sheet never bleed in. The sheet's own opacities: SoftSheets. (Lasers are stretched and dithered: they get their
 # own smooth shaders instead, LASER_BODY and LASER_CORE.)
 #
 # MERGED CORES: everything is drawn twice. First the whole sprites (the
@@ -25,6 +25,8 @@ class_name SpriteShaders
 
 const CORE_THRESHOLD := 0.85   # how white a pixel must be to count as core (0-1): raise it if tinted highlights count as core, lower it if cores look too small
 const CORE_SOFTNESS := 0.15    # pixels this much less white fade in, for a soft core edge
+
+const MAX_ROWS := 64   # of a bullet sheet, in `middles`: 64 in the shaders too. The rows after have no middle of their own
 
 const COMMON := """
 shader_type canvas_item;
@@ -41,6 +43,14 @@ vec2 aa_uv(vec2 uv, vec2 size, vec2 width, vec2 lo, vec2 hi) {
 	vec2 half_texel = 0.5 / size;
 	return clamp(texel / size, lo + half_texel, hi - half_texel);
 }
+
+// How much of a screen pixel is inside the cell: the edge of a picture that
+// fills its cell is smooth too (the quad goes a texel further)
+float cell_cover(vec2 uv, vec2 size, vec2 width, vec2 lo, vec2 hi) {
+	vec2 inside = min(uv - lo, hi - uv) * size;
+	vec2 cover = clamp(inside / max(width, vec2(1e-4)) + 0.5, 0.0, 1.0);
+	return cover.x * cover.y;
+}
 """
 
 # --- Bullets (MultiMesh: one quad per bullet, see BulletRenderer) -----------
@@ -51,12 +61,17 @@ vec2 aa_uv(vec2 uv, vec2 size, vec2 width, vec2 lo, vec2 hi) {
 
 const BULLET_BODY := COMMON + """
 uniform vec2 cell_uv;   // size of one cell, in UV units
+uniform bool antialias = true;
+uniform vec2 middles[64];   // of each row's type (BulletCatalog.MIDDLES)
+vec2 middle_of(int row) {
+	return row < 64 ? middles[row] : vec2(0.0);
+}
 varying vec2 cell_min;
 varying vec2 cell_max;
 varying float fade;
 void vertex() {
 	vec2 box = COLOR.rg;
-	VERTEX *= box;
+	VERTEX = VERTEX * box - middle_of(int(round(INSTANCE_CUSTOM.y / cell_uv.y)));
 	cell_min = INSTANCE_CUSTOM.xy;
 	cell_max = INSTANCE_CUSTOM.xy + cell_uv;
 	UV = INSTANCE_CUSTOM.xy + (0.5 + (UV - 0.5) * box) * cell_uv;
@@ -64,21 +79,29 @@ void vertex() {
 }
 void fragment() {
 	vec2 size = vec2(textureSize(TEXTURE, 0));
-	vec4 c = texture(TEXTURE, aa_uv(UV, size, fwidth(UV * size), cell_min, cell_max));
+	vec2 width = antialias ? fwidth(UV * size) : vec2(0.0);
+	vec4 c = texture(TEXTURE, aa_uv(UV, size, width, cell_min, cell_max));
+	c.a *= cell_cover(UV, size, width, cell_min, cell_max);
 	COLOR = vec4(c.rgb, c.a * fade);
 }
 """
 
 const BULLET_CORE := COMMON + """
+const float CORE_CLEAR = 0.9;   // a pixel less solid than this isn't in the core
 uniform vec2 cell_uv;
 uniform float threshold;
+uniform bool antialias = true;
+uniform vec2 middles[64];   // of each row's type (BulletCatalog.MIDDLES)
+vec2 middle_of(int row) {
+	return row < 64 ? middles[row] : vec2(0.0);
+}
 uniform float softness;
 varying vec2 cell_min;
 varying vec2 cell_max;
 varying float fade;
 void vertex() {
 	vec2 box = INSTANCE_CUSTOM.zw;
-	VERTEX *= box;
+	VERTEX = VERTEX * box - middle_of(int(round(INSTANCE_CUSTOM.y / cell_uv.y)));
 	cell_min = INSTANCE_CUSTOM.xy;
 	cell_max = INSTANCE_CUSTOM.xy + cell_uv;
 	UV = INSTANCE_CUSTOM.xy + (0.5 + (UV - 0.5) * box) * cell_uv;
@@ -86,12 +109,16 @@ void vertex() {
 }
 void fragment() {
 	vec2 size = vec2(textureSize(TEXTURE, 0));
-	vec4 c = texture(TEXTURE, aa_uv(UV, size, fwidth(UV * size), cell_min, cell_max));
+	vec2 width = antialias ? fwidth(UV * size) : vec2(0.0);
+	vec4 c = texture(TEXTURE, aa_uv(UV, size, width, cell_min, cell_max));
+	c.a *= cell_cover(UV, size, width, cell_min, cell_max);
 	float whiteness = min(c.r, min(c.g, c.b));
 	if (whiteness < threshold - softness) {
 		discard;
 	}
-	COLOR = vec4(1.0, 1.0, 1.0, c.a * fade * smoothstep(threshold - softness, threshold, whiteness));
+	// Only the solid pixels: drawn a second time, a clear one would be more solid
+	float solid = smoothstep(CORE_CLEAR, 1.0, c.a);
+	COLOR = vec4(1.0, 1.0, 1.0, solid * fade * smoothstep(threshold - softness, threshold, whiteness));
 }
 """
 

@@ -9,10 +9,12 @@ const LOOKS := """{ "looks": {
 	"portraits": { "PLACEHOLDER_RED": { "color": "#c8505a" } } }"""
 
 func test_look(_cards: PackedStringArray) -> void:
-	for code: String in [BackgroundEffects.COMBINE_SHADER, LaserGlow.BLUR]:
+	for code: String in [BackgroundEffects.COMBINE_SHADER, LaserGlow.BLUR, SpriteShaders.BULLET_BODY, SpriteShaders.BULLET_CORE]:
 		var shader := Shader.new()
 		shader.code = code
 		expect("a shader that can't be read", shader.get_shader_uniform_list().is_empty(), false)
+	check_opacities()
+	check_middles()
 	check_mistakes()
 	AssetList.load_text(LOOKS)
 	check_animation()
@@ -37,6 +39,56 @@ func game_of(code: String) -> GameState:
 	if game == null:
 		fail("look: a test card doesn't compile")
 	return game
+
+# A type's hitbox is on its picture: all of it, for the ones with a middle of their own
+func check_middles() -> void:
+	for type: int in BulletCatalog.MIDDLES:
+		var art := BulletCatalog.read_image(BulletCatalog.get_texture(type))
+		var cell := BulletCatalog.get_cell_size(type)
+		var at := BulletCatalog.get_region(type, 0).position
+		var middle: Vector2 = Vector2.ONE * cell / 2.0 + BulletCatalog.MIDDLES[type]
+		for y in cell:
+			for x in cell:
+				if middle.distance_to(Vector2(x + 0.5, y + 0.5)) * GameBoard.UNIT <= BulletCatalog.HITBOX[type]:
+					expect("type %d's hitbox at %d, %d of its picture" % [type, x, y], art.get_pixel(int(at.x) + x, int(at.y) + y).a, 1.0)
+		expect("where the shader has it", BulletRenderer.middles_of(cell)[BulletCatalog.ROW[type]], BulletCatalog.MIDDLES[type])
+
+# The opacity of the bullets' pixels: colors untouched, outlines a bit clear, thin
+# parts solid, flashes fading out from their middle
+func check_opacities() -> void:
+	var types := ECLNames.BulletTypes
+	var red := ECLNames.BulletColors.RED
+	var images := {}
+	for cell in [16, 32, 64]:
+		var drawn := SoftSheets.get_sheet(cell).get_image()
+		var art := BulletCatalog.read_image(BulletCatalog.get_sheet(cell))
+		images[cell] = drawn
+		for y in art.get_height():
+			for x in art.get_width():
+				var was := art.get_pixel(x, y)
+				var now := drawn.get_pixel(x, y)
+				if Color(was, 1.0) != Color(now, 1.0) or now.a > was.a or (was.a > 0.0 and now.a == 0.0):
+					fail("look: the %d sheet at %d, %d: %s became %s" % [cell, x, y, was, now])
+					return
+	var row := func(type: int, y: int, from: int, to: int) -> Array:
+		var at := Vector2i(BulletCatalog.get_region(type, red).position)
+		return range(from, to).map(func(x): return images[BulletCatalog.CELL[type]].get_pixel(at.x + x, at.y + y).a8)
+	expect("an orb's middle row", row.call(types.ORB, 7, 0, 16), [191, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 191])
+	var flash: Array = row.call(types.FLASH, 7, 2, 9)
+	expect("a flash gets clearer away from its middle", range(1, 4).all(func(i): return flash[i - 1] < flash[i]) and flash[0] < 90 and flash[5] == 255, true)
+	expect("the rest of it", row.call(types.FLASH, 7, 8, 14), range(7, 1, -1).map(func(x): return row.call(types.FLASH, 7, x, x + 1)[0]))
+	# A butterfly's wings are lines: only its body has an outline
+	var wings := {}
+	for y in 9:
+		for alpha in row.call(types.BUTTERFLY, y, 0, 32):
+			wings[alpha] = true
+	expect("a butterfly's wings", wings.size() == 2 and wings.has(0) and wings.has(255), true)
+	var own := PackedByteArray()
+	own.resize(16 * 16)
+	own.fill(255)
+	expect("a full square's corner and side", [SoftSheets.soften_outline(own, 16)[0], SoftSheets.soften_outline(own, 16)[5], SoftSheets.soften_outline(own, 16)[17]], [143, 191, 255])
+	own[100] = 128
+	expect("a picture drawn with its opacities", SoftSheets.choose_opacities(own, 16, true), own)
 
 # What assets.json can't say
 func check_mistakes() -> void:
