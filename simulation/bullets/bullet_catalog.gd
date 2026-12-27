@@ -46,7 +46,7 @@ const TYPES := [
 	[16, 14, 4.0, 8.0],   # COIN
 	[16, 15, 2.4, 6.0],   # FLASH
 	[32, 0, 8.5, 16.0],    # BIG_ORB
-	[32, 1, 7.0, 14.0],    # BUTTERFLY
+	[32, 1, 5.0, 14.0],    # BUTTERFLY    (its body)
 	[32, 2, 2.4, 16.0],    # KNIFE        (its blade is 6 px wide)
 	[32, 3, 10.0, 16.0],   # YIN_YANG
 	[32, 4, 2.4, 15.0],    # ARROW        (thin like the kunai)
