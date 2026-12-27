@@ -9284,7 +9284,45 @@
 			"notes": [
 				"An invisible bullet still hits. Bring it back before it matters."
 			],
-			"see": "opacity (setting)"
+			"see": "opacity (setting), set_ghost (in a bullet's main)"
+		}
+	],
+	"set_ghost": [
+		{
+			"sig": "set_ghost(bool on = true, Frames over = 0f)",
+			"in": "In a bullet's main",
+			"for": "steps",
+			"intro": [
+				[
+					"text",
+					"Makes the bullet a ghost, or solid again. A ghost is see-through and can't hit, be grazed or be shot down. It flies, turns and bounces as usual."
+				]
+			],
+			"params": [
+				[
+					"bool on = true",
+					"`false` for solid again."
+				],
+				[
+					"Frames over = 0f",
+					"How long the change takes, 511 frames at most. 0 is at once."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"class Phantom : Bullet {\n    shape = Shape.RICE;\n    color = Color.PURPLE;\n    ghost = true;\n    void main() {\n        wait(60f);\n        set_ghost(false, over=20f);\n    }\n}"
+				],
+				[
+					"text",
+					"All of them at once: `Phantom.all.set_ghost(true)`."
+				]
+			],
+			"notes": [
+				"It's harmless as soon as it starts becoming a ghost. Becoming solid, it only hits once the change is over.",
+				"Bombs and `clear_bullets` remove ghosts too."
+			],
+			"see": "ghost (setting), fade (in a bullet's main)"
 		}
 	],
 	".disappear": [
@@ -10045,9 +10083,42 @@
 				]
 			],
 			"notes": [
-				"It hurts all the same: to take it away, use `end`."
+				"It hurts all the same: to take it away, use `end`. To make it harmless, `set_ghost`."
 			],
-			"see": "beam.end"
+			"see": "beam.end, beam.set_ghost"
+		}
+	],
+	".set_ghost": [
+		{
+			"sig": "beam.set_ghost(bool on = true, Frames over = 0f)",
+			"in": "On a laser kept in a variable",
+			"for": "laser",
+			"intro": [
+				[
+					"text",
+					"Makes the laser a ghost, or solid again. A ghost is see-through and doesn't hurt. It moves and turns as usual."
+				]
+			],
+			"params": [
+				[
+					"bool on = true",
+					"`false` for solid again."
+				],
+				[
+					"Frames over = 0f",
+					"How long the change takes, 511 frames at most. 0 is at once."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Laser beam = Ray.fire_beam(Direction.DOWN, length=400px, width=10px, warning=40f, duration=5s);\nwait(100f);\nbeam.set_ghost(true, over=10f);\nwait(60f);\nbeam.set_ghost(false, over=30f);"
+				]
+			],
+			"notes": [
+				"Becoming solid, it only hurts once the change is over."
+			],
+			"see": "beam.fade, ghost (setting)"
 		}
 	],
 	".burst": [
@@ -12866,6 +12937,30 @@
 			"more": [],
 			"notes": [],
 			"see": "final_opacity (setting)"
+		}
+	],
+	"=ghost": [
+		{
+			"sig": "bool ghost = false",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Fired as a ghost: see-through, it can't hit, be grazed or be shot down, until `set_ghost(false)`. For lasers too."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"ghost = true;"
+				]
+			],
+			"notes": [
+				"A ghost has no `spawn_time`: it's there at once."
+			],
+			"see": "set_ghost (in a bullet's main), beam.set_ghost"
 		}
 	],
 	"=spawn_time": [

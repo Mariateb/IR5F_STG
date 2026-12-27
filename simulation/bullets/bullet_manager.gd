@@ -50,7 +50,8 @@ const CORE_LASER_MOVES := 8
 # at once (WaitingVolleys), and the setup rows of the scripts (copy_setup, write_setup)
 const CORE_TOUCHES := 12
 # Version 13: the sheet of each bullet type (BulletCatalog.CELL): the project's own types
-const CORE_OLDEST := 13   # the oldest one the game uses
+# Version 14: ghosts (Ghosts)
+const CORE_OLDEST := 14   # the oldest one the game uses
 
 # The version of the BulletCore that's there, 0 = none
 static func core_version() -> int:
@@ -95,7 +96,7 @@ static func make_constants() -> PackedInt32Array:
 		CFG_STEP_COUNT, CFG_STEPS,
 		ECLNames.Targets.BULLETS, OrbitMode.FIXED, DEFAULT_RADIUS,
 		WallMode.BOUNCE_EDGE,
-		ECLNames.Steps.FOLLOW, LaserManager.Kind.FOLDED, PATH_STEPS, LaserManager.FOLD_ANGLE,
+		ECLNames.Steps.FOLLOW, ECLNames.Steps.GHOST, LaserManager.Kind.FOLDED, PATH_STEPS, LaserManager.FOLD_ANGLE,
 		CFG_SPAWN, CFG_BOUNCE_EVENT, CFG_NEAR,
 		EVENT_SIZE, BulletAreas.Param.COUNT,   # written in bullet_core.cpp: it checks they're the same
 		# Then three numbers per bullet type: their edges, their hitboxes, their sheets
@@ -169,7 +170,7 @@ func list_shootable() -> PackedInt32Array:
 	while i != -1:
 		if is_used[i] == 0 or generation[i] != hp_gen[i]:
 			has_hp[i] = 0
-		elif not is_spawning(i) and x_pos[i] >= 0 and x_pos[i] <= GameBoard.FIELD_WIDTH and y_pos[i] >= 0 and y_pos[i] <= GameBoard.FIELD_HEIGHT:
+		elif not is_harmless(i) and x_pos[i] >= 0 and x_pos[i] <= GameBoard.FIELD_WIDTH and y_pos[i] >= 0 and y_pos[i] <= GameBoard.FIELD_HEIGHT:
 			found.append(i)
 		i = has_hp.find(1, i + 1)
 	return found
@@ -214,7 +215,7 @@ func find_touches_gd() -> void:
 	while i != -1:
 		if is_used[i] == 0 or generation[i] != touch_gen[i]:
 			has_touch[i] = 0
-		elif not is_spawning(i):
+		elif not is_harmless(i):
 			movers.append(i)
 			wanted |= touch_groups[i]
 		i = has_touch.find(1, i + 1)
@@ -229,7 +230,7 @@ func find_touches_gd() -> void:
 	var largest := 0
 	i = is_used.find(1)
 	while i != -1:
-		if wanted & (1 << group[i]) and not is_spawning(i):
+		if wanted & (1 << group[i]) and not is_harmless(i):
 			var cx := x_pos[i] >> CELL_SHIFT
 			var cy := y_pos[i] >> CELL_SHIFT
 			if cx >= 0 and cx < CELLS_X and cy >= 0 and cy < CELLS_Y:
@@ -558,7 +559,7 @@ func hits(px: int, py: int, r: int) -> bool:
 		i = is_used.find(1, i + 1)   # Goes to the next live bullet, skipping free slots
 		if i == -1:
 			break
-		if is_spawning(i):
+		if is_harmless(i):
 			continue
 		var reach := r + hit_radius(i)
 		var ddx := px - x_pos[i]
@@ -630,7 +631,7 @@ func group_clear(g: int) -> void:
 func show_new() -> void:
 	var i := is_used.find(1)
 	while i != -1:
-		if age[i] == 0:
+		if age[i] == 0 and spawn_frames[i] < Ghosts.GHOST:
 			spawn_frames[i] = 0
 		i = is_used.find(1, i + 1)
 
@@ -686,6 +687,8 @@ func group_step(g: int, kind: int, frames: int, a: int, b: int) -> void:
 				start_tween_scale(i, a, frames)
 			ECLNames.Steps.FADE:
 				start_tween_alpha(i, a, frames)
+			ECLNames.Steps.GHOST:
+				set_ghost(i, a != 0, frames)
 			ECLNames.Steps.ACCEL:
 				accel[i] = a
 				accel_frames[i] = frames if frames > 0 else -1

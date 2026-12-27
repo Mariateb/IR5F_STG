@@ -1252,6 +1252,7 @@ go_to(Petals.GardenStage);</pre>
 <tr><td><code>opacity</code></td><td><var>Scale</var></td><td>How solid the bullet looks when it's fired: 0 is invisible, 1x solid. It hits just the same: don't hide what can hurt.</td></tr>
 <tr><td><code>final_opacity</code></td><td><var>Scale</var></td><td>The bullet fades from <code>opacity</code> to this, over <code>opacity_time</code>.</td></tr>
 <tr><td><code>opacity_time</code></td><td><var>Frames</var></td><td>How long the bullet takes to go from <code>opacity</code> to <code>final_opacity</code>.</td></tr>
+<tr><td><code>ghost</code></td><td><var>bool</var></td><td>Fired as a ghost: see-through, it can't hit, be grazed or be shot down, until <code>set_ghost(false)</code>. For lasers too. A ghost has no <code>spawn_time</code>: it's there at once.</td></tr>
 <tr><td><code>spawn_time</code></td><td><var>Frames</var></td><td>The bullet shrinks in from twice its size over this time, and can't hit meanwhile. It flies as usual. <code>Speed.FAST</code>, <code>Speed.NORMAL</code> and <code>Speed.SLOW</code> are usual times. It makes new bullets easier to notice, and protects a player who is right on the enemy.</td></tr>
 <tr><td><code>burst_near_player</code></td><td><var>Length</var></td><td>The bullet bursts by itself when the player comes this close, as with <code>burst()</code>. 0px, if it's not given, is never.</td></tr>
 <tr><td><code>hp</code></td><td><var>int</var></td><td>The player can shoot the bullet down: it takes this much damage, then it's gone, and its <code>on_death</code> runs if it has one. If it's not given, shots go through the bullet. A shot that hits a bullet doesn't go further, unless it has a <code>pierce_interval</code>: bullets with HP can be a shield. Homing shots don't look for bullets. Bombs clear them as any other, without <code>on_death</code>. A laser can't have any.</td></tr>
@@ -2044,6 +2045,41 @@ fade(<span class="nu">1x</span>, <span class="nu">10f</span>);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><code>opacity (setting)</code></td><td>How solid the bullet looks when it's fired: 0 is invisible, 1x solid.</td></tr>
+<tr><td><a href="#steps_set_ghost"><code>set_ghost (in a bullet's main)</code></a></td><td>Makes the bullet a ghost, or solid again.</td></tr>
+</table>
+</div>
+<div class="entry" id="steps_set_ghost">
+<h4 class="entry-title">set_ghost</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Bullet steps</span> &middot; In a bullet's main</td></tr>
+<tr><td><pre><span class="kw">void</span> set_ghost(<span class="ty">bool</span> on = <span class="kw">true</span>, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Makes the bullet a ghost, or solid again. A ghost is see-through and can't hit, be grazed or be shot down. It flies, turns and bounces as usual.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">on</td><td class="par-dash">-</td><td><code>false</code> for solid again.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long the change takes, 511 frames at most. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>It's harmless as soon as it starts becoming a ghost. Becoming solid, it only hits once the change is over.</p>
+<p>Bombs and <code>clear_bullets</code> remove ghosts too.</p>
+<h5>Example</h5>
+<pre class="example"><span class="kw">class</span> Phantom : <span class="ty">Bullet</span> {
+    shape = <span class="ty">Shape</span>.RICE;
+    color = <span class="ty">Color</span>.PURPLE;
+    ghost = <span class="kw">true</span>;
+    <span class="kw">void</span> main() {
+        wait(<span class="nu">60f</span>);
+        set_ghost(<span class="kw">false</span>, over=<span class="nu">20f</span>);
+    }
+}</pre>
+<p>All of them at once: <code>Phantom.all.set_ghost(true)</code>.</p>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>ghost (setting)</code></td><td>Fired as a ghost: see-through, it can't hit, be grazed or be shot down, until <code>set_ghost(false)</code>.</td></tr>
+<tr><td><a href="#steps_fade"><code>fade (in a bullet's main)</code></a></td><td>Makes the bullet see-through or solid little by little.</td></tr>
 </table>
 </div>
 <div class="entry" id="steps_move_along">
@@ -2781,13 +2817,42 @@ beam.resize(<span class="nu">3x</span>, over=<span class="nu">30f</span>);</pre>
 <h5>Return value</h5>
 <p>(none)</p>
 <h5>Notes</h5>
-<p>It hurts all the same: to take it away, use <code>end</code>.</p>
+<p>It hurts all the same: to take it away, use <code>end</code>. To make it harmless, <code>set_ghost</code>.</p>
 <h5>Example</h5>
 <pre class="example">Laser beam = Ray.fire_beam(<span class="ty">Direction</span>.DOWN, length=<span class="nu">400px</span>, width=<span class="nu">10px</span>, warning=<span class="nu">40f</span>, duration=<span class="nu">3s</span>);
 beam.fade(<span class="nu">0.4x</span>, over=<span class="nu">30f</span>);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#laser_end"><code>beam.end</code></a></td><td>Ends the laser.</td></tr>
+<tr><td><a href="#laser_set_ghost"><code>beam.set_ghost</code></a></td><td>Makes the laser a ghost, or solid again.</td></tr>
+</table>
+</div>
+<div class="entry" id="laser_set_ghost">
+<h4 class="entry-title">beam.set_ghost</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Lasers in variables</span> &middot; On a laser kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> beam.set_ghost(<span class="ty">bool</span> on = <span class="kw">true</span>, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Makes the laser a ghost, or solid again. A ghost is see-through and doesn't hurt. It moves and turns as usual.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">on</td><td class="par-dash">-</td><td><code>false</code> for solid again.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long the change takes, 511 frames at most. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>Becoming solid, it only hurts once the change is over.</p>
+<h5>Example</h5>
+<pre class="example">Laser beam = Ray.fire_beam(<span class="ty">Direction</span>.DOWN, length=<span class="nu">400px</span>, width=<span class="nu">10px</span>, warning=<span class="nu">40f</span>, duration=<span class="nu">5s</span>);
+wait(<span class="nu">100f</span>);
+beam.set_ghost(<span class="kw">true</span>, over=<span class="nu">10f</span>);
+wait(<span class="nu">60f</span>);
+beam.set_ghost(<span class="kw">false</span>, over=<span class="nu">30f</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#laser_fade"><code>beam.fade</code></a></td><td>Changes how solid the laser looks.</td></tr>
+<tr><td><code>ghost (setting)</code></td><td>Fired as a ghost: see-through, it can't hit, be grazed or be shot down, until <code>set_ghost(false)</code>.</td></tr>
 </table>
 </div>
 <div class="entry" id="laser_freeze">

@@ -190,7 +190,7 @@ BCV TURN [FRAMES]                # (Bullet CurVe) direction change per frame (0 
 BGR STRENGTH ANGLE               # (Bullet GRavity) constant pull (gravity)
 BWL MODE WALLS COUNT             # (Bullet WaLls) BOUNCE or WRAP on walls. BOUNCE turns when the middle of the bullet is there, BOUNCE_EDGE when the edge of its picture is
 BRN ANGLE SPEED                  # (Bullet RaNdomness) random +/- angle and speed per bullet
-BSQ STEP FRAMES [A] [B]          # (Bullet SeQuence of steps) add a step: HOLD ACCEL CURVE SPEED TURN ANGLE AIM LOOK EMIT POP HOME SIZE FADE
+BSQ STEP FRAMES [A] [B]          # (Bullet SeQuence of steps) add a step: HOLD ACCEL CURVE SPEED TURN ANGLE AIM LOOK EMIT POP HOME SIZE FADE GHOST (A: 1, or 0 for solid again)
 BRS                              # (Bullet ReSet) reset behaviors and steps (keeps look, hitbox, group, size, opacity, spawn effect)
 BGP GROUP                        # (Bullet GrouP) group 0-15 for the X instructions
 BEV LABEL                        # (Bullet EVent) event run by EMIT / POP steps (bullets and lasers)
@@ -212,6 +212,7 @@ BSZ SIZE [TARGET FRAMES]         # (Bullet SiZe) size, 256 = normal (hitbox scal
 BAL ALPHA [TARGET FRAMES]        # (Bullet ALpha) opacity 0-255 (invisible bullets still hit)
 BRC TARGET GROUP REACTION [VALUE] # (Bullet ReaCtion) on touching LASERS/BULLETS of GROUP: REFLECT or BURST
 BSP FRAMES                       # (Bullet SPawn effect) spawn effect: shrinks in from twice its size, fading in, over FAST NORMAL SLOW or FRAMES (0 = off); can't hit meanwhile
+BGH ON FRAMES                    # (Bullet GHost) 1: a ghost, see-through, that can't hit, be grazed or shot down. 0: BSP FRAMES. For lasers too
 BEZ X0 Y0 X1 Y1 X2 Y2 X3 Y3      # (BEZier curve) the curve for SPC: a cubic Bezier from X0 Y0 to X3 Y3, pulled toward X1 Y1 and X2 Y2 (relative to where the thread fires from)
 CRV LABEL START END [P0 P1 P2 P3] # (CuRVe) the curve for SPC and MCR: LABEL runs with $32 going from START to END (and P0-P3 in $33-$36), and gives each point with RET X Y, relative like BEZ. It can only compute: no waits, shots, fields or values of the game
 

@@ -194,7 +194,7 @@ func build_gd() -> void:
 		if l.alpha[i] <= 0:
 			continue   # invisible (it still hurts)
 		var width := l.current_width(i) / unit
-		var tint := Color(1, 1, 1, l.alpha[i] / float(BulletManager.OPAQUE))
+		var tint := Color(1, 1, 1, l.alpha[i] / float(BulletManager.OPAQUE) * Ghosts.opacity(l.age[i], l.ghost[i]) / 256.0)
 		var warning := false
 
 		if l.kind[i] == LaserManager.Kind.FIXED:

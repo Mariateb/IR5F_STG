@@ -246,6 +246,8 @@ func run_steps(i: int) -> void:
 					tween_scale(i, a, frames)
 				ECLNames.Steps.FADE:
 					tween_alpha(i, a, frames)
+				ECLNames.Steps.GHOST:
+					ghost[i] = Ghosts.change(age[i], ghost[i], a != 0, frames)
 		if frames > 0:
 			match step_kind:
 				ECLNames.Steps.ACCEL:

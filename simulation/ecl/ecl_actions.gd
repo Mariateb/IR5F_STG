@@ -65,6 +65,7 @@ func build_actions() -> void:
 	actions[O.BWL] = op_bwl
 	actions[O.BRC] = op_brc
 	actions[O.BSP] = op_bsp
+	actions[O.BGH] = op_bgh
 	actions[O.BRN] = op_brn
 	actions[O.BSQ] = op_bsq
 	actions[O.BRS] = op_brs
@@ -522,7 +523,15 @@ func op_brc(enemy: int, opcode: int, mask: int) -> bool:
 @warning_ignore("integer_division", "unused_parameter")
 # BSP: spawn effect
 func op_bsp(enemy: int, opcode: int, mask: int) -> bool:
-	set_cfg(BulletManager.CFG_SPAWN, maxi(arg(enemy, mask, 0), 0))
+	set_cfg(BulletManager.CFG_SPAWN, clampi(arg(enemy, mask, 0), 0, Ghosts.GHOST - 1))
+	return true
+
+@warning_ignore("integer_division", "unused_parameter")
+# BGH: a ghost, or the spawn effect
+func op_bgh(enemy: int, opcode: int, mask: int) -> bool:
+	var on := arg(enemy, mask, 0)
+	var frames := arg(enemy, mask, 1)
+	set_cfg(BulletManager.CFG_SPAWN, Ghosts.GHOST if on != 0 else clampi(frames, 0, Ghosts.GHOST - 1))
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")

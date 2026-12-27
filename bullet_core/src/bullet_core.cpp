@@ -49,7 +49,7 @@ enum ConstantIndex {
 	C_CFG_STEP_COUNT, C_CFG_STEPS,
 	C_T_BULLETS, C_OM_FIXED, C_DEFAULT_RADIUS,
 	C_WM_BOUNCE_EDGE,
-	C_S_FOLLOW, C_LK_FOLDED, C_PATH_STEPS, C_FOLD_ANGLE,
+	C_S_FOLLOW, C_S_GHOST, C_LK_FOLDED, C_PATH_STEPS, C_FOLD_ANGLE,
 	C_CFG_SPAWN, C_CFG_BOUNCE_EVENT, C_CFG_NEAR,
 	C_EVENT_SIZE, C_AREA_PARAMS,   // only checked: has_all_constants
 	C_TYPE_COUNT,
@@ -75,7 +75,7 @@ static inline bool has_all_constants(const PackedInt32Array &constants) {
 }
 
 // Version of this build
-static const int64_t CORE_VERSION = 13;
+static const int64_t CORE_VERSION = 14;
 
 // Spawn effect drawing (same as BulletRenderer.SPAWN_SCALE): a bullet starts
 // this many times its size and shrinks to normal while fading in
@@ -98,11 +98,54 @@ static inline i64 iclamp(i64 v, i64 lo, i64 hi) { return v < lo ? lo : (v > hi ?
 static inline i64 iabs(i64 v) { return v < 0 ? -v : v; }
 
 // ---------------------------------------------------------------------------
+// Ghosts (ghosts.gd): a bullet's spawn_frames, a laser's ghost
+// ---------------------------------------------------------------------------
+static const i64 GHOST = (i64)1 << 29, SOLID = (i64)1 << 30, GHOST_AGE = ((i64)1 << 20) - 1;
+static const i64 GHOST_LENGTH_SHIFT = 20, GHOST_LONGEST = 511, GHOST_OPACITY = 102;
+
+// Test for a bullet or a laser that can hit
+static inline bool can_hit(i64 age, i64 value) {
+	if (value < GHOST) {
+		return age >= value;
+	}
+	return value >= SOLID && age >= (value & GHOST_AGE);
+}
+// How much of a ghost it is now, from 0 (solid) to 256
+static inline i64 ghost_share(i64 age, i64 value) {
+	if (value < GHOST) {
+		return 0;
+	}
+	const i64 length = (value >> GHOST_LENGTH_SHIFT) & GHOST_LONGEST;
+	const i64 left = length > 0 ? 256 * iclamp((value & GHOST_AGE) - age, 0, length) / length : 0;
+	return value >= SOLID ? left : 256 - left;
+}
+// How solid it's drawn, of 256
+static inline i64 ghost_opacity(i64 age, i64 value) {
+	return 256 - (256 - GHOST_OPACITY) * ghost_share(age, value) / 256;
+}
+// The number of one that becomes a ghost, or solid again, over some frames
+static inline int32_t change_ghost(i64 age, i64 value, bool on, i64 frames) {
+	if (on == (value >= GHOST && value < SOLID) || (!on && value < GHOST)) {
+		return (int32_t)value;   // it already is
+	}
+	frames = iclamp(frames, 0, GHOST_LONGEST);
+	i64 left = frames;
+	const i64 length = (value >> GHOST_LENGTH_SHIFT) & GHOST_LONGEST;
+	if (value >= GHOST && length > 0) {
+		left = frames * (length - iclamp((value & GHOST_AGE) - age, 0, length)) / length;
+	}
+	return (int32_t)((on ? GHOST : SOLID) | (frames << GHOST_LENGTH_SHIFT) | imin(age + left, GHOST_AGE));
+}
+
+// ---------------------------------------------------------------------------
 // Laser geometry (LaserState), on values: shared by the bullets' read-only view
 // of the lasers (BRC reactions, the player check) and by the laser simulation.
 // ---------------------------------------------------------------------------
 // Test for a laser that can hurt
-static inline bool laser_is_harmful(const int32_t *K, i64 kind, i64 age, i64 warn, i64 active) {
+static inline bool laser_is_harmful(const int32_t *K, i64 kind, i64 age, i64 warn, i64 active, i64 ghost) {
+	if (!can_hit(age, ghost)) {
+		return false;
+	}
 	if (kind != K[C_LK_FIXED]) {
 		return true;
 	}
@@ -231,7 +274,7 @@ struct Sim {
 	Variant lasers_obj;
 	bool lasers_loaded = false;
 	IntView l_used, l_kind, l_group, l_age, l_warn, l_active, l_x, l_y, l_angle, l_length,
-			l_travelled, l_width, l_scale, l_px, l_py, l_count, l_head, l_grow;
+			l_travelled, l_width, l_scale, l_px, l_py, l_count, l_head, l_grow, l_ghost;
 
 	// The lasers that can be touched, with a box around each one (list_boxes)
 	struct LaserBox {
@@ -429,7 +472,7 @@ struct Sim {
 				if (p[A_COLOR] >= 0) {
 					color[i] = p[A_COLOR];
 				}
-				if (p[A_BURST] != 0 && age[i] >= spawn_frames[i]) {
+				if (p[A_BURST] != 0 && can_hit(age[i], spawn_frames[i])) {
 					queue_event(i, 0);
 					is_used[i] = 0;
 					break;
@@ -495,6 +538,8 @@ struct Sim {
 					start_tween_scale(i, a, frames);
 				} else if (kind == K[C_S_FADE]) {
 					start_tween_alpha(i, a, frames);
+				} else if (kind == K[C_S_GHOST]) {
+					spawn_frames[i] = change_ghost(age[i], spawn_frames[i], a != 0, frames);
 				}
 			}
 
@@ -658,10 +703,11 @@ struct Sim {
 		l_count.load(lasers_obj, "point_count");
 		l_head.load(lasers_obj, "point_head");
 		l_grow.load(lasers_obj, "grow_frames");
+		l_ghost.load(lasers_obj, "ghost");
 	}
 	// Laser geometry
 	bool laser_harmful(i64 l) const {
-		return laser_is_harmful(K, l_kind[l], l_age[l], l_warn[l], l_active[l]);
+		return laser_is_harmful(K, l_kind[l], l_age[l], l_warn[l], l_active[l], l_ghost[l]);
 	}
 	i64 laser_width(i64 l) const {
 		return laser_current_width(K, l_kind[l], l_width[l], l_scale[l], l_grow[l], l_age[l], l_warn[l]);
@@ -997,7 +1043,7 @@ struct Sim {
 				}
 			}
 
-			if (near_player[i] > 0 && age[i] >= spawn_frames[i] && burst_near_player(i)) {
+			if (near_player[i] > 0 && can_hit(age[i], spawn_frames[i]) && burst_near_player(i)) {
 				continue;
 			}
 			if (react_kind[i] != 0) {
@@ -1052,6 +1098,8 @@ struct Sim {
 				start_tween_scale(i, a, frames);
 			} else if (kind == K[C_S_FADE]) {
 				start_tween_alpha(i, a, frames);
+			} else if (kind == K[C_S_GHOST]) {
+				spawn_frames[i] = change_ghost(age[i], spawn_frames[i], a != 0, frames);
 			} else if (kind == K[C_S_ACCEL]) {
 				accel[i] = (int32_t)a;
 				accel_frames[i] = (int32_t)(frames > 0 ? frames : -1);
@@ -1396,7 +1444,11 @@ Vector3i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
 		}
 		double k = sp[i] / normal_scale;
 		double opacity = alp[i] / opaque;
-		if (agep[i] < spf[i]) {
+		double core = 1.0;
+		if (spf[i] >= GHOST) {
+			opacity *= ghost_opacity(agep[i], spf[i]) / 256.0;
+			core -= ghost_share(agep[i], spf[i]) / 256.0;   // a ghost has no white core
+		} else if (agep[i] < spf[i]) {
 			// Spawn effect: from SPAWN_SCALE times the size, invisible, to normal
 			double t = (double)agep[i] / spf[i];
 			k *= 1.0 + (SPAWN_SCALE - 1.0) * (1.0 - t);
@@ -1431,7 +1483,7 @@ Vector3i BulletCore::fill_multimesh(Variant renderer, const Variant &bullets,
 		o[7] = (float)(yp[i] / unit);
 		o[8] = cb[cell * 4];
 		o[9] = cb[cell * 4 + 1];
-		o[10] = 1.0f;
+		o[10] = (float)core;
 		o[11] = (float)opacity;
 		o[12] = cu[cell];
 		o[13] = cv[cell];
@@ -1530,7 +1582,7 @@ int64_t BulletCore::group_cancel(Variant bullets, Variant fades, int64_t g, int6
 	const PackedByteArray a_group = vget(bullets, "group"), a_rot_mode = vget(bullets, "rot_mode");
 	const PackedInt32Array a_alpha = vget(bullets, "alpha"), a_x = vget(bullets, "x_pos"), a_y = vget(bullets, "y_pos");
 	const PackedInt32Array a_type = vget(bullets, "type"), a_color = vget(bullets, "color"), a_scale = vget(bullets, "scale");
-	const PackedInt32Array a_rot_value = vget(bullets, "rot_value"), a_angle = vget(bullets, "angle"), a_age = vget(bullets, "age");
+	const PackedInt32Array a_rot_value = vget(bullets, "rot_value"), a_angle = vget(bullets, "angle"), a_age = vget(bullets, "age"), a_spawn = vget(bullets, "spawn_frames");
 	const PackedInt32Array a_dx = vget(bullets, "dx"), a_dy = vget(bullets, "dy"), a_gvx = vget(bullets, "gvx"), a_gvy = vget(bullets, "gvy");
 	const uint8_t *group = a_group.ptr(), *rot_mode = a_rot_mode.ptr();
 	const int32_t *alpha = a_alpha.ptr(), *x_pos = a_x.ptr(), *y_pos = a_y.ptr(), *type = a_type.ptr();
@@ -1599,7 +1651,7 @@ int64_t BulletCore::group_cancel(Variant bullets, Variant fades, int64_t g, int6
 		fcolor[slot] = color[i];
 		frot[slot] = (int32_t)rot;
 		fscale[slot] = scale[i];
-		falpha[slot] = alpha[i];
+		falpha[slot] = (int32_t)((i64)alpha[i] * ghost_opacity(age[i], a_spawn[i]) / 256);
 		fleft[slot] = (int32_t)frames;
 		ftotal[slot] = (int32_t)frames;
 	}
@@ -1645,7 +1697,7 @@ void BulletCore::find_touches(Variant bullets, const PackedInt32Array &constants
 		}
 		if (used[i] == 0 || generation[i] != touch_gen[i]) {
 			has_touch[i] = 0;
-		} else if (age[i] >= spawn_frames[i]) {
+		} else if (can_hit(age[i], spawn_frames[i])) {
 			movers.push_back((int32_t)i);
 			wanted |= touch_groups[i];
 		}
@@ -1658,7 +1710,7 @@ void BulletCore::find_touches(Variant bullets, const PackedInt32Array &constants
 	std::vector<int32_t> first(CELLS_X * CELLS_Y, -1), slots, next;
 	i64 largest = 0;
 	for (i64 i = 0; i < n; i++) {
-		if (used[i] != 1 || !(wanted & ((i64)1 << group[i])) || age[i] < spawn_frames[i]) {
+		if (used[i] != 1 || !(wanted & ((i64)1 << group[i])) || !can_hit(age[i], spawn_frames[i])) {
 			continue;
 		}
 		const int cx = x_pos[i] >> CELL_SHIFT, cy = y_pos[i] >> CELL_SHIFT;
@@ -1763,8 +1815,8 @@ Vector3i BulletCore::player_check(const Variant &bullets, const Variant &lasers,
 		if (ddy > graze_reach || ddy < -graze_reach) {
 			continue;
 		}
-		if (ap[i] < spf[i]) {
-			continue;   // still spawning (BSP): harmless
+		if (!can_hit(ap[i], spf[i])) {
+			continue;   // still spawning (BSP), or a ghost
 		}
 		const i64 d2 = ddx * ddx + ddy * ddy;
 		if (d2 > graze_reach * graze_reach) {
@@ -1904,7 +1956,7 @@ struct LaserSim {
 	int32_t *spin; int32_t *length; int32_t *width; int32_t *warn; int32_t *active;
 	int32_t *grow_frames; int32_t *fade_frames; int32_t *age; int32_t *travelled; int32_t *color;
 	uint8_t *group; int32_t *freeze; int32_t *scale; int32_t *scale_target; int32_t *scale_frames;
-	int32_t *alpha; int32_t *alpha_target; int32_t *alpha_frames;
+	int32_t *alpha; int32_t *alpha_target; int32_t *alpha_frames; int32_t *ghost;
 	uint8_t *step_count; uint8_t *step_index; int32_t *step_timer; int32_t *steps;
 	int32_t *points_x; int32_t *points_y; int32_t *point_count; int32_t *point_head;
 	int32_t *accel; int32_t *accel_frames; int32_t *curve; int32_t *curve_frames; int32_t *gx; int32_t *gy; int32_t *gvx; int32_t *gvy; int32_t *wall_count; int32_t *bounce_event; int32_t *fold_angle;
@@ -2146,6 +2198,8 @@ struct LaserSim {
 					tween_scale(i, a, frames);
 				} else if (kind_ == K[C_S_FADE]) {
 					tween_alpha(i, a, frames);
+				} else if (kind_ == K[C_S_GHOST]) {
+					ghost[i] = change_ghost(age[i], ghost[i], a != 0, frames);
 				}
 			}
 			if (frames > 0) {
@@ -2295,6 +2349,8 @@ struct LaserSim {
 				tween_scale(i, a, frames);
 			} else if (step_kind == K[C_S_FADE]) {
 				tween_alpha(i, a, frames);
+			} else if (step_kind == K[C_S_GHOST]) {
+				ghost[i] = change_ghost(age[i], ghost[i], a != 0, frames);
 			}
 		}
 	}
@@ -2330,6 +2386,7 @@ TAKE_L(PackedInt32Array, scale) \
 TAKE_L(PackedInt32Array, scale_target) \
 TAKE_L(PackedInt32Array, scale_frames) \
 TAKE_L(PackedInt32Array, alpha) \
+TAKE_L(PackedInt32Array, ghost) \
 TAKE_L(PackedInt32Array, alpha_target) \
 TAKE_L(PackedInt32Array, alpha_frames) \
 TAKE_L(PackedByteArray, step_count) \
@@ -2584,7 +2641,7 @@ Array BulletCore::laser_mesh(const Variant &lasers, const PackedFloat32Array &pa
 	const int32_t *sin_t = sin_table.ptr();
 	const float *P = params.ptr();
 
-	IntView used, kind, alpha, width, scale, grow, age, warn, active, fade, color;
+	IntView used, kind, alpha, width, scale, grow, age, warn, active, fade, color, ghost;
 	IntView x_pos, y_pos, angle, length, travelled, count, head, px, py;
 	used.load(lasers, "is_used");
 	kind.load(lasers, "kind");
@@ -2596,6 +2653,7 @@ Array BulletCore::laser_mesh(const Variant &lasers, const PackedFloat32Array &pa
 	warn.load(lasers, "warn");
 	active.load(lasers, "active");
 	fade.load(lasers, "fade_frames");
+	ghost.load(lasers, "ghost");
 	color.load(lasers, "color");
 	x_pos.load(lasers, "x_pos");
 	y_pos.load(lasers, "y_pos");
@@ -2625,7 +2683,7 @@ Array BulletCore::laser_mesh(const Variant &lasers, const PackedFloat32Array &pa
 		}
 		const i64 k_kind = kind[i];
 		double w = laser_current_width(K, k_kind, width[i], scale[i], grow[i], age[i], warn[i]) / unit;
-		Color tint(1, 1, 1, (float)(alpha[i] / (double)K[C_OPAQUE]));
+		Color tint(1, 1, 1, (float)(alpha[i] / (double)K[C_OPAQUE] * ghost_opacity(age[i], ghost[i]) / 256.0));
 		bool warning = false;
 		if (k_kind == K[C_LK_FIXED]) {
 			const i64 a = age[i], wn = warn[i], on = active[i];

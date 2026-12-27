@@ -426,7 +426,11 @@ func fill_buffers() -> Vector3i:
 
 		var k := b.scale[i] / normal_scale
 		var opacity := b.alpha[i] / opaque
-		if b.age[i] < b.spawn_frames[i]:
+		var core := 1.0
+		if b.spawn_frames[i] >= Ghosts.GHOST:
+			opacity *= Ghosts.opacity(b.age[i], b.spawn_frames[i]) / 256.0
+			core -= Ghosts.share(b.age[i], b.spawn_frames[i]) / 256.0   # a ghost has no white core
+		elif b.age[i] < b.spawn_frames[i]:
 			# Spawn effect: from SPAWN_SCALE times the size, invisible, to normal
 			var t := float(b.age[i]) / b.spawn_frames[i]
 			k *= 1.0 + (SPAWN_SCALE - 1.0) * (1.0 - t)
@@ -450,7 +454,7 @@ func fill_buffers() -> Vector3i:
 			huge_buf[o + 7] = b.y_pos[i] / unit
 			huge_buf[o + 8] = cell_box[cell * 4]
 			huge_buf[o + 9] = cell_box[cell * 4 + 1]
-			huge_buf[o + 10] = 1.0
+			huge_buf[o + 10] = core
 			huge_buf[o + 11] = opacity
 			huge_buf[o + 12] = cell_u[cell]
 			huge_buf[o + 13] = cell_v[cell]
@@ -467,7 +471,7 @@ func fill_buffers() -> Vector3i:
 			big_buf[o + 7] = b.y_pos[i] / unit
 			big_buf[o + 8] = cell_box[cell * 4]
 			big_buf[o + 9] = cell_box[cell * 4 + 1]
-			big_buf[o + 10] = 1.0
+			big_buf[o + 10] = core
 			big_buf[o + 11] = opacity
 			big_buf[o + 12] = cell_u[cell]
 			big_buf[o + 13] = cell_v[cell]
@@ -484,7 +488,7 @@ func fill_buffers() -> Vector3i:
 			small_buf[o + 7] = b.y_pos[i] / unit
 			small_buf[o + 8] = cell_box[cell * 4]
 			small_buf[o + 9] = cell_box[cell * 4 + 1]
-			small_buf[o + 10] = 1.0
+			small_buf[o + 10] = core
 			small_buf[o + 11] = opacity
 			small_buf[o + 12] = cell_u[cell]
 			small_buf[o + 13] = cell_v[cell]

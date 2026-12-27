@@ -70,6 +70,7 @@ var scale_frames: PackedInt32Array
 var alpha: PackedInt32Array       # 0 = invisible (still hurts), 255 = opaque
 var alpha_target: PackedInt32Array
 var alpha_frames: PackedInt32Array
+var ghost: PackedInt32Array       # 0, or if it's a ghost (Ghosts)
 
 # Orders given to one laser (LTU, LTT, LAM, LMV), done over some frames.
 # LaserSimulation.follow_orders does them, for C++ and GDScript alike
@@ -184,6 +185,8 @@ func tip(i: int) -> Vector2i:
 
 # Test for a laser that can hurt
 func is_harmful(i: int) -> bool:
+	if not Ghosts.can_hit(age[i], ghost[i]):
+		return false
 	if kind[i] != Kind.FIXED:
 		return true
 	return age[i] >= warn[i] and age[i] < warn[i] + active[i]

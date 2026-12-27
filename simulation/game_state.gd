@@ -39,6 +39,10 @@ class_name GameState
 # (it then changes every state hash: re-record the golden files)
 const NOT_STATE := ["use_core", "deferred", "group_members", "sounds", "sound_settings", "prints", "drawings", "kills", "cards_ended", "spawn_effects_used", "actions", "cur_code", "shape_samples", "fired", "fired_from", "cleared", "explosions", "bullet_hits", "is_between"]
 
+# Left out of the hash as long as they're all 0, so a game without them has the
+# hash it always had
+const HASHED_IF_USED := ["ghost"]
+
 var player: PlayerState
 var bullets: BulletManager
 var enemies: EnemyManager
@@ -236,6 +240,8 @@ static func object_values(object: Object) -> Array:
 	var values := []
 	var has_numbers := object.has_method("hash_value")
 	for name in state_names(object):
+		if name in HASHED_IF_USED and object.get(name).count(0) == object.get(name).size():
+			continue
 		values.append(name)
 		values.append(object.hash_value(name, object.get(name)) if has_numbers else object.get(name))
 	return values

@@ -98,7 +98,7 @@ func simulate() -> void:
 			if wall_count[i] > 0:
 				handle_walls(i)
 
-		if near[i] > 0 and not is_spawning(i) and burst_near_player(i):
+		if near[i] > 0 and not is_harmless(i) and burst_near_player(i):
 			continue
 		if react_kind[i] != 0:
 			react(i)
@@ -139,9 +139,13 @@ func set_look(i: int, p_type: int, p_color: int) -> void:
 	color[i] = p_color
 	radius[i] = BulletCatalog.hitbox_of(p_type)
 
-# Test for the spawn effect (can't hit yet)
-func is_spawning(i: int) -> bool:
-	return age[i] < spawn_frames[i]
+# Test for a bullet that can't hit: in its spawn effect, or a ghost
+func is_harmless(i: int) -> bool:
+	return not Ghosts.can_hit(age[i], spawn_frames[i])
+
+# Makes a bullet a ghost, or solid again, over some frames
+func set_ghost(i: int, on: bool, frames: int) -> void:
+	spawn_frames[i] = Ghosts.change(age[i], spawn_frames[i], on, frames)
 
 
 # ---------------------------------------------------------------------------
@@ -324,6 +328,8 @@ func run_steps(i: int) -> bool:
 					start_tween_scale(i, a, frames)
 				ECLNames.Steps.FADE:
 					start_tween_alpha(i, a, frames)
+				ECLNames.Steps.GHOST:
+					set_ghost(i, a != 0, frames)
 
 		if frames > 0:
 			match kind:
@@ -416,7 +422,7 @@ func apply_areas_to(i: int, rows: PackedInt32Array) -> void:
 			continue
 		if rows[row + BulletAreas.Param.COLOR] >= 0:
 			color[i] = rows[row + BulletAreas.Param.COLOR]
-		if rows[row + BulletAreas.Param.BURST] != 0 and not is_spawning(i):
+		if rows[row + BulletAreas.Param.BURST] != 0 and not is_harmless(i):
 			queue_event(i, 0)
 			is_used[i] = 0
 			return

@@ -55,7 +55,8 @@ float cell_cover(vec2 uv, vec2 size, vec2 width, vec2 lo, vec2 hi) {
 
 # --- Bullets (MultiMesh: one quad per bullet, see BulletRenderer) -----------
 # INSTANCE_CUSTOM.xy = top-left corner of the bullet's cell, in UV units.
-# COLOR.rg = the sprite's box, COLOR.a = opacity; INSTANCE_CUSTOM.zw = the
+# COLOR.rg = the sprite's box, COLOR.b = how much of its white core shows (none
+# on a ghost), COLOR.a = opacity; INSTANCE_CUSTOM.zw = the
 # white core's box. The quad is shrunk to the box, so the empty corners of the
 # cell are never drawn (see BulletRenderer.CELL_BOX).
 
@@ -105,7 +106,7 @@ void vertex() {
 	cell_min = INSTANCE_CUSTOM.xy;
 	cell_max = INSTANCE_CUSTOM.xy + cell_uv;
 	UV = INSTANCE_CUSTOM.xy + (0.5 + (UV - 0.5) * box) * cell_uv;
-	fade = COLOR.a;
+	fade = COLOR.a * COLOR.b;
 }
 void fragment() {
 	vec2 size = vec2(textureSize(TEXTURE, 0));

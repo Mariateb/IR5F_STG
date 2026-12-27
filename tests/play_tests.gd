@@ -299,7 +299,7 @@ func test_time_stop(_cards: PackedStringArray) -> void:
 			i = used.find(1, i + 1)
 		i = b.is_used.find(1)
 		while i != -1:
-			if b.is_spawning(i):
+			if b.is_harmless(i):
 				ok = false   # a bullet hangs invisible
 			i = b.is_used.find(1, i + 1)
 		if (p.x_pos == at[0]) != (was == EnemyState.TimeStop.PLAYER_TOO) or e.x_pos[other] != at[1] or e.y_pos[other] != at[2]:

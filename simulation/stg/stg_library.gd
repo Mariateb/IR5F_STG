@@ -525,7 +525,7 @@ const BULLET_SETTINGS := "Shape shape, Color color, " \
 	+ "Touch touch=0, class touch_class=0, Reaction reaction=0, int touch_value=0, " \
 	+ "Scale size=256, Scale final_size=256, Frames size_time=0, " \
 	+ "Scale opacity=256, Scale final_opacity=256, Frames opacity_time=0, " \
-	+ "Frames spawn_time=0, Length burst_near_player=0, int hp=0, Group group=, " \
+	+ "bool ghost=0, Frames spawn_time=0, Length burst_near_player=0, int hp=0, Group group=, " \
 	+ "Bullet trail=, Frames trail_every=6, Angle trail_angle=0, Length trail_speed=0"
 
 # Written for every style
@@ -555,6 +555,7 @@ const STYLE_KEPT := [
 	[["size", "final_size", "size_time"], "BSZ {size} {final_size} {size_time}"],
 	[["opacity", "final_opacity", "opacity_time"], "BAL ({opacity} * 255 / 256) ({final_opacity} * 255 / 256) {opacity_time}"],
 	[["spawn_time"], "BSP {spawn_time}"],
+	[["ghost"], "BGH {ghost} {spawn_time}"],
 ]
 
 # Bullet steps, in a Bullet's main(): what follows BSQ (or XSQ GROUP, for the
@@ -574,6 +575,7 @@ const STEPS := {
 	"home": ["Angle turn, Frames time", "HOME {time} {turn} 0"],
 	"resize": ["Scale size, Frames time", "SIZE {time} {size} 0"],
 	"fade": ["Scale opacity, Frames time", "FADE {time} ({opacity} * 255 / 256) 0"],
+	"set_ghost": ["bool on=1, Frames over=0", "GHOST {over} {on} 0"],
 	"move_along": ["Curve curve, Frames time", ""],   # StgCalls.follow_ecl
 }
 
@@ -609,6 +611,7 @@ const LASER_METHODS := {
 	"set_color": ["Color color", "LSQ {laser} LOOK 0 0 {color}"],
 	"resize": ["Scale size, Frames over=0", "LSQ {laser} SIZE {over} {size} 0"],
 	"fade": ["Scale opacity, Frames over=0", "LSQ {laser} FADE {over} ({opacity} * 255 / 256) 0"],
+	"set_ghost": ["bool on=1, Frames over=0", "LSQ {laser} GHOST {over} {on} 0"],
 	"freeze": ["Frames time", "LFZ {laser} {time}"],
 	"burst": ["int value=0", "LSQ {laser} POP 0 {value} 0"],
 	"end": ["", "LEN {laser}"],

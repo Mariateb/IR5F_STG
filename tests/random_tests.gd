@@ -88,6 +88,7 @@ class Scene:
 			Steps.HOME: return [kind, frames, number(-30, 300), 0]
 			Steps.SIZE: return [kind, frames, number(-10, 1500), 0]
 			Steps.FADE: return [kind, frames, number(-10, 300), 0]
+			Steps.GHOST: return [kind, frames, choice(0, 1), 0]
 			Steps.FOLLOW: return [kind, maxi(frames, 1), choice(0, PATHS - 1), 1 if chance(50) else -1]
 		return [kind, frames, 0, 0]
 
@@ -144,7 +145,7 @@ class Scene:
 				for k in BulletState.STEP_SIZE:
 					cfg[BulletState.CFG_STEPS + s * BulletState.STEP_SIZE + k] = step[k]
 		if chance(20):
-			cfg[BulletState.CFG_SPAWN] = number(0, 20)
+			cfg[BulletState.CFG_SPAWN] = number(0, 20) if chance(50) else Ghosts.GHOST
 		if chance(20):
 			cfg[BulletState.CFG_BOUNCE_EVENT] = choice(0, 9)
 		if chance(10):

@@ -49,6 +49,7 @@ func _init() -> void:
 	alpha.resize(n)
 	alpha_target.resize(n)
 	alpha_frames.resize(n)
+	ghost.resize(n)
 	step_count.resize(n)
 	step_index.resize(n)
 	step_timer.resize(n)
@@ -117,6 +118,7 @@ func new_laser(p_kind: int, pos: Vector2i, p_angle: int, p_width: int, cfg: Pack
 	alpha[slot] = cfg[row + BulletManager.CFG_ALPHA]
 	alpha_target[slot] = cfg[row + BulletManager.CFG_ALPHA_TARGET]
 	alpha_frames[slot] = cfg[row + BulletManager.CFG_ALPHA_FRAMES]
+	ghost[slot] = Ghosts.GHOST if cfg[row + BulletManager.CFG_SPAWN] >= Ghosts.GHOST else 0
 	var flies := p_kind != Kind.FIXED
 	accel[slot] = cfg[row + BulletManager.CFG_ACCEL] if flies else 0
 	accel_frames[slot] = cfg[row + BulletManager.CFG_ACCEL_FRAMES] if flies else 0
@@ -301,6 +303,8 @@ func apply_step(i: int, step_kind: int, frames: int, a: int, b: int) -> void:
 			tween_scale(i, a, frames)
 		ECLNames.Steps.FADE:
 			tween_alpha(i, a, frames)
+		ECLNames.Steps.GHOST:
+			ghost[i] = Ghosts.change(age[i], ghost[i], a != 0, frames)
 
 # ---------------------------------------------------------------------------
 # Orders to one laser (LTU, LTT, LAM, LMV, LEN). A new one replaces the last

@@ -543,8 +543,8 @@ func update_focus_marker() -> void:
 	var size := p.hitbox_radius / float(BulletCatalog.HITBOX[orb])   # (both in units)
 	bullet_renderer.set_marker(true, to_pixels(p.x_pos, p.y_pos), orb, FOCUS_COLOR, size)
 
-# Debug overlay: what can actually hit. Bullets still spawning (BSP) can't
-# hit, so they get no circle; the hitbox scales with the bullet (BSZ).
+# Debug overlay: what can actually hit. Bullets still spawning (BSP) and
+# ghosts can't hit, so they get no circle; the hitbox scales with the bullet (BSZ).
 @warning_ignore("integer_division")
 # (DEBUG) Draws every hitbox
 func draw_hitboxes() -> void:
@@ -555,7 +555,7 @@ func draw_hitboxes() -> void:
 		i = used.find(1, i + 1)
 		if i == -1:
 			break
-		if b.age[i] < b.spawn_frames[i]:
+		if b.is_harmless(i):
 			continue
 		draw_hitbox(b.x_pos[i], b.y_pos[i], b.radius[i] * b.scale[i] / BulletState.NORMAL_SCALE)
 	var l := enemies.lasers

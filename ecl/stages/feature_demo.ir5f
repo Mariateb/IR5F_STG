@@ -276,6 +276,17 @@ class Warmup : NonSpell {
 	}
 }
 
+// Leaves the boss as a ghost, and becomes solid on the way
+class Shade : Bullet {
+	shape = Shape.STAR;
+	color = Color.PURPLE;
+	ghost = true;
+	void main() {
+		wait(50f);
+		set_ghost(false, over=30f);
+	}
+}
+
 // The bonus needs 60 grazes, and is lost by bombing. Slow motion when it's won
 class CloseCalls : SpellCard {
 	name = 'Rule Sign "Close Calls"';
@@ -287,8 +298,15 @@ class CloseCalls : SpellCard {
 	void main() {
 		This.first_graze = Player.graze;
 		start(This.watch_graze());
+		start(This.fire_shades());
 		every 6f {
 			Rice.fire(angle_to(Player) + random(-40deg, 40deg), 2.4px);
+		}
+	}
+
+	void fire_shades() {
+		every 150f {
+			Shade.fire_ring(18, speed=1.5px);
 		}
 	}
 

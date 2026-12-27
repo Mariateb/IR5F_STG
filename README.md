@@ -258,7 +258,7 @@ you change the C++ in `bullet_core/src/`.
 On Linux, the same with `scons target=template_release platform=linux` and a C++
 compiler (the `.so` isn't in the repository).
 
-The engine checks `BulletCore.version()`: with a DLL older than version 13, or
+The engine checks `BulletCore.version()`: with a DLL older than version 14, or
 none, everything runs in the GDScript twins, slower but with the same results.
 The `core`, `heavy` and `draw` tests check that both give the same results.
 

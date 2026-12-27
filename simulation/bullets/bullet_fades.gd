@@ -58,6 +58,7 @@ func cancel(b: BulletManager, g: int, frames: int) -> int:
 		add(b, i, frames)
 	return count
 
+@warning_ignore("integer_division")
 # Adds the picture of a bullet, fading out over `frames`
 func add(b: BulletManager, i: int, frames: int) -> void:
 	if b.alpha[i] <= 0 or frames <= 0:
@@ -72,7 +73,7 @@ func add(b: BulletManager, i: int, frames: int) -> void:
 	color[slot] = b.color[i]
 	rot[slot] = sprite_rotation(b, i)
 	scale[slot] = b.scale[i]
-	alpha[slot] = b.alpha[i]
+	alpha[slot] = b.alpha[i] * Ghosts.opacity(b.age[i], b.spawn_frames[i]) / 256
 	left[slot] = frames
 	total[slot] = frames
 

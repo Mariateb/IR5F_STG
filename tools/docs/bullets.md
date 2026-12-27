@@ -433,7 +433,32 @@ fade(1x, 10f);
 
 > An invisible bullet still hits. Bring it back before it matters.
 
-See: setting.opacity
+See: setting.opacity, step.set_ghost
+
+## set_ghost
+Makes the bullet a ghost, or solid again. A ghost is see-through and can't hit, be grazed or be shot down. It flies, turns and bounces as usual.
+
+- on: `false` for solid again.
+- over: how long the change takes, 511 frames at most. 0 is at once.
+
+```
+class Phantom : Bullet {
+	shape = Shape.RICE;
+	color = Color.PURPLE;
+	ghost = true;
+	void main() {
+		wait(60f);
+		set_ghost(false, over=20f);
+	}
+}
+```
+
+All of them at once: `Phantom.all.set_ghost(true)`.
+
+> It's harmless as soon as it starts becoming a ghost. Becoming solid, it only hits once the change is over.
+> Bombs and `clear_bullets` remove ghosts too.
+
+See: setting.ghost, step.fade
 
 ## move_along
 Flies along a curve, from where the bullet is, then goes on straight as before. The curve is turned with the bullet: what goes right in the curve goes ahead of the bullet.
@@ -710,9 +735,27 @@ Laser beam = Ray.fire_beam(Direction.DOWN, length=400px, width=10px, warning=40f
 beam.fade(0.4x, over=30f);
 ```
 
-> It hurts all the same: to take it away, use `end`.
+> It hurts all the same: to take it away, use `end`. To make it harmless, `set_ghost`.
 
-See: laser.end
+See: laser.end, laser.set_ghost
+
+## set_ghost
+Makes the laser a ghost, or solid again. A ghost is see-through and doesn't hurt. It moves and turns as usual.
+
+- on: `false` for solid again.
+- over: how long the change takes, 511 frames at most. 0 is at once.
+
+```
+Laser beam = Ray.fire_beam(Direction.DOWN, length=400px, width=10px, warning=40f, duration=5s);
+wait(100f);
+beam.set_ghost(true, over=10f);
+wait(60f);
+beam.set_ghost(false, over=30f);
+```
+
+> Becoming solid, it only hurts once the change is over.
+
+See: laser.fade, setting.ghost
 
 ## freeze
 Stops the laser as it is for a while: it stops moving, turning, and getting older.
@@ -1241,6 +1284,17 @@ See: setting.opacity, setting.opacity_time
 How long the bullet takes to go from `opacity` to `final_opacity`.
 
 See: setting.final_opacity
+
+## ghost
+Fired as a ghost: see-through, it can't hit, be grazed or be shot down, until `set_ghost(false)`. For lasers too.
+
+```
+ghost = true;
+```
+
+> A ghost has no `spawn_time`: it's there at once.
+
+See: step.set_ghost, laser.set_ghost
 
 ## spawn_time
 The bullet shrinks in from twice its size over this time, and can't hit meanwhile. It flies as usual. `Speed.FAST`, `Speed.NORMAL` and `Speed.SLOW` are usual times.

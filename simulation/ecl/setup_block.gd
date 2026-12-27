@@ -21,7 +21,7 @@ static func make_writes() -> Dictionary:
 	var B := BulletState
 	return {
 		O.BST: [B.CFG_TYPE, B.CFG_COLOR, B.CFG_ROT_MODE, B.CFG_ROT_VALUE, B.CFG_RADIUS],
-		O.BHB: [B.CFG_RADIUS], O.BGP: [B.CFG_GROUP], O.BSP: [B.CFG_SPAWN],
+		O.BHB: [B.CFG_RADIUS], O.BGP: [B.CFG_GROUP], O.BSP: [B.CFG_SPAWN], O.BGH: [B.CFG_SPAWN],
 		O.BSZ: [B.CFG_SCALE, B.CFG_SCALE_TARGET, B.CFG_SCALE_FRAMES],
 		O.BAL: [B.CFG_ALPHA, B.CFG_ALPHA_TARGET, B.CFG_ALPHA_FRAMES],
 		O.BOF: [], O.BDL: [], O.BAC: [], O.BCV: [], O.BGR: [], O.BWL: [], O.BRC: [], O.BRN: [],
@@ -61,6 +61,8 @@ static func find(code: PackedInt32Array, address: int) -> SetupBlock:
 			break
 		# These two write the hitbox: their order counts
 		if (opcode == O.BHB and seen.get(O.BST, false)) or (opcode == O.BST and seen.get(O.BHB, false)):
+			break
+		if (opcode == O.BGH and seen.get(O.BSP, false)) or (opcode == O.BSP and seen.get(O.BGH, false)):   # so do these, the spawn effect
 			break
 		if opcode == O.BSQ and (block.step_count >= BulletState.MAX_STEPS or mask & 3 != ECLExpr.ARG_CONST or code[at + 1] == ECLNames.Steps.FOLLOW):
 			break   # a mistake, or it could be one: BSQ says it itself

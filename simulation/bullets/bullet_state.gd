@@ -30,7 +30,8 @@ class_name BulletState
 #     spawn_frames     length of the spawn effect (BSP), 0 = none. While
 #                      age < spawn_frames the bullet is drawn bigger and
 #                      see-through, shrinking in (BulletRenderer), and can't
-#                      hit (is_spawning). It moves as usual (BDL holds it still).
+#                      hit (is_harmless). It moves as usual (BDL holds it still).
+#                      From Ghosts.GHOST on, it says if it's a ghost
 #
 #   MOVEMENT
 #     angle            direction, 0-4095 (4096 = full turn)

@@ -408,7 +408,7 @@ func graze_and_hit_gd() -> bool:
 		var ddy := py - ys[i]
 		if ddy > graze_reach or ddy < -graze_reach:
 			continue
-		if ages[i] < spawning[i]:
+		if not Ghosts.can_hit(ages[i], spawning[i]):
 			continue
 		var d2 := ddx * ddx + ddy * ddy
 		if d2 > graze_reach * graze_reach:
