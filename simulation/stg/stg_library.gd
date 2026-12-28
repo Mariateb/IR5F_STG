@@ -46,6 +46,7 @@ const UNIT_HINTS := {
 	"Task": "a running method, like start(spiral())",
 	"Laser": "a laser, like Light.fire_beam(...)",
 	"Plane": "a plane of the background, like Background.add_floor(...)",
+	"Decoration": "an object of the background, like Background.add_object(...)",
 	"percent": "a percentage, like 50%",
 	"bool": "true or false",
 }
@@ -420,10 +421,16 @@ const FUNCTIONS := {
 	"Background.set_fog": ["Length near, Length far, Frames over=0, Easing ease=LINEAR", "GFG {near} {far} {over} {ease}"],
 	"Background.set_fog_color": ["int red, int green, int blue, Frames over=0", "GFC {red} {green} {blue} {over}"],
 	"Background.set_brightness": ["Scale level, Frames over=0", "GLT {level} {over}"],
+	"Background.set_sky": ["Image image, Frames over=0, Angle width=683, Angle bottom=0", "GSK {image} {over} {width} {bottom}"],
+	"Background.set_sky_color": ["int red, int green, int blue, Frames over=0", "GKC {red} {green} {blue} {over}"],
+	"Background.set_sky_fog": ["Angle height, Frames over=0, Easing ease=LINEAR", "GKF {height} {over} {ease}"],
+	"Background.set_sky_speed": ["Angle speed, Frames over=0", "GKS {speed} {over}"],
+	"Background.hide_sky": ["Frames over=0", "GKX {over}"],
 	"Background.add_object": ["Prop object, Point at, Scale size=256, Length distance=0, Scale glow=0", "GOB {object} {at} {size} {distance} {glow}"],
-	"Background.add_object_row": ["Prop object, Point at, Length spacing, Scale size=256, Scale glow=0", "GOR {object} {at} {spacing} {size} {glow}"],
+	"Background.add_object_row": ["Prop object, Point at, Length spacing, Scale size=256, Scale glow=0, Length distance=0", "GOR {object} {at} {spacing} {size} {glow} {distance}"],
 	"Background.add_box": ["Surface surface, Point at, Length width, Length height, Length depth=0, Length distance=0, Scale glow=0", "GBX {surface} {at} {width} {height} {depth} {distance} {glow}"],
-	"Background.add_box_row": ["Surface surface, Point at, Length spacing, Length width, Length height, Length depth=0, Scale glow=0", "GBR {surface} {at} {spacing} {width} {height} {depth} {glow}"],
+	"Background.add_box_row": ["Surface surface, Point at, Length spacing, Length width, Length height, Length depth=0, Scale glow=0, Length distance=0", "GBR {surface} {at} {spacing} {width} {height} {depth} {glow} {distance}"],
+	"Background.scatter": ["Prop object, int amount, Length width, Length y=-51200, Length x=0, Length gap=0, Scale min_size=256, Scale max_size=256, Length distance=0, Scale glow=0", "GSR {object} {x} {y} {amount} {width} {gap} {min_size} {max_size} {distance} {glow}"],
 	"Background.clear_objects": ["int now=0", "GOX {now}"],
 	# Background: images and effects
 	"Background.show_image": ["Image image, Frames over=0", "GIM {image} {over}"],
@@ -634,9 +641,13 @@ const LASER_VALUES := {
 	"is_on": ["int", "laser_on({laser})"],
 }
 
-# What gives back a Plane, and how: the number of the one it added, or of a side
-const PLANE_MAKERS := {
-	"Background.add_floor": "$PLANE", "Background.add_ceiling": "$PLANE", "Background.add_wall": "$PLANE", "Background.add_plane": "$PLANE",
+# What adds something to the background and gives it back: its type, and its number in ECL
+const SCENERY_MAKERS := {
+	"Background.add_floor": ["Plane", "$PLANE"], "Background.add_ceiling": ["Plane", "$PLANE"],
+	"Background.add_wall": ["Plane", "$PLANE"], "Background.add_plane": ["Plane", "$PLANE"],
+	"Background.add_object": ["Decoration", "$DECORATION"], "Background.add_object_row": ["Decoration", "$DECORATION"],
+	"Background.add_box": ["Decoration", "$DECORATION"], "Background.add_box_row": ["Decoration", "$DECORATION"],
+	"Background.scatter": ["Decoration", "$DECORATION"],
 }
 const GET_SIDE := ["Side side", "Plane"]   # Background.get_side
 
@@ -654,8 +665,24 @@ const PLANE_METHODS := {
 	"remove": ["Frames over=0", "GPX {plane} {over}"],
 }
 
+# Methods of an object, a box, a row or a scatter kept in a variable. {decoration}: its number in ECL
+const DECORATION_METHODS := {
+	"move_to": ["Point to, Frames over=0, Easing ease=LINEAR", "GDS {decoration} OBJECT_POSITION {over} {ease} {to}"],
+	"set_size": ["Scale size, Frames over=0, Easing ease=LINEAR", "GDS {decoration} OBJECT_SIZE {over} {ease} {size}"],
+	"set_angle": ["Angle angle, Frames over=0, Easing ease=LINEAR", "GDS {decoration} OBJECT_ANGLE {over} {ease} {angle}"],
+	"set_facing": ["Angle facing, Frames over=0, Easing ease=LINEAR", "GDS {decoration} OBJECT_FACING {over} {ease} {facing}"],
+	"set_opacity": ["Scale opacity, Frames over=0", "GDS {decoration} OBJECT_OPACITY {over} LINEAR {opacity}"],
+	"set_tint": ["int red, int green, int blue, Frames over=0", "GDS {decoration} OBJECT_TINT {over} LINEAR {red} {green} {blue}"],
+	"set_glow": ["Scale amount, Frames over=0", "GDS {decoration} OBJECT_GLOW {over} LINEAR {amount}"],
+	"set_speed": ["Length speed, Frames over=0", "GDS {decoration} OBJECT_SPEED {over} LINEAR {speed}"],
+	"stop": ["", "GDE {decoration}"],
+	"remove": ["Frames over=0", "GDX {decoration} {over}"],
+}
+
 # Types that are a number kept in a variable, to give orders with
-const HANDLES := ["Task", "Laser", "Plane"]
+const HANDLES := ["Task", "Laser", "Plane", "Decoration"]
+# ...and what they can do. A Task: write_call
+const HANDLE_METHODS := { "Laser": LASER_METHODS, "Plane": PLANE_METHODS, "Decoration": DECORATION_METHODS }
 
 # ---------------------------------------------------------------------------
 # The player's shots

@@ -232,6 +232,15 @@ func build_actions() -> void:
 	actions[O.GPS] = op_scenery
 	actions[O.GPT] = op_scenery
 	actions[O.GPX] = op_scenery
+	actions[O.GSK] = op_scenery
+	actions[O.GKC] = op_scenery
+	actions[O.GKF] = op_scenery
+	actions[O.GKS] = op_scenery
+	actions[O.GKX] = op_scenery
+	actions[O.GSR] = op_scenery
+	actions[O.GDS] = op_scenery
+	actions[O.GDE] = op_scenery
+	actions[O.GDX] = op_scenery
 	actions[O.GFG] = op_scenery
 	actions[O.GFC] = op_scenery
 	actions[O.GLT] = op_scenery
@@ -1609,11 +1618,29 @@ func run_scenery(enemy: int, opcode: int, mask: int) -> void:
 		ECLInstructions.Opcodes.GOB:
 			scenery.add_object(a[0], a[1], a[2], a[3], a[4], a[5])
 		ECLInstructions.Opcodes.GOR:
-			scenery.add_row(a[0], a[1], a[2], a[3], a[4], a[5])
+			scenery.add_row(a[0], a[1], a[2], a[3], a[4], a[5], a[6])
 		ECLInstructions.Opcodes.GBX:
 			scenery.add_box(a[0], a[1], a[2], Vector3i(a[3], a[4], a[5]), a[6], a[7])
 		ECLInstructions.Opcodes.GBR:
-			scenery.add_box_row(a[0], a[1], a[2], a[3], Vector3i(a[4], a[5], a[6]), a[7])
+			scenery.add_box_row(a[0], a[1], a[2], a[3], Vector3i(a[4], a[5], a[6]), a[7], a[8])
+		ECLInstructions.Opcodes.GSR:
+			scenery.add_scatter(a[0], a[1], a[2], a[3], a[4], a[5], Vector2i(a[6], a[7]), a[8], a[9], next_random())
+		ECLInstructions.Opcodes.GDS:
+			scenery.objects.change(a[0], a[1], [a[4], a[5], a[6]], a[2], a[3])
+		ECLInstructions.Opcodes.GDE:
+			scenery.stop_objects(a[0])
+		ECLInstructions.Opcodes.GDX:
+			scenery.objects.remove(a[0], a[1])
+		ECLInstructions.Opcodes.GSK:
+			scenery.set_sky(a[0], a[1], a[2], a[3])
+		ECLInstructions.Opcodes.GKC:
+			scenery.set_sky_color(a[0], a[1], a[2], a[3])
+		ECLInstructions.Opcodes.GKF:
+			scenery.set_param(P.SKY_FOG, clampi(a[0], 0, GameBoard.QUARTER_TURN), a[1], a[2])
+		ECLInstructions.Opcodes.GKS:
+			scenery.set_param(P.SKY_SPEED, clampi(a[0], -SceneryState.MAX_SKY_SPEED, SceneryState.MAX_SKY_SPEED), a[1])
+		ECLInstructions.Opcodes.GKX:
+			scenery.hide_sky(a[0])
 		ECLInstructions.Opcodes.GOX:
 			scenery.clear_objects(a[0] != 0)
 		ECLInstructions.Opcodes.GIM:

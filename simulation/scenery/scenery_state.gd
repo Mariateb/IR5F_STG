@@ -44,8 +44,14 @@ enum Param {
 	FX_VIGNETTE_R, FX_VIGNETTE_G, FX_VIGNETTE_B,   # border shadow color, 0-255 (GVC)
 	FX_HAZE_R, FX_HAZE_G, FX_HAZE_B,               # haze color, 0-255 (GHC)
 	FX_GLOW_X, FX_GLOW_Y, FX_GLOW_RADIUS,          # glow area in field units, radius 0 = everywhere (GGA)
+	SKY_MIX,               # the sky's image: 0 = none, 256 = there
+	SKY_SWAP,              # crossfade from sky_from to sky_to
+	SKY_R, SKY_G, SKY_B,   # the sky's color, 0-255
+	SKY_COLOR_MIX,         # 0 = the fog's color instead, 256 = the sky's own
+	SKY_FOG,               # how high the fog goes in the sky, an angle
+	SKY_SPEED,             # angle units the sky turns in a second
 }
-const PARAMS := 40
+const PARAMS := 48
 const MAX_WOBBLE := 12 * 256   # px: less than the background's margin, so its edges never show
 const MAX_GLOW := 4 * 256             # glow intensity, 4x full
 const MAX_OBJECT_GLOW := 2 * 256      # an object's own glow, 2x full
@@ -55,9 +61,9 @@ const MAX_BLUR := 24 * 256  # px: blur and glow radius limit
 const FULL := 256          # a mix all the way
 const NONE := -1           # no image / no spell background
 
-const MAX_OBJECTS := 64    # single objects and boxes (GOB, GBX) at once
-const MAX_ROWS := 8        # rows of them (GOR, GBR) at once
-const BEHIND := 300 * 256  # objects this far behind the camera are removed
+const MAX_SKY_SPEED := GameBoard.ANGLE_UNIT   # a full turn a second, either way
+@warning_ignore("integer_division")
+const DEFAULT_SKY_WIDTH := GameBoard.ANGLE_UNIT / 6   # 60 degrees
 
 const DEFAULT_SURFACES := [   # floor, ceiling, left wall, right wall
 	ECLNames.Surfaces.STONE_FLOOR, ECLNames.Surfaces.BEAM_CEILING,
@@ -92,6 +98,7 @@ static func defaults() -> PackedInt32Array:
 	d[Param.FX_HAZE_B] = 225
 	d[Param.FX_GLOW_X] = GameBoard.FIELD_WIDTH >> 1
 	d[Param.FX_GLOW_Y] = GameBoard.FIELD_HEIGHT >> 1
+	d[Param.SKY_FOG] = 20 * GameBoard.ANGLE_UNIT / 360
 	return d
 
 # --- State --------------------------------------------------------------------
@@ -108,44 +115,23 @@ var wobble_phase := 0                    # angle units, + WOBBLE_SPEED a frame
 var haze_drift := 0                      # units, + HAZE_SPEED a frame
 
 var planes := SceneryPlanes.new(DEFAULT_SURFACES)   # the corridor's sides and the script's planes: its own part of GameState
+var objects := SceneryObjects.new()      # the objects, boxes, rows and scatters: its own part too
 var image_from := NONE                   # still images (GIM)
 var image_to := NONE
 var spell := NONE                        # spell card background (GSC)
-
-# Single objects (GOB) and boxes (GBX): what it is, position across, absolute
-# position along the corridor (z), size. A box has a height: its prop is then a
-# Surface, and w h d its size in units (d 0: a flat rectangle)
-var obj_prop := PackedInt32Array()
-var obj_x := PackedInt32Array()
-var obj_y := PackedInt32Array()
-var obj_z := PackedInt32Array()
-var obj_size := PackedInt32Array()       # 0 = free slot
-var obj_w := PackedInt32Array()
-var obj_h := PackedInt32Array()          # 0 = an object, not a box
-var obj_d := PackedInt32Array()
-var obj_glow := PackedInt32Array()       # how much its bright parts shine, 256 = full
-# Rows (GOR, GBR): one object every row_spacing, from row_start to row_end along the corridor
-var row_prop := PackedInt32Array()
-var row_x := PackedInt32Array()
-var row_y := PackedInt32Array()
-var row_spacing := PackedInt32Array()
-var row_size := PackedInt32Array()       # 0 = free slot
-var row_w := PackedInt32Array()          # boxes, as above
-var row_h := PackedInt32Array()
-var row_d := PackedInt32Array()
-var row_glow := PackedInt32Array()
-var row_start := PackedInt64Array()
-var row_end := PackedInt64Array()
+var sky_from := NONE                     # images of the sky (GSK), how wide they are and where
+var sky_to := NONE                       # their bottom is above the horizon (angles)
+var sky_width_from := DEFAULT_SKY_WIDTH
+var sky_width_to := DEFAULT_SKY_WIDTH
+var sky_bottom_from := 0
+var sky_bottom_to := 0
+var sky_drift := 0                       # how far the sky has turned: 60 = one angle unit
 
 # Makes the background state
 func _init() -> void:
 	value = defaults()
 	for a in [tween_from, tween_to, tween_elapsed, tween_total, tween_ease]:
 		a.resize(PARAMS)
-	for a in [obj_prop, obj_x, obj_y, obj_z, obj_size, obj_w, obj_h, obj_d, obj_glow]:
-		a.resize(MAX_OBJECTS)
-	for a in [row_prop, row_x, row_y, row_spacing, row_size, row_w, row_h, row_d, row_glow, row_start, row_end]:
-		a.resize(MAX_ROWS)
 
 # --- Changes (the G instructions) -----------------------------------------------
 
@@ -217,17 +203,93 @@ func set_spell(id: int, frames: int) -> void:
 	spell = id
 	set_param(Param.SPELL_MIX, FULL, frames)
 
+# GSK: an image in the sky. width: how wide it is, bottom: how high above the
+# horizon it starts (angles). It's repeated sideways
+func set_sky(image: int, frames: int, width: int, bottom: int) -> void:
+	if image < 0 or image >= AssetList.images.size():
+		set_param(Param.SKY_MIX, 0, frames)
+		return
+	width = clampi(width if width > 0 else DEFAULT_SKY_WIDTH, 1, GameBoard.ANGLE_UNIT)
+	var is_first := value[Param.SKY_MIX] == 0 or sky_to == NONE
+	if not is_first and tween_total[Param.SKY_SWAP] > 0 and value[Param.SKY_SWAP] * 2 >= FULL:
+		sky_from = sky_to   # changing already: start from what shows most now
+		sky_width_from = sky_width_to
+		sky_bottom_from = sky_bottom_to
+	sky_to = image
+	sky_width_to = width
+	sky_bottom_to = bottom
+	value[Param.SKY_SWAP] = 0
+	set_param(Param.SKY_SWAP, FULL, 0 if is_first else frames)
+	set_param(Param.SKY_MIX, FULL, frames)
+
+# GKC: the sky's own color, instead of the fog's
+func set_sky_color(r: int, g: int, b: int, frames: int) -> void:
+	set_color(Param.SKY_R, r, g, b, 0 if value[Param.SKY_COLOR_MIX] == 0 else frames)
+	set_param(Param.SKY_COLOR_MIX, FULL, frames)
+
+# GKX: back to the fog's color everywhere
+func hide_sky(frames: int) -> void:
+	set_param(Param.SKY_MIX, 0, frames)
+	set_param(Param.SKY_COLOR_MIX, 0, frames)
+
+# Test for a sky that isn't only the fog's color
+func has_sky() -> bool:
+	return value[Param.SKY_MIX] > 0 or value[Param.SKY_COLOR_MIX] > 0
+
+@warning_ignore("integer_division")
+# Where something new goes along the corridor. At the end of the fog (distance
+# 0), a box's front starts there, not its middle, so it doesn't pop in
+func new_z(distance: int, depth: int) -> int:
+	return travel + (distance if distance > 0 else value[Param.FOG_FAR] + depth / 2)
+
 # GOB: adds an object
 func add_object(prop: int, x: int, y: int, size: int, distance: int, glow: int = 0) -> void:
-	if prop < 0 or prop >= AssetList.props.size():
-		ScriptReport.error("GOB: unknown object %d" % prop)
-		return
-	place(prop, x, y, maxi(size, 1), distance, Vector3i.ZERO, glow)
+	objects.last_number = 0
+	if check_prop("GOB", prop):
+		objects.add(prop, x, y, maxi(size, 1), new_z(distance, 0), Vector3i.ZERO, glow)
 
 # GBX: adds a box (width, height, depth)
 func add_box(surface: int, x: int, y: int, box: Vector3i, distance: int, glow: int = 0) -> void:
+	objects.last_number = 0
 	if check_box("GBX", surface, box):
-		place(surface, x, y, FULL, distance, Vector3i(box.x, box.y, maxi(box.z, 0)), glow)
+		box.z = maxi(box.z, 0)
+		objects.add(surface, x, y, FULL, new_z(distance, box.z), box, glow)
+
+# GOR: adds a row of objects
+func add_row(prop: int, x: int, y: int, spacing: int, size: int, glow: int = 0, distance: int = 0) -> void:
+	objects.last_number = 0
+	if check_prop("GOR", prop):
+		objects.add_row(prop, x, y, spacing, maxi(size, 1), new_z(distance, 0), Vector3i.ZERO, glow)
+
+# GBR: adds a row of boxes
+func add_box_row(surface: int, x: int, y: int, spacing: int, box: Vector3i, glow: int = 0, distance: int = 0) -> void:
+	objects.last_number = 0
+	if check_box("GBR", surface, box):
+		box.z = maxi(box.z, 0)
+		objects.add_row(surface, x, y, spacing, FULL, new_z(distance, box.z), box, glow)
+
+@warning_ignore("integer_division")
+# GSR: scatters objects at random, about `amount` between the camera and the end of the fog
+func add_scatter(prop: int, x: int, y: int, amount: int, width: int, gap: int, sizes: Vector2i, distance: int, glow: int, seed_value: int) -> void:
+	objects.last_number = 0
+	if check_prop("GSR", prop):
+		amount = clampi(amount, 1, SceneryObjects.MAX_SCATTERED)
+		objects.add_scatter(prop, x, y, value[Param.FOG_FAR] / amount, width, gap, sizes, new_z(distance, 0), glow, seed_value)
+
+# GDE: stops one row or scatter
+func stop_objects(number: int) -> void:
+	objects.stop(number, travel + value[Param.FOG_FAR])
+
+# GOX: stops the rows
+func clear_objects(now: bool) -> void:
+	objects.clear(now, travel + value[Param.FOG_FAR])
+
+# Test for an object that exists
+func check_prop(op: String, prop: int) -> bool:
+	if prop < 0 or prop >= AssetList.props.size():
+		ScriptReport.error("%s: unknown object %d" % [op, prop])
+		return false
+	return true
 
 # Test for a box that can be made
 func check_box(op: String, surface: int, box: Vector3i) -> bool:
@@ -239,79 +301,15 @@ func check_box(op: String, surface: int, box: Vector3i) -> bool:
 		return false
 	return true
 
-@warning_ignore("integer_division")
-# Puts an object or a box in a free slot. At the end of the fog (distance 0), a
-# box's front starts there, not its middle, so it doesn't pop in
-func place(prop: int, x: int, y: int, size: int, distance: int, box: Vector3i, glow: int) -> void:
-	var slot := obj_size.find(0)
-	if slot == -1:
-		ScriptReport.error("GOB / GBX: more than %d objects at once" % MAX_OBJECTS)
-		return
-	obj_prop[slot] = prop
-	obj_x[slot] = x
-	obj_y[slot] = y
-	obj_z[slot] = travel + (distance if distance > 0 else value[Param.FOG_FAR] + box.z / 2)
-	obj_size[slot] = size
-	obj_w[slot] = box.x
-	obj_h[slot] = box.y
-	obj_d[slot] = box.z
-	obj_glow[slot] = clampi(glow, 0, MAX_OBJECT_GLOW)
-
-# GOR: adds a row of objects
-func add_row(prop: int, x: int, y: int, spacing: int, size: int, glow: int = 0) -> void:
-	if prop < 0 or prop >= AssetList.props.size():
-		ScriptReport.error("GOR: unknown object %d" % prop)
-		return
-	place_row(prop, x, y, spacing, maxi(size, 1), Vector3i.ZERO, glow)
-
-# GBR: adds a row of boxes
-func add_box_row(surface: int, x: int, y: int, spacing: int, box: Vector3i, glow: int = 0) -> void:
-	if check_box("GBR", surface, box):
-		place_row(surface, x, y, spacing, FULL, Vector3i(box.x, box.y, maxi(box.z, 0)), glow)
-
-@warning_ignore("integer_division")
-# Puts a row of objects or boxes in a free slot
-func place_row(prop: int, x: int, y: int, spacing: int, size: int, box: Vector3i, glow: int) -> void:
-	if spacing <= 0:
-		ScriptReport.error("GOR / GBR: SPACING must be more than 0")
-		return
-	var slot := row_size.find(0)
-	if slot == -1:
-		ScriptReport.error("GOR / GBR: more than %d rows at once" % MAX_ROWS)
-		return
-	row_prop[slot] = prop
-	row_x[slot] = x
-	row_y[slot] = y
-	row_spacing[slot] = spacing
-	row_size[slot] = size
-	row_w[slot] = box.x
-	row_h[slot] = box.y
-	row_d[slot] = box.z
-	row_glow[slot] = clampi(glow, 0, MAX_OBJECT_GLOW)
-	row_start[slot] = travel + value[Param.FOG_FAR] + box.z / 2
-	row_end[slot] = 1 << 60
-
-@warning_ignore("integer_division")
-# GOX: stops the rows
-func clear_objects(now: bool) -> void:
-	for r in MAX_ROWS:
-		if row_size[r] > 0:
-			if now:
-				row_size[r] = 0
-			else:
-				row_end[r] = mini(row_end[r], travel + value[Param.FOG_FAR] + row_d[r] / 2)
-	if now:
-		obj_size.fill(0)
-
 # --- One frame -------------------------------------------------------------------
 
-@warning_ignore("integer_division")
 # Simulates one frame of the background
 func step() -> void:
 	for p in PARAMS:
 		if tween_total[p] > 0:
 			tween_elapsed[p] += 1
 			var progress := Math.easing(tween_elapsed[p], tween_total[p], tween_ease[p])
+			@warning_ignore("integer_division")
 			value[p] = tween_from[p] + (tween_to[p] - tween_from[p]) * progress / GameBoard.TRIG_SCALE
 			if tween_elapsed[p] >= tween_total[p]:
 				value[p] = tween_to[p]
@@ -319,17 +317,11 @@ func step() -> void:
 				finish(p)
 	planes.step()
 	travel += value[Param.SPEED]
+	objects.step(travel, value[Param.FOG_FAR])
+	sky_drift += value[Param.SKY_SPEED]
 	ticks += 1
 	wobble_phase = (wobble_phase + value[Param.FX_WOBBLE_SPEED]) & GameBoard.ANGLE_MASK
 	haze_drift += value[Param.FX_HAZE_SPEED]
-	# Objects and rows left behind
-	var gone := travel - BEHIND
-	for i in MAX_OBJECTS:
-		if obj_size[i] > 0 and (obj_z[i] + obj_d[i] / 2 < gone or obj_z[i] > travel + 64 * value[Param.FOG_FAR]):
-			obj_size[i] = 0
-	for r in MAX_ROWS:
-		if row_size[r] > 0 and row_end[r] + row_d[r] / 2 < gone:
-			row_size[r] = 0
 
 # End of a change
 func finish(p: int) -> void:
@@ -339,5 +331,13 @@ func finish(p: int) -> void:
 	elif p == Param.IMAGE_MIX and value[p] <= 0:
 		image_from = NONE
 		image_to = NONE
+	elif p == Param.SKY_SWAP and value[p] >= FULL:
+		sky_from = sky_to
+		sky_width_from = sky_width_to
+		sky_bottom_from = sky_bottom_to
+		value[p] = 0
+	elif p == Param.SKY_MIX and value[p] <= 0:
+		sky_from = NONE
+		sky_to = NONE
 	elif p == Param.SPELL_MIX and value[p] <= 0:
 		spell = NONE

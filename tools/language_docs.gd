@@ -37,6 +37,7 @@ const SECTIONS := {
 	"laser": { "before": ".", "shown": "beam.", "in": "On a laser kept in a variable", "for": "laser", "see": "laser." },
 	"laser_values": { "before": ".", "in": "On a laser kept in a variable", "for": "laser", "see": "laser." },
 	"plane": { "before": ".", "shown": "water.", "in": "On a plane of the background kept in a variable", "for": "plane", "see": "plane." },
+	"decoration": { "before": ".", "shown": "lantern.", "in": "On an object of the background kept in a variable", "for": "decoration", "see": "decoration." },
 	"list": { "before": ".", "shown": "spots.", "in": "On a list that can change", "for": "list", "see": "list." },
 	"values": {}, "constants": {},
 	"event_values": { "in": "In a bullet's on_burst, on_bounce, on_death and on_touch", "for": "event", "see": "event." },
@@ -82,7 +83,7 @@ const ASK := ["text question, text answers...", "int"]
 const TASK := { "stop": [""], "is_running": ["bool"] }
 const ORDER := { "start": ["method what"] }
 const EXTRA_VALUES := { "Player.options": ["Option[]"] }
-const EXTRA_CLASSES := ["Bezier", "Field", "Screen", "Panel", "Background", "Option", "Sprite", "Player", "Group", "Task", "Laser", "Plane", "Rules", StgLibrary.TEAM_CARD]
+const EXTRA_CLASSES := ["Bezier", "Field", "Screen", "Panel", "Background", "Option", "Sprite", "Player", "Group", "Task", "Laser", "Plane", "Decoration", "Rules", StgLibrary.TEAM_CARD]
 
 static var problems := []
 
@@ -154,7 +155,7 @@ static func build() -> Dictionary:
 static func complete(section: String, name: String, entry: Dictionary) -> void:
 	var shown: String = SECTIONS.get(section, {}).get("shown", "") + name
 	match section:
-		"movement", "flow", "spawning", "enemies", "dialogue", "attacks", "bullets", "screen", "player_effects", "background", "level", "finding", "drawing", "math", "event_orders", "shots", "groups", "steps", "playershots", "bombs", "order", "laser", "plane", "list":
+		"movement", "flow", "spawning", "enemies", "dialogue", "attacks", "bullets", "screen", "player_effects", "background", "level", "finding", "drawing", "math", "event_orders", "shots", "groups", "steps", "playershots", "bombs", "order", "laser", "plane", "decoration", "list":
 			var rule := find_function(section, name)
 			if rule.is_empty():
 				problems.append("%s: %s doesn't exist" % [entry.line, name])
@@ -207,6 +208,7 @@ static func find_function(section: String, name: String) -> Array:
 		"dialogue" when name == "ask": return ASK
 		"dialogue": return [StgLibrary.TALK[name][0], ""] if StgLibrary.TALK.has(name) else []
 		"laser": return [StgLibrary.LASER_METHODS[name][0], ""] if StgLibrary.LASER_METHODS.has(name) else []
+		"decoration": return [StgLibrary.DECORATION_METHODS[name][0], ""] if StgLibrary.DECORATION_METHODS.has(name) else []
 		"plane": return [StgLibrary.PLANE_METHODS[name][0], ""] if StgLibrary.PLANE_METHODS.has(name) else []
 		"list": return [StgLibrary.LIST_METHODS[name][0], ""] if StgLibrary.LIST_METHODS.has(name) else []
 		"order": return [ORDER[name][0], ""] if ORDER.has(name) else []
@@ -214,7 +216,7 @@ static func find_function(section: String, name: String) -> Array:
 		return SPECIAL[name]
 	if section == "math":
 		return [StgLibrary.MATH[name][0], StgLibrary.MATH[name][1]] if StgLibrary.MATH.has(name) else []
-	return [StgLibrary.FUNCTIONS[name][0], "int" if name == "clear_bullets" else "Plane" if StgLibrary.PLANE_MAKERS.has(name) else ""] if StgLibrary.FUNCTIONS.has(name) else []
+	return [StgLibrary.FUNCTIONS[name][0], "int" if name == "clear_bullets" else StgLibrary.SCENERY_MAKERS[name][0] if StgLibrary.SCENERY_MAKERS.has(name) else ""] if StgLibrary.FUNCTIONS.has(name) else []
 
 # The type of a value, "" if there's none
 static func find_value(section: String, name: String) -> String:
@@ -258,7 +260,7 @@ static func check(docs: Dictionary) -> void:
 	var wanted := {
 		"classes": StgLibrary.CLASSES.keys() + EXTRA_CLASSES, "engine_methods": [], "language": StgLibrary.HOOKS.keys(),
 		"shots": StgLibrary.SHOTS.keys(), "steps": StgLibrary.STEPS.keys(), "groups": StgLibrary.GROUP_METHODS.keys(), "bombs": StgLibrary.BOMB_FUNCTIONS.keys(),
-		"event_orders": StgLibrary.EVENT_METHODS.keys(), "playershots": ["fire"], "dialogue": StgLibrary.TALK.keys(), "order": ORDER.keys(), "list": StgLibrary.LIST_METHODS.keys(), "task": TASK.keys(), "laser": StgLibrary.LASER_METHODS.keys(), "laser_values": StgLibrary.LASER_VALUES.keys(), "plane": StgLibrary.PLANE_METHODS.keys(), "enemy_values": StgLibrary.ENEMY_VALUES.keys(), "event_values": StgLibrary.BULLET_VALUES.keys(),
+		"event_orders": StgLibrary.EVENT_METHODS.keys(), "playershots": ["fire"], "dialogue": StgLibrary.TALK.keys(), "order": ORDER.keys(), "list": StgLibrary.LIST_METHODS.keys(), "task": TASK.keys(), "laser": StgLibrary.LASER_METHODS.keys(), "laser_values": StgLibrary.LASER_VALUES.keys(), "plane": StgLibrary.PLANE_METHODS.keys(), "decoration": StgLibrary.DECORATION_METHODS.keys(), "enemy_values": StgLibrary.ENEMY_VALUES.keys(), "event_values": StgLibrary.BULLET_VALUES.keys(),
 		"constants": StgLibrary.NAMES.keys(),
 		"values": (StgLibrary.VALUES.keys() + StgLibrary.PLAYER_VALUES.keys() + EXTRA_VALUES.keys()).filter(func(v): return not v in ["true", "false", "null"]),
 		"settings": [],
@@ -299,5 +301,5 @@ static func see_text(docs: Dictionary, see: String) -> String:
 	if found.is_empty():
 		return see
 	var after: String = { "steps": " (in a bullet's main)", "settings": " (setting)", "bombs": " (in a bomb)", "event_values": " (in on_burst)" }.get(found[0], "")
-	var before: String = { "groups": "Rice.all.", "event_orders": "This.", "enemy_values": "left.", "task": "spiral.", "laser": "beam.", "laser_values": "beam.", "plane": "water.", "order": "left.", "list": "spots.", "shots": "Rice.", "playershots": "Needle." }.get(found[0], "")
+	var before: String = { "groups": "Rice.all.", "event_orders": "This.", "enemy_values": "left.", "task": "spiral.", "laser": "beam.", "laser_values": "beam.", "plane": "water.", "decoration": "lantern.", "order": "left.", "list": "spots.", "shots": "Rice.", "playershots": "Needle." }.get(found[0], "")
 	return before + found[1] + after

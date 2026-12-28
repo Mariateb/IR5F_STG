@@ -1,8 +1,9 @@
 // Misty lake: a second stage. About two minutes.
 //    Fairies glide along curves over the water. The mist gets thicker on the
 //    way, and a short talk opens the fight with the boss.
-//    Shows: open water made of two planes, enemies on a path (Bezier, move_along), a dialogue, the haze and the
-//    camera, a boss with familiars and lasers.
+//    Shows: open water made of two planes, banks of mist scattered over it,
+//    enemies on a path (Bezier, move_along), a dialogue, the haze and the camera,
+//    a boss with familiars and lasers.
 //    Start in the middle with start_section = "mist" or "boss".
 
 class Drop : Bullet { shape = Shape.SMALL_ORB; color = Color.CYAN; spawn_time = Speed.FAST; }
@@ -183,6 +184,11 @@ class MistyLake : Stage {
 		Background.add_floor(Surface.WATER, y=-200px, texture_size=300px);
 		Plane ripples = Background.add_floor(Surface.WATER, y=-199px, texture_size=460px, opacity=0.4x);
 		ripples.set_scroll((0.4px, 0.3px));
+		// Banks of mist over the water, drifting on their own
+		Decoration mist = Background.scatter(Prop.CLOUD, amount=14, width=1400px, y=-205px, min_size=0.7x, max_size=1.8x, distance=1px);
+		mist.set_opacity(0.35x);
+		mist.set_tint(190, 210, 225);
+		mist.set_speed(-0.4px);
 		Background.turn_camera(-34deg);
 		Background.set_fog_color(40, 60, 80);
 		Background.set_haze_color(170, 195, 215);
@@ -200,6 +206,7 @@ class MistyLake : Stage {
 		// Thicker, and they come from both sides
 		section("mist");
 		Background.set_haze(0.4x, over=4s);
+		mist.set_opacity(0.6x, over=4s);
 		Background.turn_camera(-26deg, over=4s, ease=Easing.IN_OUT_SINE);
 		repeat 2 {
 			start(This.cross(1, 6));

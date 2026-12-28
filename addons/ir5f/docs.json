@@ -2371,6 +2371,32 @@
 			"see": "Background.add_floor, Background.get_side, water.set_opacity, water.remove"
 		}
 	],
+	"Decoration": [
+		{
+			"sig": "Decoration name = Background.add_object(...);",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"An object of the background, kept in a variable or a field so it can be changed later. `Background.add_object`, `add_box`, `add_object_row`, `add_box_row` and `scatter` give it back. For a row or a scatter, it's all of its objects at once."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"Decoration lantern = Background.add_object(Prop.LANTERN, at=(0px, 60px), distance=700px);\nlantern.move_to((0px, 0px), over=3s);\nwait(3s);\nlantern.remove(over=1s);"
+				]
+			],
+			"notes": [
+				"An object is gone once it's behind the camera. After that, its methods do nothing: no need to check.",
+				"There can be 64 objects and boxes at once, and 16 rows and scatters.",
+				"Use `Decoration name = null;` for a field that will hold one later."
+			],
+			"see": "Background.add_object, Background.scatter, lantern.move_to, lantern.remove"
+		}
+	],
 	"Task": [
 		{
 			"sig": "Task name = start(...);",
@@ -6586,9 +6612,186 @@
 			"see": "Background.set_saturation"
 		}
 	],
+	"Background.set_sky": [
+		{
+			"sig": "Background.set_sky(Image image, Frames over = 0f, Angle width = 60deg, Angle bottom = 0deg)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Puts an image in the sky, behind everything. It stays far away while the corridor goes by, and moves when the camera turns."
+				]
+			],
+			"params": [
+				[
+					"Image image",
+					"One of `Image`, or one of yours from `assets/assets.json`."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes to fade in, or to replace the one before."
+				],
+				[
+					"Angle width = 60deg",
+					"How wide it looks. It's repeated sideways, every other one mirrored so that they join."
+				],
+				[
+					"Angle bottom = 0deg",
+					"How high its bottom is. 0deg is the horizon, and a negative angle hides its lower part."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Background.turn_camera(-10deg, over=3s);      // up: the sky is only above the horizon\nBackground.set_sky(Image.DAWN_PEAKS, bottom=-20deg);\nBackground.set_sky_fog(5deg);"
+				]
+			],
+			"notes": [
+				"With the camera as it is at first (-40deg), the sky can't be seen: look up with `Background.turn_camera`.",
+				"The corridor's ceiling and walls hide it too: see `Background.hide_side`.",
+				"What goes away in the fog takes the color of the sky behind it."
+			],
+			"see": "Background.set_sky_color, Background.set_sky_fog, Background.hide_sky, Background.turn_camera, Image"
+		}
+	],
+	"Background.set_sky_color": [
+		{
+			"sig": "Background.set_sky_color(int red, int green, int blue, Frames over = 0f)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Colors the sky, from the fog's color at the horizon to this one higher up."
+				]
+			],
+			"params": [
+				[
+					"int red",
+					"0 to 255."
+				],
+				[
+					"int green",
+					"0 to 255."
+				],
+				[
+					"int blue",
+					"0 to 255."
+				],
+				[
+					"Frames over = 0f",
+					"How long the change takes."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Background.set_fog_color(230, 130, 90);       // the horizon\nBackground.set_sky_color(40, 40, 110);        // above\nBackground.set_sky_fog(40deg);                // how high it blends"
+				]
+			],
+			"notes": [
+				"Behind the image of `Background.set_sky`, if there's one."
+			],
+			"see": "Background.set_sky, Background.set_sky_fog, Background.set_fog_color"
+		}
+	],
+	"Background.set_sky_fog": [
+		{
+			"sig": "Background.set_sky_fog(Angle height, Frames over = 0f, Easing ease = Easing.LINEAR)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Chooses how high the fog goes in the sky. It's thinner and thinner up to there."
+				]
+			],
+			"params": [
+				[
+					"Angle height",
+					"0deg is only under the horizon, 90deg goes to the top of the sky. It's 20deg at first."
+				],
+				[
+					"Frames over = 0f",
+					"How long the change takes."
+				],
+				[
+					"Easing ease = Easing.LINEAR",
+					"How the change speeds up and slows down."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Background.set_sky(Image.CITY_NIGHT);\nBackground.set_sky_fog(35deg, over=3s);"
+				]
+			],
+			"notes": [],
+			"see": "Background.set_sky, Background.set_fog_color"
+		}
+	],
+	"Background.set_sky_speed": [
+		{
+			"sig": "Background.set_sky_speed(Angle speed, Frames over = 0f)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Makes the image of the sky turn slowly, like clouds or stars."
+				]
+			],
+			"params": [
+				[
+					"Angle speed",
+					"How far it turns each second, to the right. A negative angle goes left."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes to get to that speed."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Background.set_sky(Image.CITY_NIGHT);\nBackground.set_sky_speed(0.5deg);"
+				]
+			],
+			"notes": [],
+			"see": "Background.set_sky"
+		}
+	],
+	"Background.hide_sky": [
+		{
+			"sig": "Background.hide_sky(Frames over = 0f)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Removes the sky, its image and its color: only the fog's color is left."
+				]
+			],
+			"params": [
+				[
+					"Frames over = 0f",
+					"How long it takes to fade out."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Background.set_sky(Image.DAWN_PEAKS);\nwait(10s);\nBackground.hide_sky(over=2s);"
+				]
+			],
+			"notes": [],
+			"see": "Background.set_sky"
+		}
+	],
 	"Background.add_object": [
 		{
-			"sig": "Background.add_object(Prop object, Point at, Scale size = 1x, Length distance = 0px, Scale glow = 0x)",
+			"sig": "Background.add_object(Prop object, Point at, Scale size = 1x, Length distance = 0px, Scale glow = 0x) -> Decoration",
 			"in": "",
 			"for": "",
 			"intro": [
@@ -6626,14 +6829,15 @@
 				]
 			],
 			"notes": [
-				"The glow follows the object, and is hidden by what's in front of it."
+				"The glow follows the object, and is hidden by what's in front of it.",
+				"It gives back a `Decoration`, to move, turn, color or remove it later."
 			],
-			"see": "Background.add_object_row, Background.add_box, Prop"
+			"see": "Background.add_object_row, Background.add_box, Background.scatter, Decoration, Prop"
 		}
 	],
 	"Background.add_object_row": [
 		{
-			"sig": "Background.add_object_row(Prop object, Point at, Length spacing, Scale size = 1x, Scale glow = 0x)",
+			"sig": "Background.add_object_row(Prop object, Point at, Length spacing, Scale size = 1x, Scale glow = 0x, Length distance = 0px) -> Decoration",
 			"in": "",
 			"for": "",
 			"intro": [
@@ -6662,6 +6866,10 @@
 				[
 					"Scale glow = 0x",
 					"Makes their bright parts shine. 1x is full, 2x at most."
+				],
+				[
+					"Length distance = 0px",
+					"How far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera."
 				]
 			],
 			"more": [
@@ -6671,14 +6879,14 @@
 				]
 			],
 			"notes": [
-				"`Background.clear_objects()` stops them."
+				"`Background.clear_objects()` stops every row. To stop only this one, keep it as a `Decoration` and use its `stop()`."
 			],
-			"see": "Background.add_object, Background.clear_objects"
+			"see": "Background.add_object, Background.scatter, Background.clear_objects, lantern.stop"
 		}
 	],
 	"Background.add_box": [
 		{
-			"sig": "Background.add_box(Surface surface, Point at, Length width, Length height, Length depth = 0px, Length distance = 0px, Scale glow = 0x)",
+			"sig": "Background.add_box(Surface surface, Point at, Length width, Length height, Length depth = 0px, Length distance = 0px, Scale glow = 0x) -> Decoration",
 			"in": "",
 			"for": "",
 			"intro": [
@@ -6729,7 +6937,7 @@
 	],
 	"Background.add_box_row": [
 		{
-			"sig": "Background.add_box_row(Surface surface, Point at, Length spacing, Length width, Length height, Length depth = 0px, Scale glow = 0x)",
+			"sig": "Background.add_box_row(Surface surface, Point at, Length spacing, Length width, Length height, Length depth = 0px, Scale glow = 0x, Length distance = 0px) -> Decoration",
 			"in": "",
 			"for": "",
 			"intro": [
@@ -6766,6 +6974,10 @@
 				[
 					"Scale glow = 0x",
 					"Makes their bright parts shine. 1x is full, 2x at most."
+				],
+				[
+					"Length distance = 0px",
+					"How far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera."
 				]
 			],
 			"more": [
@@ -6778,6 +6990,72 @@
 			"see": "Background.add_box, Background.clear_objects"
 		}
 	],
+	"Background.scatter": [
+		{
+			"sig": "Background.scatter(Prop object, int amount, Length width, Length y = -200px, Length x = 0px, Length gap = 0px, Scale min_size = 1x, Scale max_size = 1x, Length distance = 0px, Scale glow = 0x) -> Decoration",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Scatters objects at random over the ground, again and again as the corridor goes by: rocks, reeds, trees, banks of mist."
+				]
+			],
+			"params": [
+				[
+					"Prop object",
+					"One of `Prop`."
+				],
+				[
+					"int amount",
+					"About how many there are between the camera and the end of the fog, up to 200."
+				],
+				[
+					"Length width",
+					"How wide the area is, from left to right."
+				],
+				[
+					"Length y = -200px",
+					"How high the ground is. The objects stand on it, whatever their size."
+				],
+				[
+					"Length x = 0px",
+					"Where the middle of the area is."
+				],
+				[
+					"Length gap = 0px",
+					"Nothing is put this close to the middle, half on each side: room for a path."
+				],
+				[
+					"Scale min_size = 1x",
+					"The smallest size. 1x is the size of the image."
+				],
+				[
+					"Scale max_size = 1x",
+					"The biggest size."
+				],
+				[
+					"Length distance = 0px",
+					"How far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera."
+				],
+				[
+					"Scale glow = 0x",
+					"Makes their bright parts shine. 1x is full, 2x at most."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Background.scatter(Prop.ICE_SHARD, amount=30, width=900px, gap=300px, min_size=0.5x, max_size=1.5x);"
+				]
+			],
+			"notes": [
+				"The places are random, but the same in a replay.",
+				"`Background.clear_objects()` stops it, or `stop()` on the `Decoration` it gives back."
+			],
+			"see": "Decoration, Background.add_object_row, Background.clear_objects, Prop"
+		}
+	],
 	"Background.clear_objects": [
 		{
 			"sig": "Background.clear_objects(int now = 0)",
@@ -6786,7 +7064,7 @@
 			"intro": [
 				[
 					"text",
-					"Stops the rows of objects and boxes. The ones already in the corridor go by as usual."
+					"Stops the rows of objects and boxes, and the scatters. The ones already in the corridor go by as usual."
 				]
 			],
 			"params": [
@@ -9776,6 +10054,39 @@
 			],
 			"notes": [],
 			"see": "Background.add_plane"
+		},
+		{
+			"sig": "lantern.set_angle(Angle angle, Frames over = 0f, Easing ease = Easing.LINEAR)",
+			"in": "On an object of the background kept in a variable",
+			"for": "decoration",
+			"intro": [
+				[
+					"text",
+					"Tilts the object."
+				]
+			],
+			"params": [
+				[
+					"Angle angle",
+					"0deg is upright, 90deg lies on its right side."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				],
+				[
+					"Easing ease = Easing.LINEAR",
+					"How the change speeds up and slows down."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Decoration pillar = Background.add_object(Prop.PILLAR, at=(-120px, -60px), distance=700px);\npillar.set_angle(70deg, over=1s, ease=Easing.IN);      // it falls"
+				]
+			],
+			"notes": [],
+			"see": "lantern.set_facing"
 		}
 	],
 	".set_speed": [
@@ -9830,6 +10141,37 @@
 			],
 			"notes": [],
 			"see": "Rice.fire_laser"
+		},
+		{
+			"sig": "lantern.set_speed(Length speed, Frames over = 0f)",
+			"in": "On an object of the background kept in a variable",
+			"for": "decoration",
+			"intro": [
+				[
+					"text",
+					"Makes the object go along the corridor on its own, besides the travel of the camera."
+				]
+			],
+			"params": [
+				[
+					"Length speed",
+					"How far it goes each frame. It goes away from the camera, or toward it if it's negative."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes to get to that speed. 0 is at once."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Decoration shard = Background.add_object(Prop.ICE_SHARD, at=(100px, 0px));\nshard.set_speed(-3px, over=1s);      // it rushes toward the camera"
+				]
+			],
+			"notes": [
+				"With the corridor's own speed, it stays in front of the camera."
+			],
+			"see": "Background.set_speed"
 		}
 	],
 	"damage_enemies": [
@@ -10214,6 +10556,28 @@
 				"A method can stop itself: it goes no further."
 			],
 			"see": "start, stop_other_tasks"
+		},
+		{
+			"sig": "lantern.stop()",
+			"in": "On an object of the background kept in a variable",
+			"for": "decoration",
+			"intro": [
+				[
+					"text",
+					"Stops a row or a scatter: nothing new comes, and the ones already there go by as usual."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"Decoration pillars = Background.add_object_row(Prop.PILLAR, at=(-150px, 0px), spacing=200px);\nwait(10s);\npillars.stop();"
+				]
+			],
+			"notes": [
+				"It does nothing on a single object."
+			],
+			"see": "lantern.remove, Background.clear_objects"
 		}
 	],
 	".is_running": [
@@ -10369,6 +10733,41 @@
 			],
 			"notes": [],
 			"see": "Background.add_plane"
+		},
+		{
+			"sig": "lantern.move_to(Point to, Frames over = 0f, Easing ease = Easing.LINEAR)",
+			"in": "On an object of the background kept in a variable",
+			"for": "decoration",
+			"intro": [
+				[
+					"text",
+					"Moves the object across the corridor. It keeps coming closer with the corridor's speed."
+				]
+			],
+			"params": [
+				[
+					"Point to",
+					"Where its middle goes. (0px, 0px) is the middle of the corridor, and y goes up."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				],
+				[
+					"Easing ease = Easing.LINEAR",
+					"How the change speeds up and slows down."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Decoration cloud = Background.add_object(Prop.CLOUD, at=(-200px, 80px));\ncloud.move_to((200px, 80px), over=8s, ease=Easing.IN_OUT_SINE);"
+				]
+			],
+			"notes": [
+				"A row or a scatter moves all together. A scatter's place is the middle of its ground."
+			],
+			"see": "lantern.set_speed"
 		}
 	],
 	".set_spin": [
@@ -10755,6 +11154,35 @@
 			],
 			"notes": [],
 			"see": "water.remove, Background.hide_side"
+		},
+		{
+			"sig": "lantern.set_opacity(Scale opacity, Frames over = 0f)",
+			"in": "On an object of the background kept in a variable",
+			"for": "decoration",
+			"intro": [
+				[
+					"text",
+					"Makes the object more or less see-through."
+				]
+			],
+			"params": [
+				[
+					"Scale opacity",
+					"1x is solid, 0x can't be seen."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Decoration mist = Background.scatter(Prop.CLOUD, amount=12, width=1000px);\nmist.set_opacity(0.4x);"
+				]
+			],
+			"notes": [],
+			"see": "lantern.remove"
 		}
 	],
 	".set_tint": [
@@ -10796,6 +11224,43 @@
 				"A tint only darkens: `Background.set_brightness` lights up the whole background."
 			],
 			"see": "Background.set_brightness"
+		},
+		{
+			"sig": "lantern.set_tint(int red, int green, int blue, Frames over = 0f)",
+			"in": "On an object of the background kept in a variable",
+			"for": "decoration",
+			"intro": [
+				[
+					"text",
+					"Colors the object: its image is multiplied by this color."
+				]
+			],
+			"params": [
+				[
+					"int red",
+					"0 to 255."
+				],
+				[
+					"int green",
+					"0 to 255."
+				],
+				[
+					"int blue",
+					"0 to 255. (255, 255, 255) is the image as it is."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Decoration lanterns = Background.add_object_row(Prop.LANTERN, at=(-140px, 0px), spacing=200px);\nlanterns.set_tint(255, 80, 80, over=2s);"
+				]
+			],
+			"notes": [],
+			"see": "lantern.set_glow"
 		}
 	],
 	".set_scroll": [
@@ -10860,6 +11325,35 @@
 			],
 			"notes": [],
 			"see": "Background.set_glow"
+		},
+		{
+			"sig": "lantern.set_glow(Scale amount, Frames over = 0f)",
+			"in": "On an object of the background kept in a variable",
+			"for": "decoration",
+			"intro": [
+				[
+					"text",
+					"Makes the bright parts of the object shine."
+				]
+			],
+			"params": [
+				[
+					"Scale amount",
+					"0x is none, 1x is full, up to 2x."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Decoration lantern = Background.add_object(Prop.LANTERN, at=(0px, 40px), distance=700px);\nlantern.set_glow(1.5x, over=1s);"
+				]
+			],
+			"notes": [],
+			"see": "Background.set_glow"
 		}
 	],
 	".remove": [
@@ -10889,6 +11383,31 @@
 			"see": "water.set_opacity"
 		},
 		{
+			"sig": "lantern.remove(Frames over = 0f)",
+			"in": "On an object of the background kept in a variable",
+			"for": "decoration",
+			"intro": [
+				[
+					"text",
+					"Fades the object out, then removes it."
+				]
+			],
+			"params": [
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Decoration cloud = Background.add_object(Prop.CLOUD, at=(0px, 100px), distance=600px);\ncloud.remove(over=2s);"
+				]
+			],
+			"notes": [],
+			"see": "lantern.set_opacity, lantern.stop"
+		},
+		{
 			"sig": "spots.remove(any value)",
 			"in": "On a list that can change",
 			"for": "list",
@@ -10914,6 +11433,80 @@
 				"Points are removed by their number, with `remove_at`."
 			],
 			"see": "spots.remove_at, random_from"
+		}
+	],
+	".set_size": [
+		{
+			"sig": "lantern.set_size(Scale size, Frames over = 0f, Easing ease = Easing.LINEAR)",
+			"in": "On an object of the background kept in a variable",
+			"for": "decoration",
+			"intro": [
+				[
+					"text",
+					"Makes the object bigger or smaller."
+				]
+			],
+			"params": [
+				[
+					"Scale size",
+					"1x is the size of its image, or of a box as it was made."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				],
+				[
+					"Easing ease = Easing.LINEAR",
+					"How the change speeds up and slows down."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Decoration shard = Background.add_object(Prop.ICE_SHARD, at=(0px, 0px), distance=800px);\nshard.set_size(3x, over=2s, ease=Easing.OUT);"
+				]
+			],
+			"notes": [
+				"A scatter keeps its different sizes: they're all multiplied."
+			],
+			"see": "Background.scatter"
+		}
+	],
+	".set_facing": [
+		{
+			"sig": "lantern.set_facing(Angle facing, Frames over = 0f, Easing ease = Easing.LINEAR)",
+			"in": "On an object of the background kept in a variable",
+			"for": "decoration",
+			"intro": [
+				[
+					"text",
+					"Turns the object around itself, like a door."
+				]
+			],
+			"params": [
+				[
+					"Angle facing",
+					"0deg faces the camera, 90deg shows its side."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				],
+				[
+					"Easing ease = Easing.LINEAR",
+					"How the change speeds up and slows down."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Decoration box = Background.add_box(Surface.BRICK_WALL, at=(0px, 0px), width=80px, height=80px, depth=80px);\nbox.set_facing(720deg, over=6s);      // two turns"
+				]
+			],
+			"notes": [
+				"A flat picture can't be seen from its side: it vanishes at 90deg."
+			],
+			"see": "lantern.set_angle"
 		}
 	],
 	".add": [

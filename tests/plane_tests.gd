@@ -4,6 +4,8 @@ extends "res://tests/test_group.gd"
 
 const P := SceneryPlanes.Param
 
+var group := "planes"   # in the messages
+
 func test_planes(_cards: PackedStringArray) -> void:
 	check_sides()
 	check_added()
@@ -15,7 +17,7 @@ func test_planes(_cards: PackedStringArray) -> void:
 
 func expect(what: String, got: Variant, wanted: Variant) -> void:
 	if got != wanted:
-		fail("planes: %s: %s, not %s" % [what, got, wanted])
+		fail("%s: %s: %s, not %s" % [group, what, got, wanted])
 
 func value(planes: SceneryPlanes, i: int, p: int) -> int:
 	return planes.value[i * P.COUNT + p]
@@ -32,7 +34,7 @@ func stage_of(code: String) -> GameState:
 	var game: GameState = Scenario.create_stage(path)
 	DirAccess.remove_absolute(path)
 	if game == null:
-		fail("planes: a test stage doesn't compile")
+		fail(group + ": a test stage doesn't compile")
 	return game
 
 func play(game: GameState, count: int) -> void:

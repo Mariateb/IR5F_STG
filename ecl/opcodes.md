@@ -6,7 +6,8 @@
 #                       $BOSSX $BOSSY $BOSSHP (a boss must be there), $MOVING (1 until a MOV arrives)
 #                       $SELFX $SELFY (this enemy, even in an event thread)
 #                       $NEW (the last enemy spawned, 0 if none), $LASER (the last laser fired, 0 if none), $RES $RES2 (what the last CAL returned),
-#                       $TASK (the last thread started by TGO), $PLANE (the last plane added by GPL, 0 if none)
+#                       $TASK (the last thread started by TGO), $PLANE (the last plane added by GPL, 0 if none),
+#                       $DECORATION (the last object, row or scatter added, 0 if none)
 #                       $LIVES $BOMBS $POWER (hundredths) $GRAZE $FOCUS $BOMBING (the player's)
 #                       $SAYING (1 while the bubble of a DSY of this thread is there)
 #                       $STAGE (the stage's number, 0 if none is running)
@@ -37,6 +38,8 @@
 #   SPELL (SIGIL STARFIELD, or OFF). The art: assets/scenery, listed in SceneryCatalog
 #   SETTING of a plane (PLANE_POSITION PLANE_ANGLE PLANE_WIDTH PLANE_SIZE PLANE_OPACITY
 #   PLANE_TINT PLANE_SCROLL PLANE_GLOW)
+#   SETTING of an object (OBJECT_POSITION OBJECT_SIZE OBJECT_ANGLE OBJECT_FACING OBJECT_OPACITY
+#   OBJECT_TINT OBJECT_GLOW OBJECT_SPEED)
 #   EFFECT (BLUR GLOW GLOW_LEVEL GLOW_SIZE SATURATION CONTRAST VIGNETTE
 #   VIGNETTE_SIZE WOBBLE WOBBLE_SPEED HAZE HAZE_SPEED)
 #
@@ -339,11 +342,22 @@ GPS PLANE SETTING FRAMES EASE A [B] [C] # (backGround Plane Setting) changes a s
 GPT PLANE SURFACE [SIZE] [FRAMES] # (backGround Plane Texture) another image on a plane, crossfading
 GPX PLANE [FRAMES]               # (backGround Plane eXit) fades a plane out, then removes it
 
+# ----- G: BACKGROUND - SKY (behind the corridor, above the horizon) -----
+GSK IMAGE [FRAMES] [WIDTH] [BOTTOM] # (backGround SKy) an image in the sky, crossfading (OFF: none). WIDTH: how wide it looks (0: deg(60)), then it's repeated sideways, every other one mirrored. BOTTOM: how high above the horizon it starts. Only seen when the camera looks up enough (GCA)
+GKC RED GREEN BLUE [FRAMES]      # (backGround sKy Color) the sky's color, instead of the fog's (0-255 each)
+GKF HEIGHT [FRAMES] [EASE]       # (backGround sKy Fog) how high the fog goes in the sky, thinner and thinner (default deg(20); 0: only under the horizon)
+GKS SPEED [FRAMES]               # (backGround sKy Speed) the sky's image turns by SPEED each second (+ to the right)
+GKX [FRAMES]                     # (backGround sKy eXit) no more sky: the fog's color
+
 # ----- G: BACKGROUND - OBJECTS (3D, in the corridor) -----
 GOB OBJECT X Y [SIZE] [DISTANCE] [GLOW] # (backGround OBject) one object centered on X Y, DISTANCE ahead (0: at the end of the fog). SIZE 256 = its image's size. PILLAR is a box, the others are flat and face the camera's way. GLOW 256: its bright parts shine (up to 512)
-GOR OBJECT X Y SPACING [SIZE] [GLOW] # (backGround Object Row) a row of objects at X Y, one every SPACING along the corridor, until GOX
+GOR OBJECT X Y SPACING [SIZE] [GLOW] [DISTANCE] # (backGround Object Row) a row of objects at X Y, one every SPACING along the corridor, until GOX or GDE. The first one is DISTANCE ahead (0: at the end of the fog)
 GBX SURFACE X Y WIDTH HEIGHT [DEPTH] [DISTANCE] [GLOW] # (backGround BoX) a box centered on X Y, every face covered with a SURFACE; DEPTH (along the corridor) 0: a flat rectangle. DISTANCE ahead (0: at the end of the fog)
-GBR SURFACE X Y SPACING WIDTH HEIGHT [DEPTH] [GLOW] # (backGround Box Row) a row of boxes at X Y, one every SPACING along the corridor, until GOX
+GBR SURFACE X Y SPACING WIDTH HEIGHT [DEPTH] [GLOW] [DISTANCE] # (backGround Box Row) a row of boxes at X Y, one every SPACING along the corridor, until GOX or GDE. DISTANCE as in GOR
+GSR OBJECT X Y AMOUNT WIDTH [GAP] [MIN_SIZE] [MAX_SIZE] [DISTANCE] [GLOW] # (backGround ScatteR) scatters objects at random, about AMOUNT of them in sight (up to 200), until GOX or GDE. They stand on Y, over a WIDTH around X, with nothing in the middle GAP. DISTANCE as in GOR
+GDS OBJECT SETTING FRAMES EASE A [B] [C] # (backGround Decoration Setting) changes a setting: OBJECT_POSITION X Y, OBJECT_SIZE (256: its first size for a box or a scatter), OBJECT_ANGLE (tilt, + clockwise), OBJECT_FACING (turned around itself, + to the right), OBJECT_OPACITY (0-256), OBJECT_TINT RED GREEN BLUE (0-255, 255 255 255 = none), OBJECT_GLOW, OBJECT_SPEED (goes along the corridor on its own, per frame: + away from the camera). OBJECT: $DECORATION kept in a variable, after GOB GOR GBX GBR or GSR. Nothing happens if it's gone
+GDE OBJECT                       # (backGround Decoration End) stops one row or scatter: the objects already there pass by
+GDX OBJECT [FRAMES]              # (backGround Decoration eXit) fades an object, a row or a scatter out, then removes it
 GOX [NOW]                        # (backGround Objects eXit) stop the rows (the objects and boxes already there pass by); NOW 1: remove every object at once
 
 # ----- G: BACKGROUND - STILL IMAGE AND SPELL CARD BACKGROUND -----

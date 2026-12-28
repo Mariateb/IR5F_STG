@@ -8,7 +8,7 @@ extends SceneTree
 const LanguageDocs := preload("language_docs.gd")
 const TEMPLATE := "res://tools/stg_reference_template.html"
 const OUTPUT := "res://ecl/stg_reference.html"
-const FUNCTION_SECTIONS := ["shots", "movement", "flow", "spawning", "enemies", "dialogue", "attacks", "bullets", "playershots", "bombs", "screen", "player_effects", "background", "level", "finding", "drawing", "event_orders", "steps", "groups", "math", "task", "laser", "plane", "list"]
+const FUNCTION_SECTIONS := ["shots", "movement", "flow", "spawning", "enemies", "dialogue", "attacks", "bullets", "playershots", "bombs", "screen", "player_effects", "background", "level", "finding", "drawing", "event_orders", "steps", "groups", "math", "task", "laser", "plane", "decoration", "list"]
 
 var docs := {}
 var missing := 0
@@ -96,11 +96,11 @@ const SECTION_NAMES := {
 	"finding": "Finding things", "drawing": "Drawing", "math": "Math", "shots": "Firing",
 	"groups": "Bullets already fired", "steps": "Bullet steps", "event_orders": "Bullet events",
 	"playershots": "Player shots", "bombs": "Bombs", "order": "Enemies in variables", "enemy_values": "Enemies in variables",
-	"task": "Tasks", "laser": "Lasers in variables", "laser_values": "Lasers in variables", "plane": "Planes of the background", "list": "Lists",
+	"task": "Tasks", "laser": "Lasers in variables", "laser_values": "Lasers in variables", "plane": "Planes of the background", "decoration": "Objects of the background", "list": "Lists",
 	"values": "Values", "event_values": "Bullet events", "constants": "Constants", "settings": "Settings",
 }
 # Sections whose entries are functions: they get a Return value
-const CALLABLE := ["movement", "flow", "spawning", "enemies", "dialogue", "attacks", "bullets", "screen", "player_effects", "background", "level", "finding", "drawing", "math", "shots", "groups", "steps", "event_orders", "playershots", "bombs", "order", "laser", "plane", "list"]
+const CALLABLE := ["movement", "flow", "spawning", "enemies", "dialogue", "attacks", "bullets", "screen", "player_effects", "background", "level", "finding", "drawing", "math", "shots", "groups", "steps", "event_orders", "playershots", "bombs", "order", "laser", "plane", "decoration", "list"]
 const DECLARATION_WIDTH := 64   # longer declarations get one parameter per line
 
 # A whole entry, laid out like a page of cppreference.com: its name, its

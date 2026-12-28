@@ -1345,6 +1345,41 @@ BSQ LOOK 0 KNIFE RED # and turn into a red knife</code></pre>
 <p>A side of the corridor can't be removed: give it a PLANE_OPACITY of 0.</p>
 </div>
 </div>
+<div class="op" id="op-GSK">
+<p class="sig"><code><span class="name">GSK</span> <var>IMAGE</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>WIDTH</var>]</span> <span class="opt">[<var>BOTTOM</var>]</span></code><a class="anchor" href="#op-GSK">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>S</b><b>K</b>y &mdash; An image in the sky, crossfading (OFF: none).</p>
+<p>WIDTH: how wide it looks (0: deg(60)); it's repeated sideways, every other one mirrored. BOTTOM: how high above the horizon it starts. It's only seen when the camera looks up enough (GCA).</p>
+</div>
+</div>
+<div class="op" id="op-GKC">
+<p class="sig"><code><span class="name">GKC</span> <var>RED</var> <var>GREEN</var> <var>BLUE</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GKC">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round s<b>K</b>y <b>C</b>olor &mdash; The sky's color, instead of the fog's (0-255 each).</p>
+<p>It's behind the image of GSK.</p>
+</div>
+</div>
+<div class="op" id="op-GKF">
+<p class="sig"><code><span class="name">GKF</span> <var>HEIGHT</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GKF">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round s<b>K</b>y <b>F</b>og &mdash; How high the fog goes in the sky, thinner and thinner.</p>
+<p>An angle, deg(20) at first. 0: only under the horizon.</p>
+</div>
+</div>
+<div class="op" id="op-GKS">
+<p class="sig"><code><span class="name">GKS</span> <var>SPEED</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GKS">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round s<b>K</b>y <b>S</b>peed &mdash; The sky's image turns by SPEED each second.</p>
+<p>An angle, to the right.</p>
+</div>
+</div>
+<div class="op" id="op-GKX">
+<p class="sig"><code><span class="name">GKX</span> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GKX">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round s<b>K</b>y e<b>X</b>it &mdash; No more sky: only the fog's color.</p>
+<p>Both the image and the color fade out.</p>
+</div>
+</div>
 <div class="op" id="op-GFG">
 <p class="sig"><code><span class="name">GFG</span> <var>NEAR</var> <var>FAR</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GFG">&para;</a></p>
 <div class="body">
@@ -1377,10 +1412,10 @@ BSQ LOOK 0 KNIFE RED # and turn into a red knife</code></pre>
 <p class="defaults">Omitted: <var>SIZE</var> = <code>256</code>. Other omitted arguments are 0.</p></div>
 </div>
 <div class="op" id="op-GOR">
-<p class="sig"><code><span class="name">GOR</span> <var>OBJECT</var> <var>X</var> <var>Y</var> <var>SPACING</var> <span class="opt">[<var>SIZE</var>]</span> <span class="opt">[<var>GLOW</var>]</span></code><a class="anchor" href="#op-GOR">&para;</a></p>
+<p class="sig"><code><span class="name">GOR</span> <var>OBJECT</var> <var>X</var> <var>Y</var> <var>SPACING</var> <span class="opt">[<var>SIZE</var>]</span> <span class="opt">[<var>GLOW</var>]</span> <span class="opt">[<var>DISTANCE</var>]</span></code><a class="anchor" href="#op-GOR">&para;</a></p>
 <div class="body">
-<p class="meaning">back<b>G</b>round <b>O</b>bject <b>R</b>ow &mdash; A row of objects at X Y, one every SPACING along the corridor, until GOX.</p>
-<p>Rows start at the end of the fog, so they never pop in close. Up to 8 rows.</p>
+<p class="meaning">back<b>G</b>round <b>O</b>bject <b>R</b>ow &mdash; A row of objects at X Y, one every SPACING along the corridor, until GOX. The first one is DISTANCE ahead (0: at the end of the fog).</p>
+<p>Rows start at the end of the fog, so they never pop in close. Up to 16 rows and scatters at once.</p>
 <p class="defaults">Omitted: <var>SIZE</var> = <code>256</code>. Other omitted arguments are 0.</p></div>
 </div>
 <div class="op" id="op-GBX">
@@ -1391,10 +1426,38 @@ BSQ LOOK 0 KNIFE RED # and turn into a red knife</code></pre>
 <p class="defaults">Omitted arguments are 0 (DISTANCE 0: at the end of the fog).</p></div>
 </div>
 <div class="op" id="op-GBR">
-<p class="sig"><code><span class="name">GBR</span> <var>SURFACE</var> <var>X</var> <var>Y</var> <var>SPACING</var> <var>WIDTH</var> <var>HEIGHT</var> <span class="opt">[<var>DEPTH</var>]</span> <span class="opt">[<var>GLOW</var>]</span></code><a class="anchor" href="#op-GBR">&para;</a></p>
+<p class="sig"><code><span class="name">GBR</span> <var>SURFACE</var> <var>X</var> <var>Y</var> <var>SPACING</var> <var>WIDTH</var> <var>HEIGHT</var> <span class="opt">[<var>DEPTH</var>]</span> <span class="opt">[<var>GLOW</var>]</span> <span class="opt">[<var>DISTANCE</var>]</span></code><a class="anchor" href="#op-GBR">&para;</a></p>
 <div class="body">
-<p class="meaning">back<b>G</b>round <b>B</b>ox <b>R</b>ow &mdash; A row of boxes at X Y, one every SPACING along the corridor, until GOX.</p>
-<p>The limit of 8 rows is shared with <code>GOR</code>.</p>
+<p class="meaning">back<b>G</b>round <b>B</b>ox <b>R</b>ow &mdash; A row of boxes at X Y, one every SPACING along the corridor, until GOX. The first one is DISTANCE ahead (0: at the end of the fog).</p>
+<p>The limit of 16 is shared with <code>GOR</code> and <code>GSR</code>.</p>
+</div>
+</div>
+<div class="op" id="op-GSR">
+<p class="sig"><code><span class="name">GSR</span> <var>OBJECT</var> <var>X</var> <var>Y</var> <var>AMOUNT</var> <var>WIDTH</var> <span class="opt">[<var>GAP</var>]</span> <span class="opt">[<var>MIN_SIZE</var>]</span> <span class="opt">[<var>MAX_SIZE</var>]</span> <span class="opt">[<var>DISTANCE</var>]</span> <span class="opt">[<var>GLOW</var>]</span></code><a class="anchor" href="#op-GSR">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>S</b>catte<b>R</b> &mdash; Scatters objects at random, about AMOUNT of them in sight (up to 200), until GOX or GDE.</p>
+<p>They stand on Y, over a WIDTH around X, with nothing in the middle GAP. Sizes are 256 unless given. DISTANCE as in GOR.</p>
+</div>
+</div>
+<div class="op" id="op-GDS">
+<p class="sig"><code><span class="name">GDS</span> <var>OBJECT</var> <var>SETTING</var> <var>FRAMES</var> <var>EASE</var> <var>A</var> <span class="opt">[<var>B</var>]</span> <span class="opt">[<var>C</var>]</span></code><a class="anchor" href="#op-GDS">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>D</b>ecoration <b>S</b>etting &mdash; Changes a setting of an object, a box, a row or a scatter.</p>
+<p>OBJECT_POSITION X Y, OBJECT_SIZE (256: as its image, or as a box was made), OBJECT_ANGLE (tilt, clockwise), OBJECT_FACING (turned around itself), OBJECT_OPACITY (0-256), OBJECT_TINT RED GREEN BLUE (0-255), OBJECT_GLOW, OBJECT_SPEED (along the corridor on its own, per frame: + away from the camera). OBJECT is <code>$DECORATION</code> kept in a variable, right after GOB GOR GBX GBR or GSR. Nothing happens if it's gone.</p>
+</div>
+</div>
+<div class="op" id="op-GDE">
+<p class="sig"><code><span class="name">GDE</span> <var>OBJECT</var></code><a class="anchor" href="#op-GDE">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>D</b>ecoration <b>E</b>nd &mdash; Stops one row or scatter.</p>
+<p>The objects already there pass by.</p>
+</div>
+</div>
+<div class="op" id="op-GDX">
+<p class="sig"><code><span class="name">GDX</span> <var>OBJECT</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GDX">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>D</b>ecoration e<b>X</b>it &mdash; Fades an object, a row or a scatter out, then removes it.</p>
+<p>OBJECT as in GDS.</p>
 </div>
 </div>
 <div class="op" id="op-GOX">
@@ -1782,6 +1845,10 @@ SPC 30 px(2) ACROSS 0 2              # one every 2 frames, each square to the cu
 <tr><td><a href="#op-GOB"><code>GOB</code></a></td><td>back<b>G</b>round <b>OB</b>ject</td><td>Background: Objects</td></tr>
 <tr><td><a href="#op-GOR"><code>GOR</code></a></td><td>back<b>G</b>round <b>O</b>bject <b>R</b>ow</td><td>Background: Objects</td></tr>
 <tr><td><a href="#op-GOX"><code>GOX</code></a></td><td>back<b>G</b>round <b>O</b>bjects e<b>X</b>it</td><td>Background: Objects</td></tr>
+<tr><td><a href="#op-GSR"><code>GSR</code></a></td><td>back<b>G</b>round <b>S</b>catte<b>R</b></td><td>Background: Objects</td></tr>
+<tr><td><a href="#op-GDS"><code>GDS</code></a></td><td>back<b>G</b>round <b>D</b>ecoration <b>S</b>etting</td><td>Background: Objects</td></tr>
+<tr><td><a href="#op-GDE"><code>GDE</code></a></td><td>back<b>G</b>round <b>D</b>ecoration <b>E</b>nd</td><td>Background: Objects</td></tr>
+<tr><td><a href="#op-GDX"><code>GDX</code></a></td><td>back<b>G</b>round <b>D</b>ecoration e<b>X</b>it</td><td>Background: Objects</td></tr>
 <tr><td><a href="#op-GSC"><code>GSC</code></a></td><td>back<b>G</b>round <b>S</b>pell <b>C</b>ard</td><td>Background: Still image and spell card background</td></tr>
 <tr><td><a href="#op-GSP"><code>GSP</code></a></td><td>back<b>G</b>round <b>SP</b>eed</td><td>Background: Camera and travel</td></tr>
 <tr><td><a href="#op-GSZ"><code>GSZ</code></a></td><td>back<b>G</b>round corridor <b>S</b>i<b>Z</b>e</td><td>Background: Corridor</td></tr>
@@ -1790,6 +1857,11 @@ SPC 30 px(2) ACROSS 0 2              # one every 2 frames, each square to the cu
 <tr><td><a href="#op-GPS"><code>GPS</code></a></td><td>back<b>G</b>round <b>P</b>lane <b>S</b>etting</td><td>Background: Corridor</td></tr>
 <tr><td><a href="#op-GPT"><code>GPT</code></a></td><td>back<b>G</b>round <b>P</b>lane <b>T</b>exture</td><td>Background: Corridor</td></tr>
 <tr><td><a href="#op-GPX"><code>GPX</code></a></td><td>back<b>G</b>round <b>P</b>lane e<b>X</b>it</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GSK"><code>GSK</code></a></td><td>back<b>G</b>round <b>S</b><b>K</b>y</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GKC"><code>GKC</code></a></td><td>back<b>G</b>round s<b>K</b>y <b>C</b>olor</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GKF"><code>GKF</code></a></td><td>back<b>G</b>round s<b>K</b>y <b>F</b>og</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GKS"><code>GKS</code></a></td><td>back<b>G</b>round s<b>K</b>y <b>S</b>peed</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GKX"><code>GKX</code></a></td><td>back<b>G</b>round s<b>K</b>y e<b>X</b>it</td><td>Background: Corridor</td></tr>
 <tr><td><a href="#op-GVC"><code>GVC</code></a></td><td>back<b>G</b>round <b>V</b>ignette <b>C</b>olor</td><td>Background: Effects</td></tr>
 <tr><td><a href="#op-p-HOM"><code>HOM</code></a></td><td><b>HOM</b>ing</td><td>Player scripts</td></tr>
 <tr><td><a href="#op-p-INV"><code>INV</code></a></td><td><b>INV</b>incible</td><td>Player scripts (bombs)</td></tr>

@@ -650,6 +650,84 @@ Background.set_brightness(0.6x, over=1s);
 
 See: Background.set_saturation
 
+## Background.set_sky
+Puts an image in the sky, behind everything. It stays far away while the corridor goes by, and moves when the camera turns.
+
+- image: one of `Image`, or one of yours from `assets/assets.json`.
+- over: how long it takes to fade in, or to replace the one before.
+- width: how wide it looks. It's repeated sideways, every other one mirrored so that they join.
+- bottom: how high its bottom is. 0deg is the horizon, and a negative angle hides its lower part.
+
+```
+Background.turn_camera(-10deg, over=3s);      // up: the sky is only above the horizon
+Background.set_sky(Image.DAWN_PEAKS, bottom=-20deg);
+Background.set_sky_fog(5deg);
+```
+
+> With the camera as it is at first (-40deg), the sky can't be seen: look up with `Background.turn_camera`.
+> The corridor's ceiling and walls hide it too: see `Background.hide_side`.
+> What goes away in the fog takes the color of the sky behind it.
+
+See: Background.set_sky_color, Background.set_sky_fog, Background.hide_sky, Background.turn_camera, Image
+
+## Background.set_sky_color
+Colors the sky, from the fog's color at the horizon to this one higher up.
+
+- red: 0 to 255.
+- green: 0 to 255.
+- blue: 0 to 255.
+- over: how long the change takes.
+
+```
+Background.set_fog_color(230, 130, 90);       // the horizon
+Background.set_sky_color(40, 40, 110);        // above
+Background.set_sky_fog(40deg);                // how high it blends
+```
+
+> Behind the image of `Background.set_sky`, if there's one.
+
+See: Background.set_sky, Background.set_sky_fog, Background.set_fog_color
+
+## Background.set_sky_fog
+Chooses how high the fog goes in the sky. It's thinner and thinner up to there.
+
+- height: 0deg is only under the horizon, 90deg goes to the top of the sky. It's 20deg at first.
+- over: how long the change takes.
+- ease: how the change speeds up and slows down.
+
+```
+Background.set_sky(Image.CITY_NIGHT);
+Background.set_sky_fog(35deg, over=3s);
+```
+
+See: Background.set_sky, Background.set_fog_color
+
+## Background.set_sky_speed
+Makes the image of the sky turn slowly, like clouds or stars.
+
+- speed: how far it turns each second, to the right. A negative angle goes left.
+- over: how long it takes to get to that speed.
+
+```
+Background.set_sky(Image.CITY_NIGHT);
+Background.set_sky_speed(0.5deg);
+```
+
+See: Background.set_sky
+
+## Background.hide_sky
+Removes the sky, its image and its color: only the fog's color is left.
+
+- over: how long it takes to fade out.
+
+```
+Background.set_sky(Image.DAWN_PEAKS);
+wait(10s);
+Background.hide_sky(over=2s);
+```
+
+See: Background.set_sky
+
 ## Background.add_object
 Puts one object in the corridor. It comes closer with the corridor's speed, and is gone once it's behind.
 
@@ -664,8 +742,9 @@ Background.add_object(Prop.LANTERN, at=(-120px, 60px), glow=1x);
 ```
 
 > The glow follows the object, and is hidden by what's in front of it.
+> It gives back a `Decoration`, to move, turn, color or remove it later.
 
-See: Background.add_object_row, Background.add_box, Prop
+See: Background.add_object_row, Background.add_box, Background.scatter, Decoration, Prop
 
 ## Background.add_object_row
 Puts objects in the corridor again and again, evenly spaced, as it goes by.
@@ -675,15 +754,16 @@ Puts objects in the corridor again and again, evenly spaced, as it goes by.
 - spacing: how far apart they are.
 - size: 1x is the size of the image.
 - glow: makes their bright parts shine. 1x is full, 2x at most.
+- distance: how far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera.
 
 ```
 Background.add_object_row(Prop.PILLAR, at=(-200px, 0px), spacing=160px);
 Background.add_object_row(Prop.PILLAR, at=(200px, 0px), spacing=160px);
 ```
 
-> `Background.clear_objects()` stops them.
+> `Background.clear_objects()` stops every row. To stop only this one, keep it as a `Decoration` and use its `stop()`.
 
-See: Background.add_object, Background.clear_objects
+See: Background.add_object, Background.scatter, Background.clear_objects, decoration.stop
 
 ## Background.add_box
 Puts a 3D box in the corridor, every face covered with a surface: a wall, a step, a beam.
@@ -712,6 +792,7 @@ Puts 3D boxes in the corridor again and again, evenly spaced, as it goes by.
 - height: their size from bottom to top.
 - depth: their size along the corridor. 0px is a flat rectangle.
 - glow: makes their bright parts shine. 1x is full, 2x at most.
+- distance: how far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera.
 
 ```
 Background.add_box_row(Surface.BEAM_CEILING, at=(0px, 180px), spacing=200px, width=500px, height=20px, depth=30px);
@@ -719,8 +800,31 @@ Background.add_box_row(Surface.BEAM_CEILING, at=(0px, 180px), spacing=200px, wid
 
 See: Background.add_box, Background.clear_objects
 
+## Background.scatter
+Scatters objects at random over the ground, again and again as the corridor goes by: rocks, reeds, trees, banks of mist.
+
+- object: one of `Prop`.
+- amount: about how many there are between the camera and the end of the fog, up to 200.
+- width: how wide the area is, from left to right.
+- y: how high the ground is. The objects stand on it, whatever their size.
+- x: where the middle of the area is.
+- gap: nothing is put this close to the middle, half on each side: room for a path.
+- min_size: the smallest size. 1x is the size of the image.
+- max_size: the biggest size.
+- distance: how far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera.
+- glow: makes their bright parts shine. 1x is full, 2x at most.
+
+```
+Background.scatter(Prop.ICE_SHARD, amount=30, width=900px, gap=300px, min_size=0.5x, max_size=1.5x);
+```
+
+> The places are random, but the same in a replay.
+> `Background.clear_objects()` stops it, or `stop()` on the `Decoration` it gives back.
+
+See: Decoration, Background.add_object_row, Background.clear_objects, Prop
+
 ## Background.clear_objects
-Stops the rows of objects and boxes. The ones already in the corridor go by as usual.
+Stops the rows of objects and boxes, and the scatters. The ones already in the corridor go by as usual.
 
 - now: with `true`, those are removed at once too.
 
@@ -1128,3 +1232,148 @@ water.remove(over=2s);
 ```
 
 See: plane.set_opacity
+
+# decoration
+
+## move_to
+Moves the object across the corridor. It keeps coming closer with the corridor's speed.
+
+- to: where its middle goes. (0px, 0px) is the middle of the corridor, and y goes up.
+- over: how long it takes. 0 is at once.
+- ease: how the change speeds up and slows down.
+
+```
+Decoration cloud = Background.add_object(Prop.CLOUD, at=(-200px, 80px));
+cloud.move_to((200px, 80px), over=8s, ease=Easing.IN_OUT_SINE);
+```
+
+> A row or a scatter moves all together. A scatter's place is the middle of its ground.
+
+See: decoration.set_speed
+
+## set_size
+Makes the object bigger or smaller.
+
+- size: 1x is the size of its image, or of a box as it was made.
+- over: how long it takes. 0 is at once.
+- ease: how the change speeds up and slows down.
+
+```
+Decoration shard = Background.add_object(Prop.ICE_SHARD, at=(0px, 0px), distance=800px);
+shard.set_size(3x, over=2s, ease=Easing.OUT);
+```
+
+> A scatter keeps its different sizes: they're all multiplied.
+
+See: Background.scatter
+
+## set_angle
+Tilts the object.
+
+- angle: 0deg is upright, 90deg lies on its right side.
+- over: how long it takes. 0 is at once.
+- ease: how the change speeds up and slows down.
+
+```
+Decoration pillar = Background.add_object(Prop.PILLAR, at=(-120px, -60px), distance=700px);
+pillar.set_angle(70deg, over=1s, ease=Easing.IN);      // it falls
+```
+
+See: decoration.set_facing
+
+## set_facing
+Turns the object around itself, like a door.
+
+- facing: 0deg faces the camera, 90deg shows its side.
+- over: how long it takes. 0 is at once.
+- ease: how the change speeds up and slows down.
+
+```
+Decoration box = Background.add_box(Surface.BRICK_WALL, at=(0px, 0px), width=80px, height=80px, depth=80px);
+box.set_facing(720deg, over=6s);      // two turns
+```
+
+> A flat picture can't be seen from its side: it vanishes at 90deg.
+
+See: decoration.set_angle
+
+## set_opacity
+Makes the object more or less see-through.
+
+- opacity: 1x is solid, 0x can't be seen.
+- over: how long it takes. 0 is at once.
+
+```
+Decoration mist = Background.scatter(Prop.CLOUD, amount=12, width=1000px);
+mist.set_opacity(0.4x);
+```
+
+See: decoration.remove
+
+## set_tint
+Colors the object: its image is multiplied by this color.
+
+- red: 0 to 255.
+- green: 0 to 255.
+- blue: 0 to 255. (255, 255, 255) is the image as it is.
+- over: how long it takes. 0 is at once.
+
+```
+Decoration lanterns = Background.add_object_row(Prop.LANTERN, at=(-140px, 0px), spacing=200px);
+lanterns.set_tint(255, 80, 80, over=2s);
+```
+
+See: decoration.set_glow
+
+## set_glow
+Makes the bright parts of the object shine.
+
+- amount: 0x is none, 1x is full, up to 2x.
+- over: how long it takes. 0 is at once.
+
+```
+Decoration lantern = Background.add_object(Prop.LANTERN, at=(0px, 40px), distance=700px);
+lantern.set_glow(1.5x, over=1s);
+```
+
+See: Background.set_glow
+
+## set_speed
+Makes the object go along the corridor on its own, besides the travel of the camera.
+
+- speed: how far it goes each frame. It goes away from the camera, or toward it if it's negative.
+- over: how long it takes to get to that speed. 0 is at once.
+
+```
+Decoration shard = Background.add_object(Prop.ICE_SHARD, at=(100px, 0px));
+shard.set_speed(-3px, over=1s);      // it rushes toward the camera
+```
+
+> With the corridor's own speed, it stays in front of the camera.
+
+See: Background.set_speed
+
+## stop
+Stops a row or a scatter: nothing new comes, and the ones already there go by as usual.
+
+```
+Decoration pillars = Background.add_object_row(Prop.PILLAR, at=(-150px, 0px), spacing=200px);
+wait(10s);
+pillars.stop();
+```
+
+> It does nothing on a single object.
+
+See: decoration.remove, Background.clear_objects
+
+## remove
+Fades the object out, then removes it.
+
+- over: how long it takes. 0 is at once.
+
+```
+Decoration cloud = Background.add_object(Prop.CLOUD, at=(0px, 100px), distance=600px);
+cloud.remove(over=2s);
+```
+
+See: decoration.set_opacity, decoration.stop

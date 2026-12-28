@@ -11,7 +11,9 @@ class_name SceneryRenderer
 #              by what's in front, in perspective, only the faces turned to the
 #              camera drawn. The planes (SceneryPlanes) are the corridor's four
 #              sides and the script's own. The see-through ones are drawn after
-#              everything solid, in the order they were added, then the flat objects
+#              everything solid, in the order they were added, then the flat objects.
+#              The sky (GSK) is a big sphere around the camera. What the fog hides
+#              takes the color of the sky behind it, so nothing pops in against it
 #              Objects with a GLOW are drawn a second time, shining alone on
 #              black, into a half-size image that BackgroundEffects blurs
 #   images     still backgrounds (GIM), crossfading
@@ -26,6 +28,62 @@ class_name SceneryRenderer
 const MARGIN := 16.0       # px drawn past each edge of the field, so shaking never shows the edges
 const LENGTH := 6000.0     # px: how far ahead the corridor's sides reach
 const BEHIND_PX := 600.0   # px of corridor behind the camera (seen when looking down or back)
+
+# The sky's color in a direction: its image or its own color, and the fog that
+# hides it near the horizon. Used by every shader below: what's far fades into it
+const SKY_CODE := """
+uniform bool has_sky;
+uniform sampler2D sky_a : source_color, filter_linear, repeat_disable;
+uniform sampler2D sky_b : source_color, filter_linear, repeat_disable;
+uniform float sky_mix;            // the images over the color
+uniform float sky_swap;           // 0: sky_a, 1: sky_b
+uniform vec2 sky_size_a;          // angles (radians) the images cover: width, height
+uniform vec2 sky_size_b;
+uniform vec2 sky_bottom;          // how high above the horizon each one starts
+uniform float sky_drift_a;        // how far they have turned
+uniform float sky_drift_b;
+uniform vec3 sky_color : source_color;
+uniform float sky_color_mix;      // 0: the fog's color
+uniform float sky_fog_height;
+
+// Where a direction falls in an image: repeated sideways, every other one
+// mirrored so they join. Under its bottom, y is more than 1
+vec2 sky_uv(float yaw, float up, vec2 size, float bottom) {
+	float across = mod(0.5 + yaw / size.x, 2.0);
+	return vec2(across > 1.0 ? 2.0 - across : across, max(1.0 - (up - bottom) / size.y, 0.0));
+}
+
+vec3 sky_at(vec3 way, vec3 fog) {
+	float up = asin(clamp(way.y, -1.0, 1.0));
+	float yaw = atan(way.x, -way.z);
+	vec3 c = mix(fog, sky_color, sky_color_mix);
+	vec2 uv_a = sky_uv(yaw - sky_drift_a, up, sky_size_a, sky_bottom.x);
+	vec2 uv_b = sky_uv(yaw - sky_drift_b, up, sky_size_b, sky_bottom.y);
+	vec4 a = textureLod(sky_a, uv_a, 0.0) * step(uv_a.y, 1.0);
+	vec4 b = textureLod(sky_b, uv_b, 0.0) * step(uv_b.y, 1.0);
+	a.rgb = mix(c, a.rgb, a.a);
+	b.rgb = mix(c, b.rgb, b.a);
+	c = mix(c, mix(a.rgb, b.rgb, sky_swap), sky_mix);
+	return mix(fog, c, smoothstep(0.0, max(sky_fog_height, 0.0001), up));
+}
+"""
+
+const SKY_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float light;
+uniform vec3 fog_color : source_color;
+varying vec3 world;
+""" + SKY_CODE + """
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	bool in_glow_image = (CAMERA_VISIBLE_LAYERS & 2u) != 0u;
+	ALBEDO = in_glow_image ? vec3(0.0) : sky_at(normalize(world - CAMERA_POSITION_WORLD), fog_color) * min(light, 1.0);
+}
+"""
 
 # The planes. Their image is placed by where they are in the world, so a plane
 # can be cut anywhere. %s: the alpha line (see-through planes)
@@ -53,7 +111,7 @@ uniform vec3 fog_color : source_color;
 uniform float fog_near;
 uniform float fog_far;
 varying vec3 world;
-
+""" + SKY_CODE + """
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -77,7 +135,8 @@ void fragment() {
 		float bright = smoothstep(GLOW_FROM, GLOW_FULL, pow(max(c.r, max(c.g, c.b)), 1.0 / 2.2));
 		ALBEDO = c.rgb * pow(bright * glow * min(light, 1.0) * (1.0 - fog), 2.2);
 	} else {
-		ALBEDO = mix(c.rgb * light, fog_color * min(light, 1.0), fog);
+		vec3 behind = has_sky ? sky_at(normalize(world - CAMERA_POSITION_WORLD), fog_color) : fog_color;
+		ALBEDO = mix(c.rgb * light, behind * min(light, 1.0), fog);
 	}
 	%s
 }
@@ -86,10 +145,11 @@ void fragment() {
 # Objects and boxes: a 1 x 1 x 1 shape stretched to its size. The image goes on
 # each face: upright on the sides, like the corridor's walls; on the top and
 # bottom like its floor. `tiled` repeats it to keep its proportions.
-# %s: the textures' repeat mode (twice), the alpha line (flat objects)
+# %s: which faces to hide, the textures' repeat mode (twice), the alpha line
+# (flat objects, see-through boxes)
 const SOLID_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_back;
+render_mode unshaded, %s;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, %s;
 uniform sampler2D cap_tex : source_color, filter_linear_mipmap_anisotropic, %s;   // top and bottom
 uniform bool tiled;
@@ -97,6 +157,8 @@ uniform float light;
 uniform vec3 fog_color : source_color;
 uniform float fog_near;
 uniform float fog_far;
+uniform vec3 tint;                 // 0-1, as seen
+uniform float opacity;
 uniform float glow;                // 0-1: how much its bright parts shine in the glow image
 const float GLOW_FROM = 0.65;      // brightness of the image that starts shining...
 const float GLOW_FULL = 0.9;       // ...and that shines fully
@@ -107,10 +169,12 @@ const float BOTTOM_SHADE = 0.5;
 varying vec2 face_uv;
 varying flat float shade;
 varying flat float is_cap;
-
+varying vec3 world;
+""" + SKY_CODE + """
 void vertex() {
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	vec3 v = VERTEX;
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	shade = 1.0;
 	is_cap = 0.0;
 	if (abs(NORMAL.y) > 0.5) {
@@ -142,13 +206,15 @@ void fragment() {
 	vec4 side = texture(tex, face_uv);
 	vec4 cap = texture(cap_tex, face_uv);
 	vec4 c = is_cap > 0.5 ? cap : side;
+	c.rgb *= pow(tint, vec3(2.2));   // 3D colors are linear here
 	float fog = smoothstep(fog_near, fog_far, length(VERTEX));
 	if ((CAMERA_VISIBLE_LAYERS & 2u) != 0u) {   // the glow image: only what shines, hiding what's behind
 		// 3D colors are linear here: the powers of 2.2 go from and to the brightness seen
 		float bright = smoothstep(GLOW_FROM, GLOW_FULL, pow(max(c.r, max(c.g, c.b)), 1.0 / 2.2));
 		ALBEDO = c.rgb * pow(bright * glow * min(light, 1.0) * (1.0 - fog), 2.2);
 	} else {
-		ALBEDO = mix(c.rgb * light * shade, fog_color * min(light, 1.0), fog);
+		vec3 behind = has_sky ? sky_at(normalize(world - CAMERA_POSITION_WORLD), fog_color) : fog_color;
+		ALBEDO = mix(c.rgb * light * shade, behind * min(light, 1.0), fog);
 	}
 	%s
 }
@@ -185,12 +251,14 @@ var corridor: Sprite2D
 var images: Node2D
 var box_mesh := BoxMesh.new()          # 1 x 1 x 1
 var flat_mesh := QuadMesh.new()        # 1 x 1, facing the camera's start
-var solid_shader: Shader               # boxes
-var flat_shader: Shader                # objects with transparent parts
+var sky: MeshInstance3D                # around the camera
+var sky_material := ShaderMaterial.new()
+const SKY_DISTANCE := 7000.0           # px: past the planes, before the camera's end
+enum Look { SOLID, CLEAR, FLAT }       # boxes, see-through boxes, objects with transparent parts
+var solid_shaders: Array[Shader] = []  # one per Look
 var solids: Array[MeshInstance3D] = [] # objects and boxes: reused every frame
 var solids_shown := 0
-var solid_materials := {}              # "prop 0 glow 256" / "surface 2 glow 0" -> its material
-const MAX_MATERIALS := 64              # made again from nothing past this (scripts with random glows)
+var solid_materials := {}              # slot of SceneryObjects * Look.size() + Look -> its material
 var glow_viewport: SubViewport         # the same 3D scene, only what glows
 var glow_camera: Camera3D
 var glowing := false                   # something in sight glows
@@ -257,10 +325,23 @@ func _init(p_state: SceneryState) -> void:
 
 	box_mesh.size = Vector3.ONE
 	flat_mesh.size = Vector2.ONE
-	solid_shader = Shader.new()
-	solid_shader.code = SOLID_SHADER % ["repeat_enable", "repeat_enable", ""]
-	flat_shader = Shader.new()
-	flat_shader.code = SOLID_SHADER % ["repeat_disable", "repeat_disable", "ALPHA = c.a;"]
+	for words in [["cull_back", "repeat_enable", "repeat_enable", ""],
+			["cull_back", "repeat_enable", "repeat_enable", "ALPHA = c.a * opacity;"],
+			["cull_disabled", "repeat_disable", "repeat_disable", "ALPHA = c.a * opacity;"]]:
+		var solid_shader := Shader.new()
+		solid_shader.code = SOLID_SHADER % words
+		solid_shaders.append(solid_shader)
+
+	sky = MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = SKY_DISTANCE
+	sphere.height = 2.0 * SKY_DISTANCE
+	sky.mesh = sphere
+	sky_material.shader = Shader.new()
+	sky_material.shader.code = SKY_SHADER
+	sky.material_override = sky_material
+	sky.visible = false
+	viewport.add_child(sky)
 
 	corridor = Sprite2D.new()
 	corridor.centered = false
@@ -361,6 +442,12 @@ func update_corridor(fog_color: Color, light: float) -> void:
 			Basis.from_euler(Vector3(to_rad(v[P.PITCH]), -to_rad(v[P.YAW]), -to_rad(v[P.ROLL]))),
 			Vector3(px(v[P.CAM_X]), px(v[P.CAM_Y]), 0.0))
 	environment.background_color = fog_color * minf(light, 1.0)
+	sky.visible = state.has_sky()
+	if sky.visible:
+		sky.position = camera.position
+		sky_material.set_shader_parameter("light", light)
+		sky_material.set_shader_parameter("fog_color", fog_color)
+		give_sky(sky_material)
 
 	for k in SceneryPlanes.MAX_PLANES:
 		update_plane(k, w, h, travel, fog_color, light)
@@ -423,10 +510,47 @@ func update_plane(k: int, w: float, h: float, travel: float, fog_color: Color, l
 	m.set_shader_parameter("tint", Vector3(v[P.RED], v[P.GREEN], v[P.BLUE]) / 255.0)
 	m.set_shader_parameter("opacity", v[P.OPACITY] / 256.0)
 	m.set_shader_parameter("glow", v[P.GLOW] / float(SceneryState.MAX_OBJECT_GLOW))
+	give_light(m, fog_color, light)
+
+# Gives a material the light, the fog and the sky
+func give_light(m: ShaderMaterial, fog_color: Color, light: float) -> void:
 	m.set_shader_parameter("light", light)
 	m.set_shader_parameter("fog_color", fog_color)
 	m.set_shader_parameter("fog_near", px(state.value[SceneryState.Param.FOG_NEAR]))
 	m.set_shader_parameter("fog_far", px(state.value[SceneryState.Param.FOG_FAR]))
+	m.set_shader_parameter("has_sky", state.has_sky())
+	if state.has_sky():
+		give_sky(m)
+
+# Gives a material what SKY_CODE needs
+func give_sky(m: ShaderMaterial) -> void:
+	var v := state.value
+	var P := SceneryState.Param
+	var tex_a := SceneryCatalog.image(state.sky_from)
+	var tex_b := SceneryCatalog.image(state.sky_to)
+	m.set_shader_parameter("sky_a", tex_a)
+	m.set_shader_parameter("sky_b", tex_b)
+	m.set_shader_parameter("sky_mix", v[P.SKY_MIX] / 256.0)
+	m.set_shader_parameter("sky_swap", v[P.SKY_SWAP] / 256.0)
+	m.set_shader_parameter("sky_size_a", sky_size(tex_a, state.sky_width_from))
+	m.set_shader_parameter("sky_size_b", sky_size(tex_b, state.sky_width_to))
+	m.set_shader_parameter("sky_bottom", Vector2(to_rad(state.sky_bottom_from), to_rad(state.sky_bottom_to)))
+	m.set_shader_parameter("sky_drift_a", sky_drift(state.sky_width_from))
+	m.set_shader_parameter("sky_drift_b", sky_drift(state.sky_width_to))
+	m.set_shader_parameter("sky_color", Color8(v[P.SKY_R], v[P.SKY_G], v[P.SKY_B]))
+	m.set_shader_parameter("sky_color_mix", v[P.SKY_COLOR_MIX] / 256.0)
+	m.set_shader_parameter("sky_fog_height", to_rad(v[P.SKY_FOG]))
+
+# Angles an image of the sky covers, keeping its proportions
+func sky_size(tex: Texture2D, width: int) -> Vector2:
+	var across := to_rad(width)
+	return Vector2(across, across * tex.get_height() / tex.get_width() if tex != null else across)
+
+# How far an image of the sky has turned: back to 0 after two of them (the
+# second is mirrored), so it stays a small number
+const SKY_FRAMES := 60   # SKY_SPEED is for this many frames
+func sky_drift(width: int) -> float:
+	return to_rad(state.sky_drift % (2 * width * SKY_FRAMES)) / SKY_FRAMES
 
 # Length of one texture repeat
 func repeat_length(tex: Texture2D, across: float, upright: bool) -> float:
@@ -461,93 +585,105 @@ func draw_cover(tex: Texture2D, color: Color) -> void:
 
 # Places the objects and boxes in sight in the 3D scene
 func update_objects(fog_color: Color, light: float) -> void:
-	var v := state.value
-	var P := SceneryState.Param
-	var fog_far := px(v[P.FOG_FAR])
-	if solid_materials.size() > MAX_MATERIALS:
-		solid_materials.clear()
-	for key in solid_materials:
-		var m: ShaderMaterial = solid_materials[key]
-		m.set_shader_parameter("light", light)
-		m.set_shader_parameter("fog_color", fog_color)
-		m.set_shader_parameter("fog_near", px(v[P.FOG_NEAR]))
-		m.set_shader_parameter("fog_far", fog_far)
-
+	var P := SceneryObjects.Param
+	var objects := state.objects
+	var fog := state.value[SceneryState.Param.FOG_FAR]
 	solids_shown = 0
-	for i in SceneryState.MAX_OBJECTS:
-		if state.obj_size[i] > 0:
-			show_solid(state.obj_prop[i], state.obj_x[i], state.obj_y[i], state.obj_z[i], state.obj_size[i],
-					Vector3i(state.obj_w[i], state.obj_h[i], state.obj_d[i]), state.obj_glow[i], fog_far)
-	for r in SceneryState.MAX_ROWS:
-		if state.row_size[r] <= 0:
-			continue
-		var box := Vector3i(state.row_w[r], state.row_h[r], state.row_d[r])
-		var near_z := state.travel - SceneryState.BEHIND - box.z / 2
-		var far_z := state.travel + v[P.FOG_FAR] + box.z / 2
-		var spacing := state.row_spacing[r]
-		var first := maxi(0, ceili(float(near_z - state.row_start[r]) / spacing))
-		var last := floori(float(mini(far_z, state.row_end[r]) - state.row_start[r]) / spacing)
-		for n in range(first, mini(last, first + 200) + 1):
-			show_solid(state.row_prop[r], state.row_x[r], state.row_y[r], state.row_start[r] + n * spacing, state.row_size[r], box, state.row_glow[r], fog_far)
+	var i := objects.is_used.find(1)
+	while i != -1:
+		var v := objects.value.slice(i * P.COUNT, (i + 1) * P.COUNT)
+		var material := object_material(i, v) if v[P.OPACITY] > 0 else null
+		if material != null:
+			give_light(material, fog_color, light)
+			var shown := solids_shown
+			if i < SceneryObjects.MAX_OBJECTS:
+				show_solid(i, material, v, Vector3i(v[P.X], v[P.Y], 0), objects.z[i], v[P.SIZE], px(fog))
+			else:
+				update_row(i, material, v, fog)
+			glowing = glowing or (v[P.GLOW] > 0 and solids_shown > shown)
+		i = objects.is_used.find(1, i + 1)
 	for k in range(solids_shown, solids.size()):
 		solids[k].visible = false
 
+@warning_ignore("integer_division")
+# Places what's in sight of a row or a scatter
+func update_row(i: int, material: ShaderMaterial, v: PackedInt32Array, fog: int) -> void:
+	var P := SceneryObjects.Param
+	var objects := state.objects
+	var spacing := objects.spacing[i]
+	var is_scatter := objects.scatter_seed[i] != 0
+	var near_z := state.travel - SceneryObjects.BEHIND - objects.depth(i) / 2 - (spacing if is_scatter else 0)
+	var far_z := mini(state.travel + fog + objects.depth(i) / 2, objects.last_z[i])
+	var first := maxi(0, ceili(float(near_z - objects.z[i]) / spacing))
+	var last := mini(floori(float(far_z - objects.z[i]) / spacing), first + 2 * SceneryObjects.MAX_SCATTERED)
+	for n in range(first, last + 1):
+		var place := Vector3i(v[P.X], v[P.Y], 0)
+		var z := objects.z[i] + n * spacing
+		var size := v[P.SIZE]
+		if is_scatter:
+			var own := objects.place_in_scatter(i, n)
+			size = size * own.z / SceneryObjects.FULL
+			var tex: Texture2D = material.get_shader_parameter("tex")
+			place += Vector3i(own.x, tex.get_height() * size / 2, 0)   # standing on the ground
+			z = objects.z[i] + own.y
+		show_solid(i, material, v, place, z, size, px(fog))
+
 # Places one object or box, unless the fog hides it
-func show_solid(id: int, x: int, y: int, z: int, size: int, box: Vector3i, glow: int, fog_far: float) -> void:
-	var is_box := box.y > 0
-	var material := solid_material(id, is_box, glow)
-	if material == null:
-		return
-	var extent := Vector3(px(box.x), px(box.y), px(box.z))
-	if not is_box:
+func show_solid(i: int, material: ShaderMaterial, v: PackedInt32Array, place: Vector3i, z: int, size: int, fog_far: float) -> void:
+	var P := SceneryObjects.Param
+	var objects := state.objects
+	var extent := Vector3(px(objects.box_w[i]), px(objects.box_h[i]), px(objects.box_d[i])) * size / 256.0
+	if objects.box_h[i] == 0:
 		var tex: Texture2D = material.get_shader_parameter("tex")
 		var shown := tex.get_size() * size / 256.0
-		extent = Vector3(shown.x, shown.y, shown.x if SceneryCatalog.BOXES.has(id) else 0.0)
-	var pos := Vector3(px(x), px(y), -px(z - state.travel))
+		extent = Vector3(shown.x, shown.y, shown.x if SceneryCatalog.BOXES.has(objects.prop[i]) else 0.0)
+	var pos := Vector3(px(place.x), px(place.y), -px(z - state.travel))
 	if pos.distance_to(camera.position) - extent.length() / 2.0 >= fog_far:
 		return
 	if solids_shown == solids.size():
 		var made := MeshInstance3D.new()
 		viewport.add_child(made)
 		solids.append(made)
-	glowing = glowing or glow > 0
 	var node := solids[solids_shown]
 	solids_shown += 1
 	node.visible = true
 	node.mesh = box_mesh if extent.z > 0.0 else flat_mesh
 	node.material_override = material
-	node.transform = Transform3D(Basis.from_scale(Vector3(extent.x, extent.y, maxf(extent.z, 1.0))), pos)
+	node.transform = Transform3D(
+			Basis(Vector3.UP, -to_rad(v[P.FACING])) * Basis(Vector3.BACK, -to_rad(v[P.ANGLE]))
+			* Basis.from_scale(Vector3(extent.x, extent.y, maxf(extent.z, 1.0))), pos)
 
-# Material of a prop, or of a surface on a box (made the first time)
-func solid_material(id: int, is_box: bool, glow: int) -> ShaderMaterial:
-	var key := "%s %d glow %d" % ["surface" if is_box else "prop", id, glow]
-	if solid_materials.has(key):
-		return solid_materials[key]
-	var cut := not is_box and not SceneryCatalog.BOXES.has(id)   # flat, with transparent parts
+# Material of a slot's objects, with its settings (made the first time)
+func object_material(i: int, v: PackedInt32Array) -> ShaderMaterial:
+	var P := SceneryObjects.Param
+	var id := state.objects.prop[i]
+	var is_box := state.objects.box_h[i] > 0
 	var tex: Texture2D
 	var cap: Texture2D
+	var look := Look.CLEAR if v[P.OPACITY] < SceneryObjects.FULL else Look.SOLID
 	if is_box:
 		tex = SceneryCatalog.surface(id)
 		cap = tex
-	elif cut:
-		tex = SceneryCatalog.prop(id)
-		cap = tex
-	else:
+		if SceneryCatalog.has_holes(tex):
+			look = Look.CLEAR
+	elif SceneryCatalog.BOXES.has(id):
 		tex = SceneryCatalog.box_face(id, "side")
 		cap = SceneryCatalog.box_face(id, "cap")
+	else:
+		tex = SceneryCatalog.prop(id)
+		cap = tex
+		look = Look.FLAT
 	if tex == null:
 		return null
-	var m := ShaderMaterial.new()
-	m.shader = flat_shader if cut else solid_shader
+	var key := i * Look.size() + look
+	if not solid_materials.has(key):
+		solid_materials[key] = ShaderMaterial.new()
+		solid_materials[key].shader = solid_shaders[look]
+	var m: ShaderMaterial = solid_materials[key]
 	m.set_shader_parameter("tex", tex)
 	m.set_shader_parameter("cap_tex", cap)
 	m.set_shader_parameter("tiled", is_box)
-	m.set_shader_parameter("glow", glow / float(SceneryState.MAX_OBJECT_GLOW))
-	var v := state.value
-	var P := SceneryState.Param
-	m.set_shader_parameter("light", v[P.LIGHT] / 256.0)
-	m.set_shader_parameter("fog_color", Color8(v[P.FOG_R], v[P.FOG_G], v[P.FOG_B]))
-	m.set_shader_parameter("fog_near", px(v[P.FOG_NEAR]))
-	m.set_shader_parameter("fog_far", px(v[P.FOG_FAR]))
-	solid_materials[key] = m
+	m.set_shader_parameter("tint", Vector3(v[P.RED], v[P.GREEN], v[P.BLUE]) / 255.0)
+	m.set_shader_parameter("opacity", v[P.OPACITY] / 256.0)
+	m.set_shader_parameter("glow", v[P.GLOW] / float(SceneryState.MAX_OBJECT_GLOW))
 	return m

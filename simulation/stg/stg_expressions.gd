@@ -381,13 +381,13 @@ func laser_before_dot(path: String) -> Dictionary:
 		return {}
 	return { "x": "$%d" % entry.slot, "member": path.substr(dot + 1) }
 
-# The Plane kept in a variable before the dot, and what comes after it. {} if none
-func plane_before_dot(path: String) -> Dictionary:
+# The Laser, Plane or Decoration kept in a variable before the dot, and what comes after it. {} if none
+func handle_before_dot(path: String) -> Dictionary:
 	var dot := path.rfind(".")
 	var entry := compiler.find_name(path.left(maxi(dot, 0)))
-	if entry.get("k") != "var" or entry.type != "Plane" or (entry.routine != -1 and entry.routine != compiler.routine):
+	if entry.get("k") != "var" or not StgLibrary.HANDLE_METHODS.has(entry.type) or (entry.routine != -1 and entry.routine != compiler.routine):
 		return {}
-	return { "x": "$%d" % entry.slot, "member": path.substr(dot + 1) }
+	return { "x": "$%d" % entry.slot, "member": path.substr(dot + 1), "type": entry.type }
 
 # beam.angle, beam.tip
 func laser_value(laser: Dictionary, line: int) -> Dictionary:
@@ -582,13 +582,13 @@ func eval_call(node: Dictionary) -> Dictionary:
 			return compiler.bad(line, "%s is for stages, enemies and attacks" % name)
 		var asked := compiler.call_writer.bind(StgLibrary.GET_SIDE[0], node.args, line, name)
 		return { "t": "Plane", "x": "(%s + 1)" % asked.side, "c": false }
-	if StgLibrary.PLANE_MAKERS.has(name) and compiler.side == StgCompiler.Side.ENEMY:
+	if StgLibrary.SCENERY_MAKERS.has(name) and compiler.side == StgCompiler.Side.ENEMY:
 		if not in_method():
 			return compiler.bad(line, "%s() only works in a method" % name)
 		compiler.call_writer.write_call(node)
-		var plane := compiler.new_temp(line)
-		compiler.emit("%s = %s" % [plane, StgLibrary.PLANE_MAKERS[name]], line)
-		return { "t": "Plane", "x": plane, "c": false }
+		var made := compiler.new_temp(line)
+		compiler.emit("%s = %s" % [made, StgLibrary.SCENERY_MAKERS[name][1]], line)
+		return { "t": StgLibrary.SCENERY_MAKERS[name][0], "x": made, "c": false }
 	if name == "ask" or name.ends_with(".ask"):
 		var who := compiler.call_writer.speaker_before_dot(name, line)
 		if who != "":

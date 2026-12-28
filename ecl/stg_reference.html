@@ -5363,11 +5363,152 @@ Background.add_plane(<span class="ty">Surface</span>.STONE_FLOOR, <span class="k
 <tr><td><a href="#Background.set_saturation"><code>Background.set_saturation</code></a></td><td>How strong the colors of the background are.</td></tr>
 </table>
 </div>
+<div class="entry" id="Background.set_sky">
+<h4 class="entry-title">Background.set_sky</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Background.set_sky(
+    <span class="ty">Image</span> image,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Angle</span> width = <span class="nu">60deg</span>,
+    <span class="ty">Angle</span> bottom = <span class="nu">0deg</span> );</pre></td></tr>
+</table>
+<p>Puts an image in the sky, behind everything. It stays far away while the corridor goes by, and moves when the camera turns.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">image</td><td class="par-dash">-</td><td>One of <code>Image</code>, or one of yours from <code>assets/assets.json</code>.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes to fade in, or to replace the one before.</td></tr>
+<tr><td class="par-name">width</td><td class="par-dash">-</td><td>How wide it looks. It's repeated sideways, every other one mirrored so that they join.</td></tr>
+<tr><td class="par-name">bottom</td><td class="par-dash">-</td><td>How high its bottom is. 0deg is the horizon, and a negative angle hides its lower part.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>With the camera as it is at first (-40deg), the sky can't be seen: look up with <code>Background.turn_camera</code>.</p>
+<p>The corridor's ceiling and walls hide it too: see <code>Background.hide_side</code>.</p>
+<p>What goes away in the fog takes the color of the sky behind it.</p>
+<h5>Example</h5>
+<pre class="example">Background.turn_camera(-<span class="nu">10deg</span>, over=<span class="nu">3s</span>);      <span class="co">// up: the sky is only above the horizon</span>
+Background.set_sky(<span class="ty">Image</span>.DAWN_PEAKS, bottom=-<span class="nu">20deg</span>);
+Background.set_sky_fog(<span class="nu">5deg</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_sky_color"><code>Background.set_sky_color</code></a></td><td>Colors the sky, from the fog's color at the horizon to this one higher up.</td></tr>
+<tr><td><a href="#Background.set_sky_fog"><code>Background.set_sky_fog</code></a></td><td>Chooses how high the fog goes in the sky.</td></tr>
+<tr><td><a href="#Background.hide_sky"><code>Background.hide_sky</code></a></td><td>Removes the sky, its image and its color: only the fog's color is left.</td></tr>
+<tr><td><a href="#Background.turn_camera"><code>Background.turn_camera</code></a></td><td>Where the camera looks.</td></tr>
+<tr><td><a href="#Image"><code>Image</code></a></td><td>Still backgrounds, with yours from <code>assets/assets.json</code>.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.set_sky_color">
+<h4 class="entry-title">Background.set_sky_color</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Background.set_sky_color(
+    <span class="ty">int</span> red,
+    <span class="ty">int</span> green,
+    <span class="ty">int</span> blue,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span> );</pre></td></tr>
+</table>
+<p>Colors the sky, from the fog's color at the horizon to this one higher up.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">red</td><td class="par-dash">-</td><td>0 to 255.</td></tr>
+<tr><td class="par-name">green</td><td class="par-dash">-</td><td>0 to 255.</td></tr>
+<tr><td class="par-name">blue</td><td class="par-dash">-</td><td>0 to 255.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long the change takes.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>Behind the image of <code>Background.set_sky</code>, if there's one.</p>
+<h5>Example</h5>
+<pre class="example">Background.set_fog_color(<span class="nu">230</span>, <span class="nu">130</span>, <span class="nu">90</span>);       <span class="co">// the horizon</span>
+Background.set_sky_color(<span class="nu">40</span>, <span class="nu">40</span>, <span class="nu">110</span>);        <span class="co">// above</span>
+Background.set_sky_fog(<span class="nu">40deg</span>);                <span class="co">// how high it blends</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_sky"><code>Background.set_sky</code></a></td><td>Puts an image in the sky, behind everything.</td></tr>
+<tr><td><a href="#Background.set_sky_fog"><code>Background.set_sky_fog</code></a></td><td>Chooses how high the fog goes in the sky.</td></tr>
+<tr><td><a href="#Background.set_fog_color"><code>Background.set_fog_color</code></a></td><td>The color of the fog, which is also what's seen at the end of the corridor.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.set_sky_fog">
+<h4 class="entry-title">Background.set_sky_fog</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Background.set_sky_fog(
+    <span class="ty">Angle</span> height,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Chooses how high the fog goes in the sky. It's thinner and thinner up to there.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">height</td><td class="par-dash">-</td><td>0deg is only under the horizon, 90deg goes to the top of the sky. It's 20deg at first.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long the change takes.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Background.set_sky(<span class="ty">Image</span>.CITY_NIGHT);
+Background.set_sky_fog(<span class="nu">35deg</span>, over=<span class="nu">3s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_sky"><code>Background.set_sky</code></a></td><td>Puts an image in the sky, behind everything.</td></tr>
+<tr><td><a href="#Background.set_fog_color"><code>Background.set_fog_color</code></a></td><td>The color of the fog, which is also what's seen at the end of the corridor.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.set_sky_speed">
+<h4 class="entry-title">Background.set_sky_speed</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Background.set_sky_speed(<span class="ty">Angle</span> speed, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Makes the image of the sky turn slowly, like clouds or stars.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">speed</td><td class="par-dash">-</td><td>How far it turns each second, to the right. A negative angle goes left.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes to get to that speed.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Background.set_sky(<span class="ty">Image</span>.CITY_NIGHT);
+Background.set_sky_speed(<span class="nu">0.5deg</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_sky"><code>Background.set_sky</code></a></td><td>Puts an image in the sky, behind everything.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.hide_sky">
+<h4 class="entry-title">Background.hide_sky</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Background.hide_sky(<span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Removes the sky, its image and its color: only the fog's color is left.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes to fade out.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Background.set_sky(<span class="ty">Image</span>.DAWN_PEAKS);
+wait(<span class="nu">10s</span>);
+Background.hide_sky(over=<span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_sky"><code>Background.set_sky</code></a></td><td>Puts an image in the sky, behind everything.</td></tr>
+</table>
+</div>
 <div class="entry" id="Background.add_object">
 <h4 class="entry-title">Background.add_object</h4>
 <table class="dcl">
 <tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
-<tr><td><pre><span class="kw">void</span> Background.add_object(
+<tr><td><pre>Decoration Background.add_object(
     <span class="ty">Prop</span> object,
     <span class="ty">Point</span> <span class="kw">at</span>,
     <span class="ty">Scale</span> size = <span class="nu">1x</span>,
@@ -5384,15 +5525,18 @@ Background.add_plane(<span class="ty">Surface</span>.STONE_FLOOR, <span class="k
 <tr><td class="par-name">glow</td><td class="par-dash">-</td><td>Makes its bright parts shine. 1x is full, 2x at most.</td></tr>
 </table>
 <h5>Return value</h5>
-<p>(none)</p>
+<p>A value of type <code>Decoration</code>.</p>
 <h5>Notes</h5>
 <p>The glow follows the object, and is hidden by what's in front of it.</p>
+<p>It gives back a <code>Decoration</code>, to move, turn, color or remove it later.</p>
 <h5>Example</h5>
 <pre class="example">Background.add_object(<span class="ty">Prop</span>.LANTERN, <span class="kw">at</span>=(-<span class="nu">120px</span>, <span class="nu">60px</span>), glow=<span class="nu">1x</span>);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#Background.add_object_row"><code>Background.add_object_row</code></a></td><td>Puts objects in the corridor again and again, evenly spaced, as it goes by.</td></tr>
 <tr><td><a href="#Background.add_box"><code>Background.add_box</code></a></td><td>Puts a 3D box in the corridor, every face covered with a surface: a wall, a step, a beam.</td></tr>
+<tr><td><a href="#Background.scatter"><code>Background.scatter</code></a></td><td>Scatters objects at random over the ground, again and again as the corridor goes by: rocks, reeds, trees, banks of mist.</td></tr>
+<tr><td><code>Decoration</code></td><td>An object of the background, kept in a variable or a field so it can be changed later.</td></tr>
 <tr><td><a href="#Prop"><code>Prop</code></a></td><td>The objects that can be put in the corridor, with yours from <code>assets/assets.json</code>.</td></tr>
 </table>
 </div>
@@ -5400,12 +5544,13 @@ Background.add_plane(<span class="ty">Surface</span>.STONE_FLOOR, <span class="k
 <h4 class="entry-title">Background.add_object_row</h4>
 <table class="dcl">
 <tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
-<tr><td><pre><span class="kw">void</span> Background.add_object_row(
+<tr><td><pre>Decoration Background.add_object_row(
     <span class="ty">Prop</span> object,
     <span class="ty">Point</span> <span class="kw">at</span>,
     <span class="ty">Length</span> spacing,
     <span class="ty">Scale</span> size = <span class="nu">1x</span>,
-    <span class="ty">Scale</span> glow = <span class="nu">0x</span> );</pre></td></tr>
+    <span class="ty">Scale</span> glow = <span class="nu">0x</span>,
+    <span class="ty">Length</span> distance = <span class="nu">0px</span> );</pre></td></tr>
 </table>
 <p>Puts objects in the corridor again and again, evenly spaced, as it goes by.</p>
 <h5>Parameters</h5>
@@ -5415,25 +5560,28 @@ Background.add_plane(<span class="ty">Surface</span>.STONE_FLOOR, <span class="k
 <tr><td class="par-name">spacing</td><td class="par-dash">-</td><td>How far apart they are.</td></tr>
 <tr><td class="par-name">size</td><td class="par-dash">-</td><td>1x is the size of the image.</td></tr>
 <tr><td class="par-name">glow</td><td class="par-dash">-</td><td>Makes their bright parts shine. 1x is full, 2x at most.</td></tr>
+<tr><td class="par-name">distance</td><td class="par-dash">-</td><td>How far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera.</td></tr>
 </table>
 <h5>Return value</h5>
-<p>(none)</p>
+<p>A value of type <code>Decoration</code>.</p>
 <h5>Notes</h5>
-<p><code>Background.clear_objects()</code> stops them.</p>
+<p><code>Background.clear_objects()</code> stops every row. To stop only this one, keep it as a <code>Decoration</code> and use its <code>stop()</code>.</p>
 <h5>Example</h5>
 <pre class="example">Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">at</span>=(-<span class="nu">200px</span>, <span class="nu">0px</span>), spacing=<span class="nu">160px</span>);
 Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">at</span>=(<span class="nu">200px</span>, <span class="nu">0px</span>), spacing=<span class="nu">160px</span>);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#Background.add_object"><code>Background.add_object</code></a></td><td>Puts one object in the corridor.</td></tr>
-<tr><td><a href="#Background.clear_objects"><code>Background.clear_objects</code></a></td><td>Stops the rows of objects and boxes.</td></tr>
+<tr><td><a href="#Background.scatter"><code>Background.scatter</code></a></td><td>Scatters objects at random over the ground, again and again as the corridor goes by: rocks, reeds, trees, banks of mist.</td></tr>
+<tr><td><a href="#Background.clear_objects"><code>Background.clear_objects</code></a></td><td>Stops the rows of objects and boxes, and the scatters.</td></tr>
+<tr><td><a href="#decoration_stop"><code>lantern.stop</code></a></td><td>Stops a row or a scatter: nothing new comes, and the ones already there go by as usual.</td></tr>
 </table>
 </div>
 <div class="entry" id="Background.add_box">
 <h4 class="entry-title">Background.add_box</h4>
 <table class="dcl">
 <tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
-<tr><td><pre><span class="kw">void</span> Background.add_box(
+<tr><td><pre>Decoration Background.add_box(
     <span class="ty">Surface</span> surface,
     <span class="ty">Point</span> <span class="kw">at</span>,
     <span class="ty">Length</span> width,
@@ -5454,7 +5602,7 @@ Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">
 <tr><td class="par-name">glow</td><td class="par-dash">-</td><td>Makes its bright parts shine. 1x is full, 2x at most.</td></tr>
 </table>
 <h5>Return value</h5>
-<p>(none)</p>
+<p>A value of type <code>Decoration</code>.</p>
 <h5>Example</h5>
 <pre class="example">Background.add_box(<span class="ty">Surface</span>.BRICK_WALL, <span class="kw">at</span>=(<span class="nu">0px</span>, -<span class="nu">100px</span>), width=<span class="nu">200px</span>, height=<span class="nu">60px</span>, depth=<span class="nu">80px</span>);</pre>
 <h5>See also</h5>
@@ -5467,14 +5615,15 @@ Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">
 <h4 class="entry-title">Background.add_box_row</h4>
 <table class="dcl">
 <tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
-<tr><td><pre><span class="kw">void</span> Background.add_box_row(
+<tr><td><pre>Decoration Background.add_box_row(
     <span class="ty">Surface</span> surface,
     <span class="ty">Point</span> <span class="kw">at</span>,
     <span class="ty">Length</span> spacing,
     <span class="ty">Length</span> width,
     <span class="ty">Length</span> height,
     <span class="ty">Length</span> depth = <span class="nu">0px</span>,
-    <span class="ty">Scale</span> glow = <span class="nu">0x</span> );</pre></td></tr>
+    <span class="ty">Scale</span> glow = <span class="nu">0x</span>,
+    <span class="ty">Length</span> distance = <span class="nu">0px</span> );</pre></td></tr>
 </table>
 <p>Puts 3D boxes in the corridor again and again, evenly spaced, as it goes by.</p>
 <h5>Parameters</h5>
@@ -5486,15 +5635,61 @@ Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">
 <tr><td class="par-name">height</td><td class="par-dash">-</td><td>Their size from bottom to top.</td></tr>
 <tr><td class="par-name">depth</td><td class="par-dash">-</td><td>Their size along the corridor. 0px is a flat rectangle.</td></tr>
 <tr><td class="par-name">glow</td><td class="par-dash">-</td><td>Makes their bright parts shine. 1x is full, 2x at most.</td></tr>
+<tr><td class="par-name">distance</td><td class="par-dash">-</td><td>How far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera.</td></tr>
 </table>
 <h5>Return value</h5>
-<p>(none)</p>
+<p>A value of type <code>Decoration</code>.</p>
 <h5>Example</h5>
 <pre class="example">Background.add_box_row(<span class="ty">Surface</span>.BEAM_CEILING, <span class="kw">at</span>=(<span class="nu">0px</span>, <span class="nu">180px</span>), spacing=<span class="nu">200px</span>, width=<span class="nu">500px</span>, height=<span class="nu">20px</span>, depth=<span class="nu">30px</span>);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#Background.add_box"><code>Background.add_box</code></a></td><td>Puts a 3D box in the corridor, every face covered with a surface: a wall, a step, a beam.</td></tr>
-<tr><td><a href="#Background.clear_objects"><code>Background.clear_objects</code></a></td><td>Stops the rows of objects and boxes.</td></tr>
+<tr><td><a href="#Background.clear_objects"><code>Background.clear_objects</code></a></td><td>Stops the rows of objects and boxes, and the scatters.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.scatter">
+<h4 class="entry-title">Background.scatter</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre>Decoration Background.scatter(
+    <span class="ty">Prop</span> object,
+    <span class="ty">int</span> amount,
+    <span class="ty">Length</span> width,
+    <span class="ty">Length</span> y = -<span class="nu">200px</span>,
+    <span class="ty">Length</span> x = <span class="nu">0px</span>,
+    <span class="ty">Length</span> gap = <span class="nu">0px</span>,
+    <span class="ty">Scale</span> min_size = <span class="nu">1x</span>,
+    <span class="ty">Scale</span> max_size = <span class="nu">1x</span>,
+    <span class="ty">Length</span> distance = <span class="nu">0px</span>,
+    <span class="ty">Scale</span> glow = <span class="nu">0x</span> );</pre></td></tr>
+</table>
+<p>Scatters objects at random over the ground, again and again as the corridor goes by: rocks, reeds, trees, banks of mist.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">object</td><td class="par-dash">-</td><td>One of <code>Prop</code>.</td></tr>
+<tr><td class="par-name">amount</td><td class="par-dash">-</td><td>About how many there are between the camera and the end of the fog, up to 200.</td></tr>
+<tr><td class="par-name">width</td><td class="par-dash">-</td><td>How wide the area is, from left to right.</td></tr>
+<tr><td class="par-name">y</td><td class="par-dash">-</td><td>How high the ground is. The objects stand on it, whatever their size.</td></tr>
+<tr><td class="par-name">x</td><td class="par-dash">-</td><td>Where the middle of the area is.</td></tr>
+<tr><td class="par-name">gap</td><td class="par-dash">-</td><td>Nothing is put this close to the middle, half on each side: room for a path.</td></tr>
+<tr><td class="par-name">min_size</td><td class="par-dash">-</td><td>The smallest size. 1x is the size of the image.</td></tr>
+<tr><td class="par-name">max_size</td><td class="par-dash">-</td><td>The biggest size.</td></tr>
+<tr><td class="par-name">distance</td><td class="par-dash">-</td><td>How far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera.</td></tr>
+<tr><td class="par-name">glow</td><td class="par-dash">-</td><td>Makes their bright parts shine. 1x is full, 2x at most.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>A value of type <code>Decoration</code>.</p>
+<h5>Notes</h5>
+<p>The places are random, but the same in a replay.</p>
+<p><code>Background.clear_objects()</code> stops it, or <code>stop()</code> on the <code>Decoration</code> it gives back.</p>
+<h5>Example</h5>
+<pre class="example">Background.scatter(<span class="ty">Prop</span>.ICE_SHARD, amount=<span class="nu">30</span>, width=<span class="nu">900px</span>, gap=<span class="nu">300px</span>, min_size=<span class="nu">0.5x</span>, max_size=<span class="nu">1.5x</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>Decoration</code></td><td>An object of the background, kept in a variable or a field so it can be changed later.</td></tr>
+<tr><td><a href="#Background.add_object_row"><code>Background.add_object_row</code></a></td><td>Puts objects in the corridor again and again, evenly spaced, as it goes by.</td></tr>
+<tr><td><a href="#Background.clear_objects"><code>Background.clear_objects</code></a></td><td>Stops the rows of objects and boxes, and the scatters.</td></tr>
+<tr><td><a href="#Prop"><code>Prop</code></a></td><td>The objects that can be put in the corridor, with yours from <code>assets/assets.json</code>.</td></tr>
 </table>
 </div>
 <div class="entry" id="Background.clear_objects">
@@ -5503,7 +5698,7 @@ Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">
 <tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
 <tr><td><pre><span class="kw">void</span> Background.clear_objects(<span class="ty">int</span> now = <span class="nu">0</span>);</pre></td></tr>
 </table>
-<p>Stops the rows of objects and boxes. The ones already in the corridor go by as usual.</p>
+<p>Stops the rows of objects and boxes, and the scatters. The ones already in the corridor go by as usual.</p>
 <h5>Parameters</h5>
 <table class="par">
 <tr><td class="par-name">now</td><td class="par-dash">-</td><td>With <code>true</code>, those are removed at once too.</td></tr>
@@ -6285,6 +6480,287 @@ water.remove(over=<span class="nu">2s</span>);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#plane_set_opacity"><code>water.set_opacity</code></a></td><td>Makes the plane more or less see-through.</td></tr>
+</table>
+</div>
+
+
+<h3 id="decorations">Objects: moved, turned, scattered</h3>
+<p>What <code>Background.add_object</code> and the functions like it give back can be kept, and changed at any time:</p>
+<pre class="example">Decoration mist = Background.scatter(<span class="ty">Prop</span>.CLOUD, amount=<span class="nu">14</span>, width=<span class="nu">1400px</span>, y=-<span class="nu">205px</span>, min_size=<span class="nu">0.7x</span>, max_size=<span class="nu">1.8x</span>);
+mist.set_opacity(<span class="nu">0.35x</span>);
+mist.set_speed(-<span class="nu">0.4px</span>);</pre>
+<div class="entry" id="Decoration">
+<h4 class="entry-title">Decoration</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Classes</span></td></tr>
+<tr><td><pre>Decoration name = Background.add_object(...);</pre></td></tr>
+</table>
+<p>An object of the background, kept in a variable or a field so it can be changed later. <code>Background.add_object</code>, <code>add_box</code>, <code>add_object_row</code>, <code>add_box_row</code> and <code>scatter</code> give it back. For a row or a scatter, it's all of its objects at once.</p>
+<h5>Notes</h5>
+<p>An object is gone once it's behind the camera. After that, its methods do nothing: no need to check.</p>
+<p>There can be 64 objects and boxes at once, and 16 rows and scatters.</p>
+<p>Use <code>Decoration name = null;</code> for a field that will hold one later.</p>
+<h5>Example</h5>
+<pre class="example">Decoration lantern = Background.add_object(<span class="ty">Prop</span>.LANTERN, <span class="kw">at</span>=(<span class="nu">0px</span>, <span class="nu">60px</span>), distance=<span class="nu">700px</span>);
+lantern.move_to((<span class="nu">0px</span>, <span class="nu">0px</span>), over=<span class="nu">3s</span>);
+wait(<span class="nu">3s</span>);
+lantern.remove(over=<span class="nu">1s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.add_object"><code>Background.add_object</code></a></td><td>Puts one object in the corridor.</td></tr>
+<tr><td><a href="#Background.scatter"><code>Background.scatter</code></a></td><td>Scatters objects at random over the ground, again and again as the corridor goes by: rocks, reeds, trees, banks of mist.</td></tr>
+<tr><td><a href="#decoration_move_to"><code>lantern.move_to</code></a></td><td>Moves the object across the corridor.</td></tr>
+<tr><td><a href="#decoration_remove"><code>lantern.remove</code></a></td><td>Fades the object out, then removes it.</td></tr>
+</table>
+</div>
+
+<div class="entry" id="decoration_move_to">
+<h4 class="entry-title">lantern.move_to</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Objects of the background</span> &middot; On an object of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> lantern.move_to(
+    <span class="ty">Point</span> to,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Moves the object across the corridor. It keeps coming closer with the corridor's speed.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">to</td><td class="par-dash">-</td><td>Where its middle goes. (0px, 0px) is the middle of the corridor, and y goes up.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>A row or a scatter moves all together. A scatter's place is the middle of its ground.</p>
+<h5>Example</h5>
+<pre class="example">Decoration cloud = Background.add_object(<span class="ty">Prop</span>.CLOUD, <span class="kw">at</span>=(-<span class="nu">200px</span>, <span class="nu">80px</span>));
+cloud.move_to((<span class="nu">200px</span>, <span class="nu">80px</span>), over=<span class="nu">8s</span>, ease=<span class="ty">Easing</span>.IN_OUT_SINE);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#decoration_set_speed"><code>lantern.set_speed</code></a></td><td>Makes the object go along the corridor on its own, besides the travel of the camera.</td></tr>
+</table>
+</div>
+<div class="entry" id="decoration_set_size">
+<h4 class="entry-title">lantern.set_size</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Objects of the background</span> &middot; On an object of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> lantern.set_size(
+    <span class="ty">Scale</span> size,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Makes the object bigger or smaller.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">size</td><td class="par-dash">-</td><td>1x is the size of its image, or of a box as it was made.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>A scatter keeps its different sizes: they're all multiplied.</p>
+<h5>Example</h5>
+<pre class="example">Decoration shard = Background.add_object(<span class="ty">Prop</span>.ICE_SHARD, <span class="kw">at</span>=(<span class="nu">0px</span>, <span class="nu">0px</span>), distance=<span class="nu">800px</span>);
+shard.set_size(<span class="nu">3x</span>, over=<span class="nu">2s</span>, ease=<span class="ty">Easing</span>.OUT);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.scatter"><code>Background.scatter</code></a></td><td>Scatters objects at random over the ground, again and again as the corridor goes by: rocks, reeds, trees, banks of mist.</td></tr>
+</table>
+</div>
+<div class="entry" id="decoration_set_angle">
+<h4 class="entry-title">lantern.set_angle</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Objects of the background</span> &middot; On an object of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> lantern.set_angle(
+    <span class="ty">Angle</span> angle,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Tilts the object.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">angle</td><td class="par-dash">-</td><td>0deg is upright, 90deg lies on its right side.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Decoration pillar = Background.add_object(<span class="ty">Prop</span>.PILLAR, <span class="kw">at</span>=(-<span class="nu">120px</span>, -<span class="nu">60px</span>), distance=<span class="nu">700px</span>);
+pillar.set_angle(<span class="nu">70deg</span>, over=<span class="nu">1s</span>, ease=<span class="ty">Easing</span>.IN);      <span class="co">// it falls</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#decoration_set_facing"><code>lantern.set_facing</code></a></td><td>Turns the object around itself, like a door.</td></tr>
+</table>
+</div>
+<div class="entry" id="decoration_set_facing">
+<h4 class="entry-title">lantern.set_facing</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Objects of the background</span> &middot; On an object of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> lantern.set_facing(
+    <span class="ty">Angle</span> facing,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Turns the object around itself, like a door.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">facing</td><td class="par-dash">-</td><td>0deg faces the camera, 90deg shows its side.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>A flat picture can't be seen from its side: it vanishes at 90deg.</p>
+<h5>Example</h5>
+<pre class="example">Decoration box = Background.add_box(<span class="ty">Surface</span>.BRICK_WALL, <span class="kw">at</span>=(<span class="nu">0px</span>, <span class="nu">0px</span>), width=<span class="nu">80px</span>, height=<span class="nu">80px</span>, depth=<span class="nu">80px</span>);
+box.set_facing(<span class="nu">720deg</span>, over=<span class="nu">6s</span>);      <span class="co">// two turns</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#decoration_set_angle"><code>lantern.set_angle</code></a></td><td>Tilts the object.</td></tr>
+</table>
+</div>
+<div class="entry" id="decoration_set_opacity">
+<h4 class="entry-title">lantern.set_opacity</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Objects of the background</span> &middot; On an object of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> lantern.set_opacity(<span class="ty">Scale</span> opacity, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Makes the object more or less see-through.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">opacity</td><td class="par-dash">-</td><td>1x is solid, 0x can't be seen.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Decoration mist = Background.scatter(<span class="ty">Prop</span>.CLOUD, amount=<span class="nu">12</span>, width=<span class="nu">1000px</span>);
+mist.set_opacity(<span class="nu">0.4x</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#decoration_remove"><code>lantern.remove</code></a></td><td>Fades the object out, then removes it.</td></tr>
+</table>
+</div>
+<div class="entry" id="decoration_set_tint">
+<h4 class="entry-title">lantern.set_tint</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Objects of the background</span> &middot; On an object of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> lantern.set_tint(
+    <span class="ty">int</span> red,
+    <span class="ty">int</span> green,
+    <span class="ty">int</span> blue,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span> );</pre></td></tr>
+</table>
+<p>Colors the object: its image is multiplied by this color.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">red</td><td class="par-dash">-</td><td>0 to 255.</td></tr>
+<tr><td class="par-name">green</td><td class="par-dash">-</td><td>0 to 255.</td></tr>
+<tr><td class="par-name">blue</td><td class="par-dash">-</td><td>0 to 255. (255, 255, 255) is the image as it is.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Decoration lanterns = Background.add_object_row(<span class="ty">Prop</span>.LANTERN, <span class="kw">at</span>=(-<span class="nu">140px</span>, <span class="nu">0px</span>), spacing=<span class="nu">200px</span>);
+lanterns.set_tint(<span class="nu">255</span>, <span class="nu">80</span>, <span class="nu">80</span>, over=<span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#decoration_set_glow"><code>lantern.set_glow</code></a></td><td>Makes the bright parts of the object shine.</td></tr>
+</table>
+</div>
+<div class="entry" id="decoration_set_glow">
+<h4 class="entry-title">lantern.set_glow</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Objects of the background</span> &middot; On an object of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> lantern.set_glow(<span class="ty">Scale</span> amount, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Makes the bright parts of the object shine.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">amount</td><td class="par-dash">-</td><td>0x is none, 1x is full, up to 2x.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Decoration lantern = Background.add_object(<span class="ty">Prop</span>.LANTERN, <span class="kw">at</span>=(<span class="nu">0px</span>, <span class="nu">40px</span>), distance=<span class="nu">700px</span>);
+lantern.set_glow(<span class="nu">1.5x</span>, over=<span class="nu">1s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_glow"><code>Background.set_glow</code></a></td><td>Makes every bright part of the background shine around itself.</td></tr>
+</table>
+</div>
+<div class="entry" id="decoration_set_speed">
+<h4 class="entry-title">lantern.set_speed</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Objects of the background</span> &middot; On an object of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> lantern.set_speed(<span class="ty">Length</span> speed, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Makes the object go along the corridor on its own, besides the travel of the camera.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">speed</td><td class="par-dash">-</td><td>How far it goes each frame. It goes away from the camera, or toward it if it's negative.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes to get to that speed. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>With the corridor's own speed, it stays in front of the camera.</p>
+<h5>Example</h5>
+<pre class="example">Decoration shard = Background.add_object(<span class="ty">Prop</span>.ICE_SHARD, <span class="kw">at</span>=(<span class="nu">100px</span>, <span class="nu">0px</span>));
+shard.set_speed(-<span class="nu">3px</span>, over=<span class="nu">1s</span>);      <span class="co">// it rushes toward the camera</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_speed"><code>Background.set_speed</code></a></td><td>How fast the camera goes through the corridor.</td></tr>
+</table>
+</div>
+<div class="entry" id="decoration_stop">
+<h4 class="entry-title">lantern.stop</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Objects of the background</span> &middot; On an object of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> lantern.stop();</pre></td></tr>
+</table>
+<p>Stops a row or a scatter: nothing new comes, and the ones already there go by as usual.</p>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>It does nothing on a single object.</p>
+<h5>Example</h5>
+<pre class="example">Decoration pillars = Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">at</span>=(-<span class="nu">150px</span>, <span class="nu">0px</span>), spacing=<span class="nu">200px</span>);
+wait(<span class="nu">10s</span>);
+pillars.stop();</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#decoration_remove"><code>lantern.remove</code></a></td><td>Fades the object out, then removes it.</td></tr>
+<tr><td><a href="#Background.clear_objects"><code>Background.clear_objects</code></a></td><td>Stops the rows of objects and boxes, and the scatters.</td></tr>
+</table>
+</div>
+<div class="entry" id="decoration_remove">
+<h4 class="entry-title">lantern.remove</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Objects of the background</span> &middot; On an object of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> lantern.remove(<span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Fades the object out, then removes it.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">Decoration cloud = Background.add_object(<span class="ty">Prop</span>.CLOUD, <span class="kw">at</span>=(<span class="nu">0px</span>, <span class="nu">100px</span>), distance=<span class="nu">600px</span>);
+cloud.remove(over=<span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#decoration_set_opacity"><code>lantern.set_opacity</code></a></td><td>Makes the object more or less see-through.</td></tr>
+<tr><td><a href="#decoration_stop"><code>lantern.stop</code></a></td><td>Stops a row or a scatter: nothing new comes, and the ones already there go by as usual.</td></tr>
 </table>
 </div>
 

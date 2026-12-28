@@ -49,7 +49,8 @@ enum Opcodes {
 	GSP, GCA, GCP, GFV,
 	GSZ, GTX, GFG, GFC, GLT,
 	GPL, GPS, GPT, GPX,
-	GOB, GOR, GBX, GBR, GOX,
+	GSK, GKC, GKF, GKS, GKX,
+	GOB, GOR, GBX, GBR, GSR, GDS, GDE, GDX, GOX,
 	GIM, GSC,
 	GFX, GVC, GHC, GGA,
 }
@@ -253,6 +254,11 @@ const MEANINGS := {
 	"GPS": "backGround Plane Setting",
 	"GPT": "backGround Plane Texture",
 	"GPX": "backGround Plane eXit",
+	"GSK": "backGround SKy",
+	"GKC": "backGround sKy Color",
+	"GKF": "backGround sKy Fog",
+	"GKS": "backGround sKy Speed",
+	"GKX": "backGround sKy eXit",
 	"GFG": "backGround FoG",
 	"GFC": "backGround Fog Color",
 	"GLT": "backGround LighT",
@@ -260,6 +266,10 @@ const MEANINGS := {
 	"GOR": "backGround Object Row",
 	"GBX": "backGround BoX",
 	"GBR": "backGround Box Row",
+	"GSR": "backGround ScatteR",
+	"GDS": "backGround Decoration Setting",
+	"GDE": "backGround Decoration End",
+	"GDX": "backGround Decoration eXit",
 	"GOX": "backGround Objects eXit",
 	"GIM": "backGround IMage",
 	"GSC": "backGround Spell Card",
@@ -539,11 +549,22 @@ const FAMILIES := [
 		["GPT PLANE SURFACE [SIZE] [FRAMES]", "another image on a plane, crossfading"],
 		["GPX PLANE [FRAMES]", "fades a plane out, then removes it"],
 	], "stage"],
+	["G: BACKGROUND - SKY (behind the corridor, above the horizon)", [
+		["GSK IMAGE [FRAMES] [WIDTH] [BOTTOM]", "an image in the sky, crossfading (OFF: none). WIDTH: how wide it looks (0: deg(60)), then it's repeated sideways, every other one mirrored. BOTTOM: how high above the horizon it starts. Only seen when the camera looks up enough (GCA)"],
+		["GKC RED GREEN BLUE [FRAMES]", "the sky's color, instead of the fog's (0-255 each)"],
+		["GKF HEIGHT [FRAMES] [EASE]", "how high the fog goes in the sky, thinner and thinner (default deg(20); 0: only under the horizon)"],
+		["GKS SPEED [FRAMES]", "the sky's image turns by SPEED each second (+ to the right)"],
+		["GKX [FRAMES]", "no more sky: the fog's color"],
+	], "stage"],
 	["G: BACKGROUND - OBJECTS (3D, in the corridor)", [
 		["GOB OBJECT X Y [SIZE] [DISTANCE] [GLOW]", "one object centered on X Y, DISTANCE ahead (0: at the end of the fog). SIZE 256 = its image's size. PILLAR is a box, the others are flat and face the camera's way. GLOW 256: its bright parts shine (up to 512)", { 3: 256 }],
-		["GOR OBJECT X Y SPACING [SIZE] [GLOW]", "a row of objects at X Y, one every SPACING along the corridor, until GOX", { 4: 256 }],
+		["GOR OBJECT X Y SPACING [SIZE] [GLOW] [DISTANCE]", "a row of objects at X Y, one every SPACING along the corridor, until GOX or GDE. The first one is DISTANCE ahead (0: at the end of the fog)", { 4: 256 }],
 		["GBX SURFACE X Y WIDTH HEIGHT [DEPTH] [DISTANCE] [GLOW]", "a box centered on X Y, every face covered with a SURFACE; DEPTH (along the corridor) 0: a flat rectangle. DISTANCE ahead (0: at the end of the fog)"],
-		["GBR SURFACE X Y SPACING WIDTH HEIGHT [DEPTH] [GLOW]", "a row of boxes at X Y, one every SPACING along the corridor, until GOX"],
+		["GBR SURFACE X Y SPACING WIDTH HEIGHT [DEPTH] [GLOW] [DISTANCE]", "a row of boxes at X Y, one every SPACING along the corridor, until GOX or GDE. DISTANCE as in GOR"],
+		["GSR OBJECT X Y AMOUNT WIDTH [GAP] [MIN_SIZE] [MAX_SIZE] [DISTANCE] [GLOW]", "scatters objects at random, about AMOUNT of them in sight (up to 200), until GOX or GDE. They stand on Y, over a WIDTH around X, with nothing in the middle GAP. DISTANCE as in GOR", { 6: 256, 7: 256 }],
+		["GDS OBJECT SETTING FRAMES EASE A [B] [C]", "changes a setting: OBJECT_POSITION X Y, OBJECT_SIZE (256: its first size for a box or a scatter), OBJECT_ANGLE (tilt, + clockwise), OBJECT_FACING (turned around itself, + to the right), OBJECT_OPACITY (0-256), OBJECT_TINT RED GREEN BLUE (0-255, 255 255 255 = none), OBJECT_GLOW, OBJECT_SPEED (goes along the corridor on its own, per frame: + away from the camera). OBJECT: $DECORATION kept in a variable, after GOB GOR GBX GBR or GSR. Nothing happens if it's gone"],
+		["GDE OBJECT", "stops one row or scatter: the objects already there pass by"],
+		["GDX OBJECT [FRAMES]", "fades an object, a row or a scatter out, then removes it"],
 		["GOX [NOW]", "stop the rows (the objects and boxes already there pass by); NOW 1: remove every object at once"],
 	], "stage"],
 	["G: BACKGROUND - STILL IMAGE AND SPELL CARD BACKGROUND", [
@@ -567,7 +588,8 @@ const GUIDE := """# Full documentation: ecl/ecl_reference.html (open it in a bro
 #                       $BOSSX $BOSSY $BOSSHP (a boss must be there), $MOVING (1 until a MOV arrives)
 #                       $SELFX $SELFY (this enemy, even in an event thread)
 #                       $NEW (the last enemy spawned, 0 if none), $LASER (the last laser fired, 0 if none), $RES $RES2 (what the last CAL returned),
-#                       $TASK (the last thread started by TGO), $PLANE (the last plane added by GPL, 0 if none)
+#                       $TASK (the last thread started by TGO), $PLANE (the last plane added by GPL, 0 if none),
+#                       $DECORATION (the last object, row or scatter added, 0 if none)
 #                       $LIVES $BOMBS $POWER (hundredths) $GRAZE $FOCUS $BOMBING (the player's)
 #                       $SAYING (1 while the bubble of a DSY of this thread is there)
 #                       $STAGE (the stage's number, 0 if none is running)
@@ -594,6 +616,7 @@ const GUIDE := """# Full documentation: ecl/ecl_reference.html (open it in a bro
 #   IMAGE ({images}, or CORRIDOR), OBJECT ({props}),
 #   SPELL ({spells}, or OFF). The art: assets/scenery, listed in SceneryCatalog
 #   SETTING of a plane ({planes})
+#   SETTING of an object ({objects})
 #   EFFECT ({effects})
 #
 # ASSIGNMENTS:   $A = EXPR    $A += EXPR   (also -= *= /= %=)   spaces allowed
@@ -695,6 +718,7 @@ static func reference_text() -> String:
 		"sounds": names_text(ECLNames.Sounds),
 		"sides": names_text(ECLNames.Sides),
 		"planes": names_text(ECLNames.PlaneSettings),
+		"objects": names_text(ECLNames.ObjectSettings),
 		"surfaces": names_text(ECLNames.Surfaces),
 		"images": names_text(ECLNames.Images),
 		"props": names_text(ECLNames.Props),

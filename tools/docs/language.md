@@ -1964,6 +1964,24 @@ water.remove(over=2s);
 
 See: Background.add_floor, Background.get_side, plane.set_opacity, plane.remove
 
+## Decoration
+`Decoration name = Background.add_object(...);`
+
+An object of the background, kept in a variable or a field so it can be changed later. `Background.add_object`, `add_box`, `add_object_row`, `add_box_row` and `scatter` give it back. For a row or a scatter, it's all of its objects at once.
+
+```
+Decoration lantern = Background.add_object(Prop.LANTERN, at=(0px, 60px), distance=700px);
+lantern.move_to((0px, 0px), over=3s);
+wait(3s);
+lantern.remove(over=1s);
+```
+
+> An object is gone once it's behind the camera. After that, its methods do nothing: no need to check.
+> There can be 64 objects and boxes at once, and 16 rows and scatters.
+> Use `Decoration name = null;` for a field that will hold one later.
+
+See: Background.add_object, Background.scatter, decoration.move_to, decoration.remove
+
 ## Task
 `Task name = start(...);`
 

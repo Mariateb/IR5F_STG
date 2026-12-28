@@ -127,6 +127,8 @@ func get_var(enemy: int, slot: int) -> int:
 			return last_laser
 		VAR_PLANE:
 			return scenery.planes.last_number if scenery != null else 0
+		VAR_DECORATION:
+			return scenery.objects.last_number if scenery != null else 0
 		VAR_RESULT:
 			return t_result[cur]
 		VAR_RESULT2:

@@ -1,4 +1,4 @@
-extends RefCounted
+extends SceneryTweens
 class_name SceneryPlanes
 
 # ---------------------------------------------------------------------------
@@ -54,22 +54,13 @@ var surface_to := PackedInt32Array()    # ...and the one it has, or will have
 var size_from := PackedInt32Array()     # SIZE of the old image
 var slide_x := PackedInt64Array()       # how far the image has slid
 var slide_y := PackedInt64Array()
-# Param.COUNT values per plane
-var value := PackedInt32Array()
-var tween_from := PackedInt32Array()
-var tween_to := PackedInt32Array()
-var tween_elapsed := PackedInt32Array()
-var tween_total := PackedInt32Array()
-var tween_ease := PackedInt32Array()
-var is_changing := PackedByteArray()
 var last_number := 0                    # of the last one added, $PLANE
 
 # Makes the planes: only the corridor's sides
 func _init(sides: Array) -> void:
 	for a in [is_used, generation, is_upright, is_leaving, surface_from, surface_to, size_from, slide_x, slide_y]:
 		a.resize(MAX_PLANES)
-	for a in [value, tween_from, tween_to, tween_elapsed, tween_total, tween_ease, is_changing]:
-		a.resize(MAX_PLANES * Param.COUNT)
+	make_values(MAX_PLANES, Param.COUNT)
 	for k in SIDES:
 		reset(k, sides[k])
 		is_upright[k] = int(k >= ECLNames.Sides.LEFT_WALL)
@@ -83,9 +74,7 @@ func reset(i: int, surface: int) -> void:
 	size_from[i] = 0
 	slide_x[i] = 0
 	slide_y[i] = 0
-	for p in Param.COUNT:
-		value[i * Param.COUNT + p] = DEFAULTS[p]
-		is_changing[i * Param.COUNT + p] = 0
+	reset_values(i, DEFAULTS)
 
 # --- Numbers --------------------------------------------------------------------
 
@@ -183,34 +172,15 @@ func limit(p: int, amount: int) -> int:
 # length ("as far as one can see", "stretched"): from it or to it, at once
 func set_param(i: int, p: int, target: int, frames: int, easing: int) -> void:
 	var at := i * Param.COUNT + p
-	if frames <= 0 or (p in [Param.WIDTH, Param.SIZE] and (target == 0 or value[at] == 0)):
-		is_changing[at] = 0
-		value[at] = target
-		finish(i, p)
-		return
-	tween_from[at] = value[at]
-	tween_to[at] = target
-	tween_elapsed[at] = 0
-	tween_total[at] = frames
-	tween_ease[at] = easing
-	is_changing[at] = 1
+	if p in [Param.WIDTH, Param.SIZE] and (target == 0 or value[at] == 0):
+		frames = 0
+	change_value(i, p, target, frames, easing)
 
 # --- One frame --------------------------------------------------------------------
 
-@warning_ignore("integer_division")
 # Simulates one frame of the planes
 func step() -> void:
-	var at := is_changing.find(1)
-	while at != -1:
-		tween_elapsed[at] += 1
-		if tween_elapsed[at] >= tween_total[at]:
-			value[at] = tween_to[at]
-			is_changing[at] = 0
-			finish(at / Param.COUNT, at % Param.COUNT)
-		else:
-			var progress := Math.easing(tween_elapsed[at], tween_total[at], tween_ease[at])
-			value[at] = tween_from[at] + (tween_to[at] - tween_from[at]) * progress / GameBoard.TRIG_SCALE
-		at = is_changing.find(1, at + 1)
+	step_values()
 	var i := is_used.find(1)
 	while i != -1:
 		slide_x[i] += value[i * Param.COUNT + Param.SCROLL_X]
@@ -222,5 +192,4 @@ func finish(i: int, p: int) -> void:
 	if p == Param.OPACITY and is_leaving[i] == 1 and value[i * Param.COUNT + p] == 0:
 		is_used[i] = 0
 		is_leaving[i] = 0
-		for k in Param.COUNT:
-			is_changing[i * Param.COUNT + k] = 0
+		stop_changes(i)

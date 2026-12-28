@@ -633,6 +633,14 @@ ripples.set_scroll((0.4px, 0.3px));</code></pre>
 {{entry:classes/Plane}}
 {{plane}}
 
+<h3 id="decorations">Objects: moved, turned, scattered</h3>
+<p>What <code>Background.add_object</code> and the functions like it give back can be kept, and changed at any time:</p>
+<pre><code>Decoration mist = Background.scatter(Prop.CLOUD, amount=14, width=1400px, y=-205px, min_size=0.7x, max_size=1.8x);
+mist.set_opacity(0.35x);
+mist.set_speed(-0.4px);</code></pre>
+{{entry:classes/Decoration}}
+{{decoration}}
+
 <h3 id="stage-flow"><span class="num">7.1</span>Timeline, sections and routes</h3>
 {{entry:language/timeline}}
 {{entry:language/beat}}

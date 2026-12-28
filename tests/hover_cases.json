@@ -30,7 +30,10 @@
 		"const Mood FIRST = Mood.CALM;",
 		"void flood() {",
 		"\tPlane water = Background.add_floor(Surface.WATER);",
-		"\twater.set_angle(5deg); water.remove(); }"
+		"\twater.set_angle(5deg); water.remove(); }",
+		"void light() {",
+		"\tDecoration lantern = Background.add_object(Prop.LANTERN, at=This);",
+		"\tlantern.set_angle(5deg); lantern.stop(); }"
 	],
 	"cases": [
 		[2, "Puppet", "Goes around"],
@@ -65,6 +68,9 @@
 		[26, "CALM", "CALM, ANGRY"],
 		[29, "set_angle", "higher on its right"],
 		[29, "remove", "Fades the plane out"],
-		[28, "Plane", "Background.add_floor"]
+		[28, "Plane", "Background.add_floor"],
+		[32, "set_angle", "lies on its right side"],
+		[32, "stop", "nothing new comes"],
+		[31, "Decoration", "Background.add_object"]
 	]
 }
