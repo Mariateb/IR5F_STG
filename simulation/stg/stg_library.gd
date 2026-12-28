@@ -47,6 +47,7 @@ const UNIT_HINTS := {
 	"Laser": "a laser, like Light.fire_beam(...)",
 	"Plane": "a plane of the background, like Background.add_floor(...)",
 	"Decoration": "an object of the background, like Background.add_object(...)",
+	"StageEffect": "an effect of the background, like Background.add_effect(...)",
 	"percent": "a percentage, like 50%",
 	"bool": "true or false",
 }
@@ -150,6 +151,7 @@ static var NAMES := {
 	"Side": [ECLNames.Sides, { "LEFT": "LEFT_WALL", "RIGHT": "RIGHT_WALL", "ALL": "ALL_SIDES" }],
 	"Surface": [AssetList.surfaces, {}],
 	"Prop": [AssetList.props, {}],
+	"Effect": [ECLNames.Weather, {}],
 	"Image": [AssetList.images, {}],
 	"Backdrop": [AssetList.backdrops, {}],
 	# Numbers that aren't names in ECL
@@ -431,6 +433,7 @@ const FUNCTIONS := {
 	"Background.add_box": ["Surface surface, Point at, Length width, Length height, Length depth=0, Length distance=0, Scale glow=0", "GBX {surface} {at} {width} {height} {depth} {distance} {glow}"],
 	"Background.add_box_row": ["Surface surface, Point at, Length spacing, Length width, Length height, Length depth=0, Scale glow=0, Length distance=0", "GBR {surface} {at} {spacing} {width} {height} {depth} {glow} {distance}"],
 	"Background.scatter": ["Prop object, int amount, Length width, Length y=-51200, Length x=0, Length gap=0, Scale min_size=256, Scale max_size=256, Length distance=0, Scale glow=0", "GSR {object} {x} {y} {amount} {width} {gap} {min_size} {max_size} {distance} {glow}"],
+	"Background.add_effect": ["Effect effect, Scale amount=256, Length y=-51200, Length height=0, Frames over=0", "GEF {effect} {amount} {y} {height} {over}"],
 	"Background.clear_objects": ["int now=0", "GOX {now}"],
 	# Background: images and effects
 	"Background.show_image": ["Image image, Frames over=0", "GIM {image} {over}"],
@@ -648,6 +651,7 @@ const SCENERY_MAKERS := {
 	"Background.add_object": ["Decoration", "$DECORATION"], "Background.add_object_row": ["Decoration", "$DECORATION"],
 	"Background.add_box": ["Decoration", "$DECORATION"], "Background.add_box_row": ["Decoration", "$DECORATION"],
 	"Background.scatter": ["Decoration", "$DECORATION"],
+	"Background.add_effect": ["StageEffect", "$WEATHER"],
 }
 const GET_SIDE := ["Side side", "Plane"]   # Background.get_side
 
@@ -679,10 +683,19 @@ const DECORATION_METHODS := {
 	"remove": ["Frames over=0", "GDX {decoration} {over}"],
 }
 
+# Methods of an effect of the background kept in a variable. {stageeffect}: its number in ECL
+const STAGE_EFFECT_METHODS := {
+	"set_amount": ["Scale amount, Frames over=0, Easing ease=LINEAR", "GES {stageeffect} WEATHER_AMOUNT {over} {ease} {amount}"],
+	"set_height": ["Length height, Frames over=0, Easing ease=LINEAR", "GES {stageeffect} WEATHER_HEIGHT {over} {ease} {height}"],
+	"set_wind": ["Point speed, Frames over=0", "GES {stageeffect} WEATHER_WIND {over} LINEAR {speed}"],
+	"set_tint": ["int red, int green, int blue, Frames over=0", "GES {stageeffect} WEATHER_TINT {over} LINEAR {red} {green} {blue}"],
+	"remove": ["Frames over=0", "GEX {stageeffect} {over}"],
+}
+
 # Types that are a number kept in a variable, to give orders with
-const HANDLES := ["Task", "Laser", "Plane", "Decoration"]
+const HANDLES := ["Task", "Laser", "Plane", "Decoration", "StageEffect"]
 # ...and what they can do. A Task: write_call
-const HANDLE_METHODS := { "Laser": LASER_METHODS, "Plane": PLANE_METHODS, "Decoration": DECORATION_METHODS }
+const HANDLE_METHODS := { "Laser": LASER_METHODS, "Plane": PLANE_METHODS, "Decoration": DECORATION_METHODS, "StageEffect": STAGE_EFFECT_METHODS }
 
 # ---------------------------------------------------------------------------
 # The player's shots

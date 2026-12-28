@@ -7,7 +7,7 @@
 #                       $SELFX $SELFY (this enemy, even in an event thread)
 #                       $NEW (the last enemy spawned, 0 if none), $LASER (the last laser fired, 0 if none), $RES $RES2 (what the last CAL returned),
 #                       $TASK (the last thread started by TGO), $PLANE (the last plane added by GPL, 0 if none),
-#                       $DECORATION (the last object, row or scatter added, 0 if none)
+#                       $DECORATION (the last object, row or scatter added, 0 if none), $WEATHER (the last effect started by GEF, 0 if none)
 #                       $LIVES $BOMBS $POWER (hundredths) $GRAZE $FOCUS $BOMBING (the player's)
 #                       $SAYING (1 while the bubble of a DSY of this thread is there)
 #                       $STAGE (the stage's number, 0 if none is running)
@@ -40,6 +40,7 @@
 #   PLANE_TINT PLANE_SCROLL PLANE_GLOW)
 #   SETTING of an object (OBJECT_POSITION OBJECT_SIZE OBJECT_ANGLE OBJECT_FACING OBJECT_OPACITY
 #   OBJECT_TINT OBJECT_GLOW OBJECT_SPEED)
+#   WEATHER (MIST RAIN SNOW PETALS FIREFLIES), SETTING of one (WEATHER_AMOUNT WEATHER_HEIGHT WEATHER_WIND WEATHER_TINT)
 #   EFFECT (BLUR GLOW GLOW_LEVEL GLOW_SIZE SATURATION CONTRAST VIGNETTE
 #   VIGNETTE_SIZE WOBBLE WOBBLE_SPEED HAZE HAZE_SPEED)
 #
@@ -359,6 +360,11 @@ GDS OBJECT SETTING FRAMES EASE A [B] [C] # (backGround Decoration Setting) chang
 GDE OBJECT                       # (backGround Decoration End) stops one row or scatter: the objects already there pass by
 GDX OBJECT [FRAMES]              # (backGround Decoration eXit) fades an object, a row or a scatter out, then removes it
 GOX [NOW]                        # (backGround Objects eXit) stop the rows (the objects and boxes already there pass by); NOW 1: remove every object at once
+
+# ----- G: BACKGROUND - WEATHER (in the corridor, under enemies and bullets) -----
+GEF WEATHER [AMOUNT] [Y] [HEIGHT] [FRAMES] # (backGround EFfect) starts MIST, RAIN, SNOW, PETALS or FIREFLIES, up to 8 at once. AMOUNT 256 = as many as usual (up to 512). They go from the ground Y (default px(-200)) up to HEIGHT above it (0: as each usually does). FRAMES: comes little by little
+GES EFFECT SETTING FRAMES EASE A [B] [C] # (backGround Effect Setting) changes a setting: WEATHER_AMOUNT, WEATHER_HEIGHT, WEATHER_WIND X Y (per frame: + to the right, + toward the camera), WEATHER_TINT RED GREEN BLUE (its color, 0-255). EFFECT: $WEATHER kept in a variable, after GEF. Nothing happens if it's gone
+GEX EFFECT [FRAMES]              # (backGround Effect eXit) less and less of an effect, then it's removed
 
 # ----- G: BACKGROUND - STILL IMAGE AND SPELL CARD BACKGROUND -----
 GIM IMAGE [FRAMES]               # (backGround IMage) show a still image instead of the corridor, crossfading (CORRIDOR: back to the corridor)

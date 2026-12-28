@@ -641,6 +641,14 @@ mist.set_speed(-0.4px);</code></pre>
 {{entry:classes/Decoration}}
 {{decoration}}
 
+<h3 id="stage-effects">Effects: mist, rain, snow, petals, fireflies</h3>
+<p>They are part of the background, always under the enemies and the bullets. Several can be there at once:</p>
+<pre><code>StageEffect mist = Background.add_effect(Effect.MIST, amount=0.6x, over=3s);
+mist.set_wind((1px, 0px));
+Background.add_effect(Effect.FIREFLIES);</code></pre>
+{{entry:classes/StageEffect}}
+{{stageeffect}}
+
 <h3 id="stage-flow"><span class="num">7.1</span>Timeline, sections and routes</h3>
 {{entry:language/timeline}}
 {{entry:language/beat}}

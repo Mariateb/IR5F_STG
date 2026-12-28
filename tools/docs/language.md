@@ -1982,6 +1982,25 @@ lantern.remove(over=1s);
 
 See: Background.add_object, Background.scatter, decoration.move_to, decoration.remove
 
+## StageEffect
+`StageEffect name = Background.add_effect(...);`
+
+Mist, rain, snow, petals or fireflies in the background, kept in a variable or a field so they can be changed later.
+
+```
+StageEffect rain = Background.add_effect(Effect.RAIN, amount=0.5x, over=2s);
+wait(10s);
+rain.set_amount(1.5x, over=4s);
+rain.set_wind((-3px, 0px), over=4s);
+wait(10s);
+rain.remove(over=3s);
+```
+
+> Once it's removed, its methods do nothing: no need to check.
+> Use `StageEffect name = null;` for a field that will hold one later.
+
+See: Background.add_effect, Effect, stageeffect.set_amount, stageeffect.remove
+
 ## Task
 `Task name = start(...);`
 

@@ -116,6 +116,7 @@ var haze_drift := 0                      # units, + HAZE_SPEED a frame
 
 var planes := SceneryPlanes.new(DEFAULT_SURFACES)   # the corridor's sides and the script's planes: its own part of GameState
 var objects := SceneryObjects.new()      # the objects, boxes, rows and scatters: its own part too
+var weather := SceneryWeather.new()      # mist, rain, snow...: its own part too
 var image_from := NONE                   # still images (GIM)
 var image_to := NONE
 var spell := NONE                        # spell card background (GSC)
@@ -318,6 +319,7 @@ func step() -> void:
 	planes.step()
 	travel += value[Param.SPEED]
 	objects.step(travel, value[Param.FOG_FAR])
+	weather.step()
 	sky_drift += value[Param.SKY_SPEED]
 	ticks += 1
 	wobble_phase = (wobble_phase + value[Param.FX_WOBBLE_SPEED]) & GameBoard.ANGLE_MASK

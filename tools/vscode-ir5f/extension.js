@@ -45,7 +45,7 @@ function entries(lines, line, start, end, folder = "") {
 }
 
 // The variables that take orders: type -> the "for" of its entries
-const HANDLES = { Laser: "laser", Plane: "plane", Decoration: "decoration" };
+const HANDLES = { Laser: "laser", Plane: "plane", Decoration: "decoration", StageEffect: "stageeffect" };
 
 // What a word after a dot means: turn isn't the same in beam.turn (a Laser) and
 // in Rice.all.turn, nor clear in marks.clear (a list)

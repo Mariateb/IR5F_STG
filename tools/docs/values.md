@@ -896,6 +896,11 @@ The objects that can be put in the corridor, with yours from `assets/assets.json
 
 See: Background.add_object
 
+## Effect
+What `Background.add_effect` can put in the background: `MIST`, `RAIN`, `SNOW`, `PETALS` and `FIREFLIES`.
+
+See: Background.add_effect
+
 ## Image
 Still backgrounds, with yours from `assets/assets.json`.
 

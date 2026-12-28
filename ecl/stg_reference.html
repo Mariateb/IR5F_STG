@@ -5692,6 +5692,46 @@ Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">
 <tr><td><a href="#Prop"><code>Prop</code></a></td><td>The objects that can be put in the corridor, with yours from <code>assets/assets.json</code>.</td></tr>
 </table>
 </div>
+<div class="entry" id="Background.add_effect">
+<h4 class="entry-title">Background.add_effect</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre>StageEffect Background.add_effect(
+    <span class="ty">Effect</span> effect,
+    <span class="ty">Scale</span> amount = <span class="nu">1x</span>,
+    <span class="ty">Length</span> y = -<span class="nu">200px</span>,
+    <span class="ty">Length</span> height = <span class="nu">0px</span>,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span> );</pre></td></tr>
+</table>
+<p>Starts mist, rain, snow, petals or fireflies in the background, and gives it back.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">effect</td><td class="par-dash">-</td><td>One of <code>Effect</code>.</td></tr>
+<tr><td class="par-name">amount</td><td class="par-dash">-</td><td>How much of it. 1x is the usual, 2x at most.</td></tr>
+<tr><td class="par-name">y</td><td class="par-dash">-</td><td>How high the ground is. The mist lies on it, and the rest falls to it or flies over it.</td></tr>
+<tr><td class="par-name">height</td><td class="par-dash">-</td><td>How high above the ground it goes. 0px is the effect's usual height: 130px for mist, 640px for what falls, 260px for fireflies.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes to come. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>A value of type <code>StageEffect</code>.</p>
+<h5>Notes</h5>
+<p>There can be 8 at once.</p>
+<p>They are in the corridor, so they move with the camera and disappear in the fog. Enemies, bullets and the player are always over them.</p>
+<p>They stay until <code>remove()</code>. <code>Background.clear_objects()</code> leaves them there.</p>
+<p>Flat objects (<code>Prop.LANTERN</code>...) are drawn over the mist, and under the other effects.</p>
+<p>When the player's Effects option isn't on All, half as much is drawn.</p>
+<h5>Example</h5>
+<pre class="example">Background.add_effect(<span class="ty">Effect</span>.RAIN, over=<span class="nu">3s</span>);
+StageEffect mist = Background.add_effect(<span class="ty">Effect</span>.MIST, amount=<span class="nu">0.6x</span>, height=<span class="nu">80px</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>StageEffect</code></td><td>Mist, rain, snow, petals or fireflies in the background, kept in a variable or a field so they can be changed later.</td></tr>
+<tr><td><a href="#Effect"><code>Effect</code></a></td><td>What <code>Background.add_effect</code> can put in the background: <code>MIST</code>, <code>RAIN</code>, <code>SNOW</code>, <code>PETALS</code> and <code>FIREFLIES</code>.</td></tr>
+<tr><td><a href="#stageeffect_set_wind"><code>mist.set_wind</code></a></td><td>Pushes the effect: the mist drifts, the rain slants, the petals fly.</td></tr>
+<tr><td><a href="#stageeffect_remove"><code>mist.remove</code></a></td><td>Less and less of the effect, then it's removed.</td></tr>
+<tr><td><a href="#Background.set_haze"><code>Background.set_haze</code></a></td><td>Clouds of fog that drift over the background.</td></tr>
+</table>
+</div>
 <div class="entry" id="Background.clear_objects">
 <h4 class="entry-title">Background.clear_objects</h4>
 <table class="dcl">
@@ -6761,6 +6801,169 @@ cloud.remove(over=<span class="nu">2s</span>);</pre>
 <table class="see">
 <tr><td><a href="#decoration_set_opacity"><code>lantern.set_opacity</code></a></td><td>Makes the object more or less see-through.</td></tr>
 <tr><td><a href="#decoration_stop"><code>lantern.stop</code></a></td><td>Stops a row or a scatter: nothing new comes, and the ones already there go by as usual.</td></tr>
+</table>
+</div>
+
+
+<h3 id="stage-effects">Effects: mist, rain, snow, petals, fireflies</h3>
+<p>They are part of the background, always under the enemies and the bullets. Several can be there at once:</p>
+<pre class="example">StageEffect mist = Background.add_effect(<span class="ty">Effect</span>.MIST, amount=<span class="nu">0.6x</span>, over=<span class="nu">3s</span>);
+mist.set_wind((<span class="nu">1px</span>, <span class="nu">0px</span>));
+Background.add_effect(<span class="ty">Effect</span>.FIREFLIES);</pre>
+<div class="entry" id="StageEffect">
+<h4 class="entry-title">StageEffect</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Classes</span></td></tr>
+<tr><td><pre>StageEffect name = Background.add_effect(...);</pre></td></tr>
+</table>
+<p>Mist, rain, snow, petals or fireflies in the background, kept in a variable or a field so they can be changed later.</p>
+<h5>Notes</h5>
+<p>Once it's removed, its methods do nothing: no need to check.</p>
+<p>Use <code>StageEffect name = null;</code> for a field that will hold one later.</p>
+<h5>Example</h5>
+<pre class="example">StageEffect rain = Background.add_effect(<span class="ty">Effect</span>.RAIN, amount=<span class="nu">0.5x</span>, over=<span class="nu">2s</span>);
+wait(<span class="nu">10s</span>);
+rain.set_amount(<span class="nu">1.5x</span>, over=<span class="nu">4s</span>);
+rain.set_wind((-<span class="nu">3px</span>, <span class="nu">0px</span>), over=<span class="nu">4s</span>);
+wait(<span class="nu">10s</span>);
+rain.remove(over=<span class="nu">3s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.add_effect"><code>Background.add_effect</code></a></td><td>Starts mist, rain, snow, petals or fireflies in the background, and gives it back.</td></tr>
+<tr><td><a href="#Effect"><code>Effect</code></a></td><td>What <code>Background.add_effect</code> can put in the background: <code>MIST</code>, <code>RAIN</code>, <code>SNOW</code>, <code>PETALS</code> and <code>FIREFLIES</code>.</td></tr>
+<tr><td><a href="#stageeffect_set_amount"><code>mist.set_amount</code></a></td><td>Changes how much of the effect there is.</td></tr>
+<tr><td><a href="#stageeffect_remove"><code>mist.remove</code></a></td><td>Less and less of the effect, then it's removed.</td></tr>
+</table>
+</div>
+
+<div class="entry" id="stageeffect_set_amount">
+<h4 class="entry-title">mist.set_amount</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Effects of the background</span> &middot; On an effect of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> mist.set_amount(
+    <span class="ty">Scale</span> amount,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Changes how much of the effect there is.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">amount</td><td class="par-dash">-</td><td>1x is the usual, 0x is none, 2x at most.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change goes.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>At 0x it's still there, and can come back. To be done with it, use <code>remove()</code>.</p>
+<h5>Example</h5>
+<pre class="example">StageEffect mist = Background.add_effect(<span class="ty">Effect</span>.MIST, amount=<span class="nu">0.4x</span>);
+wait(<span class="nu">10s</span>);
+mist.set_amount(<span class="nu">1x</span>, over=<span class="nu">4s</span>);      <span class="co">// it gets thicker</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.add_effect"><code>Background.add_effect</code></a></td><td>Starts mist, rain, snow, petals or fireflies in the background, and gives it back.</td></tr>
+<tr><td><a href="#stageeffect_remove"><code>mist.remove</code></a></td><td>Less and less of the effect, then it's removed.</td></tr>
+</table>
+</div>
+<div class="entry" id="stageeffect_set_height">
+<h4 class="entry-title">mist.set_height</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Effects of the background</span> &middot; On an effect of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> mist.set_height(
+    <span class="ty">Length</span> height,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Changes how high above its ground the effect goes.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">height</td><td class="par-dash">-</td><td>From the ground to the top.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change goes.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">StageEffect mist = Background.add_effect(<span class="ty">Effect</span>.MIST, height=<span class="nu">60px</span>);
+mist.set_height(<span class="nu">300px</span>, over=<span class="nu">6s</span>);      <span class="co">// it rises</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.add_effect"><code>Background.add_effect</code></a></td><td>Starts mist, rain, snow, petals or fireflies in the background, and gives it back.</td></tr>
+</table>
+</div>
+<div class="entry" id="stageeffect_set_wind">
+<h4 class="entry-title">mist.set_wind</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Effects of the background</span> &middot; On an effect of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> mist.set_wind(<span class="ty">Point</span> speed, <span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Pushes the effect: the mist drifts, the rain slants, the petals fly.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">speed</td><td class="par-dash">-</td><td>How far it goes each frame: x to the right, y toward the camera. (0px, 0px) is no wind.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes to get to that speed. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>At first the mist, the petals and the snow drift slowly to the right, and the rain falls a little to the left.</p>
+<h5>Example</h5>
+<pre class="example">StageEffect petals = Background.add_effect(<span class="ty">Effect</span>.PETALS);
+petals.set_wind((<span class="nu">2px</span>, <span class="nu">0.5px</span>), over=<span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.add_effect"><code>Background.add_effect</code></a></td><td>Starts mist, rain, snow, petals or fireflies in the background, and gives it back.</td></tr>
+</table>
+</div>
+<div class="entry" id="stageeffect_set_tint">
+<h4 class="entry-title">mist.set_tint</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Effects of the background</span> &middot; On an effect of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> mist.set_tint(
+    <span class="ty">int</span> red,
+    <span class="ty">int</span> green,
+    <span class="ty">int</span> blue,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span> );</pre></td></tr>
+</table>
+<p>Changes the effect's color.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">red</td><td class="par-dash">-</td><td>0 to 255.</td></tr>
+<tr><td class="par-name">green</td><td class="par-dash">-</td><td>0 to 255.</td></tr>
+<tr><td class="par-name">blue</td><td class="par-dash">-</td><td>0 to 255.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">StageEffect mist = Background.add_effect(<span class="ty">Effect</span>.MIST);
+mist.set_tint(<span class="nu">217</span>, <span class="nu">178</span>, <span class="nu">184</span>, over=<span class="nu">3s</span>);      <span class="co">// a warm one</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_fog_color"><code>Background.set_fog_color</code></a></td><td>The color of the fog, which is also what's seen at the end of the corridor.</td></tr>
+</table>
+</div>
+<div class="entry" id="stageeffect_remove">
+<h4 class="entry-title">mist.remove</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Effects of the background</span> &middot; On an effect of the background kept in a variable</td></tr>
+<tr><td><pre><span class="kw">void</span> mist.remove(<span class="ty">Frames</span> over = <span class="nu">0f</span>);</pre></td></tr>
+</table>
+<p>Less and less of the effect, then it's removed.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long it takes. 0 is at once.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Example</h5>
+<pre class="example">StageEffect rain = Background.add_effect(<span class="ty">Effect</span>.RAIN);
+wait(<span class="nu">20s</span>);
+rain.remove(over=<span class="nu">3s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#stageeffect_set_amount"><code>mist.set_amount</code></a></td><td>Changes how much of the effect there is.</td></tr>
 </table>
 </div>
 
@@ -8645,6 +8848,7 @@ Rice.fire(angle_to(Field.center), speed=<span class="nu">2px</span>);</pre>
 <tr id="Side"><td><code>Side.</code></td><td>The sides of the corridor in the background. <code>WALLS</code> is left and right.</td><td><code>FLOOR</code> <code>CEILING</code> <code>LEFT</code> <code>RIGHT</code> <code>WALLS</code> <code>ALL</code></td></tr>
 <tr id="Surface"><td><code>Surface.</code></td><td>What the sides of the corridor and the boxes can be covered with, with yours from <code>assets/assets.json</code>.</td><td><code>STONE_FLOOR</code> <code>WOOD_FLOOR</code> <code>BRICK_WALL</code> <code>SHOJI_WALL</code> <code>BEAM_CEILING</code> <code>STARS</code> <code>WATER</code></td></tr>
 <tr id="Prop"><td><code>Prop.</code></td><td>The objects that can be put in the corridor, with yours from <code>assets/assets.json</code>. A pillar is a solid box, the others are flat.</td><td><code>PILLAR</code> <code>LANTERN</code> <code>ICE_SHARD</code> <code>CLOUD</code></td></tr>
+<tr id="Effect"><td><code>Effect.</code></td><td>What <code>Background.add_effect</code> can put in the background: <code>MIST</code>, <code>RAIN</code>, <code>SNOW</code>, <code>PETALS</code> and <code>FIREFLIES</code>.</td><td><code>MIST</code> <code>RAIN</code> <code>SNOW</code> <code>PETALS</code> <code>FIREFLIES</code></td></tr>
 <tr id="Image"><td><code>Image.</code></td><td>Still backgrounds, with yours from <code>assets/assets.json</code>.</td><td><code>CITY_NIGHT</code> <code>DAWN_PEAKS</code></td></tr>
 <tr id="Backdrop"><td><code>Backdrop.</code></td><td>Backgrounds for spell cards, with yours from <code>assets/assets.json</code>.</td><td><code>SIGIL</code> <code>STARFIELD</code></td></tr>
 <tr id="Direction"><td><code>Direction.</code></td><td>Four angles with a name: <code>RIGHT</code> is 0deg, <code>DOWN</code> 90deg, <code>LEFT</code> 180deg, <code>UP</code> 270deg.</td><td><code>RIGHT</code> <code>DOWN</code> <code>LEFT</code> <code>UP</code></td></tr>

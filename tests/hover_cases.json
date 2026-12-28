@@ -33,7 +33,10 @@
 		"\twater.set_angle(5deg); water.remove(); }",
 		"void light() {",
 		"\tDecoration lantern = Background.add_object(Prop.LANTERN, at=This);",
-		"\tlantern.set_angle(5deg); lantern.stop(); }"
+		"\tlantern.set_angle(5deg); lantern.stop(); }",
+		"void pour() {",
+		"\tStageEffect rain = Background.add_effect(Effect.RAIN);",
+		"\train.set_wind((1px, 0px)); rain.remove(); }"
 	],
 	"cases": [
 		[2, "Puppet", "Goes around"],
@@ -71,6 +74,9 @@
 		[28, "Plane", "Background.add_floor"],
 		[32, "set_angle", "lies on its right side"],
 		[32, "stop", "nothing new comes"],
-		[31, "Decoration", "Background.add_object"]
+		[31, "Decoration", "Background.add_object"],
+		[34, "StageEffect", "Background.add_effect"],
+		[35, "set_wind", "toward the camera"],
+		[35, "remove", "Less and less"]
 	]
 }

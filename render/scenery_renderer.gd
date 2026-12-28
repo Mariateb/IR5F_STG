@@ -14,6 +14,7 @@ class_name SceneryRenderer
 #              everything solid, in the order they were added, then the flat objects.
 #              The sky (GSK) is a big sphere around the camera. What the fog hides
 #              takes the color of the sky behind it, so nothing pops in against it
+#              Mist, rain, snow, petals and fireflies (GEF): WeatherRenderer
 #              Objects with a GLOW are drawn a second time, shining alone on
 #              black, into a half-size image that BackgroundEffects blurs
 #   images     still backgrounds (GIM), crossfading
@@ -262,6 +263,7 @@ var solid_materials := {}              # slot of SceneryObjects * Look.size() + 
 var glow_viewport: SubViewport         # the same 3D scene, only what glows
 var glow_camera: Camera3D
 var glowing := false                   # something in sight glows
+var weather: WeatherRenderer           # mist, rain, snow...
 var spell: ColorRect
 var content: Node2D        # every layer above, drawn into the effects' image
 var effects: BackgroundEffects
@@ -286,7 +288,7 @@ func _init(p_state: SceneryState) -> void:
 	environment = Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	camera.environment = environment
-	camera.cull_mask = 1
+	camera.cull_mask = 1 | WeatherRenderer.LAYER
 	viewport.add_child(camera)
 
 	# The glow image: same scene, same view, its camera on layer 2 as well (the
@@ -343,6 +345,8 @@ func _init(p_state: SceneryState) -> void:
 	sky.visible = false
 	viewport.add_child(sky)
 
+	weather = WeatherRenderer.new(self)
+
 	corridor = Sprite2D.new()
 	corridor.centered = false
 	corridor.texture = viewport.get_texture()
@@ -392,6 +396,7 @@ func refresh() -> void:
 	if corridor_shows:
 		update_corridor(fog_color, light)
 		update_objects(fog_color, light)
+		weather.refresh(fog_color, light)
 
 	images.visible = image_mix > 0.0 and spell_mix < 1.0
 	images.queue_redraw()

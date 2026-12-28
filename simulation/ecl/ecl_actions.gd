@@ -241,6 +241,9 @@ func build_actions() -> void:
 	actions[O.GDS] = op_scenery
 	actions[O.GDE] = op_scenery
 	actions[O.GDX] = op_scenery
+	actions[O.GEF] = op_scenery
+	actions[O.GES] = op_scenery
+	actions[O.GEX] = op_scenery
 	actions[O.GFG] = op_scenery
 	actions[O.GFC] = op_scenery
 	actions[O.GLT] = op_scenery
@@ -1631,6 +1634,12 @@ func run_scenery(enemy: int, opcode: int, mask: int) -> void:
 			scenery.stop_objects(a[0])
 		ECLInstructions.Opcodes.GDX:
 			scenery.objects.remove(a[0], a[1])
+		ECLInstructions.Opcodes.GEF:
+			scenery.weather.add(a[0], a[1], a[2], a[3], a[4])
+		ECLInstructions.Opcodes.GES:
+			scenery.weather.change(a[0], a[1], [a[4], a[5], a[6]], a[2], a[3])
+		ECLInstructions.Opcodes.GEX:
+			scenery.weather.remove(a[0], a[1])
 		ECLInstructions.Opcodes.GSK:
 			scenery.set_sky(a[0], a[1], a[2], a[3])
 		ECLInstructions.Opcodes.GKC:

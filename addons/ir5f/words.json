@@ -84,6 +84,7 @@
 		"Side",
 		"Surface",
 		"Prop",
+		"Effect",
 		"Image",
 		"Backdrop",
 		"Direction",
@@ -111,6 +112,7 @@
 		"Laser",
 		"Plane",
 		"Decoration",
+		"StageEffect",
 		"Camera",
 		"Rules",
 		"TeamCard"

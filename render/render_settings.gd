@@ -31,6 +31,7 @@ const FIRED_PUFFS := true    # (ALL) a small light where bullets are fired (Effe
 const LASER_GLOW := true     # (ALL) a soft light around the lasers (LaserGlow)
 const BULLET_GLOW := true    # (ALL) a soft light around the bullets (BulletGlow)...
 const BULLET_EDGE := true    # (ALL) ...and a dark edge behind them, so they stand out
+const FULL_WEATHER := true   # (ALL) all of the rain, snow, mist... of a stage, half of it without (WeatherRenderer)
 const PLAYER_TRAIL := false  # (ALL) images behind the player when it moves fast (FieldRenderer)
 
 # How strong what's around the bullets is
@@ -58,6 +59,7 @@ var fired_puffs := FIRED_PUFFS
 var laser_glow := LASER_GLOW
 var bullet_glow := BULLET_GLOW
 var bullet_edge := BULLET_EDGE
+var full_weather := FULL_WEATHER
 var player_trail := PLAYER_TRAIL
 
 # How many effects there are
@@ -70,6 +72,7 @@ func set_effects(level: Effects) -> void:
 	laser_glow = LASER_GLOW and level == Effects.ALL
 	bullet_glow = BULLET_GLOW and level == Effects.ALL
 	bullet_edge = BULLET_EDGE and level == Effects.ALL
+	full_weather = FULL_WEATHER and level == Effects.ALL
 	player_trail = PLAYER_TRAIL and level == Effects.ALL
 
 # Turns the new look on or off

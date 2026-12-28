@@ -176,7 +176,7 @@ func advance() -> void:
 
 # All objects that make up the game
 func parts() -> Array:
-	return [player, bullets, bullets.fades, enemies, enemies.areas, enemies.terrain, enemies.dialogue, lasers, scenery, scenery.planes, scenery.objects, shots, items, rules, speed]
+	return [player, bullets, bullets.fades, enemies, enemies.areas, enemies.terrain, enemies.dialogue, lasers, scenery, scenery.planes, scenery.objects, scenery.weather, shots, items, rules, speed]
 
 # Saves the game state as a Dictionary (deep copies)
 func snapshot() -> Dictionary:

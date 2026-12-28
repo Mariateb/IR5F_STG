@@ -67,6 +67,9 @@ enum Sides { FLOOR, CEILING, LEFT_WALL, RIGHT_WALL, WALLS, ALL_SIDES }
 enum PlaneSettings { PLANE_POSITION, PLANE_ANGLE, PLANE_WIDTH, PLANE_SIZE, PLANE_OPACITY, PLANE_TINT, PLANE_SCROLL, PLANE_GLOW }
 # Settings of an object, a box, a row or a scatter (GDS), in SceneryObjects.SETTINGS order
 enum ObjectSettings { OBJECT_POSITION, OBJECT_SIZE, OBJECT_ANGLE, OBJECT_FACING, OBJECT_OPACITY, OBJECT_TINT, OBJECT_GLOW, OBJECT_SPEED }
+# Effects in the 3D background (GEF), in SceneryWeather.KINDS order, and their settings (GES)
+enum Weather { MIST, RAIN, SNOW, PETALS, FIREFLIES }
+enum WeatherSettings { WEATHER_AMOUNT, WEATHER_HEIGHT, WEATHER_WIND, WEATHER_TINT }
 enum Surfaces { STONE_FLOOR, WOOD_FLOOR, BRICK_WALL, SHOJI_WALL, BEAM_CEILING, STARS, WATER }
 enum Images { CITY_NIGHT, DAWN_PEAKS }
 enum Props { PILLAR, LANTERN, ICE_SHARD, CLOUD }
@@ -75,7 +78,7 @@ enum SceneryOff { CORRIDOR = 1000, OFF = 1000 }   # GIM CORRIDOR, GSC OFF (-1 wo
 # Background effects (GFX), same order as SceneryState's FX_ params
 enum Effects { BLUR, GLOW, GLOW_LEVEL, GLOW_SIZE, SATURATION, CONTRAST, VIGNETTE, VIGNETTE_SIZE, WOBBLE, WOBBLE_SPEED, HAZE, HAZE_SPEED }
 
-const NAME_TABLES := [BulletTypes, BulletColors, Easing, Rotation, Walls, WallModes, Steps, Targets, CurveDirections, Reactions, Screen, HealthBars, BarStyles, TeamRules, CardTypes, PlayerEvents, Rules, Layers, LayerFx, SpawnEffects, Sounds, Sides, PlaneSettings, ObjectSettings, Surfaces, Images, Props, SpellBacks, SceneryOff, Effects]
+const NAME_TABLES := [BulletTypes, BulletColors, Easing, Rotation, Walls, WallModes, Steps, Targets, CurveDirections, Reactions, Screen, HealthBars, BarStyles, TeamRules, CardTypes, PlayerEvents, Rules, Layers, LayerFx, SpawnEffects, Sounds, Sides, PlaneSettings, ObjectSettings, Weather, WeatherSettings, Surfaces, Images, Props, SpellBacks, SceneryOff, Effects]
 
 # 4-letter names used for a while, only for a helpful error message
 const RENAMED := { "MOVE": "MOV", "MRND": "MRN", "MBND": "MBD", "MVEL": "MVS", "MTRN": "MVT", "MORB": "MVC", "MPAR": "MVP", "JUMP": "JMP", "CALL": "CAL", "RETN": "RET", "LOOP": "REP", "LEND": "END", "TNEW": "TGO", "TEND": "TEN", "TKIL": "TKA", "BLOK": "BST", "BHIT": "BHB", "BOFF": "BOF", "BDEL": "BDL", "BACC": "BAC", "BCRV": "BCV", "BGRV": "BGR", "BWAL": "BWL", "BRND": "BRN", "BSTP": "BSQ", "BRST": "BRS", "BGRP": "BGP", "BEVT": "BEV", "BORB": "BOR", "BSIZ": "BSZ", "BALP": "BAL", "BRCT": "BRC", "SONE": "SPA", "SRNG": "SPR", "SFAN": "SPF", "SLAY": "SPL", "LFIX": "LFX", "LSHT": "LSH", "LCRV": "LCV", "XCLR": "XCL", "XFRZ": "XFZ", "XSET": "XSQ", "ESPN": "ENM", "EDEL": "EDL", "VSET": "SET", "SPEL": "CRD", "SEND": "CEN", "SCRN": "SCR", "WAIT": "PAU", "INVRICE": "INVERTED_RICE" }

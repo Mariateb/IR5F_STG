@@ -823,6 +823,28 @@ Background.scatter(Prop.ICE_SHARD, amount=30, width=900px, gap=300px, min_size=0
 
 See: Decoration, Background.add_object_row, Background.clear_objects, Prop
 
+## Background.add_effect
+Starts mist, rain, snow, petals or fireflies in the background, and gives it back.
+
+- effect: one of `Effect`.
+- amount: how much of it. 1x is the usual, 2x at most.
+- y: how high the ground is. The mist lies on it, and the rest falls to it or flies over it.
+- height: how high above the ground it goes. 0px is the effect's usual height: 130px for mist, 640px for what falls, 260px for fireflies.
+- over: how long it takes to come. 0 is at once.
+
+```
+Background.add_effect(Effect.RAIN, over=3s);
+StageEffect mist = Background.add_effect(Effect.MIST, amount=0.6x, height=80px);
+```
+
+> There can be 8 at once.
+> They are in the corridor, so they move with the camera and disappear in the fog. Enemies, bullets and the player are always over them.
+> They stay until `remove()`. `Background.clear_objects()` leaves them there.
+> Flat objects (`Prop.LANTERN`...) are drawn over the mist, and under the other effects.
+> When the player's Effects option isn't on All, half as much is drawn.
+
+See: StageEffect, Effect, stageeffect.set_wind, stageeffect.remove, Background.set_haze
+
 ## Background.clear_objects
 Stops the rows of objects and boxes, and the scatters. The ones already in the corridor go by as usual.
 
@@ -1377,3 +1399,79 @@ cloud.remove(over=2s);
 ```
 
 See: decoration.set_opacity, decoration.stop
+
+# stageeffect
+
+## set_amount
+Changes how much of the effect there is.
+
+- amount: 1x is the usual, 0x is none, 2x at most.
+- over: how long it takes. 0 is at once.
+- ease: how the change goes.
+
+```
+StageEffect mist = Background.add_effect(Effect.MIST, amount=0.4x);
+wait(10s);
+mist.set_amount(1x, over=4s);      // it gets thicker
+```
+
+> At 0x it's still there, and can come back. To be done with it, use `remove()`.
+
+See: Background.add_effect, stageeffect.remove
+
+## set_height
+Changes how high above its ground the effect goes.
+
+- height: from the ground to the top.
+- over: how long it takes. 0 is at once.
+- ease: how the change goes.
+
+```
+StageEffect mist = Background.add_effect(Effect.MIST, height=60px);
+mist.set_height(300px, over=6s);      // it rises
+```
+
+See: Background.add_effect
+
+## set_wind
+Pushes the effect: the mist drifts, the rain slants, the petals fly.
+
+- speed: how far it goes each frame: x to the right, y toward the camera. (0px, 0px) is no wind.
+- over: how long it takes to get to that speed. 0 is at once.
+
+```
+StageEffect petals = Background.add_effect(Effect.PETALS);
+petals.set_wind((2px, 0.5px), over=2s);
+```
+
+> At first the mist, the petals and the snow drift slowly to the right, and the rain falls a little to the left.
+
+See: Background.add_effect
+
+## set_tint
+Changes the effect's color.
+
+- red: 0 to 255.
+- green: 0 to 255.
+- blue: 0 to 255.
+- over: how long it takes. 0 is at once.
+
+```
+StageEffect mist = Background.add_effect(Effect.MIST);
+mist.set_tint(217, 178, 184, over=3s);      // a warm one
+```
+
+See: Background.set_fog_color
+
+## remove
+Less and less of the effect, then it's removed.
+
+- over: how long it takes. 0 is at once.
+
+```
+StageEffect rain = Background.add_effect(Effect.RAIN);
+wait(20s);
+rain.remove(over=3s);
+```
+
+See: stageeffect.set_amount

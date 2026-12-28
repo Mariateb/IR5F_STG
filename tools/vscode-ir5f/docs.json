@@ -2397,6 +2397,31 @@
 			"see": "Background.add_object, Background.scatter, lantern.move_to, lantern.remove"
 		}
 	],
+	"StageEffect": [
+		{
+			"sig": "StageEffect name = Background.add_effect(...);",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Mist, rain, snow, petals or fireflies in the background, kept in a variable or a field so they can be changed later."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"StageEffect rain = Background.add_effect(Effect.RAIN, amount=0.5x, over=2s);\nwait(10s);\nrain.set_amount(1.5x, over=4s);\nrain.set_wind((-3px, 0px), over=4s);\nwait(10s);\nrain.remove(over=3s);"
+				]
+			],
+			"notes": [
+				"Once it's removed, its methods do nothing: no need to check.",
+				"Use `StageEffect name = null;` for a field that will hold one later."
+			],
+			"see": "Background.add_effect, Effect, mist.set_amount, mist.remove"
+		}
+	],
 	"Task": [
 		{
 			"sig": "Task name = start(...);",
@@ -7056,6 +7081,55 @@
 			"see": "Decoration, Background.add_object_row, Background.clear_objects, Prop"
 		}
 	],
+	"Background.add_effect": [
+		{
+			"sig": "Background.add_effect(Effect effect, Scale amount = 1x, Length y = -200px, Length height = 0px, Frames over = 0f) -> StageEffect",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Starts mist, rain, snow, petals or fireflies in the background, and gives it back."
+				]
+			],
+			"params": [
+				[
+					"Effect effect",
+					"One of `Effect`."
+				],
+				[
+					"Scale amount = 1x",
+					"How much of it. 1x is the usual, 2x at most."
+				],
+				[
+					"Length y = -200px",
+					"How high the ground is. The mist lies on it, and the rest falls to it or flies over it."
+				],
+				[
+					"Length height = 0px",
+					"How high above the ground it goes. 0px is the effect's usual height: 130px for mist, 640px for what falls, 260px for fireflies."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes to come. 0 is at once."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Background.add_effect(Effect.RAIN, over=3s);\nStageEffect mist = Background.add_effect(Effect.MIST, amount=0.6x, height=80px);"
+				]
+			],
+			"notes": [
+				"There can be 8 at once.",
+				"They are in the corridor, so they move with the camera and disappear in the fog. Enemies, bullets and the player are always over them.",
+				"They stay until `remove()`. `Background.clear_objects()` leaves them there.",
+				"Flat objects (`Prop.LANTERN`...) are drawn over the mist, and under the other effects.",
+				"When the player's Effects option isn't on All, half as much is drawn."
+			],
+			"see": "StageEffect, Effect, mist.set_wind, mist.remove, Background.set_haze"
+		}
+	],
 	"Background.clear_objects": [
 		{
 			"sig": "Background.clear_objects(int now = 0)",
@@ -11261,6 +11335,43 @@
 			],
 			"notes": [],
 			"see": "lantern.set_glow"
+		},
+		{
+			"sig": "mist.set_tint(int red, int green, int blue, Frames over = 0f)",
+			"in": "On an effect of the background kept in a variable",
+			"for": "stageeffect",
+			"intro": [
+				[
+					"text",
+					"Changes the effect's color."
+				]
+			],
+			"params": [
+				[
+					"int red",
+					"0 to 255."
+				],
+				[
+					"int green",
+					"0 to 255."
+				],
+				[
+					"int blue",
+					"0 to 255."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"StageEffect mist = Background.add_effect(Effect.MIST);\nmist.set_tint(217, 178, 184, over=3s);      // a warm one"
+				]
+			],
+			"notes": [],
+			"see": "Background.set_fog_color"
 		}
 	],
 	".set_scroll": [
@@ -11408,6 +11519,31 @@
 			"see": "lantern.set_opacity, lantern.stop"
 		},
 		{
+			"sig": "mist.remove(Frames over = 0f)",
+			"in": "On an effect of the background kept in a variable",
+			"for": "stageeffect",
+			"intro": [
+				[
+					"text",
+					"Less and less of the effect, then it's removed."
+				]
+			],
+			"params": [
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"StageEffect rain = Background.add_effect(Effect.RAIN);\nwait(20s);\nrain.remove(over=3s);"
+				]
+			],
+			"notes": [],
+			"see": "mist.set_amount"
+		},
+		{
 			"sig": "spots.remove(any value)",
 			"in": "On a list that can change",
 			"for": "list",
@@ -11507,6 +11643,111 @@
 				"A flat picture can't be seen from its side: it vanishes at 90deg."
 			],
 			"see": "lantern.set_angle"
+		}
+	],
+	".set_amount": [
+		{
+			"sig": "mist.set_amount(Scale amount, Frames over = 0f, Easing ease = Easing.LINEAR)",
+			"in": "On an effect of the background kept in a variable",
+			"for": "stageeffect",
+			"intro": [
+				[
+					"text",
+					"Changes how much of the effect there is."
+				]
+			],
+			"params": [
+				[
+					"Scale amount",
+					"1x is the usual, 0x is none, 2x at most."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				],
+				[
+					"Easing ease = Easing.LINEAR",
+					"How the change goes."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"StageEffect mist = Background.add_effect(Effect.MIST, amount=0.4x);\nwait(10s);\nmist.set_amount(1x, over=4s);      // it gets thicker"
+				]
+			],
+			"notes": [
+				"At 0x it's still there, and can come back. To be done with it, use `remove()`."
+			],
+			"see": "Background.add_effect, mist.remove"
+		}
+	],
+	".set_height": [
+		{
+			"sig": "mist.set_height(Length height, Frames over = 0f, Easing ease = Easing.LINEAR)",
+			"in": "On an effect of the background kept in a variable",
+			"for": "stageeffect",
+			"intro": [
+				[
+					"text",
+					"Changes how high above its ground the effect goes."
+				]
+			],
+			"params": [
+				[
+					"Length height",
+					"From the ground to the top."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes. 0 is at once."
+				],
+				[
+					"Easing ease = Easing.LINEAR",
+					"How the change goes."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"StageEffect mist = Background.add_effect(Effect.MIST, height=60px);\nmist.set_height(300px, over=6s);      // it rises"
+				]
+			],
+			"notes": [],
+			"see": "Background.add_effect"
+		}
+	],
+	".set_wind": [
+		{
+			"sig": "mist.set_wind(Point speed, Frames over = 0f)",
+			"in": "On an effect of the background kept in a variable",
+			"for": "stageeffect",
+			"intro": [
+				[
+					"text",
+					"Pushes the effect: the mist drifts, the rain slants, the petals fly."
+				]
+			],
+			"params": [
+				[
+					"Point speed",
+					"How far it goes each frame: x to the right, y toward the camera. (0px, 0px) is no wind."
+				],
+				[
+					"Frames over = 0f",
+					"How long it takes to get to that speed. 0 is at once."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"StageEffect petals = Background.add_effect(Effect.PETALS);\npetals.set_wind((2px, 0.5px), over=2s);"
+				]
+			],
+			"notes": [
+				"At first the mist, the petals and the snow drift slowly to the right, and the rain falls a little to the left."
+			],
+			"see": "Background.add_effect"
 		}
 	],
 	".add": [
@@ -13175,6 +13416,27 @@
 			"more": [],
 			"notes": [],
 			"see": "Background.add_object"
+		}
+	],
+	"Effect": [
+		{
+			"sig": "Effect.NAME",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"What `Background.add_effect` can put in the background: `MIST`, `RAIN`, `SNOW`, `PETALS` and `FIREFLIES`."
+				],
+				[
+					"text",
+					"Names: MIST, RAIN, SNOW, PETALS, FIREFLIES"
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "Background.add_effect"
 		}
 	],
 	"Image": [

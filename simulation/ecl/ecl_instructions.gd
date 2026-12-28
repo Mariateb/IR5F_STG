@@ -51,6 +51,7 @@ enum Opcodes {
 	GPL, GPS, GPT, GPX,
 	GSK, GKC, GKF, GKS, GKX,
 	GOB, GOR, GBX, GBR, GSR, GDS, GDE, GDX, GOX,
+	GEF, GES, GEX,
 	GIM, GSC,
 	GFX, GVC, GHC, GGA,
 }
@@ -271,6 +272,9 @@ const MEANINGS := {
 	"GDE": "backGround Decoration End",
 	"GDX": "backGround Decoration eXit",
 	"GOX": "backGround Objects eXit",
+	"GEF": "backGround EFfect",
+	"GES": "backGround Effect Setting",
+	"GEX": "backGround Effect eXit",
 	"GIM": "backGround IMage",
 	"GSC": "backGround Spell Card",
 	"GFX": "backGround FX",
@@ -567,6 +571,11 @@ const FAMILIES := [
 		["GDX OBJECT [FRAMES]", "fades an object, a row or a scatter out, then removes it"],
 		["GOX [NOW]", "stop the rows (the objects and boxes already there pass by); NOW 1: remove every object at once"],
 	], "stage"],
+	["G: BACKGROUND - WEATHER (in the corridor, under enemies and bullets)", [
+		["GEF WEATHER [AMOUNT] [Y] [HEIGHT] [FRAMES]", "starts MIST, RAIN, SNOW, PETALS or FIREFLIES, up to 8 at once. AMOUNT 256 = as many as usual (up to 512). They go from the ground Y (default px(-200)) up to HEIGHT above it (0: as each usually does). FRAMES: comes little by little", { 1: 256, 2: -51200 }],
+		["GES EFFECT SETTING FRAMES EASE A [B] [C]", "changes a setting: WEATHER_AMOUNT, WEATHER_HEIGHT, WEATHER_WIND X Y (per frame: + to the right, + toward the camera), WEATHER_TINT RED GREEN BLUE (its color, 0-255). EFFECT: $WEATHER kept in a variable, after GEF. Nothing happens if it's gone"],
+		["GEX EFFECT [FRAMES]", "less and less of an effect, then it's removed"],
+	], "stage"],
 	["G: BACKGROUND - STILL IMAGE AND SPELL CARD BACKGROUND", [
 		["GIM IMAGE [FRAMES]", "show a still image instead of the corridor, crossfading (CORRIDOR: back to the corridor)"],
 		["GSC SPELL [FRAMES]", "a spell card background over the stage background, fading in (OFF: fade it out)"],
@@ -589,7 +598,7 @@ const GUIDE := """# Full documentation: ecl/ecl_reference.html (open it in a bro
 #                       $SELFX $SELFY (this enemy, even in an event thread)
 #                       $NEW (the last enemy spawned, 0 if none), $LASER (the last laser fired, 0 if none), $RES $RES2 (what the last CAL returned),
 #                       $TASK (the last thread started by TGO), $PLANE (the last plane added by GPL, 0 if none),
-#                       $DECORATION (the last object, row or scatter added, 0 if none)
+#                       $DECORATION (the last object, row or scatter added, 0 if none), $WEATHER (the last effect started by GEF, 0 if none)
 #                       $LIVES $BOMBS $POWER (hundredths) $GRAZE $FOCUS $BOMBING (the player's)
 #                       $SAYING (1 while the bubble of a DSY of this thread is there)
 #                       $STAGE (the stage's number, 0 if none is running)
@@ -617,6 +626,7 @@ const GUIDE := """# Full documentation: ecl/ecl_reference.html (open it in a bro
 #   SPELL ({spells}, or OFF). The art: assets/scenery, listed in SceneryCatalog
 #   SETTING of a plane ({planes})
 #   SETTING of an object ({objects})
+#   WEATHER ({weather}), SETTING of one ({weathers})
 #   EFFECT ({effects})
 #
 # ASSIGNMENTS:   $A = EXPR    $A += EXPR   (also -= *= /= %=)   spaces allowed
@@ -719,6 +729,8 @@ static func reference_text() -> String:
 		"sides": names_text(ECLNames.Sides),
 		"planes": names_text(ECLNames.PlaneSettings),
 		"objects": names_text(ECLNames.ObjectSettings),
+		"weather": names_text(ECLNames.Weather),
+		"weathers": names_text(ECLNames.WeatherSettings),
 		"surfaces": names_text(ECLNames.Surfaces),
 		"images": names_text(ECLNames.Images),
 		"props": names_text(ECLNames.Props),
