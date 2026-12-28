@@ -1273,6 +1273,18 @@ BSQ LOOK 0 KNIFE RED # and turn into a red knife</code></pre>
 <p class="meaning"><b>KE</b>e<b>P</b> &mdash; Keep a value (NAME: a number) for the next stages: read by kept().</p>
 </div>
 </div>
+<div class="op" id="op-STT">
+<p class="sig"><code><span class="name">STT</span> <var>LINE</var> <var>TEXT</var></code><a class="anchor" href="#op-STT">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>S</b>tage <b>T</b>i<b>T</b>le &mdash; A line of the stage's title, written <code>STT 1</code> | &quot;Misty Lake&quot;. LINE: 0 the small one above, 1 the title, 2 the small one under it.</p>
+</div>
+</div>
+<div class="op" id="op-STS">
+<p class="sig"><code><span class="name">STS</span> <var>TIME</var></code><a class="anchor" href="#op-STS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>S</b>tage <b>T</b>itle <b>S</b>how &mdash; Shows the title over the field: TIME frames, and half a second to come and to go.</p>
+</div>
+</div>
 <h3 id="g-background-camera-and-travel"><span class="num">5.2</span> Background: Camera and travel</h3>
 <div class="op" id="op-GSP">
 <p class="sig"><code><span class="name">GSP</span> <var>SPEED</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GSP">&para;</a></p>
@@ -1967,6 +1979,8 @@ SPC 30 px(2) ACROSS 0 2              # one every 2 frames, each square to the cu
 <tr><td><a href="#op-TWX"><code>TWX</code></a></td><td><b>T</b>errain: <b>W</b>alls e<b>X</b>it</td><td>Levels bigger than the screen, and walls</td></tr>
 <tr><td><a href="#op-TCM"><code>TCM</code></a></td><td><b>T</b>errain: <b>C</b>amera <b>M</b>ove</td><td>Levels bigger than the screen, and walls</td></tr>
 <tr><td><a href="#op-TCS"><code>TCS</code></a></td><td><b>T</b>errain: <b>C</b>amera <b>S</b>croll</td><td>Levels bigger than the screen, and walls</td></tr>
+<tr><td><a href="#op-STS"><code>STS</code></a></td><td><b>S</b>tage <b>T</b>itle <b>S</b>how</td><td>Spawning enemies</td></tr>
+<tr><td><a href="#op-STT"><code>STT</code></a></td><td><b>S</b>tage <b>T</b>i<b>T</b>le</td><td>Spawning enemies</td></tr>
 <tr><td><a href="#op-TCF"><code>TCF</code></a></td><td><b>T</b>errain: <b>C</b>amera <b>F</b>ollows</td><td>Levels bigger than the screen, and walls</td></tr>
 <tr><td><a href="#op-DRL"><code>DRL</code></a></td><td><b>DR</b>aw: <b>L</b>ine</td><td>Drawing</td></tr>
 <tr><td><a href="#op-DRC"><code>DRC</code></a></td><td><b>DR</b>aw: <b>C</b>ircle</td><td>Drawing</td></tr>

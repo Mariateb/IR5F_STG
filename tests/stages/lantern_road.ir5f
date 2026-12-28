@@ -417,7 +417,7 @@ class LanternRoad : Stage {
 		wait(1s);
 
 		timeline {
-			at 1s { start(This.show_title()); }
+			at 1s { start(This.time_title()); }
 			at 5s { start(This.send_wave(This.opening[0])); }
 			at 8s { start(This.send_wave(This.opening[1])); }
 			at 11s { spawn(LostLantern, at=(192px, -20px)); }
@@ -498,7 +498,7 @@ class LanternRoad : Stage {
 		wait(2s);
 	}
 
-	void show_title() {
+	void time_title() {
 		repeat 200 {
 			This.title_time += 1;
 			wait(1f);

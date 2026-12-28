@@ -144,6 +144,10 @@ class HallBosses : BossTeam {
 // ---------------------------------------------------------------------------
 
 class GreatHall : Stage {
+	label = "Stage 3";
+	title = "Great Hall";
+	subtitle = "The guards are awake";
+
 	void main() {
 		Background.set_texture(Side.FLOOR, Surface.STONE_FLOOR);
 		Background.set_texture(Side.WALLS, Surface.BRICK_WALL);
@@ -151,6 +155,7 @@ class GreatHall : Stage {
 		Background.set_speed(2.5px, over=2s);
 		Background.add_object_row(Prop.PILLAR, at=(-175px, 0px), spacing=240px, size=1.79x);   // from the floor to the ceiling
 		Background.add_object_row(Prop.PILLAR, at=(175px, 0px), spacing=240px, size=1.79x);
+		show_title(time=3s);
 		wait(2s);
 
 		spawn_row(Guard, 5, from=(60px, -16px), to=(200px, -16px), every=14f);

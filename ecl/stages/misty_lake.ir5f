@@ -177,6 +177,10 @@ class LakeBoss : Boss {
 // ---------------------------------------------------------------------------
 
 class MistyLake : Stage {
+	label = "Stage 2";
+	title = "Misty Lake";
+	subtitle = "Nobody finds this place in the mist";
+
 	void main() {
 		// No walls: the water goes on until the mist hides it. The second one
 		// slides over the first, so it never looks still
@@ -190,6 +194,7 @@ class MistyLake : Stage {
 		Background.set_fog_color(40, 60, 80);
 		Background.set_haze_color(170, 195, 215);
 		Background.set_speed(1.5px, over=2s);
+		show_title(time=3s);
 		wait(2s);
 
 		This.cross(1, 8);

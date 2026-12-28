@@ -406,6 +406,30 @@ class LongStage : Stage {
 
 See: restart_from, Stage
 
+## show_title
+Shows the stage's title over the field, with the small lines above and under it. The script goes on meanwhile.
+
+- time: how long it stays. Half a second to come and half a second to go are added.
+
+```
+class MistyLake : Stage {
+	label = "Stage 2";
+	title = "Misty Lake";
+	subtitle = "Nobody finds this place in the mist";
+
+	void main() {
+		show_title(time=3s);
+		wait(2s);
+		repeat 5 { spawn(Fairy, at=(60px, -16px)); wait(1s); }
+	}
+}
+```
+
+> The stage needs a `title`. A line too long for the field is drawn smaller.
+> Starting from a section after it, it isn't shown.
+
+See: setting.title, setting.label, setting.subtitle, Stage
+
 ## restart_from
 Starts the stage again from one of its sections: a checkpoint. The player keeps their lives, their score and the kept values; the fields of the stage are as if it had just been played until there.
 

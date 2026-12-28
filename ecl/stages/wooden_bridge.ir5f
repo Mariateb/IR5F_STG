@@ -154,6 +154,10 @@ class BridgeBoss : Boss {
 // ---------------------------------------------------------------------------
 
 class WoodenBridge : Stage {
+	label = "Stage 1";
+	title = "Wooden Bridge";
+	subtitle = "Lanterns over the river";
+
 	void main() {
 		Background.hide_side(Side.ALL);
 		Background.add_floor(Surface.WATER, y=-420px, texture_size=360px);           // the river, far below
@@ -165,6 +169,8 @@ class WoodenBridge : Stage {
 		Background.add_object_row(Prop.LANTERN, at=(-140px, -152px), spacing=260px, glow=1x);   // 96px tall: they stand on the wood
 		Background.add_object_row(Prop.LANTERN, at=(140px, -152px), spacing=260px, glow=1x);
 		Background.add_effect(Effect.FIREFLIES, amount=0.7x, y=-300px, height=360px);   // over the river and the bridge
+
+		show_title(time=3s);
 
 		timeline {
 			at 2s { spawn_row(Fairy(bend=0.8deg), 6, from=(60px, -16px), to=(140px, -16px), every=16f); }

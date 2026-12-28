@@ -221,6 +221,10 @@ func step() -> void:
 			if layer_frames[k] > 0:
 				layer_value[k] += (layer_target[k] - layer_value[k]) / layer_frames[k]
 				layer_frames[k] -= 1
+	if title_time > 0:
+		title_age += 1
+		if title_age >= title_time + 2 * TITLE_FADE:
+			title_time = 0
 	if not dialogue.stops_game():
 		for card in MAX_CARDS:
 			if spell_delay[card] > 0:

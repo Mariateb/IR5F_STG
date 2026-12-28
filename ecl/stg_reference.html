@@ -788,6 +788,42 @@ Rice.fire_ring(<span class="nu">32</span>, speed=<span class="nu">3px</span>);</
 <tr><td><code>Stage</code></td><td>A stage: who comes and when, the background and the music.</td></tr>
 </table>
 </div>
+<div class="entry" id="show_title">
+<h4 class="entry-title">show_title</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Waiting and flow</span></td></tr>
+<tr><td><pre><span class="kw">void</span> show_title(<span class="ty">Frames</span> time = <span class="nu">180f</span>);</pre></td></tr>
+</table>
+<p>Shows the stage's title over the field, with the small lines above and under it. The script goes on meanwhile.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">time</td><td class="par-dash">-</td><td>How long it stays. Half a second to come and half a second to go are added.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>The stage needs a <code>title</code>. A line too long for the field is drawn smaller.</p>
+<p>Starting from a section after it, it isn't shown.</p>
+<h5>Example</h5>
+<pre class="example"><span class="kw">class</span> MistyLake : <span class="ty">Stage</span> {
+    label = <span class="st">"Stage 2"</span>;
+    title = <span class="st">"Misty Lake"</span>;
+    subtitle = <span class="st">"Nobody finds this place in the mist"</span>;
+
+    <span class="kw">void</span> main() {
+        show_title(time=<span class="nu">3s</span>);
+        wait(<span class="nu">2s</span>);
+        <span class="kw">repeat</span> <span class="nu">5</span> { spawn(Fairy, <span class="kw">at</span>=(<span class="nu">60px</span>, -<span class="nu">16px</span>)); wait(<span class="nu">1s</span>); }
+    }
+}</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><code>title (setting)</code></td><td>The stage's title, for <code>show_title()</code>.</td></tr>
+<tr><td><code>label (setting)</code></td><td>The small line above a stage's title, like <code>"Stage 2"</code>.</td></tr>
+<tr><td><code>subtitle (setting)</code></td><td>The small line under a stage's title.</td></tr>
+<tr><td><code>Stage</code></td><td>A stage: who comes and when, the background and the music.</td></tr>
+</table>
+</div>
 <div class="entry" id="restart_from">
 <h4 class="entry-title">restart_from</h4>
 <table class="dcl">

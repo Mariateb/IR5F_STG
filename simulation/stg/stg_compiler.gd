@@ -71,7 +71,7 @@ const PACKS_DIR := AssetList.PACKS_DIR
 const OBJECT_TYPES := ["Bezier", "Curve", "Group"]   # made once, never change
 const MAX_LIST := 64                # values in a list
 # Functions with their own code here, besides StgLibrary's
-const SPECIAL := ["spawn", "summon", "run", "start", "print", "wait_until", "wait_for_move", "spawn_row", "spawn_ring", "summon_row", "summon_ring", "stop_other_tasks", "end_attack", "send", "wait_for_message", "wait_for_beat", "section", "load_map", "restart_from", "go_to", "keep_value"]
+const SPECIAL := ["spawn", "summon", "run", "start", "print", "wait_until", "wait_for_move", "spawn_row", "spawn_ring", "summon_row", "summon_ring", "stop_other_tasks", "end_attack", "send", "wait_for_message", "wait_for_beat", "section", "show_title", "load_map", "restart_from", "go_to", "keep_value"]
 const KEPT_AREAS := ["attract", "attract_bullets", "place_zone", "show_warning", "show_warning_line"]   # an attack that uses one of these removes them at its end
 const SPECIAL_MATH := ["offset", "angle_to", "distance_to", "random_from", "get_kept_value", "level_point", "find_nearest", "find_all", "count_enemies", "count_bullets"]
 const MAX_KINDS := 31                # classes that can be looked for, one bit each

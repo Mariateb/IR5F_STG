@@ -342,6 +342,12 @@ var panel_labels := PackedStringArray()
 var panel_values := PackedInt32Array()
 var panel_out_of := PackedInt32Array()   # 0: just the value, else value/out_of
 
+# The title of the stage, over the field (STT, STS: show_title). It goes away with the next stage
+const TITLE_FADE := 30                  # frames to come in, and as many to go
+var title_lines := PackedStringArray(["", "", ""])   # the small line above, the title, the small line under it
+var title_time := 0                     # how long it stays between the two fades, 0 = not shown
+var title_age := 0                      # frames since it came
+
 # Stage (start_stage): the enemy running the stage script
 var section := ""                 # the last section() the stage went past
 var skip_to := ""                 # skipping to this one (GameState.skip_to)

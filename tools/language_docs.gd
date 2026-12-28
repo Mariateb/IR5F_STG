@@ -68,6 +68,7 @@ const SPECIAL := {
 	"wait_for_message": ["text message", ""],
 	"wait_for_beat": ["int beats=1", ""],
 	"section": ["text name", ""],
+	"show_title": ["Frames time=180", ""],
 	"restart_from": ["text section=", ""],
 	"go_to": ["class stage", ""],
 	"keep_value": ["text name, int value", ""],

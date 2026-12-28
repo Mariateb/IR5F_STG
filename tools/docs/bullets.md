@@ -1564,6 +1564,28 @@ What has to be done during the card to win its bonus, shown under its name. The 
 
 See: complete_goal, fail_bonus
 
+## label
+The small line above a stage's title, like `"Stage 2"`. It can be left out.
+
+See: show_title, setting.title
+
+## title
+The stage's title, for `show_title()`.
+
+```
+class MistyLake : Stage {
+	title = "Misty Lake";
+	void main() { show_title(); wait(5s); }
+}
+```
+
+See: show_title, setting.label, setting.subtitle
+
+## subtitle
+The small line under a stage's title. It can be left out.
+
+See: show_title, setting.title
+
 ## solid_size
 The width and height of an entity or an enemy the player can't walk through, around its middle. Without it, it isn't solid.
 

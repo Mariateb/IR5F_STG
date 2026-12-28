@@ -386,6 +386,19 @@ func write_special(node: Dictionary) -> void:
 			var name: String = bind("text name", node.args, line, "section").name
 			compiler.sections[name.trim_prefix("\"").trim_suffix("\"")] = line
 			compiler.emit("SEC " + name, line)
+		"show_title":
+			var cls: String = compiler.unit.cls
+			var time: String = bind("Frames time=180", node.args, line, node.path).time
+			if compiler.classes[cls].kind != "Stage":
+				compiler.err(line, "show_title() is for a stage")
+				return
+			if compiler.text_setting(cls, "title") == "":
+				compiler.err(line, "show_title() needs the stage's title: title = \"Misty Lake\"; in class %s" % cls)
+				return
+			var lines := ["label", "title", "subtitle"]
+			for k in lines.size():
+				compiler.emit("STT %d | \"%s\"" % [k, compiler.text_setting(cls, lines[k])], line)
+			compiler.emit("STS " + time, line)
 		"wait_for_move":
 			var top := compiler.new_label("moving")
 			var done := compiler.new_label("done")

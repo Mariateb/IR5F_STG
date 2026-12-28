@@ -35,7 +35,7 @@ const PRINT_VALUES := 4   # in one PRT
 
 # What a stage doesn't do while it skips to a section: enemies, shots, sounds,
 # dialogues. The rest (background, music, variables) is done as usual
-static var SKIPPED: Array = ["ENM", "ESP", "EBS", "SPA", "SPR", "SPF", "SPL", "SPC", "SPG", "SPS", "SPW", "LFX", "LSH", "LCV", "SFX", "STP", "DLG", "DSY", "DPO", "PRT", "ENA", "WAR", "WLN", "XZN", "XAT", "DCH", "PMB", "PHI", "PIN", "RST", "NXT"].map(
+static var SKIPPED: Array = ["ENM", "ESP", "EBS", "SPA", "SPR", "SPF", "SPL", "SPC", "SPG", "SPS", "SPW", "LFX", "LSH", "LCV", "SFX", "STP", "DLG", "DSY", "DPO", "PRT", "ENA", "WAR", "WLN", "XZN", "XAT", "DCH", "PMB", "PHI", "PIN", "RST", "NXT", "STT", "STS"].map(
 		func(name): return ECLInstructions.Opcodes[name])
 # How many words follow each opcode (its arguments, or the text of the rest of the line)
 static var ARG_WORDS := {}   # filled on first use
@@ -157,6 +157,8 @@ func build_actions() -> void:
 	actions[O.EBS] = op_esp_ebs
 	actions[O.SEC] = op_sec
 	actions[O.RST] = op_rst
+	actions[O.STT] = op_stt
+	actions[O.STS] = op_sts
 	actions[O.NXT] = op_nxt
 	actions[O.KEP] = op_kep
 	actions[O.ELK] = op_elk
@@ -2039,6 +2041,20 @@ func op_prl(enemy: int, opcode: int, mask: int) -> bool:
 		_:
 			if what >= 0 and what < player.rule.size():
 				player.rule[what] = value
+	return true
+
+# STT: a line of the stage's title
+func op_stt(enemy: int, opcode: int, mask: int) -> bool:
+	var line := arg(enemy, mask, 0)
+	var text := read_text(enemy)
+	if line >= 0 and line < title_lines.size():
+		title_lines[line] = text
+	return true
+
+# STS: shows the title, from its start
+func op_sts(enemy: int, opcode: int, mask: int) -> bool:
+	title_time = maxi(arg(enemy, mask, 0), 1)
+	title_age = 0
 	return true
 
 @warning_ignore("unused_parameter")

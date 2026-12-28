@@ -323,6 +323,8 @@ SEC NAME                         # (SECtion) a place of the stage that can be pl
 RST TEXT                         # (ReSTart) start this stage again from one of its sections, written RST | "boss" (| "" : the last one it went past). The player keeps the lives, the score and the kept values (KEP)
 NXT SCRIPT                       # (NeXT stage) another stage takes the place of this one. The player goes on as they are
 KEP NAME VALUE                   # (KEeP) keep a value (NAME: a number) for the next stages: read by kept()
+STT LINE TEXT                    # (Stage TiTle) a line of the stage's title, written STT 1 | "Misty Lake". LINE: 0 the small one above, 1 the title, 2 the small one under it
+STS TIME                         # (Stage Title Show) shows the title over the field: TIME frames, and half a second to come and to go
 
 # ----- G: BACKGROUND - CAMERA AND TRAVEL -----
 GSP SPEED [FRAMES] [EASE]        # (backGround SPeed) travel speed along the corridor, per frame (px(2): 2 px a frame; 0 stops; negative goes back)

@@ -75,7 +75,7 @@ const CLASSES := {
 	"SpellCard": "text name=, text goal=, int hp=2000, Frames time=2400, " + ATTACK_SETTINGS,
 	"TimeoutCard": "text name=, text goal=, Frames time=1800, " + ATTACK_SETTINGS,
 	"LastWord": "text name=, text goal=, int hp=2000, " + ATTACK_SETTINGS,
-	"Stage": "",
+	"Stage": "text label=, text title=, text subtitle=",   # what show_title() shows
 	"Pattern": "",   # its fields are its settings
 	"Dialogue": "bool is_interactive=1, Frames line_time=0, Point offset=0 0",   # a pattern whose say() waits for the shoot key, or its time
 	"Curve": "Angle start=0, Angle end=4096",   # what t goes from and to. Its fields are settings too

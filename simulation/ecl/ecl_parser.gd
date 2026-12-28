@@ -17,7 +17,7 @@ const Opcodes := ECLInstructions.Opcodes
 
 # Instructions with a text: the whole rest of the line, or what follows |
 const REST_IS_TEXT := ["ENA", "CGO", "SEC"]
-const TEXT_AFTER_BAR := ["DSY", "DCH", "TMP", "RST", "DRT", "PNL"]
+const TEXT_AFTER_BAR := ["DSY", "DCH", "TMP", "RST", "DRT", "PNL", "STT"]
 
 # Instructions that were removed, with what to write instead
 const REMOVED := {

@@ -3962,6 +3962,36 @@
 			"see": "restart_from, Stage"
 		}
 	],
+	"show_title": [
+		{
+			"sig": "show_title(Frames time = 180f)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Shows the stage's title over the field, with the small lines above and under it. The script goes on meanwhile."
+				]
+			],
+			"params": [
+				[
+					"Frames time = 180f",
+					"How long it stays. Half a second to come and half a second to go are added."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"class MistyLake : Stage {\n    label = \"Stage 2\";\n    title = \"Misty Lake\";\n    subtitle = \"Nobody finds this place in the mist\";\n\n    void main() {\n        show_title(time=3s);\n        wait(2s);\n        repeat 5 { spawn(Fairy, at=(60px, -16px)); wait(1s); }\n    }\n}"
+				]
+			],
+			"notes": [
+				"The stage needs a `title`. A line too long for the field is drawn smaller.",
+				"Starting from a section after it, it isn't shown."
+			],
+			"see": "title (setting), label (setting), subtitle (setting), Stage"
+		}
+	],
 	"restart_from": [
 		{
 			"sig": "restart_from([text section])",
@@ -15000,6 +15030,62 @@
 			"more": [],
 			"notes": [],
 			"see": "complete_goal, fail_bonus"
+		}
+	],
+	"=label": [
+		{
+			"sig": "text label",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"The small line above a stage's title, like `\"Stage 2\"`. It can be left out."
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "show_title, title (setting)"
+		}
+	],
+	"=title": [
+		{
+			"sig": "text title",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"The stage's title, for `show_title()`."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class MistyLake : Stage {\n    title = \"Misty Lake\";\n    void main() { show_title(); wait(5s); }\n}"
+				]
+			],
+			"notes": [],
+			"see": "show_title, label (setting), subtitle (setting)"
+		}
+	],
+	"=subtitle": [
+		{
+			"sig": "text subtitle",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"The small line under a stage's title. It can be left out."
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [],
+			"see": "show_title, title (setting)"
 		}
 	],
 	"=solid_size": [

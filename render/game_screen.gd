@@ -111,6 +111,18 @@ const BOSS_NAME_STEP := 18.0              # from a boss's name to the next one
 const BOSS_NAME_COLOR := Color("f4e8ff")
 const BAR_ICON_STEP := 16.0               # the bars left: BOSS_CARD icons
 
+# Over the field: the stage's title (STS), its small lines above and under it.
+# Y: the middle of each line. They slide in from the sides, one way and the other
+const TITLE_SIZES := [15, 36, 14]          # of the dialogue font
+const TITLE_Y := [176.0, 207.0, 250.0]
+const TITLE_COLORS := [Color("c8d7eb"), Color.WHITE, Color("d7e1f0")]
+const TITLE_SLIDE := 14.0                  # px they come from
+const TITLE_MARGIN := 20.0                 # px kept on each side: a longer line is drawn smaller
+const TITLE_LINE_Y := 234.0
+const TITLE_LINE_WIDTH := 210.0
+const TITLE_LINE_COLOR := Color("ffe08a")
+const TITLE_OUTLINE := Color("0a0e1e")
+
 # The FPS: bottom-right corner of the screen, in the margin under the panel
 const FPS_SIZE := UiFont.SMALL
 const FPS_MARGIN := 4.0
@@ -122,6 +134,7 @@ var frame_art: Sprite2D
 var panel: Node2D
 var dialogue: DialogueRenderer   # speech bubbles and portraits, under the overlay
 var field_overlay: Node2D
+var title_card: Node2D
 var fps_label: Node2D
 var icons: Node2D   # the panel's lives and bombs (sprites: pixel-art AA; the text stays on `panel`)
 var boss_icons: Node2D   # over the field: the boss's bars left (pixel-art AA)
@@ -161,6 +174,10 @@ func _init(p_game: GameState, p_field: FieldRenderer) -> void:
 	boss_icons.draw.connect(draw_boss_bars)
 	smooth_sprites(boss_icons)
 	add_child(boss_icons)
+	title_card = Node2D.new()
+	title_card.position = view.position
+	title_card.draw.connect(draw_title)
+	add_child(title_card)
 	panel = Node2D.new()
 	panel.position = ScreenLayout.panel_rect().position
 	panel.scale = Vector2.ONE * PANEL_TEXT_SCALE
@@ -212,6 +229,7 @@ func refresh() -> void:
 	redraw_if_new(field_overlay, [names, name_age.duplicate(), p.bonus_timer > 0, p.last_bonus, p.is_playing(), p.dissolve_timer > 0,
 			e.spell_active.duplicate(), e.spell_name.duplicate(), e.spell_type.duplicate(), e.spell_timer.duplicate(), e.spell_frames.duplicate(),
 			p.spell_seen.duplicate(), p.spell_failed.duplicate(), e.is_bonus_lost.duplicate(), e.spell_goal.duplicate(), e.goal_reached.duplicate()])
+	redraw_if_new(title_card, [title_shown(), e.title_lines.duplicate()])
 	if marker_x != boss_marker_x:
 		boss_marker_x = marker_x
 		boss_marker.queue_redraw()
@@ -441,6 +459,39 @@ func draw_boss_bars() -> void:
 		var y: float = row[1].y - 12   # centered on the name's letters
 		for k in e.boss_bars[row[0]]:
 			boss_icons.draw_texture_rect_region(HUD_SHEET, Rect2(Vector2(x + k * BAR_ICON_STEP, y), BOSS_CARD.size), BOSS_CARD)
+
+# How much of the stage's title there is: 0 none, 1 all of it
+func title_shown() -> float:
+	var e := game.enemies
+	if e.title_time == 0:
+		return 0.0
+	var left := e.title_time + 2 * EnemyState.TITLE_FADE - e.title_age
+	return clampf(minf(e.title_age, left) / EnemyState.TITLE_FADE, 0.0, 1.0)
+
+# Size a line of the title is drawn at: smaller when it's too wide for the field
+static func title_size(font: Font, text: String, size: int) -> int:
+	var room := ScreenLayout.FIELD_SIZE.x - 2 * TITLE_MARGIN
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return size if width <= room else maxi(floori(size * room / width), 1)
+
+# Draws the stage's title
+func draw_title() -> void:
+	var there := title_shown()
+	if there == 0.0:
+		return
+	var font := UiFont.dialogue_font()
+	var alpha := smoothstep(0.0, 1.0, there)
+	var middle := ScreenLayout.FIELD_SIZE.x / 2.0
+	var half := TITLE_LINE_WIDTH / 2.0 * alpha
+	title_card.draw_line(Vector2(middle - half, TITLE_LINE_Y), Vector2(middle + half, TITLE_LINE_Y), Color(TITLE_LINE_COLOR, alpha), 1.0, true)
+	for k in TITLE_SIZES.size():
+		var text := game.enemies.title_lines[k]
+		var size := title_size(font, text, TITLE_SIZES[k])
+		var slide := TITLE_SLIDE * (1.0 - alpha) * (1.0 if k == 1 else -1.0)
+		var pos := Vector2(middle - font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0 + slide,
+				TITLE_Y[k] + (font.get_ascent(size) - font.get_descent(size)) / 2.0)
+		title_card.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(TITLE_OUTLINE, alpha))
+		title_card.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(TITLE_COLORS[k], alpha))
 
 # Text with an outline
 func outlined(font: Font, pos: Vector2, text: String, size: int, color: Color) -> void:
