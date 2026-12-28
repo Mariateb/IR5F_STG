@@ -15,6 +15,8 @@ class_name SceneryRenderer
 #              The sky (GSK) is a big sphere around the camera. What the fog hides
 #              takes the color of the sky behind it, so nothing pops in against it
 #              Mist, rain, snow, petals and fireflies (GEF): WeatherRenderer
+#              A bend (GBE) is made by the shaders: they move every point of the scene
+#              by the square of its distance ahead (BEND_CODE)
 #              Objects with a GLOW are drawn a second time, shining alone on
 #              black, into a half-size image that BackgroundEffects blurs
 #   images     still backgrounds (GIM), crossfading
@@ -29,6 +31,21 @@ class_name SceneryRenderer
 const MARGIN := 16.0       # px drawn past each edge of the field, so shaking never shows the edges
 const LENGTH := 6000.0     # px: how far ahead the corridor's sides reach
 const BEHIND_PX := 600.0   # px of corridor behind the camera (seen when looking down or back)
+
+const STRIPS := 100          # along a plane while the corridor bends: straight pieces that make the curve
+const BOX_STRIPS := 24       # along a box
+const MAX_CULL_MARGIN := 16384.0   # Godot's limit
+
+# Where a point of the scene goes when the corridor bends: further and further
+# aside ahead of the camera (which is at z 0), nothing behind it. Used by every
+# shader of the scene but the sky's
+const BEND_CODE := """
+uniform vec2 bend;                // px right and up, BEND_AT px ahead
+vec2 bend_at(float z) {
+	float ahead = max(-z, 0.0) / %.1f;
+	return bend * ahead * ahead;
+}
+""" % SceneryState.BEND_AT
 
 # The sky's color in a direction: its image or its own color, and the fog that
 # hides it near the horizon. Used by every shader below: what's far fades into it
@@ -90,7 +107,7 @@ void fragment() {
 # can be cut anywhere. %s: the alpha line (see-through planes)
 const PLANE_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode unshaded, cull_disabled, skip_vertex_transform;
 uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_b : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float mix_b;          // 0: tex_a, 1: tex_b
@@ -100,6 +117,7 @@ uniform vec2 middle;          // of the plane, across the corridor, px
 uniform vec2 across_way;      // which way it goes across (1 0: a floor, 0 1: a wall)
 uniform vec2 across_size;     // px across one repeat of tex_a / tex_b covers
 uniform float slide;          // how far the image has slid across, px
+uniform bool endless;         // no width: it goes on past what can be seen
 uniform vec3 tint;            // 0-1, as seen
 uniform float opacity;
 uniform float glow;           // 0-1: how much its bright parts shine in the glow image
@@ -111,10 +129,17 @@ uniform float light;
 uniform vec3 fog_color : source_color;
 uniform float fog_near;
 uniform float fog_far;
-varying vec3 world;
-""" + SKY_CODE + """
+varying vec3 world;           // before the bend: where the image goes
+varying vec3 seen;            // after it
+""" + BEND_CODE + SKY_CODE + """
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec2 moved = bend_at(world.z);
+	if (endless) {   // its image slides across instead, so its sides never show
+		world.xy -= across_way * dot(moved, across_way);
+	}
+	seen = world + vec3(moved, 0.0);
+	VERTEX = (VIEW_MATRIX * vec4(seen, 1.0)).xyz;
 }
 
 vec2 plane_uv(float size, float tile_len, float scroll) {
@@ -136,7 +161,7 @@ void fragment() {
 		float bright = smoothstep(GLOW_FROM, GLOW_FULL, pow(max(c.r, max(c.g, c.b)), 1.0 / 2.2));
 		ALBEDO = c.rgb * pow(bright * glow * min(light, 1.0) * (1.0 - fog), 2.2);
 	} else {
-		vec3 behind = has_sky ? sky_at(normalize(world - CAMERA_POSITION_WORLD), fog_color) : fog_color;
+		vec3 behind = has_sky ? sky_at(normalize(seen - CAMERA_POSITION_WORLD), fog_color) : fog_color;
 		ALBEDO = mix(c.rgb * light, behind * min(light, 1.0), fog);
 	}
 	%s
@@ -150,7 +175,7 @@ void fragment() {
 # (flat objects, see-through boxes)
 const SOLID_SHADER := """
 shader_type spatial;
-render_mode unshaded, %s;
+render_mode unshaded, skip_vertex_transform, %s;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, %s;
 uniform sampler2D cap_tex : source_color, filter_linear_mipmap_anisotropic, %s;   // top and bottom
 uniform bool tiled;
@@ -171,11 +196,13 @@ varying vec2 face_uv;
 varying flat float shade;
 varying flat float is_cap;
 varying vec3 world;
-""" + SKY_CODE + """
+""" + BEND_CODE + SKY_CODE + """
 void vertex() {
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	vec3 v = VERTEX;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world.xy += bend_at(world.z);
+	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	shade = 1.0;
 	is_cap = 0.0;
 	if (abs(NORMAL.y) > 0.5) {
@@ -248,6 +275,9 @@ var planes: Array[MeshInstance3D] = []            # one per SceneryPlanes slot
 var plane_materials: Array[ShaderMaterial] = []
 var clear_materials: Array[ShaderMaterial] = []   # the same, see-through
 const PLANE_PRIORITY := -32                       # of the first see-through plane: under the flat objects
+var plane_mesh := PlaneMesh.new()      # 1 x 1, flat in X-Z, facing up
+var bent_plane_mesh := PlaneMesh.new() # the same cut in STRIPS, while the corridor bends
+var bent_box_mesh := BoxMesh.new()     # box_mesh cut in BOX_STRIPS
 var corridor: Sprite2D
 var images: Node2D
 var box_mesh := BoxMesh.new()          # 1 x 1 x 1
@@ -311,11 +341,13 @@ func _init(p_state: SceneryState) -> void:
 	shader.code = PLANE_SHADER % ""
 	var clear_shader := Shader.new()
 	clear_shader.code = PLANE_SHADER % "ALPHA = c.a * opacity;"
+	plane_mesh.size = Vector2.ONE
+	bent_plane_mesh.size = Vector2.ONE
+	bent_plane_mesh.subdivide_depth = STRIPS - 1
 	for k in SceneryPlanes.MAX_PLANES:
 		var mesh := MeshInstance3D.new()
-		var plane := PlaneMesh.new()   # 1 x 1, flat in X-Z, facing up
-		plane.size = Vector2(1, 1)
-		mesh.mesh = plane
+		mesh.mesh = plane_mesh
+		mesh.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)   # the shader can move them: always in sight
 		mesh.visible = false
 		viewport.add_child(mesh)
 		planes.append(mesh)
@@ -326,6 +358,9 @@ func _init(p_state: SceneryState) -> void:
 		clear_materials[k].render_priority = PLANE_PRIORITY + k
 
 	box_mesh.size = Vector3.ONE
+	bent_box_mesh.size = Vector3.ONE
+	bent_box_mesh.subdivide_width = BOX_STRIPS - 1    # a box can be turned: both ways
+	bent_box_mesh.subdivide_depth = BOX_STRIPS - 1
 	flat_mesh.size = Vector2.ONE
 	for words in [["cull_back", "repeat_enable", "repeat_enable", ""],
 			["cull_back", "repeat_enable", "repeat_enable", "ALPHA = c.a * opacity;"],
@@ -433,6 +468,15 @@ func to_rad(angle: int) -> float:
 func px(units: int) -> float:
 	return units / float(GameBoard.UNIT)
 
+# The bend, in px
+func bend() -> Vector2:
+	return Vector2(px(state.value[SceneryState.Param.BEND_X]), px(state.value[SceneryState.Param.BEND_Y]))
+
+# How far a point of the scene moves with it (as BEND_CODE)
+func bend_at(z: float) -> Vector2:
+	var ahead := maxf(-z, 0.0) / SceneryState.BEND_AT
+	return bend() * ahead * ahead
+
 # Places the camera and the corridor
 func update_corridor(fog_color: Color, light: float) -> void:
 	var v := state.value
@@ -476,6 +520,7 @@ func update_plane(k: int, w: float, h: float, travel: float, fog_color: Color, l
 	planes[k].visible = p.is_used[k] == 1 and v[P.OPACITY] > 0
 	if not planes[k].visible:
 		return
+	planes[k].mesh = plane_mesh if bend() == Vector2.ZERO else bent_plane_mesh
 	var place := plane_place(k, w, h)
 	var middle: Vector2 = place[0]
 	var way := Vector2.from_angle(place[1])
@@ -508,6 +553,7 @@ func update_plane(k: int, w: float, h: float, travel: float, fog_color: Color, l
 	m.set_shader_parameter("flip", -1.0 if middle.x > 0.0 else 1.0)
 	m.set_shader_parameter("middle", middle)
 	m.set_shader_parameter("across_way", way)
+	m.set_shader_parameter("endless", width == 0.0)
 	m.set_shader_parameter("across_size", across)
 	m.set_shader_parameter("slide", px(p.slide_x[k]))
 	m.set_shader_parameter("tile", tile)
@@ -517,8 +563,9 @@ func update_plane(k: int, w: float, h: float, travel: float, fog_color: Color, l
 	m.set_shader_parameter("glow", v[P.GLOW] / float(SceneryState.MAX_OBJECT_GLOW))
 	give_light(m, fog_color, light)
 
-# Gives a material the light, the fog and the sky
+# Gives a material the light, the fog, the sky and the bend
 func give_light(m: ShaderMaterial, fog_color: Color, light: float) -> void:
+	m.set_shader_parameter("bend", bend())
 	m.set_shader_parameter("light", light)
 	m.set_shader_parameter("fog_color", fog_color)
 	m.set_shader_parameter("fog_near", px(state.value[SceneryState.Param.FOG_NEAR]))
@@ -555,7 +602,13 @@ func sky_size(tex: Texture2D, width: int) -> Vector2:
 # second is mirrored), so it stays a small number
 const SKY_FRAMES := 60   # SKY_SPEED is for this many frames
 func sky_drift(width: int) -> float:
-	return to_rad(state.sky_drift % (2 * width * SKY_FRAMES)) / SKY_FRAMES
+	var own := to_rad(state.sky_drift % (2 * width * SKY_FRAMES)) / SKY_FRAMES
+	return own - fmod(bend_turned(), 2.0 * to_rad(width))
+
+# How far the camera has turned right with the bends, in radians. A corridor
+# that's `bend * (d / BEND_AT)^2` aside turns by 2 * bend / BEND_AT^2 a px
+func bend_turned() -> float:
+	return 2.0 * state.bend_turned / (GameBoard.UNIT * GameBoard.UNIT) / (SceneryState.BEND_AT * SceneryState.BEND_AT)
 
 # Length of one texture repeat
 func repeat_length(tex: Texture2D, across: float, upright: bool) -> float:
@@ -643,7 +696,8 @@ func show_solid(i: int, material: ShaderMaterial, v: PackedInt32Array, place: Ve
 		var shown := tex.get_size() * size / 256.0
 		extent = Vector3(shown.x, shown.y, shown.x if SceneryCatalog.BOXES.has(objects.prop[i]) else 0.0)
 	var pos := Vector3(px(place.x), px(place.y), -px(z - state.travel))
-	if pos.distance_to(camera.position) - extent.length() / 2.0 >= fog_far:
+	var moved := bend_at(pos.z)
+	if (pos + Vector3(moved.x, moved.y, 0)).distance_to(camera.position) - extent.length() / 2.0 >= fog_far:
 		return
 	if solids_shown == solids.size():
 		var made := MeshInstance3D.new()
@@ -652,7 +706,9 @@ func show_solid(i: int, material: ShaderMaterial, v: PackedInt32Array, place: Ve
 	var node := solids[solids_shown]
 	solids_shown += 1
 	node.visible = true
-	node.mesh = box_mesh if extent.z > 0.0 else flat_mesh
+	var is_bent := bend() != Vector2.ZERO
+	node.mesh = flat_mesh if extent.z == 0.0 else bent_box_mesh if is_bent else box_mesh
+	node.extra_cull_margin = minf(bend_at(pos.z - extent.length() / 2.0).length(), MAX_CULL_MARGIN)   # the shader moves it
 	node.material_override = material
 	node.transform = Transform3D(
 			Basis(Vector3.UP, -to_rad(v[P.FACING])) * Basis(Vector3.BACK, -to_rad(v[P.ANGLE]))

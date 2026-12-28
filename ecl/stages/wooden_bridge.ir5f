@@ -172,6 +172,7 @@ class WoodenBridge : Stage {
 
 		show_title(time=3s);
 
+		Background.set_bend((220px, 0px), over=8s, ease=Easing.IN_OUT_SINE);   // the bridge goes to the right...
 		timeline {
 			at 2s { spawn_row(Fairy(bend=0.8deg), 6, from=(60px, -16px), to=(140px, -16px), every=16f); }
 			at 6s { spawn_row(Fairy(bend=-0.8deg), 6, from=(324px, -16px), to=(244px, -16px), every=16f); }
@@ -183,6 +184,7 @@ class WoodenBridge : Stage {
 		wait_until(enemy_count == 0);
 
 		section("midboss");
+		Background.set_bend((-220px, 0px), over=10s, ease=Easing.IN_OUT_SINE);   // ...then to the left
 		spawn(Midboss);
 		This.wait_for_boss();
 
@@ -195,6 +197,7 @@ class WoodenBridge : Stage {
 
 		section("boss");
 		Background.set_speed(1px, over=3s);
+		Background.set_bend((0px, 0px), over=6s, ease=Easing.IN_OUT_SINE);
 		Background.turn_camera(-12deg, over=4s, ease=Easing.IN_OUT_SINE);   // the mountains at the end of the bridge
 		Background.set_fog_color(58, 52, 78, over=4s);
 		wait(1s);

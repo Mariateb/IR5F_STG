@@ -6217,6 +6217,44 @@
 			"see": "Background.set_texture, Background.hide_side, Background.add_floor"
 		}
 	],
+	"Background.set_bend": [
+		{
+			"sig": "Background.set_bend(Point bend, Frames over = 0f, Easing ease = Easing.LINEAR)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Bends the corridor: it turns to a side, climbs or goes down. It's a curve, little nearby and more and more far away."
+				]
+			],
+			"params": [
+				[
+					"Point bend",
+					"How far right and up the corridor has gone 1000px ahead, up to 1000px either way. `(0px, 0px)` is straight."
+				],
+				[
+					"Frames over = 0f",
+					"How long the change takes. 0 is at once."
+				],
+				[
+					"Easing ease = Easing.LINEAR",
+					"How the change speeds up and slows down."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Background.set_bend((300px, 0px), over=4s, ease=Easing.IN_OUT_SINE);    // to the right\nwait(6s);\nBackground.set_bend((-250px, 150px), over=4s);                          // to the left, and it climbs\nwait(6s);\nBackground.set_bend((0px, 0px), over=4s);                               // straight again"
+				]
+			],
+			"notes": [
+				"Everything in the background follows: the sides, planes, objects and effects. The sky turns with a bend to a side, as fast as the background travels.",
+				"Only the background bends: bullets, enemies and the player aren't touched."
+			],
+			"see": "Background.set_speed, Background.turn_camera, Background.set_size"
+		}
+	],
 	"Background.set_texture": [
 		{
 			"sig": "Background.set_texture(Side side, Surface surface, Frames over = 0f, Length size = 0px)",

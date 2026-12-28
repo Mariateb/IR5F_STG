@@ -334,6 +334,7 @@ GFV ANGLE [FRAMES] [EASE]        # (backGround Field of View) field of view (def
 
 # ----- G: BACKGROUND - CORRIDOR -----
 GSZ WIDTH HEIGHT [FRAMES] [EASE] # (backGround corridor SiZe) corridor size (default px(320) px(400))
+GBE X Y [FRAMES] [EASE]          # (backGround BEnd) bends the corridor: how far right and up it has gone px(1000) ahead, up to px(1000) either way (0 0: straight)
 GTX SIDE SURFACE [FRAMES] [SIZE] # (backGround TeXture) a side's look, crossfading over FRAMES. SIDE: FLOOR CEILING LEFT_WALL RIGHT_WALL WALLS ALL_SIDES. SIZE: how wide one repeat of the image is (0: as wide as the side)
 GFG NEAR FAR [FRAMES] [EASE]     # (backGround FoG) fog: starts NEAR away, full at FAR (default px(350) px(1500))
 GFC RED GREEN BLUE [FRAMES]      # (backGround Fog Color) fog color, also the color past the fog (0-255 each)

@@ -412,6 +412,7 @@ const FUNCTIONS := {
 	"Background.turn_camera": ["Angle pitch, Angle yaw=0, Angle roll=0, Frames over=0, Easing ease=LINEAR", "GCA {pitch} {yaw} {roll} {over} {ease}"],
 	"Background.move_camera": ["Point at, Frames over=0, Easing ease=LINEAR", "GCP {at} {over} {ease}"],
 	"Background.set_view_angle": ["Angle angle, Frames over=0, Easing ease=LINEAR", "GFV {angle} {over} {ease}"],
+	"Background.set_bend": ["Point bend, Frames over=0, Easing ease=LINEAR", "GBE {bend} {over} {ease}"],
 	"Background.set_size": ["Length width, Length height, Frames over=0, Easing ease=LINEAR", "GSZ {width} {height} {over} {ease}"],
 	"Background.set_texture": ["Side side, Surface surface, Frames over=0, Length size=0", "GTX {side} {surface} {over} {size}"],
 	"Background.hide_side": ["Side side, Frames over=0", "GPS ({side} + 1) PLANE_OPACITY {over} LINEAR 0"],

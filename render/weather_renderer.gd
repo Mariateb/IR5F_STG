@@ -21,6 +21,7 @@ const MIST_OPACITY := 0.17   # of a layer, at an amount of 1x
 const MIST_REPEAT := 2640.0  # px before the noise repeats
 const MIST_REACH := 4000.0   # px of mist around the camera
 const MIST_SWAY := 40.0      # px the layers move around on their own
+const MIST_STRIPS := 120     # along a layer: straight pieces that make a bend's curve
 const NOISE_SIZE := 256
 const NOISE_CELLS := 8       # patches of mist across MIST_REPEAT
 
@@ -58,15 +59,19 @@ uniform float light;
 uniform vec3 fog_color : source_color;
 uniform float fog_near;
 uniform float fog_far;
-varying vec3 world;
+varying vec3 world;           // before the bend: where the noise goes
+varying vec3 seen;            // after it
 varying flat float level;        // 0: the lowest layer, 1: the highest
-""" + SceneryRenderer.SKY_CODE + """
+""" + SceneryRenderer.BEND_CODE + SceneryRenderer.SKY_CODE + """
 void vertex() {
 	// Far to near: from the lowest up to the camera, then from the highest down to it
 	int k = INSTANCE_ID < under ? INSTANCE_ID : layers - 1 - (INSTANCE_ID - under);
 	level = (float(k) + 0.5) / float(layers);
 	world = vec3(CAMERA_POSITION_WORLD.x + VERTEX.x * 2.0 * reach, ground + level * height, CAMERA_POSITION_WORLD.z + VERTEX.y * 2.0 * reach);
-	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
+	vec2 moved = bend_at(world.z);
+	seen = world + vec3(0.0, moved.y, 0.0);
+	world.x -= moved.x;   // the layer stays around the camera, its noise moves
+	VERTEX = (VIEW_MATRIX * vec4(seen, 1.0)).xyz;
 }
 
 void fragment() {
@@ -76,7 +81,7 @@ void fragment() {
 	float fog = smoothstep(fog_near, fog_far, away);
 	float a = smoothstep(0.36 + 0.22 * level, 0.72 + 0.15 * level, n) * opacity * (1.0 - 0.6 * level);
 	a *= smoothstep(60.0, 220.0, away) * (1.0 - smoothstep(fog_far * 0.8, fog_far * 1.7, away));
-	vec3 behind = has_sky ? sky_at(normalize(world - CAMERA_POSITION_WORLD), fog_color) : fog_color;
+	vec3 behind = has_sky ? sky_at(normalize(seen - CAMERA_POSITION_WORLD), fog_color) : fog_color;
 	ALBEDO = mix(pow(tint * (0.82 + 0.25 * level), vec3(2.2)) * light, behind * min(light, 1.0), fog * 0.75);   // 3D colors are linear here
 	ALPHA = min(a, 1.0);
 }
@@ -109,6 +114,7 @@ uniform float fog_near;
 uniform float fog_far;
 varying flat float shown;
 varying flat float shade;
+""" + SceneryRenderer.BEND_CODE + """
 
 // A number from 0 to 1, always the same for one of them and a use
 float pick(int id, uint use) {
@@ -127,9 +133,11 @@ void vertex() {
 	// Some fall faster: in 64ths, so they all come back to where they were after 64 times
 	float y = fract(pick(INSTANCE_ID, 1u) - fall * (48.0 + floor(pick(INSTANCE_ID, 2u) * 32.0)) / 64.0);
 	vec2 at = vec2(pick(INSTANCE_ID, 3u), pick(INSTANCE_ID, 4u)) * box + drift;
-	at = mod(at - middle + box * 0.5, box) - box * 0.5;
+	at.y = mod(at.y - middle.y + box * 0.5, box) - box * 0.5;
+	vec2 moved = bend_at(at.y + middle.y);
+	at.x = mod(at.x + moved.x - middle.x + box * 0.5, box) - box * 0.5;   // the box stays in front of the camera
 	float edge = max(abs(at.x), abs(at.y)) / (box * 0.5);
-	vec3 p = vec3(at.x + middle.x, ground + y * height, at.y + middle.y);
+	vec3 p = vec3(at.x + middle.x, ground + y * height + moved.y, at.y + middle.y);
 	if (kind == FIREFLIES) {
 		p += vec3(wave(INSTANCE_ID, 10u, 1.0, 3.0), wave(INSTANCE_ID, 12u, 1.0, 3.0) * 0.5, wave(INSTANCE_ID, 14u, 1.0, 3.0)) * 40.0;
 	} else if (kind != RAIN) {
@@ -194,10 +202,13 @@ static var shaders := {}               # MIST_SHADER, and SMALL_SHADER for each 
 var scene: SceneryRenderer
 var nodes := {}                        # slot * number of effects + effect -> its MultiMeshInstance3D
 var quad := QuadMesh.new()             # 1 x 1
+var mist_quad := QuadMesh.new()        # the same cut in MIST_STRIPS along the corridor
 
 func _init(p_scene: SceneryRenderer) -> void:
 	scene = p_scene
 	quad.size = Vector2.ONE
+	mist_quad.size = Vector2.ONE
+	mist_quad.subdivide_depth = MIST_STRIPS - 1
 
 # Draws one frame of the effects
 func refresh(fog_color: Color, light: float) -> void:
@@ -221,7 +232,7 @@ func node_for(i: int) -> MultiMeshInstance3D:
 		var is_mist := kind == ECLNames.Weather.MIST
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = quad
+		many.mesh = mist_quad if is_mist else quad
 		many.instance_count = MIST_LAYERS if is_mist else count_of(kind, SceneryWeather.MAX_AMOUNT)
 		var material := ShaderMaterial.new()
 		material.shader = shader_of(kind)
@@ -320,6 +331,7 @@ func show_small(i: int, light: float) -> void:
 	var wind := Vector2(scene.px(weather.value[i * P.COUNT + P.WIND_X]), scene.px(weather.value[i * P.COUNT + P.WIND_Y]))
 	give_common(m, i)
 	m.set_shader_parameter("kind", kind)
+	m.set_shader_parameter("bend", scene.bend())
 	m.set_shader_parameter("amount", amount)
 	m.set_shader_parameter("opacity", look.opacity)
 	m.set_shader_parameter("size", look.size)

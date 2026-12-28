@@ -168,6 +168,7 @@ class GreatHall : Stage {
 
 		// Rings of guards, and a captain on each side
 		section("guards");
+		Background.set_bend((0px, -160px), over=5s, ease=Easing.IN_OUT_SINE);   // the hall goes down
 		repeat 3 {
 			spawn_ring(Guard, 6, radius=44px, at=(random(100px, 284px), -60px));
 			wait(3.5s);
@@ -178,6 +179,7 @@ class GreatHall : Stage {
 		wait(1s);
 
 		section("boss");
+		Background.set_bend((0px, 0px), over=5s, ease=Easing.IN_OUT_SINE);
 		Background.set_speed(0.8px, over=3s);
 		wait(1s);
 		spawn(HallBosses);

@@ -236,6 +236,7 @@ func build_actions() -> void:
 	actions[O.GPX] = op_scenery
 	actions[O.GSK] = op_scenery
 	actions[O.GKC] = op_scenery
+	actions[O.GBE] = op_scenery
 	actions[O.GKF] = op_scenery
 	actions[O.GKS] = op_scenery
 	actions[O.GKX] = op_scenery
@@ -1598,6 +1599,8 @@ func run_scenery(enemy: int, opcode: int, mask: int) -> void:
 		ECLInstructions.Opcodes.GSZ:
 			scenery.set_param(P.WIDTH, maxi(a[0], 1), a[2], a[3])
 			scenery.set_param(P.HEIGHT, maxi(a[1], 1), a[2], a[3])
+		ECLInstructions.Opcodes.GBE:
+			scenery.set_bend(a[0], a[1], a[2], a[3])
 		ECLInstructions.Opcodes.GTX:
 			if a[0] < 0 or a[0] >= ECLNames.Sides.size():
 				ScriptReport.error("GTX: unknown side %d" % a[0])

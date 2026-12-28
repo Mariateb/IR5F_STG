@@ -470,6 +470,26 @@ Background.set_size(800px, 600px, over=3s);
 
 See: Background.set_texture, Background.hide_side, Background.add_floor
 
+## Background.set_bend
+Bends the corridor: it turns to a side, climbs or goes down. It's a curve, little nearby and more and more far away.
+
+- bend: how far right and up the corridor has gone 1000px ahead, up to 1000px either way. `(0px, 0px)` is straight.
+- over: how long the change takes. 0 is at once.
+- ease: how the change speeds up and slows down.
+
+```
+Background.set_bend((300px, 0px), over=4s, ease=Easing.IN_OUT_SINE);    // to the right
+wait(6s);
+Background.set_bend((-250px, 150px), over=4s);                          // to the left, and it climbs
+wait(6s);
+Background.set_bend((0px, 0px), over=4s);                               // straight again
+```
+
+> Everything in the background follows: the sides, planes, objects and effects. The sky turns with a bend to a side, as fast as the background travels.
+> Only the background bends: bullets, enemies and the player aren't touched.
+
+See: Background.set_speed, Background.turn_camera, Background.set_size
+
 ## Background.set_texture
 What a side of the corridor looks like.
 

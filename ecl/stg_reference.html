@@ -5069,6 +5069,40 @@ Background.set_speed(<span class="nu">8px</span>, over=<span class="nu">3s</span
 <tr><td><a href="#Background.add_floor"><code>Background.add_floor</code></a></td><td>Adds a floor, anywhere under the camera, and gives it back as a <code>Plane</code>.</td></tr>
 </table>
 </div>
+<div class="entry" id="Background.set_bend">
+<h4 class="entry-title">Background.set_bend</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Background.set_bend(
+    <span class="ty">Point</span> bend,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Bends the corridor: it turns to a side, climbs or goes down. It's a curve, little nearby and more and more far away.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">bend</td><td class="par-dash">-</td><td>How far right and up the corridor has gone 1000px ahead, up to 1000px either way. <code>(0px, 0px)</code> is straight.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long the change takes. 0 is at once.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>Everything in the background follows: the sides, planes, objects and effects. The sky turns with a bend to a side, as fast as the background travels.</p>
+<p>Only the background bends: bullets, enemies and the player aren't touched.</p>
+<h5>Example</h5>
+<pre class="example">Background.set_bend((<span class="nu">300px</span>, <span class="nu">0px</span>), over=<span class="nu">4s</span>, ease=<span class="ty">Easing</span>.IN_OUT_SINE);    <span class="co">// to the right</span>
+wait(<span class="nu">6s</span>);
+Background.set_bend((-<span class="nu">250px</span>, <span class="nu">150px</span>), over=<span class="nu">4s</span>);                          <span class="co">// to the left, and it climbs</span>
+wait(<span class="nu">6s</span>);
+Background.set_bend((<span class="nu">0px</span>, <span class="nu">0px</span>), over=<span class="nu">4s</span>);                               <span class="co">// straight again</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_speed"><code>Background.set_speed</code></a></td><td>How fast the camera goes through the corridor.</td></tr>
+<tr><td><a href="#Background.turn_camera"><code>Background.turn_camera</code></a></td><td>Where the camera looks.</td></tr>
+<tr><td><a href="#Background.set_size"><code>Background.set_size</code></a></td><td>The size of the corridor.</td></tr>
+</table>
+</div>
 <div class="entry" id="Background.set_texture">
 <h4 class="entry-title">Background.set_texture</h4>
 <table class="dcl">

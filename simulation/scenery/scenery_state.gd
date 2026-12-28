@@ -50,8 +50,11 @@ enum Param {
 	SKY_COLOR_MIX,         # 0 = the fog's color instead, 256 = the sky's own
 	SKY_FOG,               # how high the fog goes in the sky, an angle
 	SKY_SPEED,             # angle units the sky turns in a second
+	BEND_X, BEND_Y,        # how far right and up the corridor has gone BEND_AT ahead (GBE)
 }
-const PARAMS := 48
+const PARAMS := 50
+const BEND_AT := 1000                    # px: a bend grows with the square of the distance ahead
+const MAX_BEND := 1000 * GameBoard.UNIT  # px(1000), either way
 const MAX_WOBBLE := 12 * 256   # px: less than the background's margin, so its edges never show
 const MAX_GLOW := 4 * 256             # glow intensity, 4x full
 const MAX_OBJECT_GLOW := 2 * 256      # an object's own glow, 2x full
@@ -127,6 +130,7 @@ var sky_width_to := DEFAULT_SKY_WIDTH
 var sky_bottom_from := 0
 var sky_bottom_to := 0
 var sky_drift := 0                       # how far the sky has turned: 60 = one angle unit
+var bend_turned := 0                     # how far the camera has turned right with the bends: SPEED * BEND_X, added up
 
 # Makes the background state
 func _init() -> void:
@@ -222,6 +226,11 @@ func set_sky(image: int, frames: int, width: int, bottom: int) -> void:
 	value[Param.SKY_SWAP] = 0
 	set_param(Param.SKY_SWAP, FULL, 0 if is_first else frames)
 	set_param(Param.SKY_MIX, FULL, frames)
+
+# GBE: bends the corridor
+func set_bend(x: int, y: int, frames: int, easing: int) -> void:
+	set_param(Param.BEND_X, clampi(x, -MAX_BEND, MAX_BEND), frames, easing)
+	set_param(Param.BEND_Y, clampi(y, -MAX_BEND, MAX_BEND), frames, easing)
 
 # GKC: the sky's own color, instead of the fog's
 func set_sky_color(r: int, g: int, b: int, frames: int) -> void:
@@ -321,6 +330,7 @@ func step() -> void:
 	objects.step(travel, value[Param.FOG_FAR])
 	weather.step()
 	sky_drift += value[Param.SKY_SPEED]
+	bend_turned += value[Param.SPEED] * value[Param.BEND_X]
 	ticks += 1
 	wobble_phase = (wobble_phase + value[Param.FX_WOBBLE_SPEED]) & GameBoard.ANGLE_MASK
 	haze_drift += value[Param.FX_HAZE_SPEED]
