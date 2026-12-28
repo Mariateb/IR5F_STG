@@ -29,7 +29,13 @@ const NAME_RIBBON := true    # behind a card's name (GameScreen), a dark strip w
 const BOSS_RIPPLES := true   # (ALL) the background moves around a boss (BackgroundEffects)
 const FIRED_PUFFS := true    # (ALL) a small light where bullets are fired (EffectsRenderer)
 const LASER_GLOW := true     # (ALL) a soft light around the lasers (LaserGlow)
+const BULLET_GLOW := true    # (ALL) a soft light around the bullets (BulletGlow)...
+const BULLET_EDGE := true    # (ALL) ...and a dark edge behind them, so they stand out
 const PLAYER_TRAIL := false  # (ALL) images behind the player when it moves fast (FieldRenderer)
+
+# How strong what's around the bullets is
+const BULLET_GLOW_STRENGTH := 0.6   # of the light, added to what's behind
+const BULLET_EDGE_STRENGTH := 0.8   # of the dark edge: 1 is black
 
 # Settings shared by every field
 static var shared := RenderSettings.new()
@@ -50,6 +56,8 @@ var name_ribbon := NAME_RIBBON
 var boss_ripples := BOSS_RIPPLES
 var fired_puffs := FIRED_PUFFS
 var laser_glow := LASER_GLOW
+var bullet_glow := BULLET_GLOW
+var bullet_edge := BULLET_EDGE
 var player_trail := PLAYER_TRAIL
 
 # How many effects there are
@@ -60,6 +68,8 @@ func set_effects(level: Effects) -> void:
 	boss_ripples = BOSS_RIPPLES and level == Effects.ALL
 	fired_puffs = FIRED_PUFFS and level == Effects.ALL
 	laser_glow = LASER_GLOW and level == Effects.ALL
+	bullet_glow = BULLET_GLOW and level == Effects.ALL
+	bullet_edge = BULLET_EDGE and level == Effects.ALL
 	player_trail = PLAYER_TRAIL and level == Effects.ALL
 
 # Turns the new look on or off

@@ -8,7 +8,7 @@ class_name BulletRenderer
 #
 # It makes six nodes, which FieldRenderer places in its layers:
 #   body_nodes   the 64x64, 32x32 and 16x16 sheets (small bullets on top): whole sprites
-#   core_nodes   the same bullets again, white parts only (merged cores)
+#   core_nodes   the same bullets again, white parts and the light around them (merged cores)
 # The core nodes share the body nodes' MultiMeshes: no extra CPU work.
 # Shaders: SpriteShaders. Settings: RenderSettings.
 #
@@ -119,7 +119,8 @@ static func measure_boxes(type_count: int) -> void:
 			var region := Rect2i(BulletCatalog.get_region(type, color))
 			var half := region.size / 2.0
 			var body := Vector2.ZERO
-			var core := Vector2.ZERO
+			var core := Vector2.ZERO   # with the ring around it
+			var has_core := false
 			for y in region.size.y:
 				for x in region.size.x:
 					var c := image.get_pixel(region.position.x + x, region.position.y + y)
@@ -128,8 +129,12 @@ static func measure_boxes(type_count: int) -> void:
 					# Distance from the cell's center to this texel's far edge
 					var reach := Vector2(maxf(absf(x - half.x), absf(x + 1 - half.x)), maxf(absf(y - half.y), absf(y + 1 - half.y)))
 					body = body.max(reach)
-					if minf(c.r, minf(c.g, c.b)) >= SpriteShaders.CORE_THRESHOLD - SpriteShaders.CORE_SOFTNESS:
+					var whiteness := minf(c.r, minf(c.g, c.b))
+					has_core = has_core or whiteness >= SpriteShaders.CORE_THRESHOLD - SpriteShaders.CORE_SOFTNESS
+					if whiteness >= SpriteShaders.CORE_RING:
 						core = core.max(reach)
+			if not has_core:
+				core = Vector2.ZERO   # only colors: nothing to merge
 			var i := (type * COLOR_COUNT + color) * 4
 			CELL_BOX[i] = (body.x + 1.0) / half.x if body.x > 0.0 else 0.0
 			CELL_BOX[i + 1] = (body.y + 1.0) / half.y if body.y > 0.0 else 0.0

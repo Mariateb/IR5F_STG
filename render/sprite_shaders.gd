@@ -16,7 +16,9 @@ class_name SpriteShaders
 # MERGED CORES: everything is drawn twice. First the whole sprites (the
 # "body" passes, with their colored rims), then only their white pixels (the
 # "core" passes) on top of every rim. Overlapping bullets (or crossing
-# lasers) then merge into one white shape with a single outline.
+# lasers) then merge into one white shape with a single outline. A bullet's core
+# brings the light ring around it, fading out toward the rim: without it, the
+# rim of the bullet above would leave dark notches where two cores meet.
 #
 # Draw order (FieldRenderer): laser bodies, laser cores, enemies, bullet
 # bodies, bullet cores. Lasers merge with lasers and bullets with bullets,
@@ -25,6 +27,7 @@ class_name SpriteShaders
 
 const CORE_THRESHOLD := 0.85   # how white a pixel must be to count as core (0-1): raise it if tinted highlights count as core, lower it if cores look too small
 const CORE_SOFTNESS := 0.15    # pixels this much less white fade in, for a soft core edge
+const CORE_RING := 0.2         # how white the ring around a bullet's core starts (0-1): lower it for softer joins, raise it if hidden bullets show through
 
 const MAX_ROWS := 64   # of a bullet sheet, in `middles`: 64 in the shaders too. The rows after have no middle of their own
 
@@ -60,9 +63,9 @@ float cell_cover(vec2 uv, vec2 size, vec2 width, vec2 lo, vec2 hi) {
 # white core's box. The quad is shrunk to the box, so the empty corners of the
 # cell are never drawn (see BulletRenderer.CELL_BOX).
 
-const BULLET_BODY := COMMON + """
+# Where each bullet is, and its cell on the sheet
+const BULLET_PLACE := COMMON + """
 uniform vec2 cell_uv;   // size of one cell, in UV units
-uniform bool antialias = true;
 uniform vec2 middles[64];   // of each row's type (BulletCatalog.MIDDLES)
 vec2 middle_of(int row) {
 	return row < 64 ? middles[row] : vec2(0.0);
@@ -78,6 +81,10 @@ void vertex() {
 	UV = INSTANCE_CUSTOM.xy + (0.5 + (UV - 0.5) * box) * cell_uv;
 	fade = COLOR.a;
 }
+"""
+
+const BULLET_BODY := BULLET_PLACE + """
+uniform bool antialias = true;
 void fragment() {
 	vec2 size = vec2(textureSize(TEXTURE, 0));
 	vec2 width = antialias ? fwidth(UV * size) : vec2(0.0);
@@ -97,6 +104,7 @@ vec2 middle_of(int row) {
 	return row < 64 ? middles[row] : vec2(0.0);
 }
 uniform float softness;
+uniform float ring;
 varying vec2 cell_min;
 varying vec2 cell_max;
 varying float fade;
@@ -114,12 +122,17 @@ void fragment() {
 	vec4 c = texture(TEXTURE, aa_uv(UV, size, width, cell_min, cell_max));
 	c.a *= cell_cover(UV, size, width, cell_min, cell_max);
 	float whiteness = min(c.r, min(c.g, c.b));
-	if (whiteness < threshold - softness) {
+	if (whiteness < ring) {
 		discard;
 	}
-	// Only the solid pixels: drawn a second time, a clear one would be more solid
+	// Only the solid pixels: drawn a second time, a clear one would be more solid.
+	// So the ring isn't there on a bullet that fades
 	float solid = smoothstep(CORE_CLEAR, 1.0, c.a);
-	COLOR = vec4(1.0, 1.0, 1.0, solid * fade * smoothstep(threshold - softness, threshold, whiteness));
+	float white = solid * fade * smoothstep(threshold - softness, threshold, whiteness);
+	float around = solid * smoothstep(CORE_CLEAR, 1.0, fade) * smoothstep(ring, threshold, whiteness);
+	// The white over the ring, as one color
+	float alpha = white + around * (1.0 - white);
+	COLOR = vec4(mix(c.rgb, vec3(1.0), white / max(alpha, 1e-4)), alpha);
 }
 """
 
@@ -251,4 +264,5 @@ static func material(code: String) -> ShaderMaterial:
 		m.set_shader_parameter("threshold", CORE_THRESHOLD)
 	if code == BULLET_CORE:
 		m.set_shader_parameter("softness", CORE_SOFTNESS)
+		m.set_shader_parameter("ring", CORE_RING)
 	return m

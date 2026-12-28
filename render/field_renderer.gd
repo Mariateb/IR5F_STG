@@ -34,6 +34,7 @@ class_name FieldRenderer
 #   laser glow: a soft light around the lasers (LaserGlow)
 #   laser bodies   over the player and the enemies: what can hit is never hidden
 #   laser cores    white parts only: crossing lasers merge
+#   bullet glow: a soft light and a dark edge around the bullets (BulletGlow)
 #   bullet bodies: 64x64 sheet, 32x32 sheet, then 16x16 sheet
 #   bullet cores   white parts only: overlapping bullets merge
 #               (the focus hitbox is the last bullet: an ORB scaled to the
@@ -123,6 +124,7 @@ var player_layer: Node2D   # the player, its options, under the lasers and the b
 var trail := PackedVector2Array()     # where the player was, the last place first (px)
 var boss_effects: BossEffects   # behind the bosses
 var laser_glow: LaserGlow       # under the lasers
+var bullet_glow: BulletGlow     # under the bullets
 var animations: EnemyAnimation  # which picture the enemies show
 var motion: SmoothMotion        # slow motion, drawn smoothly (null without a game)
 var effects: EffectsRenderer   # feedback effects (drawing only): cut-in behind, bursts in front
@@ -174,6 +176,7 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	time_veil = field_cover(TIME_STOP_VEIL)
 	time_veil.modulate.a = 0.0
 	bullet_renderer = BulletRenderer.new(bullets)
+	bullet_glow = BulletGlow.new(bullet_renderer)
 	area_layer = AreaRenderer.new(enemies.areas, player)
 	terrain_layer = TerrainRenderer.new(enemies)
 	laser_bodies = LaserRenderer.new(enemies.lasers, false)
@@ -236,6 +239,7 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 		laser_glow,
 		laser_bodies,
 		laser_cores,
+		bullet_glow,
 		bullet_renderer.body_nodes[0],
 		bullet_renderer.body_nodes[1],
 		bullet_renderer.body_nodes[2],
@@ -251,7 +255,7 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	]
 	for layer in layers:
 		add_child(layer)
-	field_layers = [background, time_veil, terrain_layer, area_layer, laser_bodies, laser_cores, shot_layer, circle_layer, enemy_layer, ring_layer, item_layer, drawings_under, drawings_over, player_layer, hitbox_layer, boss_effects, laser_glow, effects.back, effects.front]
+	field_layers = [background, time_veil, terrain_layer, area_layer, laser_bodies, laser_cores, shot_layer, circle_layer, enemy_layer, ring_layer, item_layer, drawings_under, drawings_over, player_layer, hitbox_layer, boss_effects, laser_glow, bullet_glow, effects.back, effects.front]
 	field_layers.append_array(bullet_renderer.body_nodes)
 	field_layers.append_array(bullet_renderer.core_nodes)
 
@@ -347,6 +351,7 @@ func refresh_layers() -> void:
 	laser_bodies.build()
 	laser_bodies.queue_redraw()
 	laser_glow.update(layer_effects.groups[ECLNames.Layers.LAYER_LASERS] == null)
+	bullet_glow.update(layer_effects.groups[ECLNames.Layers.LAYER_BULLETS] == null)
 	laser_cores.queue_redraw()
 	player_layer.queue_redraw()
 	effects.update()

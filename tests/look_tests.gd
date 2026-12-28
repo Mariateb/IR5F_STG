@@ -9,12 +9,13 @@ const LOOKS := """{ "looks": {
 	"portraits": { "PLACEHOLDER_RED": { "color": "#c8505a" } } }"""
 
 func test_look(_cards: PackedStringArray) -> void:
-	for code: String in [BackgroundEffects.COMBINE_SHADER, LaserGlow.BLUR, SpriteShaders.BULLET_BODY, SpriteShaders.BULLET_CORE]:
+	for code: String in [BackgroundEffects.COMBINE_SHADER, LaserGlow.BLUR, BulletGlow.SOURCE, BulletGlow.BLUR, BulletGlow.SHOW, SpriteShaders.BULLET_BODY, SpriteShaders.BULLET_CORE]:
 		var shader := Shader.new()
 		shader.code = code
 		expect("a shader that can't be read", shader.get_shader_uniform_list().is_empty(), false)
 	check_opacities()
 	check_middles()
+	check_cores()
 	check_mistakes()
 	AssetList.load_text(LOOKS)
 	check_animation()
@@ -52,6 +53,34 @@ func check_middles() -> void:
 				if middle.distance_to(Vector2(x + 0.5, y + 0.5)) * GameBoard.UNIT <= BulletCatalog.HITBOX[type]:
 					expect("type %d's hitbox at %d, %d of its picture" % [type, x, y], art.get_pixel(int(at.x) + x, int(at.y) + y).a, 1.0)
 		expect("where the shader has it", BulletRenderer.middles_of(cell)[BulletCatalog.ROW[type]], BulletCatalog.MIDDLES[type])
+
+# The core pass draws nothing outside its box: all of the light ring must be in
+# it, and a sprite without any white has none
+func check_cores() -> void:
+	BulletRenderer.build_tables()   # measures the sheets
+	var with_core := 0
+	for type in BulletCatalog.CELL.size():
+		var image: Image = BulletCatalog.get_texture(type).get_image()
+		for color in BulletRenderer.COLOR_COUNT:
+			var region := Rect2i(BulletCatalog.get_region(type, color))
+			var i := (type * BulletRenderer.COLOR_COUNT + color) * 4
+			var box := Vector2(BulletRenderer.CELL_BOX[i + 2], BulletRenderer.CELL_BOX[i + 3]) * Vector2(region.size) / 2.0
+			var whitest := 0.0
+			var cut := 0
+			for y in region.size.y:
+				for x in region.size.x:
+					var c := image.get_pixelv(region.position + Vector2i(x, y))
+					var whiteness := minf(c.r, minf(c.g, c.b)) if c.a > 0.0 else 0.0
+					whitest = maxf(whitest, whiteness)
+					var from_middle := (Vector2(x, y) + Vector2(0.5, 0.5) - region.size / 2.0).abs()
+					if whiteness >= SpriteShaders.CORE_RING and (from_middle.x > box.x or from_middle.y > box.y):
+						cut += 1
+			if whitest >= SpriteShaders.CORE_THRESHOLD - SpriteShaders.CORE_SOFTNESS:
+				with_core += 1
+				expect("pixels of the ring cut off, type %d color %d" % [type, color], cut, 0)
+			else:
+				expect("a core without white, type %d color %d" % [type, color], box, Vector2.ZERO)
+	expect("some have a core", with_core > 0, true)
 
 # The opacity of the bullets' pixels: colors untouched, outlines a bit clear, thin
 # parts solid, flashes fading out from their middle
@@ -180,8 +209,10 @@ func check_effects() -> void:
 	game.enemies.lasers.is_used[0] = 1
 	field.refresh()
 	expect("a light with one", [field.laser_glow.visible, field.laser_glow.small.render_target_update_mode], [true, SubViewport.UPDATE_ALWAYS])
+	check_bullet_glow(field)
 	settings.set_effects(RenderSettings.Effects.FEW)
 	field.refresh()
+	expect("fewer: around the bullets", [settings.bullet_glow, settings.bullet_edge, field.bullet_glow.visible], [false, false, false])
 	expect("fewer", [field.laser_glow.visible, field.laser_glow.small.render_target_update_mode, field.scenery.effects.ripples.size(), settings.fired_puffs, settings.boss_circle, settings.name_ribbon],
 			[false, SubViewport.UPDATE_DISABLED, 0, false, true, true])
 	settings.set_effects(RenderSettings.Effects.NONE)
@@ -202,11 +233,44 @@ func check_effects() -> void:
 	await runner.process_frame
 	field.queue_free()
 
+# The light and the dark edge around the bullets: each has its switch, and they
+# aren't drawn for nothing
+func check_bullet_glow(field: FieldRenderer) -> void:
+	var glow := field.bullet_glow
+	var settings := RenderSettings.shared
+	var state := func() -> Array:
+		field.refresh()
+		return [glow.visible, glow.small.render_target_update_mode, glow.blurred.render_target_update_mode]
+	var strengths := func() -> Array: return [glow.shown.material.get_shader_parameter("light"), glow.shown.material.get_shader_parameter("edge")]
+	var on := [true, SubViewport.UPDATE_ALWAYS, SubViewport.UPDATE_ALWAYS]
+	var off := [false, SubViewport.UPDATE_DISABLED, SubViewport.UPDATE_DISABLED]
+	expect("around the bullets", [state.call(), strengths.call()], [on, [RenderSettings.BULLET_GLOW_STRENGTH, RenderSettings.BULLET_EDGE_STRENGTH]])
+	settings.bullet_glow = false
+	expect("only the edge", [state.call(), strengths.call()], [on, [0.0, RenderSettings.BULLET_EDGE_STRENGTH]])
+	settings.bullet_edge = false
+	expect("neither", state.call(), off)
+	settings.bullet_glow = true
+	expect("only the light", [state.call(), strengths.call()], [on, [RenderSettings.BULLET_GLOW_STRENGTH, 0.0]])
+	settings.bullet_edge = true
+	glow.update(false)
+	expect("an effect of a script on the bullets", glow.visible, false)
+	# The same bullets, not copies: nothing more to fill
+	expect("the same bullets", range(3).all(func(k): return glow.small.get_child(k).multimesh == field.bullet_renderer.body_nodes[k].multimesh), true)
+	expect("under them, over the lasers", [glow.get_index() < field.bullet_renderer.body_nodes[0].get_index(), glow.get_index() > field.laser_cores.get_index()], [true, true])
+	var counts := glow.bodies.map(func(body): return body.multimesh.visible_instance_count)
+	for body in glow.bodies:
+		body.multimesh.visible_instance_count = 0
+	glow.update(true)
+	expect("no bullets", glow.visible, false)
+	for k in 3:
+		glow.bodies[k].multimesh.visible_instance_count = counts[k]
+
 # A stage drawn with everything, with nothing, and not at all: the same game
 func check_game() -> void:
-	for stage: String in ["pillar_hall.ir5f", "the_machine.ir5f"]:
-		var path := stages_dir + "/" + stage
+	for stage: String in ["pillar_hall.ir5f", "the_machine.ir5f", "misty_lake.ir5f"]:
+		var path := "res://ecl/stages/" + stage
 		if not FileAccess.file_exists(path):
+			fail("look: %s isn't there: pick another stage for this test" % stage)
 			continue
 		var games: Array[GameState] = []
 		var fields: Array[FieldRenderer] = []
