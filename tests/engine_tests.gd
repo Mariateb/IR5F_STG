@@ -367,27 +367,23 @@ func test_limits(cards: PackedStringArray) -> void:
 # Every background value
 func scenery_fingerprint(scenery: SceneryState) -> String:
 	var values := []
-	for part: Object in [scenery, scenery.planes]:
+	for part: Object in [scenery, scenery.planes, scenery.objects]:
 		for name in GameState.state_names(part):
 			values.append(part.get(name))
 	return var_to_str(values)
 
 # Every stage works
 func test_stages(_cards: PackedStringArray) -> void:
-	var files := PackedStringArray()
-	if DirAccess.dir_exists_absolute(stages_dir):
-		for f in DirAccess.get_files_at(stages_dir):
-			if ECLParser.is_script_file(f):
-				files.append(f)
+	var files := stage_files()
 	for id in SceneryCatalog.BOXES:
 		for part in ["side", "cap"]:
 			if SceneryCatalog.box_face(id, part).get_image().detect_alpha() != Image.ALPHA_NONE:
 				fail("stages: %s's box has transparent pixels (%s, SceneryCatalog.BOXES)" % [ECLNames.Props.keys()[id], part])
-	files.sort()
 	if files.is_empty():
 		print("  -- no stage scripts in ", stages_dir)
-	for f in files:
-		var game = Scenario.create_stage(stages_dir + "/" + f)
+	for path in files:
+		var f := path.get_file()
+		var game = Scenario.create_stage(path)
 		if game == null:
 			fail("stages: %s does not compile" % f)
 			continue

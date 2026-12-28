@@ -149,8 +149,8 @@ class GreatHall : Stage {
 		Background.set_texture(Side.WALLS, Surface.BRICK_WALL);
 		Background.set_texture(Side.CEILING, Surface.BEAM_CEILING);
 		Background.set_speed(2.5px, over=2s);
-		Background.add_object_row(Prop.PILLAR, at=(-150px, -50px), spacing=240px);
-		Background.add_object_row(Prop.PILLAR, at=(150px, -50px), spacing=240px);
+		Background.add_object_row(Prop.PILLAR, at=(-175px, 0px), spacing=240px, size=1.79x);   // from the floor to the ceiling
+		Background.add_object_row(Prop.PILLAR, at=(175px, 0px), spacing=240px, size=1.79x);
 		wait(2s);
 
 		spawn_row(Guard, 5, from=(60px, -16px), to=(200px, -16px), every=14f);

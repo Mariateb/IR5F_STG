@@ -11,7 +11,7 @@ extends "res://tests/test_group.gd"
 #                                    said is the one that hangs
 
 const CodeCheck := preload("res://tests/code_check.gd")
-const FOLDERS := ["res://ecl/cards", "res://ecl/stages", "res://tests/stg", "res://tests/cards", "res://character/reimu"]
+const FOLDERS := ["res://ecl/cards", "res://ecl/stages", "res://tests/stages", "res://tests/stg", "res://tests/cards", "res://character/reimu"]
 const SEEDS := 300             # without --seeds
 const PLAYED := 60             # frames
 

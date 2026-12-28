@@ -17,7 +17,7 @@ const TimedGame = preload("res://tests/timed_game.gd")
 
 # name: [script, frame it's measured from, section it starts from, difficulty]
 const SCENES := {
-	"flood": ["res://ecl/stages/the_machine.ir5f", 420, "flood", 1],
+	"flood": ["res://tests/stages/the_machine.ir5f", 420, "flood", 1],
 	"stress": ["res://tests/cards/stress_test.txt", 2100, "", 1],
 	"stress2": ["res://tests/cards/stress_test_2.ir5f", 3000, "", 1],
 	"touching": ["res://tests/cards/many_touches.ir5f", 300, "", 1],

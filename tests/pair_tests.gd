@@ -3,14 +3,14 @@ extends "res://tests/test_group.gd"
 
 const BOTH_FRAMES := 600
 const HASH_EVERY := 60
-const LOADED_FIRST := "res://ecl/stages/pillar_hall.ir5f"   # so no script has the number it had alone
+const LOADED_FIRST := "res://tests/stages/pillar_hall.ir5f"   # so no script has the number it had alone
 
 # Each pair is played one alone, then the second after the first with its
 # scripts still loaded, then both at once, a frame each in turn, with other
 # scripts loaded first: neither changes the other, nor do the scripts' numbers
 func test_two_games(cards: PackedStringArray) -> void:
-	var pairs := [["res://ecl/stages/lantern_road.ir5f", "res://ecl/stages/pillar_hall.ir5f"],
-			["res://ecl/stages/lantern_road.ir5f", "res://ecl/stages/lantern_road.ir5f"]]   # the same one, with another player
+	var pairs := [["res://tests/stages/lantern_road.ir5f", "res://tests/stages/pillar_hall.ir5f"],
+			["res://tests/stages/lantern_road.ir5f", "res://tests/stages/lantern_road.ir5f"]]   # the same one, with another player
 	for k in range(0, cards.size(), 2):
 		pairs.append([cards_dir + "/" + cards[k], cards_dir + "/" + cards[(k + 1) % cards.size()]])
 	for pair in pairs:

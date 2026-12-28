@@ -4,7 +4,7 @@ extends Node2D
 # and/or one spell card (SCRIPT_PATH) on a boss. "" turns either off:
 #   a whole stage:       STAGE_PATH = the stage,  SCRIPT_PATH = ""
 #   a card to test:      SCRIPT_PATH = the card,  STAGE_PATH = "" (or a
-#                        stage that only sets a background, like pillar_hall.ir5f)
+#                        stage that only sets a background)
 # All the drawing is done by FieldRenderer, the same as in stage_player.gd.
 
 const SCRIPT_PATH := ""   # e.g. "res://ecl/cards/my_card.ir5f"

@@ -127,7 +127,7 @@ func run() -> PackedStringArray:
 # The scripts that come with the engine, and the tests': none has a warning
 func check_shipped() -> PackedStringArray:
 	var problems := PackedStringArray()
-	var folders := ["res://ecl/cards", "res://ecl/stages", "res://tests/stg"]
+	var folders := ["res://ecl/cards", "res://ecl/stages", "res://tests/stages", "res://tests/stg"]
 	for character in DirAccess.get_directories_at("res://character"):
 		folders.append("res://character/" + character)
 	var tried := []

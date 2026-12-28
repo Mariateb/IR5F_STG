@@ -43,7 +43,7 @@ const WATCH_AGAIN := "Watch again"         # Restart, for a replay
 const RETRY := "Retry"                     # Restart, at the end
 
 # Stage settings
-@export_file("*.ir5f", "*.txt") var stage_path := "res://ecl/stages/feature_demo.ir5f"   # e.g. "res://ecl/stages/my_stage.txt"
+@export_file("*.ir5f", "*.txt") var stage_path := "res://ecl/stages/misty_lake.ir5f"   # e.g. "res://ecl/stages/my_stage.txt"
 @export_range(0, 3) var level := 1          # difficulty, $LVL in scripts
 @export var random_seed := 12345
 @export var character := Character.DEFAULT_ID   # the character's file in res://character/, without .json

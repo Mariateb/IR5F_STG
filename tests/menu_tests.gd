@@ -4,7 +4,7 @@ extends "res://tests/test_group.gd"
 
 const Damage := preload("res://tests/damage_tests.gd")
 const MENU := "res://scenes/menu.tscn"
-const STAGE := "res://ecl/stages/lantern_road.ir5f"
+const STAGE := "res://ecl/stages/wooden_bridge.ir5f"
 const SETTINGS := "user://menu_tests_settings.json"   # not the player's
 
 var listener := Damage.Listener.new()

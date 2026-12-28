@@ -267,8 +267,8 @@ func check_bullet_glow(field: FieldRenderer) -> void:
 
 # A stage drawn with everything, with nothing, and not at all: the same game
 func check_game() -> void:
-	for stage: String in ["pillar_hall.ir5f", "the_machine.ir5f", "misty_lake.ir5f"]:
-		var path := "res://ecl/stages/" + stage
+	for path: String in ["res://tests/stages/pillar_hall.ir5f", "res://tests/stages/the_machine.ir5f", "res://ecl/stages/misty_lake.ir5f"]:
+		var stage := path.get_file()
 		if not FileAccess.file_exists(path):
 			fail("look: %s isn't there: pick another stage for this test" % stage)
 			continue

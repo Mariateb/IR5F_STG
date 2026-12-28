@@ -125,10 +125,8 @@ The language is documented in **`ecl/stg_reference.html`**: a guide, then
 every function, value and setting. The 20 example cards in `ecl/cards/`
 are short, go from easy to hard, and show a few features each.
 In `ecl/stages/`, `wooden_bridge.ir5f`, `misty_lake.ir5f` and `great_hall.ir5f`
-are small stages to start from, `lantern_road.ir5f` is a longer one (waves,
-a midboss, a boss), `the_machine.ir5f` pushes the engine (gravity, pinball,
-thousands of bullets, moving walls), and `feature_demo.ir5f` goes through the
-stage features one by one.
+are small stages to start from: waves, a midboss, a boss, each with its own
+background.
 
 Scripts compile to a bytecode, ECL, documented in `ecl/ecl_reference.html`.
 You never need to write it, but it's what the engine runs.
@@ -161,7 +159,7 @@ func _ready() -> void:
 	add_child(screen)
 	add_child(sounds)
 	add_child(music)
-	if not game.enemies.start_stage("res://ecl/stages/lantern_road.ir5f"):
+	if not game.enemies.start_stage("res://ecl/stages/misty_lake.ir5f"):
 		push_error("the stage has mistakes (they're in the output)")
 
 func _physics_process(_delta: float) -> void:   # 60 times per second

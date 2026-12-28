@@ -10,7 +10,7 @@ class_name SpellTest
 #   F1           show / hide these keys
 #   F2 / F3      previous / next card or pattern
 #   F4           restart the card, reloading it from disk (edit, save, F4)
-#   F5           background: plain color / corridor / the demo stage's show
+#   F5           background: plain color / corridor
 #   F6           bullets simulated by BulletCore (C++) or GDScript
 #   F7           difficulty ($LVL) 0 to 3
 #   pause        (p1_pause, or F8) pause and resume
@@ -33,11 +33,10 @@ const CARDS_DIR := "res://ecl/cards"
 const STRESS_TESTS := ["res://tests/cards/stress_test.txt", "res://tests/cards/stress_test_2.ir5f"]
 const PRINT_LINES := 8    # how many print(...) are shown
 const START_CARD := ""    # the card shown first with F6 ("" = the first in the folder)
-const DEMO_STAGE := "res://ecl/stages/pillar_hall.ir5f"   # F5's third background, if that stage exists
 const START_POWER := PlayerState.MAX_POWER   # the player starts every card at full power
 
-enum Background { PLAIN, CORRIDOR, DEMO_STAGE_SHOW }
-const BACKGROUND_NAMES := ["plain", "corridor", "demo stage"]
+enum Background { PLAIN, CORRIDOR }
+const BACKGROUND_NAMES := ["plain", "corridor"]
 # [name, antialias, merged cores]
 const RENDER_MODES := [
 	["new look", true, true],
@@ -174,8 +173,6 @@ func start() -> void:
 	replay = Replay.new()
 	replay.is_card = true
 	replay.script_path = cards[card] if not cards.is_empty() else ""
-	if background == Background.DEMO_STAGE_SHOW and FileAccess.file_exists(ScriptFolder.find(DEMO_STAGE)):
-		replay.show_stage = DEMO_STAGE
 	replay.level = level
 	replay.character = character
 	replay.shot_type = shot_type

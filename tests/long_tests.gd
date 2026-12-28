@@ -22,7 +22,7 @@ const EMPTY_FRAMES := 1200  # then everything has this long to leave by itself
 
 func test_long(cards: PackedStringArray) -> void:
 	await restart("the spell test", "res://scenes/spell_test.tscn", func(scene): scene.start())
-	StagePlayer.chosen_stage = "res://ecl/stages/lantern_road.ir5f"
+	StagePlayer.chosen_stage = "res://tests/stages/lantern_road.ir5f"
 	await restart("a stage", "res://scenes/stage_player.tscn", func(_scene): runner.reload_current_scene())
 	play_for_long(cards)
 

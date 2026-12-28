@@ -42,7 +42,7 @@ const CARD_BOSS_RADIUS := 10 * GameBoard.UNIT
 var script_path := ""              # the stage or the card, as if it was in res://ecl
 var is_card := false
 var section := ""             # the stage starts there, "" = its beginning
-var show_stage := ""          # a card only: a stage played behind it for its background (F5)
+var show_stage := ""          # a card only: a stage played behind it for its background
 var random_seed := 1
 var level := 0
 var character := Character.DEFAULT_ID

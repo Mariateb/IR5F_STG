@@ -8,7 +8,7 @@ extends "res://tests/test_group.gd"
 #   --seeds 5000 --first-seed 1234   which damages of a file
 
 const Damage := preload("res://tests/damage_tests.gd")
-const STAGE := "res://ecl/stages/lantern_road.ir5f"
+const STAGE := "res://ecl/stages/wooden_bridge.ir5f"   # one of ecl/: only those have replays
 const CARD := "res://ecl/cards/%s"
 const STAGE_FRAMES := 5000    # at most, of each stage
 const CARD_FRAMES := 1500
@@ -116,14 +116,13 @@ func watch(replay: Replay, use_core := true) -> String:
 
 func round_trips(cards: PackedStringArray) -> void:
 	var all := []
-	for f in DirAccess.get_files_at(stages_dir):
-		if ECLParser.is_script_file(f):
-			all.append([stage_replay(stages_dir + "/" + f), frames(STAGE_FRAMES)])
+	for path in stage_files():
+		all.append([stage_replay(path), frames(STAGE_FRAMES)])
 	all.append([stage_replay(STAGE, "boss"), CARD_FRAMES])
 	all.append([card_replay(CARD % cards[0]), CARD_FRAMES])
 	all.append([card_replay("res://ecl/packs/petals#" + StgCompiler.pack_classes("petals", StgLibrary.PATTERNS)[0]), CARD_FRAMES])
 	var behind := card_replay(CARD % cards[1])
-	behind.show_stage = "res://ecl/stages/pillar_hall.ir5f"
+	behind.show_stage = "res://ecl/stages/great_hall.ir5f"
 	behind.infinite_lives = false
 	behind.never_hit = true
 	behind.level = 3
@@ -134,16 +133,21 @@ func round_trips(cards: PackedStringArray) -> void:
 		var game := record(replay, one[1])
 		if game == null:
 			continue
-		var read := save(replay, game)
-		compare(replay, read)
+		var read := replay
 		total += replay.frames
-		if FileAccess.get_file_as_bytes(saved[-1]).size() > 20000:
+		if Replay.is_allowed(replay.script_path):
+			read = save(replay, game)
+			compare(replay, read)
+		else:   # tests/stages: watched, without a file
+			replay.files = Replay.list_used()
+			replay.close(game)
+		if not saved.is_empty() and FileAccess.get_file_as_bytes(saved[-1]).size() > 20000:
 			fail("replays: the file of %s is big: %d bytes" % [replay.script_path, FileAccess.get_file_as_bytes(saved[-1]).size()])
 		for use_core in [true, false]:
 			var problem := watch(read, use_core)
 			if problem != "":
 				fail("replays: %s in %s: %s" % [replay.script_path, "C++" if use_core else "GDScript", problem])
-	print("  ok %d replays saved, read and watched twice: %d frames" % [all.size(), total])
+	print("  ok %d replays, watched twice: %d frames" % [all.size(), total])
 	# Saved in the middle, then again later: both are fine
 	var twice := card_replay(CARD % cards[0])
 	var going := record(twice, 700)
