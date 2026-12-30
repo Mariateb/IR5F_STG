@@ -5789,7 +5789,7 @@ Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">
 <p>They are in the corridor, so they move with the camera and disappear in the fog. Enemies, bullets and the player are always over them.</p>
 <p>They stay until <code>remove()</code>. <code>Background.clear_objects()</code> leaves them there.</p>
 <p>Flat objects (<code>Prop.LANTERN</code>...) are drawn over the mist, and under the other effects.</p>
-<p>When the player's Effects option isn't on All, half as much is drawn.</p>
+<p>When the player's Effects option isn't on All, less is drawn: half the drops, and fewer layers of mist.</p>
 <h5>Example</h5>
 <pre class="example">Background.add_effect(<span class="ty">Effect</span>.RAIN, over=<span class="nu">3s</span>);
 StageEffect mist = Background.add_effect(<span class="ty">Effect</span>.MIST, amount=<span class="nu">0.6x</span>, height=<span class="nu">80px</span>);</pre>

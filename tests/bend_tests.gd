@@ -13,6 +13,7 @@ func test_bends(_cards: PackedStringArray) -> void:
 	check_straight()
 	check_bent()
 	check_sky()
+	check_cost()
 
 func bend_of(state: SceneryState) -> Array:
 	return [state.value[B.BEND_X], state.value[B.BEND_Y]]
@@ -143,6 +144,25 @@ func check_bent() -> void:
 	drawn.refresh()
 	expect("straight again", [drawn.planes[0].mesh == drawn.plane_mesh, drawn.solids[0].extra_cull_margin], [true, 0.0])
 	drawn.free()
+
+# The 3D image: no bigger than MAX_3D_SCALE, shown as big as the field anyway
+func check_cost() -> void:
+	var holder := Node2D.new()
+	runner.root.add_child(holder)
+	var drawn := SceneryRenderer.new(SceneryState.new())
+	holder.add_child(drawn)
+	var area := drawn.field_size() + Vector2.ONE * 2.0 * SceneryRenderer.MARGIN
+	for s: float in [1.0, 1.5, 2.0]:
+		holder.scale = Vector2.ONE * s
+		drawn.refresh()
+		var most := minf(s, SceneryRenderer.MAX_3D_SCALE)
+		expect("its size at %.1fx" % s, drawn.viewport.size, Vector2i((area * most).ceil()))
+		expect("it covers the field at %.1fx" % s, (Vector2(drawn.viewport.size) * drawn.corridor.scale - area).length() < 1.5, true)
+	for level in [RenderSettings.Effects.FEW, RenderSettings.Effects.ALL]:
+		RenderSettings.shared.set_effects(level)
+		drawn.refresh()
+		expect("smooth edges with every effect only", drawn.viewport.msaa_3d, SceneryRenderer.SMOOTHING if level == RenderSettings.Effects.ALL else Viewport.MSAA_DISABLED)
+	holder.free()
 
 # The sky turns against the bend: a circle of radius BEND_AT^2 / (2 * bend)
 func check_sky() -> void:

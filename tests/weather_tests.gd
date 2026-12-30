@@ -193,7 +193,9 @@ func check_drawn() -> void:
 	# Mist: its layers from far to near, so the ones under the camera are counted
 	state.weather.add(Kinds.MIST, 256, GROUND, 100 * 256, 0)
 	node = shown.call()[0]
-	expect("half the layers, as thick", [node.multimesh.visible_instance_count, given.call("opacity")], [WeatherRenderer.MIST_LAYERS / 2, WeatherRenderer.MIST_OPACITY * 2.0])
+	var few := WeatherRenderer.FEW_MIST_LAYERS
+	expect("fewer layers", node.multimesh.visible_instance_count, few)
+	expect("as thick together", is_equal_approx(pow(1.0 - given.call("opacity"), few), pow(1.0 - WeatherRenderer.MIST_OPACITY, WeatherRenderer.MIST_LAYERS)), true)
 	RenderSettings.shared.set_effects(RenderSettings.Effects.ALL)
 	drawn.refresh()
 	expect("the camera over it", [given.call("layers"), given.call("under")], [WeatherRenderer.MIST_LAYERS, WeatherRenderer.MIST_LAYERS])

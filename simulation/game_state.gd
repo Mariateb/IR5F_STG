@@ -224,13 +224,19 @@ static func copy(value: Variant) -> Variant:
 			return value.duplicate()
 	return value
 
-# Names of an object's state variables, sorted
+static var known_names := {}   # script -> what state_names found: it's slow, and never changes
+
+# Names of an object's state variables, sorted. The list is shared: only read it
 static func state_names(object: Object) -> Array[String]:
+	var script: Script = object.get_script()
+	if known_names.has(script):
+		return known_names[script]
 	var names: Array[String] = []
 	for p in object.get_property_list():
 		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.type != TYPE_OBJECT and p.type != TYPE_CALLABLE and not p.name in NOT_STATE:
 			names.append(p.name)
 	names.sort()
+	known_names[script] = names
 	return names
 
 # Values of an object's state variables, in order. A part with numbers that

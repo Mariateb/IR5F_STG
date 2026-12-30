@@ -861,7 +861,7 @@ StageEffect mist = Background.add_effect(Effect.MIST, amount=0.6x, height=80px);
 > They are in the corridor, so they move with the camera and disappear in the fog. Enemies, bullets and the player are always over them.
 > They stay until `remove()`. `Background.clear_objects()` leaves them there.
 > Flat objects (`Prop.LANTERN`...) are drawn over the mist, and under the other effects.
-> When the player's Effects option isn't on All, half as much is drawn.
+> When the player's Effects option isn't on All, less is drawn: half the drops, and fewer layers of mist.
 
 See: StageEffect, Effect, stageeffect.set_wind, stageeffect.remove, Background.set_haze
 

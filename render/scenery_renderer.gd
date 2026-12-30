@@ -6,7 +6,8 @@ class_name SceneryRenderer
 # It only reads the state, so it shows the same thing in replays and after a
 # rollback. Layers, bottom to top:
 #   corridor   a small 3D scene (planes, objects, boxes, fog) drawn
-#              into its own image (a SubViewport) at the field's resolution.
+#              into its own image (a SubViewport) at the field's resolution, up to
+#              MAX_3D_SCALE: the slowest part of a frame for the graphics card.
 #              Objects (GOB / GOR) and boxes (GBX / GBR) are real geometry: hidden
 #              by what's in front, in perspective, only the faces turned to the
 #              camera drawn. The planes (SceneryPlanes) are the corridor's four
@@ -32,6 +33,8 @@ const MARGIN := 16.0       # px drawn past each edge of the field, so shaking ne
 const LENGTH := 6000.0     # px: how far ahead the corridor's sides reach
 const BEHIND_PX := 600.0   # px of corridor behind the camera (seen when looking down or back)
 
+const MAX_3D_SCALE := 1.5    # px of the 3D image for one of the field: more is sharper, and slower
+const SMOOTHING := Viewport.MSAA_2X   # of its edges (RenderSettings.smooth_background). 4X is smoother, and slower
 const STRIPS := 100          # along a plane while the corridor bends: straight pieces that make the curve
 const BOX_STRIPS := 24       # along a box
 const MAX_CULL_MARGIN := 16384.0   # Godot's limit
@@ -153,8 +156,10 @@ vec2 plane_uv(float size, float tile_len, float scroll) {
 
 void fragment() {
 	vec4 a = texture(tex_a, plane_uv(across_size.x, tile.x, offset.x));
-	vec4 b = texture(tex_b, plane_uv(across_size.y, tile.y, offset.y));
-	vec4 c = mix(a, b, mix_b);
+	vec4 c = a;
+	if (mix_b > 0.0) {   // only while it changes: reading an image for every pixel is slow
+		c = mix(a, texture(tex_b, plane_uv(across_size.y, tile.y, offset.y)), mix_b);
+	}
 	c.rgb *= pow(tint, vec3(2.2));   // 3D colors are linear here
 	float fog = smoothstep(fog_near, fog_far, length(VERTEX));
 	if ((CAMERA_VISIBLE_LAYERS & 2u) != 0u) {   // the glow image: only what shines, hiding what's behind
@@ -308,7 +313,6 @@ func _init(p_state: SceneryState) -> void:
 	viewport = SubViewport.new()
 	viewport.world_3d = World3D.new()
 	viewport.transparent_bg = false
-	viewport.msaa_3d = Viewport.MSAA_4X   # the corridor's edges (textures are filtered)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	content = Node2D.new()
 	content.add_child(viewport)
@@ -416,6 +420,9 @@ func field_size() -> Vector2:
 # Draws one frame of the background
 func refresh() -> void:
 	update_scale()
+	var smoothing := SMOOTHING if RenderSettings.shared.smooth_background else Viewport.MSAA_DISABLED
+	if viewport.msaa_3d != smoothing:
+		viewport.msaa_3d = smoothing
 	var v := state.value
 	var P := SceneryState.Param
 	var light := v[P.LIGHT] / 256.0
@@ -448,16 +455,16 @@ func refresh() -> void:
 	var shown := (1.0 - image_mix) * (1.0 - spell_mix) if glowing else 0.0
 	effects.update(state, shown * SceneryState.MAX_OBJECT_GLOW / 256.0)
 
-# Matches the 3D image's resolution to the field
+# Matches the images' resolution to the field
 func update_scale() -> void:
 	var parent := get_parent() as Node2D
 	var s := parent.get_global_transform().get_scale().x if parent != null else 1.0
 	if is_equal_approx(s, render_scale):
 		return
 	render_scale = s
-	viewport.size = Vector2i(((field_size() + Vector2(2 * MARGIN, 2 * MARGIN)) * s).ceil())
+	viewport.size = Vector2i(((field_size() + Vector2(2 * MARGIN, 2 * MARGIN)) * minf(s, MAX_3D_SCALE)).ceil())
 	glow_viewport.size = (viewport.size + Vector2i.ONE) / 2
-	corridor.scale = Vector2(1.0 / s, 1.0 / s)
+	corridor.scale = Vector2.ONE / minf(s, MAX_3D_SCALE)
 	effects.set_render_scale(s)
 
 # Angle units to radians

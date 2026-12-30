@@ -7193,7 +7193,7 @@
 				"They are in the corridor, so they move with the camera and disappear in the fog. Enemies, bullets and the player are always over them.",
 				"They stay until `remove()`. `Background.clear_objects()` leaves them there.",
 				"Flat objects (`Prop.LANTERN`...) are drawn over the mist, and under the other effects.",
-				"When the player's Effects option isn't on All, half as much is drawn."
+				"When the player's Effects option isn't on All, less is drawn: half the drops, and fewer layers of mist."
 			],
 			"see": "StageEffect, Effect, mist.set_wind, mist.remove, Background.set_haze"
 		}

@@ -12,12 +12,13 @@ class_name WeatherRenderer
 #              number, the wind and how far they have fallen, so moving
 #              thousands of them costs the processor nothing
 # They're kept small and faint: nothing here should look like a bullet.
-# The player's Effects option (RenderSettings.full_weather) halves them.
+# The player's Effects option (RenderSettings.full_weather) halves them (mist: fewer layers).
 # ---------------------------------------------------------------------------
 
 const LAYER := 4             # of the 3D scene: seen by the camera, not by the glow image's
-const MIST_LAYERS := 12
-const MIST_OPACITY := 0.17   # of a layer, at an amount of 1x
+const MIST_LAYERS := 6       # each one covers most of the picture: more is smoother, and slower
+const FEW_MIST_LAYERS := 4   # when Effects isn't All
+const MIST_OPACITY := 0.31   # of a layer, at an amount of 1x
 const MIST_REPEAT := 2640.0  # px before the noise repeats
 const MIST_REACH := 4000.0   # px of mist around the camera
 const MIST_SWAY := 40.0      # px the layers move around on their own
@@ -294,12 +295,16 @@ func drift_of(i: int, length: float) -> Vector2:
 	return Vector2(fposmod(scene.px(weather.drift_x[i]), length),
 			fposmod(scene.px(weather.drift_y[i]) + scene.px(scene.state.travel), length))
 
+# Opacity of a layer: fewer layers hide as much together
+static func layer_opacity(amount: float, layers: int) -> float:
+	return 1.0 - pow(1.0 - minf(MIST_OPACITY * amount, 0.95), float(MIST_LAYERS) / layers)
+
 func show_mist(i: int, fog_color: Color, light: float) -> void:
 	var weather := scene.state.weather
 	var P := SceneryWeather.Param
 	var node := node_for(i)
 	var m: ShaderMaterial = node.material_override
-	var layers := MIST_LAYERS if RenderSettings.shared.full_weather else MIST_LAYERS >> 1
+	var layers := MIST_LAYERS if RenderSettings.shared.full_weather else FEW_MIST_LAYERS
 	node.multimesh.visible_instance_count = layers
 	var amount := weather.value[i * P.COUNT + P.AMOUNT] / float(SceneryWeather.FULL)
 	var ground := scene.px(weather.ground[i])
@@ -308,7 +313,7 @@ func show_mist(i: int, fog_color: Color, light: float) -> void:
 	m.set_shader_parameter("layers", layers)
 	m.set_shader_parameter("under", clampi(roundi((scene.camera.position.y - ground) / height * layers), 0, layers))
 	m.set_shader_parameter("reach", MIST_REACH)
-	m.set_shader_parameter("opacity", MIST_OPACITY * amount * MIST_LAYERS / layers)
+	m.set_shader_parameter("opacity", layer_opacity(amount, layers))
 	m.set_shader_parameter("drift", drift_of(i, MIST_REPEAT) / MIST_REPEAT)
 	m.set_shader_parameter("repeat_size", MIST_REPEAT)
 	m.set_shader_parameter("sway", MIST_SWAY / MIST_REPEAT)
