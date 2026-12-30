@@ -128,6 +128,7 @@ footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; col
 <tr><td><code>18_stopped_clock</code></td><td><code>stop_time</code>, bullets placed around the player</td></tr>
 <tr><td><code>19_long_night</code></td><td>A timeout card, <code>orbit</code>, <code>wraps</code>, <code>on_time_left</code></td></tr>
 <tr><td><code>20_last_light</code></td><td>A last card with three phases: <code>on_hp</code></td></tr>
+<tr><td><code>21_three_seasons</code></td><td>A <code>FinalCard</code>: the field is cleared between its phases, <code>on_phase</code></td></tr>
 </table>
 <pre class="example"><span class="kw">class</span> Orb : <span class="ty">Bullet</span> {
     shape = <span class="ty">Shape</span>.ORB;
@@ -206,7 +207,7 @@ footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; col
 <tr><td><a href="#bullets"><code>Bullet</code></a></td><td>A bullet or laser of the enemies</td><td><code>main</code> (a list of steps), <code>on_burst</code>, <code>on_bounce</code></td></tr>
 <tr><td><a href="#enemy"><code>Enemy</code></a></td><td>A fairy, a familiar...</td><td><code>main</code>, <code>on_death</code></td></tr>
 <tr><td><a href="#boss"><code>Boss</code></a></td><td>A boss: the list of its attacks</td><td><code>on_start</code>, <code>on_defeat</code></td></tr>
-<tr><td><a href="#attacks"><code>NonSpell</code> <code>SpellCard</code> <code>TimeoutCard</code> <code>LastWord</code></a></td><td>An attack of a boss</td><td><code>main</code>, <code>on_end</code></td></tr>
+<tr><td><a href="#attacks"><code>NonSpell</code> <code>SpellCard</code> <code>TimeoutCard</code> <code>LastWord</code> <code>FinalCard</code></a></td><td>An attack of a boss</td><td><code>main</code>, <code>on_end</code></td></tr>
 <tr><td><a href="#stages"><code>Stage</code></a></td><td>Who comes when, and the background</td><td><code>main</code></td></tr>
 <tr><td><a href="#shottype"><code>ShotType</code></a></td><td>How a character shoots</td><td><code>main</code></td></tr>
 <tr><td><a href="#bomb"><code>Bomb</code></a></td><td>What a bomb does</td><td><code>main</code>, <code>on_end</code></td></tr>
@@ -4602,6 +4603,7 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <tr><td><code>SpellCard</code></td><td>Shooting the boss down in time, without being hit or bombing.</td><td>The usual one.</td></tr>
 <tr><td><code>TimeoutCard</code></td><td>Surviving until the end, without being hit or bombing.</td><td>The boss can't be shot, so it has no <code>hp</code>. A big timer at the top replaces the health bar.</td></tr>
 <tr><td><code>LastWord</code></td><td>Shooting the boss down, without being hit.</td><td>No bombs and no <code>time</code>. The first hit causes a Dissolve Spell: the card ends with no bonus, and no life is lost.</td></tr>
+<tr><td><code>FinalCard</code></td><td>Shooting the boss down through all its phases, without being hit or bombing.</td><td>No <code>time</code>. At each <code>on_phase</code> the field is cleared and another pattern starts.</td></tr>
 </table>
 <pre class="example"><span class="kw">class</span> SpiralGarden : <span class="ty">SpellCard</span> {
     name = <span class="st">'Petal Sign "Spiral Garden"'</span>;
@@ -4642,6 +4644,7 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 }</pre>
 <p>With <code>on_hp(50%)</code>, the card's <code>hp</code> can change and this still happens halfway. <code>on_time_left(10s) { }</code> does the same when its timer gets there.</p>
 <p>It's still the same card: its time goes on, and no items drop. In an attack, <code>on_hp</code>, <code>This.hp</code> and <code>set_hp</code> count the attack's own HP, even when it shares a bar. A timeout card can't have one.</p>
+<p>In a <code>FinalCard</code>, <code>on_phase(50%) { }</code> does more: the bar shows it, the HP stops there however strong the hit, the bullets, lasers and summoned enemies go, and the boss can't be hurt for one second before the block runs.</p>
 <p>An attack has an enemy's functions: <code>This</code> is the boss. And:</p>
 <div class="entry" id="end_attack">
 <h4 class="entry-title">end_attack</h4>
@@ -8901,7 +8904,7 @@ Rice.fire(angle_to(Field.center), speed=<span class="nu">2px</span>);</pre>
 <table>
 <tr><th>Prefix</th><th></th><th>Names</th></tr>
 <tr id="HealthBar"><td><code>HealthBar.</code></td><td>Where a health bar is. <code>TOP</code>: a bar over the field; several are one under the other. <code>AROUND</code>: a ring around the enemy. <code>ABOVE</code>: a small bar over the enemy, that follows it. <code>HIDDEN</code>: there's none.</td><td><code>HIDDEN</code> <code>TOP</code> <code>AROUND</code> <code>ABOVE</code></td></tr>
-<tr id="BarStyle"><td><code>BarStyle.</code></td><td>How a health bar shows the attacks that share it. <code>COLORS</code>: each has its color, pink for a non-spell, then red and purple for the cards. <code>NOTCHES</code>: the bar is red, with a blue notch where each attack to come starts.</td><td><code>COLORS</code> <code>NOTCHES</code></td></tr>
+<tr id="BarStyle"><td><code>BarStyle.</code></td><td>How a health bar shows the attacks that share it. <code>COLORS</code>: each has its color, pink for a non-spell, then red, purple, blue, teal and green for the cards. <code>NOTCHES</code>: the bar is red, with a blue notch where each attack to come starts. The phases of a <code>FinalCard</code> are shown the same way.</td><td><code>COLORS</code> <code>NOTCHES</code></td></tr>
 <tr id="BounceFrom"><td><code>BounceFrom.</code></td><td>What part of a bullet bounces. <code>CENTER</code>: its middle. <code>EDGE</code>: the edge of its picture.</td><td><code>CENTER</code> <code>EDGE</code></td></tr>
 <tr id="NextAttack"><td><code>NextAttack.</code></td><td>When the bosses of a team go to their next attacks. <code>ALL_DOWN</code>: once they are all down. <code>ONE_DOWN</code>: as soon as one is.</td><td><code>ALL_DOWN</code> <code>ONE_DOWN</code></td></tr>
 <tr id="Shape"><td><code>Shape.</code></td><td>The shapes of bullets. Each has its image and its hitbox, from a 2.4px radius for the small ones to 20px for the <code>HUGE_</code> ones, which are drawn 64px wide. Yours are added in <code>assets/assets.json</code>.</td><td><code>CRYSTAL</code> <code>GEMSTONE</code> <code>LASER</code> <code>ARROWHEAD</code> <code>RING</code> <code>ORB</code> <code>RICE</code> <code>INVERTED_RICE</code> <code>SMALL_ORB</code> <code>OFUDA</code> <code>KUNAI</code> <code>PELLET</code> <code>STAR</code> <code>DART</code> <code>COIN</code> <code>FLASH</code> <code>BIG_ORB</code> <code>BUTTERFLY</code> <code>KNIFE</code> <code>YIN_YANG</code> <code>ARROW</code> <code>HEART</code> <code>BIG_RICE</code> <code>QUAVER</code> <code>REST</code> <code>BIG_STAR</code> <code>BIG_FLASH</code> <code>HUGE_ORB</code> <code>HUGE_FLASH</code> <code>HUGE_YIN_YANG</code> <code>HUGE_INVERTED_ORB</code></td></tr>
@@ -9002,7 +9005,8 @@ Rice.fire(angle_to(Field.center), speed=<span class="nu">2px</span>);</pre>
 <tr><td>Fields of a bullet</td><td>4</td></tr>
 <tr><td>Bullet classes used with <code>.all</code> or in an <code>on_touch</code> (with the ones that extend them), plus one for each class fired into each <code>Group</code></td><td>15</td></tr>
 <tr><td>Steps of a bullet</td><td>20</td></tr>
-<tr><td><code>on_hp</code> waiting at the same time, plus the next attacks of the bar</td><td>6</td></tr>
+<tr><td><code>on_hp</code> and <code>on_phase</code> waiting at the same time, plus the next attacks of the bar</td><td>6</td></tr>
+<tr><td>Phases of a <code>FinalCard</code>, its <code>main</code> included</td><td>5</td></tr>
 <tr><td><code>on_time_left</code> waiting at the same time</td><td>4</td></tr>
 <tr><td>Values in a list</td><td>64</td></tr>
 <tr><td>Lists that can change, in a script (a list of points is two)</td><td>64</td></tr>

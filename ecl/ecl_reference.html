@@ -1079,8 +1079,15 @@ BSQ LOOK 0 KNIFE RED # and turn into a red knife</code></pre>
 <p class="sig"><code><span class="name">ETH</span> <var>HP</var> <var>LABEL</var> <span class="opt">[<var>QUIET</var>]</span></code><a class="anchor" href="#op-ETH">&para;</a></p>
 <div class="body">
 <p class="meaning"><b>E</b>nemy <b>TH</b>reshold &mdash; HP threshold: when HP falls to HP, LABEL runs alone (like EDT, but it lives on); up to 6 per bar, set after EHP.</p>
-<p>A non-spell and its spell card on one bar: <code>EHP 2100</code> (both), <code>ETH 1200 card</code> (the card's part). The bar is drawn in sections, one per attack, colored by their order in the bar: the non-spell pink, the first card red, a second card purple. For a non-spell and two cards on one bar, give two thresholds (<code>ETH 1600 card1</code>, <code>ETH 800 card2</code>, in any order). When HP falls to 1200, every thread stops, items drop, and <code>card</code> runs as the only thread: clear the bullets (<code>XCL -1 NORMAL</code>), <code>CEN</code>, <code>CRD</code> + <code>SFX SPELL_CARD</code>. HP and the bar go on from where they are. <code>EHP</code> removes the threshold: set it after.</p>
+<p>A non-spell and its spell card on one bar: <code>EHP 2100</code> (both), <code>ETH 1200 card</code> (the card's part). The bar is drawn in sections, one per attack, colored by their order in the bar: the non-spell pink, then the cards red, purple, blue, teal and green. For a non-spell and two cards on one bar, give two thresholds (<code>ETH 1600 card1</code>, <code>ETH 800 card2</code>, in any order). When HP falls to 1200, every thread stops, items drop, and <code>card</code> runs as the only thread: clear the bullets (<code>XCL -1 NORMAL</code>), <code>CEN</code>, <code>CRD</code> + <code>SFX SPELL_CARD</code>. HP and the bar go on from where they are. <code>EHP</code> removes the threshold: set it after.</p>
 <p>With QUIET 1 it's not a new attack, only the same one changing: no items drop, the slaves stay, and the bar shows no new part. One that's still waiting when the next attack starts never runs.</p>
+<p>With QUIET 2 it's a phase of the same attack: no items drop, but the slaves go and the bar shows it. No shot takes the HP further than HP, until <code>EPS</code>. LABEL clears the bullets, waits, then starts it: <code>XCL -1 NORMAL</code>, <code>PAU 60</code>, <code>EPS</code>.</p>
+</div>
+</div>
+<div class="op" id="op-EPS">
+<p class="sig"><code><span class="name">EPS</span></code><a class="anchor" href="#op-EPS">&para;</a></p>
+<div class="body">
+<p class="meaning"><b>E</b>nemy <b>P</b>hase <b>S</b>tart &mdash; The phase it fell to (<code>ETH</code> with QUIET 2) starts: shots hurt it again.</p>
 </div>
 </div>
 <div class="op" id="op-EPL">
@@ -1184,7 +1191,7 @@ BSQ LOOK 0 KNIFE RED # and turn into a red knife</code></pre>
 <p class="sig"><code><span class="name">CTY</span> <var>TYPE</var></code><a class="anchor" href="#op-CTY">&para;</a></p>
 <div class="body">
 <p class="meaning"><b>C</b>ard <b>TY</b>pe &mdash; What kind of spell card it is. Goes right after <code>CRD</code>.</p>
-<p><code>TIMEOUT</code> (<code>CRD</code> needs a time): the boss can't be shot, and surviving until the end captures the card. <code>LAST_WORD</code> (after <code>CRD 0 Name</code>): no timer and no bombs: the boss has to be shot down, and getting hit ends the card (Dissolve Spell) without losing a life. Without CTY, a card is <code>REGULAR</code>. When a timeout card's time is out, the card is over by itself and <code>$TIME</code> is 0: a thread waiting for that runs what comes next. A Dissolve Spell takes the boss's HP to the end of the attack, so its <code>EDT</code> or <code>ETH</code> label runs, as if it had been shot down.</p>
+<p><code>TIMEOUT</code> (<code>CRD</code> needs a time): the boss can't be shot, and surviving until the end captures the card. <code>LAST_WORD</code> (after <code>CRD 0 Name</code>): no timer and no bombs: the boss has to be shot down, and getting hit ends the card (Dissolve Spell) without losing a life. <code>FINAL</code> (after <code>CRD 0 Name</code>): no timer, and always the same bonus. Without CTY, a card is <code>REGULAR</code>. When a timeout card's time is out, the card is over by itself and <code>$TIME</code> is 0: a thread waiting for that runs what comes next. A Dissolve Spell takes the boss's HP to the end of the attack, so its <code>EDT</code> or <code>ETH</code> label runs, as if it had been shot down.</p>
 </div>
 </div>
 <div class="op" id="op-CGO">
@@ -1870,6 +1877,7 @@ SPC 30 px(2) ACROSS 0 2              # one every 2 frames, each square to the cu
 <tr><td><a href="#op-ENM"><code>ENM</code></a></td><td><b>EN</b>e<b>M</b>y slave</td><td>This enemy and its slaves</td></tr>
 <tr><td><a href="#op-ESP"><code>ESP</code></a></td><td><b>E</b>nemy <b>SP</b>awn</td><td>Spawning enemies</td></tr>
 <tr><td><a href="#op-ETH"><code>ETH</code></a></td><td><b>E</b>nemy <b>TH</b>reshold</td><td>This enemy and its slaves</td></tr>
+<tr><td><a href="#op-EPS"><code>EPS</code></a></td><td><b>E</b>nemy <b>P</b>hase <b>S</b>tart</td><td>This enemy and its slaves</td></tr>
 <tr><td><a href="#op-EPL"><code>EPL</code></a></td><td><b>E</b>nemy <b>PL</b>ayer code</td><td>This enemy and its slaves</td></tr>
 <tr><td><a href="#op-ETT"><code>ETT</code></a></td><td><b>E</b>nemy <b>T</b>ime <b>T</b>hreshold</td><td>This enemy and its slaves</td></tr>
 <tr><td><a href="#op-GCA"><code>GCA</code></a></td><td>back<b>G</b>round <b>CA</b>mera angles</td><td>Background: Camera and travel</td></tr>

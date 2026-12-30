@@ -648,8 +648,10 @@ const NOTCH_COLOR := ECLNames.BulletColors.BLUE
 const NOTCH_WIDTH := 4.0            # px along the bar
 const NOTCH_OUT := 1.0              # px it sticks out of each side of the bar
 const NOTCHED_BAR := 1              # color of a bar with notches (index in BAR_COLORS)
-# Section colors by the attack's order in the bar: non-spell, 1st card, 2nd card
-const BAR_COLORS := [ECLNames.BulletColors.PINK, ECLNames.BulletColors.RED, ECLNames.BulletColors.PURPLE]
+# Section colors by the attack's order in the bar: non-spell, 1st card, 2nd
+# card... The phases of a card follow each other the same way
+const BAR_COLORS := [ECLNames.BulletColors.PINK, ECLNames.BulletColors.RED, ECLNames.BulletColors.PURPLE,
+		ECLNames.BulletColors.BLUE, ECLNames.BulletColors.TEAL, ECLNames.BulletColors.GREEN]
 
 # Test for an enemy whose health bar is there now. During a timeout card
 # there's nothing to shoot down: the timer is what counts
@@ -688,7 +690,7 @@ func enemies_with_bar(where: int) -> PackedInt32Array:
 
 # The sections of a health bar, one per attack on it (each ETH starts the
 # next): by their order in the bar, the non-spell pink, the first card red, a
-# second card purple. The current attack is the first one, the ones to come are
+# second card purple... A card's phases (on_phase) are sections too. The current attack is the first one, the ones to come are
 # left of it. Each is [from, to, index of its color]: 1 = full HP, 0 = none
 func bar_sections(i: int) -> Array:
 	var e := enemies
@@ -698,7 +700,7 @@ func bar_sections(i: int) -> Array:
 	var base := i * EnemyState.MAX_THRESHOLDS
 	var starts := [0.0]   # where each attack ends
 	for k in EnemyState.MAX_THRESHOLDS:
-		if e.threshold_label[base + k] >= 0 and e.threshold_quiet[base + k] == 0:   # (an on_hp isn't a new part)
+		if e.threshold_label[base + k] >= 0 and e.threshold_quiet[base + k] in [EnemyState.Threshold.ATTACK, EnemyState.Threshold.PHASE]:   # (an on_hp isn't a new part)
 			starts.insert(starts.size() - 1, clampf(e.threshold_hp[base + k] / full, 0.0, 1.0))
 	var sections := []
 	var from := clampf(e.hp[i] / full, 0.0, 1.0)

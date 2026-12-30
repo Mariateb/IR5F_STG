@@ -166,6 +166,7 @@ func build_actions() -> void:
 	actions[O.EHP] = op_ehp
 	actions[O.EHS] = op_ehs
 	actions[O.ETH] = op_eth
+	actions[O.EPS] = op_eps
 	actions[O.EIT] = op_eit
 	actions[O.EOR] = op_eor
 	actions[O.ETG] = op_etg
@@ -1141,7 +1142,13 @@ func op_ehs(enemy: int, opcode: int, mask: int) -> bool:
 func op_eth(enemy: int, opcode: int, mask: int) -> bool:
 	var at_hp := arg(enemy, mask, 0)
 	var label := next_value(enemy)
-	add_threshold(enemy, at_hp, label, arg(enemy, mask, 2) != 0)
+	add_threshold(enemy, at_hp, label, clampi(arg(enemy, mask, 2), 0, Threshold.PHASE) as Threshold)
+	return true
+
+@warning_ignore("unused_parameter")
+# EPS: the phase it fell to (ETH ... 2) starts
+func op_eps(enemy: int, opcode: int, mask: int) -> bool:
+	start_phase(enemy)
 	return true
 
 @warning_ignore("integer_division", "unused_parameter")

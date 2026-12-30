@@ -269,7 +269,7 @@ func step() -> void:
 		# Death: its HP ran out (damage() during the last frame), or its death code ended
 		if mortal[i] and dying[i] == 0 and hp[i] <= 0:
 			kill(i)
-		elif mortal[i] and dying[i] == 0 and threshold_label[i * MAX_THRESHOLDS] >= 0 and hp[i] <= threshold_hp[i * MAX_THRESHOLDS]:
+		elif mortal[i] and dying[i] == 0 and is_threshold_reached(i):
 			cross_threshold(i, reached_threshold(i))
 		elif not alarm_time.is_empty() and dying[i] == 0 and due_alarm(i) != -1:
 			run_alarm(i, due_alarm(i))

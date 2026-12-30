@@ -123,7 +123,7 @@ var touched := {}            # classes used as a touch_class -> line
 var units := {}        # class -> its unit
 var entries := {}      # a class and its given values -> label (spawn)
 var queue: Array[Callable] = []   # code left to write: methods, entries, bars...
-var hooks := []        # on_hp blocks left to write
+var hooks := []        # on_hp, on_phase... blocks left to write
 var label_count := 0
 var texts := {}       # number -> the texts kept in variables (TXT)
 var uses_clock := false
@@ -789,7 +789,7 @@ func find_kind(cls: String) -> String:
 		seen.append(at)
 		var parent: String = classes[at].parent
 		if parent == StgLibrary.TEAM_CARD:
-			err(classes[at].line, "say which type of attack it is too: class %s : SpellCard, TeamCard (or NonSpell, TimeoutCard, LastWord)" % at)
+			err(classes[at].line, "say which type of attack it is too: class %s : SpellCard, TeamCard (or NonSpell, TimeoutCard, LastWord, FinalCard)" % at)
 			return "SpellCard"
 		if interfaces.has(parent) and not StgLibrary.CLASSES.has(parent):
 			err(classes[at].line, "%s is an interface: the class it extends goes first, like class %s : Entity, %s" % [parent, at, parent])
@@ -942,6 +942,8 @@ func check_members(cls: String) -> void:
 			err(c.settings[name].line, "a boss's HP are its attacks': hp = ...; goes in them")
 		elif name == "time" and c.kind == "LastWord":
 			err(c.settings[name].line, "a Last Word has no time: the boss has to be shot down")
+		elif name == "time" and c.kind == "FinalCard":
+			err(c.settings[name].line, "a final card has no time: only its HP ends it")
 		elif name == "hp" and c.kind == "TimeoutCard":
 			err(c.settings[name].line, "a timeout card has no HP: the boss can't be shot")
 		else:
@@ -1202,7 +1204,7 @@ func pattern_unit(cls: String) -> Dictionary:
 			if unit.has("is_shared"):
 				u.is_shared = true
 			u.bottom = unit.bottom
-			u.has_clock = unit.get("has_clock", classes[unit.cls].kind != "LastWord")
+			u.has_clock = unit.get("has_clock", not classes[unit.cls].kind in StgLibrary.UNTIMED)
 		units[key] = u
 	return units[key]
 
@@ -1419,6 +1421,8 @@ func always_returns(body: Array) -> bool:
 func write_hook(hook: Dictionary) -> void:
 	begin_routine(hook.unit, hook.owner, hook.scope, "TEN")
 	emit(hook.label + ":", hook.line)
+	if hook.is_phase:
+		attack_writer.write_phase_start(hook.line)
 	if hook.stops_rest:
 		attack_writer.write_clock(hook.line)   # an attack's: it was stopped with the rest
 	write_block(hook.body)
@@ -2099,13 +2103,21 @@ func write_hook_start(node: Dictionary) -> void:
 			err(node.line, "on_message is for enemies, attacks and stages")
 			return
 	elif node.path == "on_time_left":
-		if side != Side.ENEMY or in_event or kind == "LastWord" or not kind in StgLibrary.ATTACKS:
+		if side != Side.ENEMY or in_event or kind in StgLibrary.UNTIMED or not kind in StgLibrary.ATTACKS:
 			err(node.line, "on_time_left is for the attacks of a boss that have a time")
 			return
+	elif node.path == "on_phase" and (side != Side.ENEMY or in_event or kind != "FinalCard"):
+		err(node.line, "on_phase is for a FinalCard: class Name : FinalCard (on_hp changes any other attack)")
+		return
 	elif side != Side.ENEMY or in_event or kind == "TimeoutCard" or not kind in ["Enemy", "Entity"] + StgLibrary.ATTACKS:
 		err(node.line, "%s is for enemies and the attacks of a boss that can be shot%s" % [node.path, " (a pattern leaves that to what runs it)" if kind in StgLibrary.PATTERNS else ""])
 		return
-	elif args.size() == 1 and args[0].value.get("unit", "") == "%":   # on_hp(50%)
+	if node.path == "on_phase":
+		unit.phases = unit.get("phases", 1) + 1
+		if unit.phases > StgLibrary.MAX_PHASES:
+			err(node.line, "a final card has %d phases at most, its main included" % StgLibrary.MAX_PHASES)
+			return
+	if node.path in ["on_hp", "on_phase"] and args.size() == 1 and args[0].value.get("unit", "") == "%":   # on_hp(50%)
 		var full: String = setting_value(unit.cls, "hp").x if unit.has("bottom") else "$MAXHP"
 		args = [{ "name": "", "value": { "n": "ecl", "v": { "t": "int", "x": StgExpressions.join("/", StgExpressions.join("*", full, str(int(args[0].value.v))), "100"), "c": false } } }]
 	var rule: Array = StgLibrary.HOOKS[node.path]
@@ -2117,7 +2129,7 @@ func write_hook_start(node: Dictionary) -> void:
 	if values.has("hp"):
 		values["hp"] = StgExpressions.join("+", unit.get("bottom", "0"), values.hp)   # in an attack: its own HP
 	emit(rule[1].format(values), node.line)
-	hooks.append({ "label": label, "body": node.body, "scope": scope, "line": node.line, "unit": unit, "owner": owner, "stops_rest": node.path != "on_message" })
+	hooks.append({ "label": label, "body": node.body, "scope": scope, "line": node.line, "unit": unit, "owner": owner, "stops_rest": node.path != "on_message", "is_phase": node.path == "on_phase" })
 
 # The number of a message: the same in every script
 func message_number(message: String, line: int, list: Dictionary) -> String:

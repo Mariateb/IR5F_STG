@@ -1,0 +1,81 @@
+// 21. Three seasons
+//    A final card: at each notch of its health bar the field is cleared and
+//    another pattern starts. It has no timer, only its HP ends it.
+//    Shows: FinalCard, on_phase
+
+class Petal : Bullet {
+	shape = Shape.BIG_RICE;
+	color = Color.PINK;
+	spawn_time = Speed.FAST;
+}
+
+class Leaf : Bullet {
+	shape = Shape.RICE;
+	color = Color.ORANGE;
+	spawn_time = Speed.FAST;
+	gravity = 0.012px;
+}
+
+class Gust : Bullet {
+	shape = Shape.RICE;
+	color = Color.RED;
+	spawn_time = Speed.FAST;
+}
+
+class Snow : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.CYAN;
+	spawn_time = Speed.FAST;
+}
+
+class ThreeSeasons : FinalCard {
+	name = "Three Seasons";
+	hp = 5400;
+	position = (Field.center.x, 110px);
+
+	void main() {
+		on_phase(66%) { This.autumn(); }
+		on_phase(33%) { This.winter(); }
+		This.spring();
+	}
+
+	// Two slow spirals that cross
+	void spring() {
+		Angle turn = 0deg;
+		every 9f | 8f | 7f | 6f {
+			play_sound(Sound.ATTACK_MID);
+			Petal.fire_ring(6 | 7 | 8 | 9, turn, speed=1.9px);
+			Petal.fire_ring(6 | 7 | 8 | 9, -turn, speed=1.6px, color=Color.WHITE);
+			turn += 8deg;
+		}
+	}
+
+	// Leaves thrown up that fall back, and a fan at the player
+	void autumn() {
+		play_sound(Sound.HORN);
+		start(This.gusts());
+		every 5f | 4f | 3f | 3f {
+			Leaf.fire(random(-160deg, -20deg), speed=random(1.2px, 2.6px));
+		}
+	}
+
+	void gusts() {
+		every 80f | 70f | 60f | 52f {
+			play_sound(Sound.ATTACK_BRIGHT);
+			Gust.fire_fan(5 | 5 | 7 | 9, angle_to_player, spread=14deg, speed=2.4px);
+		}
+	}
+
+	// Rings from both sides, whose gaps close in turn
+	void winter() {
+		play_sound(Sound.CAUTION);
+		int side = 1;
+		every 34f | 30f | 26f | 23f {
+			play_sound(Sound.ATTACK_DARK);
+			Point from = This + (90px * side, 0px);
+			Snow.fire_ring(20 | 24 | 28 | 32, random_angle(), speed=1.8px, at=from);
+			Snow.fire_fan(3, angle_to_player, spread=10deg, speed=2.5px, at=from, color=Color.BLUE);
+			side = -side;
+		}
+	}
+}

@@ -41,7 +41,7 @@ enum BarStyles { BAR_COLORS, BAR_NOTCHES }
 # When a team of bosses goes to its next attacks (ETB): once all of them are down, or one
 enum TeamRules { ALL_DOWN, ONE_DOWN }
 # Spell cards (CTY)
-enum CardTypes { REGULAR, TIMEOUT, LAST_WORD }
+enum CardTypes { REGULAR, TIMEOUT, LAST_WORD, FINAL }
 # What an effect is on (SLE), and the effects
 enum Layers { LAYER_BACKGROUND, LAYER_LASERS, LAYER_SHOTS, LAYER_ENEMIES, LAYER_PLAYER, LAYER_BULLETS, LAYER_EVERYTHING }
 enum LayerFx { FX_BLUR, FX_PIXELATE, FX_WAVE, FX_HUE, FX_SATURATION, FX_BRIGHTNESS, FX_OPACITY }

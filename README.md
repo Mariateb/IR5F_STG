@@ -122,7 +122,7 @@ as soon as it isn't the game that was recorded. A replay only plays scripts of
 | `assets/` | images, sounds, music and fonts; `assets/assets.json` names them for the scripts |
 
 The language is documented in **`ecl/stg_reference.html`**: a guide, then
-every function, value and setting. The 20 example cards in `ecl/cards/`
+every function, value and setting. The 21 example cards in `ecl/cards/`
 are short, go from easy to hard, and show a few features each.
 In `ecl/stages/`, `wooden_bridge.ir5f`, `misty_lake.ir5f` and `great_hall.ir5f`
 are small stages to start from: waves, a midboss, a boss, each with its own

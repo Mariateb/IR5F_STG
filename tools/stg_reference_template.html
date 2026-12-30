@@ -128,6 +128,7 @@ footer { margin-top:3em; border-top:1px solid var(--line); padding-top:.6em; col
 <tr><td><code>18_stopped_clock</code></td><td><code>stop_time</code>, bullets placed around the player</td></tr>
 <tr><td><code>19_long_night</code></td><td>A timeout card, <code>orbit</code>, <code>wraps</code>, <code>on_time_left</code></td></tr>
 <tr><td><code>20_last_light</code></td><td>A last card with three phases: <code>on_hp</code></td></tr>
+<tr><td><code>21_three_seasons</code></td><td>A <code>FinalCard</code>: the field is cleared between its phases, <code>on_phase</code></td></tr>
 </table>
 <pre><code>class Orb : Bullet {
     shape = Shape.ORB;
@@ -206,7 +207,7 @@ class BigFairy : Fairy {        // a Fairy, with changes
 <tr><td><a href="#bullets"><code>Bullet</code></a></td><td>A bullet or laser of the enemies</td><td><code>main</code> (a list of steps), <code>on_burst</code>, <code>on_bounce</code></td></tr>
 <tr><td><a href="#enemy"><code>Enemy</code></a></td><td>A fairy, a familiar...</td><td><code>main</code>, <code>on_death</code></td></tr>
 <tr><td><a href="#boss"><code>Boss</code></a></td><td>A boss: the list of its attacks</td><td><code>on_start</code>, <code>on_defeat</code></td></tr>
-<tr><td><a href="#attacks"><code>NonSpell</code> <code>SpellCard</code> <code>TimeoutCard</code> <code>LastWord</code></a></td><td>An attack of a boss</td><td><code>main</code>, <code>on_end</code></td></tr>
+<tr><td><a href="#attacks"><code>NonSpell</code> <code>SpellCard</code> <code>TimeoutCard</code> <code>LastWord</code> <code>FinalCard</code></a></td><td>An attack of a boss</td><td><code>main</code>, <code>on_end</code></td></tr>
 <tr><td><a href="#stages"><code>Stage</code></a></td><td>Who comes when, and the background</td><td><code>main</code></td></tr>
 <tr><td><a href="#shottype"><code>ShotType</code></a></td><td>How a character shoots</td><td><code>main</code></td></tr>
 <tr><td><a href="#bomb"><code>Bomb</code></a></td><td>What a bomb does</td><td><code>main</code>, <code>on_end</code></td></tr>
@@ -545,6 +546,7 @@ spawn(Fairy(turn=0.5deg, hp=40), at=(60px, -16px));   // its fields and settings
 <tr><td><code>SpellCard</code></td><td>Shooting the boss down in time, without being hit or bombing.</td><td>The usual one.</td></tr>
 <tr><td><code>TimeoutCard</code></td><td>Surviving until the end, without being hit or bombing.</td><td>The boss can't be shot, so it has no <code>hp</code>. A big timer at the top replaces the health bar.</td></tr>
 <tr><td><code>LastWord</code></td><td>Shooting the boss down, without being hit.</td><td>No bombs and no <code>time</code>. The first hit causes a Dissolve Spell: the card ends with no bonus, and no life is lost.</td></tr>
+<tr><td><code>FinalCard</code></td><td>Shooting the boss down through all its phases, without being hit or bombing.</td><td>No <code>time</code>. At each <code>on_phase</code> the field is cleared and another pattern starts.</td></tr>
 </table>
 <pre><code>class SpiralGarden : SpellCard {
     name = 'Petal Sign "Spiral Garden"';
@@ -564,6 +566,7 @@ spawn(Fairy(turn=0.5deg, hp=40), at=(60px, -16px));   // its fields and settings
 }</code></pre>
 <p>With <code>on_hp(50%)</code>, the card's <code>hp</code> can change and this still happens halfway. <code>on_time_left(10s) { }</code> does the same when its timer gets there.</p>
 <p>It's still the same card: its time goes on, and no items drop. In an attack, <code>on_hp</code>, <code>This.hp</code> and <code>set_hp</code> count the attack's own HP, even when it shares a bar. A timeout card can't have one.</p>
+<p>In a <code>FinalCard</code>, <code>on_phase(50%) { }</code> does more: the bar shows it, the HP stops there however strong the hit, the bullets, lasers and summoned enemies go, and the boss can't be hurt for one second before the block runs.</p>
 <p>An attack has an enemy's functions: <code>This</code> is the boss. And:</p>
 {{attacks}}
 
@@ -851,7 +854,8 @@ Background.set_texture(Side.FLOOR, Surface.MARBLE);</code></pre>
 <tr><td>Fields of a bullet</td><td>4</td></tr>
 <tr><td>Bullet classes used with <code>.all</code> or in an <code>on_touch</code> (with the ones that extend them), plus one for each class fired into each <code>Group</code></td><td>15</td></tr>
 <tr><td>Steps of a bullet</td><td>20</td></tr>
-<tr><td><code>on_hp</code> waiting at the same time, plus the next attacks of the bar</td><td>6</td></tr>
+<tr><td><code>on_hp</code> and <code>on_phase</code> waiting at the same time, plus the next attacks of the bar</td><td>6</td></tr>
+<tr><td>Phases of a <code>FinalCard</code>, its <code>main</code> included</td><td>5</td></tr>
 <tr><td><code>on_time_left</code> waiting at the same time</td><td>4</td></tr>
 <tr><td>Values in a list</td><td>64</td></tr>
 <tr><td>Lists that can change, in a script (a list of points is two)</td><td>64</td></tr>

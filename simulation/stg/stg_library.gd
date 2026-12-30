@@ -75,6 +75,7 @@ const CLASSES := {
 	"SpellCard": "text name=, text goal=, int hp=2000, Frames time=2400, " + ATTACK_SETTINGS,
 	"TimeoutCard": "text name=, text goal=, Frames time=1800, " + ATTACK_SETTINGS,
 	"LastWord": "text name=, text goal=, int hp=2000, " + ATTACK_SETTINGS,
+	"FinalCard": "text name=, text goal=, int hp=2000, " + ATTACK_SETTINGS,
 	"Stage": "text label=, text title=, text subtitle=",   # what show_title() shows
 	"Pattern": "",   # its fields are its settings
 	"Dialogue": "bool is_interactive=1, Frames line_time=0, Point offset=0 0",   # a pattern whose say() waits for the shoot key, or its time
@@ -86,8 +87,9 @@ const CLASSES := {
 }
 # Names that changed: old -> new
 const RENAMED := { "curve_path": "curve", "follow": "move_along" }
-const ATTACKS := ["NonSpell", "SpellCard", "TimeoutCard", "LastWord"]
-const ENEMY_SIDE := ["Enemy", "Entity", "Item", "Boss", "BossTeam", "NonSpell", "SpellCard", "TimeoutCard", "LastWord", "Stage"]
+const ATTACKS := ["NonSpell", "SpellCard", "TimeoutCard", "LastWord", "FinalCard"]
+const UNTIMED := ["LastWord", "FinalCard"]   # the attacks without a time
+const ENEMY_SIDE := ["Enemy", "Entity", "Item", "Boss", "BossTeam", "NonSpell", "SpellCard", "TimeoutCard", "LastWord", "FinalCard", "Stage"]
 const TEAM_CARD := "TeamCard"   # an interface of the language: class Eclipse : SpellCard, TeamCard. Any type of attack, for a whole BossTeam
 const PATTERNS := ["Pattern", "Dialogue"]   # what run() takes
 const PLAYER_SIDE := ["ShotType", "Bomb"]
@@ -113,6 +115,7 @@ const ENGINE_METHODS := {
 	"Boss": ["on_start", "on_defeat", "on_touch", "on_bounce"], "BossTeam": ["on_start", "on_defeat"],
 	"NonSpell": ["main", "on_end"] + COMMON_METHODS, "SpellCard": ["main", "on_end"] + COMMON_METHODS,
 	"TimeoutCard": ["main", "on_end"] + COMMON_METHODS, "LastWord": ["main", "on_end"] + COMMON_METHODS,
+	"FinalCard": ["main", "on_end"] + COMMON_METHODS,
 	"Stage": ["main"] + COMMON_METHODS, "Pattern": ["main"], "Dialogue": ["main"], "Curve": ["get_point"], "Bullet": ["main", "on_burst", "on_bounce", "on_death", "on_touch"], "PlayerShot": [],
 	"ShotType": ["main"], "Bomb": ["main", "on_end"],
 }
@@ -123,6 +126,8 @@ const ENGINE_PARAMS := { "on_shot": ["int", "void on_shot(int damage)"] }
 # A boss between its attacks (frames)
 const ATTACK_INTRO := 60          # it goes to its place, then the attack's main starts
 const REST_SAME_BAR := 30         # after an attack, before the next one of its bar
+const PHASE_REST := 60            # at a notch of a FinalCard, before its next phase
+const MAX_PHASES := 5             # of a FinalCard, its main included
 const REST_NEXT_BAR := 60         # before the next bar, and before it leaves
 const TIMEOUT_HP := 1000          # a timeout card's bar (it can't be shot)
 const TEAM_BOSSES := [2, 3]       # how many a BossTeam has, at least and at most (EnemyState.MAX_CARDS)
@@ -248,6 +253,7 @@ const PLAYER_VALUES := {
 # Blocks in a method that run later, on their own: name -> [parameters, ECL]
 const HOOKS := {
 	"on_hp": ["int hp", "ETH {hp} {label} 1"],
+	"on_phase": ["int hp", "ETH {hp} {label} 2"],
 	"on_time_left": ["Frames time", "ETT {time} {label}"],
 	"on_message": ["text message", "EMS {message} {label}"],   # StgCompiler.message_number
 }

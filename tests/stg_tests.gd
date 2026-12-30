@@ -528,9 +528,9 @@ func test_stg_library() -> void:
 	text += "class E : Enemy {\n%s\nvoid main() {\n%s\n}\nvoid on_death() { }\nvoid on_draw() {\n%s\n}\n}\n" % [stg_sample_settings("Enemy"), "\n".join(lines), "\n".join(drawing)]
 	for kind in StgLibrary.ATTACKS:
 		text += "class A%s : %s {\n%s\nvoid main() { %s }\nvoid on_end() { }\n}\n" % [kind, kind, stg_sample_settings(kind),
-				"on_time_left(3s) { }" if kind != "LastWord" else ""]
+				"on_time_left(3s) { }" if not kind in StgLibrary.UNTIMED else "on_phase(50%) { }" if kind == "FinalCard" else ""]
 	text += "class Z : Boss {\n%s\nbars = [[%s]];\nvoid on_start() { }\nvoid on_defeat() { }\n}\n" % [stg_sample_settings("Boss"),
-			", ".join(StgLibrary.ATTACKS.map(func(k): return "A" + k))]
+			"], [".join(StgLibrary.ATTACKS.map(func(k): return "A" + k))]
 	text += "class S : Stage { void main() { spawn(Z); spawn(E(hp=3), at=This); summon(E, at=This); } }\n"
 	var compiler := StgCompiler.new()
 	var ok := compiler.compile("stg_library_test", text) \

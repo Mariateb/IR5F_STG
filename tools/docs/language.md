@@ -1070,7 +1070,38 @@ every 40f { Rice.fire_ring(12, random_angle(), speed=2px); }
 > Up to 6 can be waiting on one health bar, counting the bar's next attacks. If one hit goes past several, only the last one runs.
 > A timeout card can't have one, since its boss can't be shot.
 
-See: on_time_left, This.hp, set_hp
+See: on_phase, on_time_left, This.hp, set_hp
+
+## on_phase
+`on_phase(int hp) { }  or  on_phase(50%) { }`
+
+Starts the next phase of a `FinalCard` when its HP falls to this amount. The health bar shows it, by a notch or another color (`bar_style`).
+
+When the HP gets there, everything the card was doing stops, the bullets and lasers go, and so do the enemies it summoned. The boss can't be hurt for one second, then the block runs.
+
+- hp: the HP to reach, or a percentage of the card's `hp`.
+
+```
+class Finale : FinalCard {
+	name = 'Final Sign "Finale"';
+	hp = 6000;
+
+	void main() {
+		on_phase(50%) {
+			every 20f { Rice.fire_ring(24, random_angle(), speed=3px); }
+		}
+		every 40f { Orb.fire_ring(16, random_angle(), speed=2px); }
+	}
+}
+```
+
+> Write it first in `main`, as `on_hp`. The block sees fields, not the variables around it.
+> The HP stops there: however strong a hit is, no phase can be skipped.
+> A card has 5 phases at most, its `main` included.
+> No items drop, and it's still the same card, with the same bonus.
+> What the attack did with zones, walls, effects on the player and the game's speed ends too.
+
+See: FinalCard, on_hp, setting.bar_style
 
 ## on_time_left
 `on_time_left(Frames time) { }`
@@ -1089,7 +1120,7 @@ every 30f { Rice.fire_ring(16, random_angle(), speed=2px); }
 
 > Write it first in `main`, as `on_hp`. The block sees fields, not the variables around it.
 > Up to 4 can be waiting at once.
-> It's for attacks with a time: not for a Last Word, an enemy or a stage.
+> It's for attacks with a time: not for a Last Word, a final card, an enemy or a stage.
 
 See: on_hp, time_left
 
@@ -1663,7 +1694,7 @@ See: Boss, bosses, TeamCard, This.bosses, setting.next_attack, NextAttack, spawn
 ## TeamCard
 `class Name : SpellCard, TeamCard { }`
 
-An attack that all the bosses of a `BossTeam` do together. It goes after the type of the attack, which can be any of them: `NonSpell`, `SpellCard`, `TimeoutCard` or `LastWord`. It has one `main`, one name, one timer, one bonus and one health bar. Shooting any of the bosses lowers that bar, and they all go down with it, whatever `next_attack` says.
+An attack that all the bosses of a `BossTeam` do together. It goes after the type of the attack, which can be any of them: `NonSpell`, `SpellCard`, `TimeoutCard`, `LastWord` or `FinalCard`. It has one `main`, one name, one timer, one bonus and one health bar. Shooting any of the bosses lowers that bar, and they all go down with it, whatever `next_attack` says.
 
 Every boss of the team has it in its `bars`, at the same place, on a bar of its own.
 
@@ -1700,7 +1731,7 @@ class Sisters : BossTeam {
 > It has no `position`: each boss goes to its own. How it moves (`gravity`, `bounces`...) is for each of them.
 > A boss with a `TeamCard` can't be fought without its team.
 
-See: BossTeam, This.bosses, bars, SpellCard, NonSpell, TimeoutCard, LastWord
+See: BossTeam, This.bosses, bars, SpellCard, NonSpell, TimeoutCard, LastWord, FinalCard
 
 ## NonSpell
 `class Name : NonSpell { }`
@@ -1745,7 +1776,7 @@ class SpiralGarden : SpellCard {
 
 > In it, `This` is the boss, and `This.hp` the card's own HP.
 
-See: TimeoutCard, LastWord, NonSpell, on_hp
+See: TimeoutCard, LastWord, FinalCard, NonSpell, on_hp
 
 ## TimeoutCard
 `class Name : TimeoutCard { }`
@@ -1785,7 +1816,36 @@ class FarewellBell : LastWord {
 
 > It has no `time`, so `time_left` and `on_time_left` mean nothing in it.
 
-See: SpellCard
+See: SpellCard, FinalCard
+
+## FinalCard
+`class Name : FinalCard { }`
+
+A spell card in several phases, and with no time limit. Each `on_phase` is a notch on its health bar: when the HP gets there, the bullets are cleared and another pattern starts, without the card ending. Only its HP changes the phase, and only its HP ends it.
+
+It's captured, for a fixed bonus, by shooting the boss down without being hit and without bombing in any of its phases. A hit costs a life and the bonus, as in a `SpellCard`, and the card goes on.
+
+```
+class ThreeSeasons : FinalCard {
+	name = "Three Seasons";
+	hp = 6000;
+
+	void main() {
+		on_phase(66%) { This.leaves(); }
+		on_phase(33%) { This.snow(); }
+		every 30f { Orb.fire_ring(16, random_angle(), speed=2px); }
+	}
+
+	void leaves() { every 20f { Rice.fire_ring(20, random_angle(), speed=2.5px); } }
+	void snow() { every 6f { Orb.fire(random_angle(), speed=2px); } }
+}
+```
+
+> It needs a health bar to itself: `bars = [[Opening], [ThreeSeasons]];`
+> It has no `time`, so `time_left` and `on_time_left` mean nothing in it.
+> Its items drop once, at its end.
+
+See: on_phase, SpellCard, LastWord
 
 ## Stage
 `class Name : Stage { }`

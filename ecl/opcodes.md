@@ -264,7 +264,8 @@ ELK SPRITE [RADIUS]              # (Enemy LooK) look (-1 invisible) and hitbox (
 EDT LABEL                        # (Enemy DeaTh code) death code: runs alone when HP hits 0, then the enemy goes
 EHP HP [STOP]                    # (Enemy HP) set HP (> 0: alive again, next boss phase; 0: die now). STOP 1: with 0, the thread stops there, unless the enemy has no HP or is dying already
 EIT POWER POINTS [PIECES]        # (Enemy ITems) items dropped each time its HP hits 0 or a threshold (default 1 1, bosses 6 10; life pieces 0)
-ETH HP LABEL [QUIET]             # (Enemy THreshold) HP threshold: when HP falls to HP, LABEL runs alone (like EDT, but it lives on); up to 6 per bar, set after EHP. QUIET 1: no items dropped, the slaves stay, the HP bar shows no new part, and it never runs once the next (not quiet) one is reached
+ETH HP LABEL [QUIET]             # (Enemy THreshold) HP threshold: when HP falls to HP, LABEL runs alone (like EDT, but it lives on); up to 6 per bar, set after EHP. QUIET 1: no items dropped, the slaves stay, the HP bar shows no new part, and it never runs once the next (not quiet) one is reached. QUIET 2: a phase of the same attack: no items either, but its slaves go, the bar shows it, and no shot takes the HP further before EPS
+EPS                              # (Enemy Phase Start) the phase it fell to (ETH with QUIET 2) starts: shots hurt it again
 EHS HP                           # (Enemy Hp Set) set HP only, the bar keeps its length (0: die now)
 EOR ENEMY                        # (Enemy ORder) order: the next instruction acts on ENEMY ($NEW after ENM / ESP / EBS) instead of this one; nothing happens if it's gone. For M instructions, ELK EIT EHP EHS EDL and SET. -2: the player (M instructions, but MBD MVP MHO MAI MHW), until this enemy is gone, PCL, or its death
 ETG ENEMY LABEL [P0 P1 P2 P3]    # (Enemy Thread Go) start a thread of ENEMY at LABEL (params into its $32-$35); it has to run the same file as this one
@@ -283,7 +284,7 @@ EHB WHERE [STYLE]                # (Enemy Health Bar) its health bar: BAR_TOP (o
 
 # ----- SPELL CARDS -----
 CRD FRAMES Name of the card      # (spell CaRD) name (rest of the line) and timer ($TIME)
-CTY TYPE                         # (Card TYpe) right after CRD: TIMEOUT (the boss can't be shot; surviving until the end captures the card) or LAST_WORD (after CRD 0: no timer and no bombs: the boss has to be shot down, and getting hit ends the card (Dissolve Spell) without losing a life). CRD alone is REGULAR
+CTY TYPE                         # (Card TYpe) right after CRD: TIMEOUT (the boss can't be shot; surviving until the end captures the card) or LAST_WORD (after CRD 0: no timer and no bombs: the boss has to be shot down, and getting hit ends the card (Dissolve Spell) without losing a life) or FINAL (after CRD 0: no timer, always the same bonus). CRD alone is REGULAR
 CGO TEXT                         # (Card GOal) right after CRD: what has to be done to capture it (rest of the line), shown under its name. No bonus without CGD
 CGD                              # (Card Goal Done) the card's goal is reached
 CFL                              # (Card FaiLed) the bonus of this card is lost; the card goes on

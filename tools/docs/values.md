@@ -800,7 +800,7 @@ Where a health bar is. `TOP`: a bar over the field; several are one under the ot
 See: setting.health_bar
 
 ## BarStyle
-How a health bar shows the attacks that share it. `COLORS`: each has its color, pink for a non-spell, then red and purple for the cards. `NOTCHES`: the bar is red, with a blue notch where each attack to come starts.
+How a health bar shows the attacks that share it. `COLORS`: each has its color, pink for a non-spell, then red, purple, blue, teal and green for the cards. `NOTCHES`: the bar is red, with a blue notch where each attack to come starts. The phases of a `FinalCard` are shown the same way.
 
 See: setting.bar_style
 

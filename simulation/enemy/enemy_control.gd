@@ -189,7 +189,8 @@ func enemy_at(x: int, y: int, r: int) -> int:
 # Damages an enemy
 func damage(enemy: int, amount: int) -> void:
 	if can_be_shot(enemy):
-		hp[bar_owner(enemy)] -= amount
+		var owner := bar_owner(enemy)
+		hp[owner] = maxi(hp[owner] - amount, mini(hp[owner], next_phase_hp(owner)))
 		if shot_label[enemy] >= 0:
 			shot_damage[enemy] += amount
 
@@ -344,16 +345,34 @@ func stop_all_player_effects() -> void:
 # HP where the enemy's next attack starts: its next threshold that isn't quiet, or 0
 func next_attack_hp(enemy: int) -> int:
 	for k in range(enemy * MAX_THRESHOLDS, (enemy + 1) * MAX_THRESHOLDS):
-		if threshold_label[k] >= 0 and threshold_quiet[k] == 0:
+		if threshold_label[k] >= 0 and threshold_quiet[k] == Threshold.ATTACK:
 			return threshold_hp[k]
 	return 0
+
+# The HP no shot can go under: where the attack's next phase starts, or none
+func next_phase_hp(enemy: int) -> int:
+	for k in range(enemy * MAX_THRESHOLDS, (enemy + 1) * MAX_THRESHOLDS):
+		if threshold_label[k] >= 0 and threshold_quiet[k] >= Threshold.PHASE:
+			return threshold_hp[k]
+	return NO_PHASE
+
+# A phase starts (EPS): its boss can be hurt again
+func start_phase(enemy: int) -> void:
+	var base := enemy * MAX_THRESHOLDS
+	if threshold_label[base] >= 0 and threshold_quiet[base] == Threshold.HELD:
+		remove_thresholds(enemy, 1)
+
+# Test for a boss who fell to its first threshold (one that isn't held)
+func is_threshold_reached(enemy: int) -> bool:
+	var first := enemy * MAX_THRESHOLDS
+	return threshold_label[first] >= 0 and hp[enemy] <= threshold_hp[first] and threshold_quiet[first] != Threshold.HELD
 
 # Which threshold counts when the HP fell past several at once: the first one
 # that isn't quiet (the next attack), or else the last
 func reached_threshold(enemy: int) -> int:
 	var base := enemy * MAX_THRESHOLDS
 	var k := 0
-	while threshold_quiet[base + k] == 1 and k + 1 < MAX_THRESHOLDS \
+	while threshold_quiet[base + k] == Threshold.QUIET and k + 1 < MAX_THRESHOLDS \
 			and threshold_label[base + k + 1] >= 0 and hp[enemy] <= threshold_hp[base + k + 1]:
 		k += 1
 	return k
@@ -363,14 +382,12 @@ func reached_threshold(enemy: int) -> int:
 func cross_threshold(enemy: int, reached := 0) -> void:
 	var base := enemy * MAX_THRESHOLDS
 	var label := threshold_label[base + reached]
-	var quiet := threshold_quiet[base + reached] == 1
-	for k in MAX_THRESHOLDS:   # the next thresholds move up
-		var from := k + reached + 1
-		var there := from < MAX_THRESHOLDS
-		threshold_hp[base + k] = threshold_hp[base + from] if there else 0
-		threshold_label[base + k] = threshold_label[base + from] if there else -1
-		threshold_quiet[base + k] = threshold_quiet[base + from] if there else 0
-	if quiet:
+	var kind := threshold_quiet[base + reached]
+	if kind == Threshold.PHASE:
+		cross_phase(enemy, reached)
+		return
+	remove_thresholds(enemy, reached + 1)
+	if kind == Threshold.QUIET:
 		stop_threads(enemy)
 		start_thread(enemy, label)
 		return
@@ -380,6 +397,36 @@ func cross_threshold(enemy: int, reached := 0) -> void:
 	stop_threads(enemy)
 	clear_player_code(enemy)   # the next attack has its own
 	start_thread(enemy, label)
+
+# The HP fell to a phase of the attack: the HP stays there until it starts
+# (EPS), and its slaves go. No items: it's the same attack
+func cross_phase(enemy: int, reached: int) -> void:
+	var first := enemy * MAX_THRESHOLDS
+	var label := threshold_label[first + reached]
+	hp[enemy] = threshold_hp[first + reached]
+	var past := reached   # the on_hp at the same HP are over too
+	while past + 1 < MAX_THRESHOLDS and threshold_label[first + past + 1] >= 0 \
+			and threshold_quiet[first + past + 1] == Threshold.QUIET and threshold_hp[first + past + 1] >= hp[enemy]:
+		past += 1
+	remove_thresholds(enemy, past)
+	threshold_hp[first] = hp[enemy]
+	threshold_label[first] = label
+	threshold_quiet[first] = Threshold.HELD
+	bar_cards[enemy] += 1   # the bar's next color
+	kills.append_array([x_pos[enemy], y_pos[enemy], 0, 0, is_boss[enemy], 0])   # (its effect)
+	delete_slaves(enemy)
+	stop_threads(enemy)
+	start_thread(enemy, label)
+
+# Removes the first thresholds: the next ones move up
+func remove_thresholds(enemy: int, count: int) -> void:
+	var base := enemy * MAX_THRESHOLDS
+	for k in MAX_THRESHOLDS:
+		var from := k + count
+		var there := from < MAX_THRESHOLDS
+		threshold_hp[base + k] = threshold_hp[base + from] if there else 0
+		threshold_label[base + k] = threshold_label[base + from] if there else -1
+		threshold_quiet[base + k] = threshold_quiet[base + from] if there else 0
 
 # Forgets the code an enemy runs when something happens to the player (EPL), and on messages (EMS)
 func clear_player_code(enemy: int) -> void:
@@ -486,10 +533,10 @@ func clear_thresholds(enemy: int) -> void:
 		threshold_quiet[enemy * MAX_THRESHOLDS + k] = 0
 
 # Adds a threshold, highest HP first
-func add_threshold(enemy: int, at_hp: int, label: int, quiet := false) -> void:
+func add_threshold(enemy: int, at_hp: int, label: int, kind := Threshold.ATTACK) -> void:
 	var base := enemy * MAX_THRESHOLDS
 	if threshold_label[base + MAX_THRESHOLDS - 1] >= 0:
-		ScriptReport.error("ETH: more than %d thresholds on one bar" % MAX_THRESHOLDS, "more than %d on_hp waiting on one health bar, with its next attacks: this one is ignored" % MAX_THRESHOLDS)
+		ScriptReport.error("ETH: more than %d thresholds on one bar" % MAX_THRESHOLDS, "more than %d on_hp or on_phase waiting on one health bar, with its next attacks: this one is ignored" % MAX_THRESHOLDS)
 		return
 	var k := MAX_THRESHOLDS - 1
 	while k > 0 and (threshold_label[base + k - 1] < 0 or threshold_hp[base + k - 1] < at_hp):
@@ -500,7 +547,7 @@ func add_threshold(enemy: int, at_hp: int, label: int, quiet := false) -> void:
 		k -= 1
 	threshold_hp[base + k] = at_hp
 	threshold_label[base + k] = label
-	threshold_quiet[base + k] = int(quiet)
+	threshold_quiet[base + k] = kind
 
 # Forgets the code waiting for a time of this card (ETT): a new timer, or its end
 func clear_alarms(card: int) -> void:

@@ -189,7 +189,7 @@ class Bad : Enemy {
 		wait(100f);
 	}
 }"""],
-	["too many on_hp", "more than 6 on_hp waiting on one health bar, with its next attacks: this one is ignored", "Bad, main", "spawn(Bad, at=(100px, 100px));", """
+	["too many on_hp", "more than 6 on_hp or on_phase waiting on one health bar, with its next attacks: this one is ignored", "Bad, main", "spawn(Bad, at=(100px, 100px));", """
 class Bad : Enemy {
 	hp = 100;
 	void main() {

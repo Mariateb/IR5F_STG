@@ -39,7 +39,7 @@ const DEATH_DROP := 5                        # power items dropped when dying
 
 # --- Spell card bonus ---
 const SPELL_BONUS_BASE := 1000000            # captured: base + time left share of the base
-const FIXED_BONUS := SPELL_BONUS_BASE * 2    # timeout card or Last Word captured: always the same
+const FIXED_BONUS := SPELL_BONUS_BASE * 2    # timeout card, Last Word or final card captured: always the same
 const SPELL_BONUS_SHOW := 180                # frames the HUD shows it
 const CAPTURE_COLLECT := 60                  # frames every item flies to the player after a capture
 

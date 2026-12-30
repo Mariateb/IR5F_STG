@@ -355,13 +355,17 @@ func test_card_types(_cards: PackedStringArray) -> void:
 		["LastWord", "bomb", false, 0, 0, "never"],
 		["LastWord", "hit", false, 0, 0, "early"],
 		["LastWord", "hit, next attack on the bar", false, 0, 0, "early"],
+		["FinalCard", "nothing", false, 0, 0, "never"],
+		["FinalCard", "shot down", true, 0, 0, "early"],
+		["FinalCard", "bomb", false, 0, 1, "never"],
+		["FinalCard", "hit", false, 1, 0, "never"],
 	]
 	for case in cases:
 		var path := "user://card_type_test.ir5f"
 		ECLScripts.clear()   # the same path, another script
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string("class Card : %s { name = 'Test'; %s%s\nvoid on_end() { This.boss.ends++; wait(600f); }\n}\n" % [case[0],
-				"" if case[0] == "LastWord" else "time = 3s;", "" if case[0] == "TimeoutCard" else "hp = 500;"]
+				"" if case[0] in StgLibrary.UNTIMED else "time = 3s;", "" if case[0] == "TimeoutCard" else "hp = 500;"]
 				+ "class Next : NonSpell { hp = 200; }\nclass Tester : Boss { bars = [[%s]]; int ends = 0; }\n" % ("Card, Next" if case[1].contains("next") else "Card"))
 		file.close()
 		var game = Scenario.create(path)

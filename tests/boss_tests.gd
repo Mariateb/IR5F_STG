@@ -16,13 +16,18 @@ func run() -> PackedStringArray:
 	check_time_out()
 	check_alone()
 	check_mistakes()
-	for kind in ["NonSpell", "SpellCard", "TimeoutCard", "LastWord"]:
+	for kind in ["NonSpell", "SpellCard", "TimeoutCard", "LastWord", "FinalCard"]:
 		check_shared(kind)
 	check_shared_time_out()
 	check_last_word_hit()
 	check_shared_left()
 	check_bosses()
 	check_shared_mistakes()
+	check_phases()
+	check_phase_strong_hit()
+	check_phases_hit()
+	check_shared_phases()
+	check_phase_mistakes()
 	return problems
 
 func fail(text: String) -> void:
@@ -378,13 +383,13 @@ func start_shared(title: String, kind: String, settings := "", rule := "ONE_DOWN
 
 func check_shared(kind: String) -> void:
 	var title := "TeamCard, a " + kind
-	var game := start_shared(title, kind, "time = 20s;" if kind != "LastWord" else "", "ALL_DOWN" if kind == "SpellCard" else "ONE_DOWN")
+	var game := start_shared(title, kind, "time = 20s;" if not kind in StgLibrary.UNTIMED else "", "ALL_DOWN" if kind == "SpellCard" else "ONE_DOWN")
 	if game == null:
 		return
 	var e := game.enemies
 	var is_card := kind != "NonSpell"
 	expect(title, look(game), { "cards": PackedStringArray(["Both" if is_card else "", ""]), "round": 2, "bullets": 20, "moon": "fights", "sun": "fights",
-			"timers": [kind != "LastWord", false] })
+			"timers": [not kind in StgLibrary.UNTIMED, false] })
 	var moon := e.boss_with(MOON)
 	var sun := e.boss_with(SUN)
 	var field := FieldRenderer.for_game(game, false)
@@ -525,3 +530,158 @@ func check_shared_mistakes() -> void:
 		var found := " / ".join(compiler.errors)
 		if (case[1] == "") != (found == "") or (case[1] != "" and not found.contains(case[1])):
 			fail("TeamCard: %s says: %s" % [case[0], found])
+
+# --- Phases (FinalCard, on_phase) -------------------------------------------------
+
+const FINAL := """class Dot : Bullet { shape = Shape.ORB; color = Color.RED; }
+class Helper : Enemy { radius = 0px; void main() { wait(9000f); } }
+class Finale : FinalCard%s { name = 'Finale'; hp = 900;
+	void main() {
+		on_phase(66%%) { print("two", This.hp); Dot.fire_ring(7, 0deg, speed=0.1px); forever { wait(1f); print("tick two"); } }
+		on_phase(300) { print("three", This.hp); wait(9000f); }
+		print("one", This.hp); summon(Helper, at=(100px, 100px)); Dot.fire_ring(20, 0deg, speed=0.1px); Dot.fire_laser(90deg, 0.1px, 60px, 8px); wait(9000f); }
+	void on_end() { print("end"); } }
+"""
+const ALONE := """class Chief : Boss { name = 'Chief'; bars = [[Finale]]; }
+class Level : Stage { void main() { spawn(Chief); wait(9000f); } }"""
+
+# Plays until the first phase is going on
+func start_final(title: String) -> GameState:
+	said.clear()
+	var game := start(title, FINAL % "" + ALONE)
+	if game != null:
+		play(game, 130)
+	return game
+
+func check_phases() -> void:
+	var game := start_final("phases")
+	if game == null:
+		return
+	var e := game.enemies
+	var boss := e.is_boss.find(1)
+	var field := FieldRenderer.for_game(game, false)
+	if texts() != ["one 900"] or game.bullets.is_used.count(1) != 20 or game.lasers.is_used.count(1) != 1:
+		fail("phases: the first one: %s" % [said])
+	if field.bar_sections(boss).size() != 3 or field.bar_sections(boss)[0][2] != 1 or field.bar_sections(boss)[2][2] != 3:
+		fail("phases: the bar is %s" % [field.bar_sections(boss)])
+	# Time alone changes nothing, and there's no timer
+	play(game, 3000)
+	if texts() != ["one 900"] or e.spell_timer[0] != 0 or e.spell_active[0] == 0:
+		fail("phases: time alone changes something: %s" % [said])
+	var score := game.player.score
+	e.damage(boss, 306)
+	play(game, 2)
+	var helpers := e.is_used.count(1)   # the stage and the boss
+	if game.bullets.is_used.count(1) != 0 or game.lasers.is_used.count(1) != 0 or helpers != 2 or e.spell_active[0] == 0:
+		fail("phases: at the notch: %d bullets, %d lasers, %d enemies" % [game.bullets.is_used.count(1), game.lasers.is_used.count(1), helpers])
+	if not game.items.is_used.count(1) == 0 or game.player.score != score:
+		fail("phases: a notch gives items or points")
+	# The boss can't be hurt until the next pattern starts, and its bar stays there
+	e.damage(boss, 100)
+	if e.hp[boss] != 594 or not field.has_health_bar(boss, ECLNames.HealthBars.BAR_TOP) or field.bar_sections(boss)[0][2] != 2:
+		fail("phases: during the pause it has %d HP, its bar is %s" % [e.hp[boss], field.bar_sections(boss)])
+	var before := game.snapshot()
+	play(game, 80)
+	var after := game.state_hash()
+	game.restore(before)
+	said.clear()
+	play(game, 80)
+	if game.state_hash() != after:
+		fail("phases: it isn't the same after a rollback")
+	if texts()[0] != "two 594" or game.bullets.is_used.count(1) != 7:
+		fail("phases: the second one: %s" % [said])
+	e.damage(boss, 100)
+	if e.hp[boss] != 494:
+		fail("phases: the second one can't be shot")
+	# The last notch, then its end
+	e.damage(boss, 194)
+	play(game, 70)
+	said.clear()
+	play(game, 10)
+	if not said.is_empty() or e.hp[boss] != 300 or field.bar_sections(boss) != [[1.0 / 3.0, 0.0, 3]]:
+		fail("phases: the third one: %s, %d HP, %s" % [said, e.hp[boss], field.bar_sections(boss)])
+	field.free()
+	e.damage(boss, 300)
+	play(game, 40)
+	if texts() != ["end"] or game.player.last_bonus != PlayerRules.FIXED_BONUS:
+		fail("phases: its end: %s, a bonus of %d" % [said, game.player.last_bonus])
+
+# One hit worth the whole card only takes it to its next phase; a script can still end it
+func check_phase_strong_hit() -> void:
+	var game := start_final("phases, a strong hit")
+	if game == null:
+		return
+	var e := game.enemies
+	var boss := e.is_boss.find(1)
+	for left in [594, 300, 0]:
+		e.damage(boss, 5000)
+		e.damage(boss, 5000)
+		if left > 0 and e.hp[boss] != left:
+			fail("phases, a strong hit: %d HP, not %d" % [e.hp[boss], left])
+		play(game, 80)
+	if e.spell_active[0] == 1 or texts().count("end") != 1:
+		fail("phases, a strong hit: it doesn't end: %s" % [said])
+	game = start_final("phases, ended by the script")
+	game.enemies.end_attack(game.enemies.is_boss.find(1))
+	play(game, 40)
+	if texts() != ["one 900", "end"]:
+		fail("phases, ended by the script: %s" % [said])
+
+# A hit costs a life and the bonus, and the card goes on to its last phase
+func check_phases_hit() -> void:
+	var game := start_final("phases, a hit")
+	if game == null:
+		return
+	var p := game.player
+	var e := game.enemies
+	var lives := p.lives
+	p.never_hit = false
+	p.invincible = 0
+	game.bullets.spawn(Vector2i(p.x_pos, p.y_pos), 0, 0, BulletManager.DEFAULT_CFG, 0)
+	play(game, 200)
+	if p.lives != lives - 1 or e.spell_active[0] == 0:
+		fail("phases, a hit: %d lives of %d, the card is there: %d" % [p.lives, lives, e.spell_active[0]])
+	for n in 3:
+		e.damage(e.is_boss.find(1), 5000)
+		play(game, 80)
+	if e.spell_active[0] == 1 or p.last_bonus != 0:
+		fail("phases, a hit: a bonus of %d" % p.last_bonus)
+
+# The card of a whole team: both bosses go to the next phase
+func check_shared_phases() -> void:
+	said.clear()
+	var game := start("shared phases", FINAL % ", TeamCard" + """class Moon : Boss { name = 'Moon'; position = (100px, 100px); bars = [[Finale]]; }
+class Sun : Boss { name = 'Sun'; position = (280px, 100px); bars = [[Finale]]; }
+class Sisters : BossTeam { bosses = [Moon, Sun]; }
+class Level : Stage { void main() { spawn(Sisters); wait(9000f); } }""")
+	if game == null:
+		return
+	play(game, 180)
+	var e := game.enemies
+	for k in 3:
+		e.damage(e.boss_with(k % 2), 5000)
+		play(game, 100)
+	var found := texts().filter(func(t): return t != "tick two")
+	if found != ["one 900", "two 594", "three 300", "end"]:
+		fail("shared phases: %s" % [found])
+
+func check_phase_mistakes() -> void:
+	var card := "class F : FinalCard { name = 'F'; %s void main() { %s } } class N : NonSpell { } "
+	var phase := "on_phase(%d%%) { } "
+	for case in [
+			[card % ["", ""], ""],
+			[card % ["", phase % 80 + phase % 60 + phase % 40 + phase % 20], ""],
+			[card % ["", phase % 80 + phase % 60 + phase % 40 + phase % 20 + phase % 10], "5 phases at most"],
+			[card % ["time = 60s;", ""], "a final card has no time"],
+			[card % ["", "on_time_left(5s) { }"], "that have a time"],
+			[card % ["", ""] + "class B : Boss { bars = [[N, F]]; }", "F needs a health bar to itself"],
+			[card % ["", ""] + "class B : Boss { bars = [[N], [F]]; }", ""],
+			["class C : SpellCard { name = 'C'; void main() { on_phase(50%) { } } }", "on_phase is for a FinalCard"],
+			["class E : Enemy { void main() { on_phase(50%) { } } }", "on_phase is for a FinalCard"],
+			["class P : Pattern { void main() { on_phase(50%) { } } }", "on_phase is for a FinalCard"]]:
+		var compiler := StgCompiler.new()
+		compiler.quiet = true
+		compiler.compile("phases", case[0])
+		var found := " / ".join(compiler.errors)
+		if (case[1] == "") != (found == "") or (case[1] != "" and not found.contains(case[1])):
+			fail("phases: %s says: %s" % [case[0], found])

@@ -1396,7 +1396,44 @@
 				"Up to 6 can be waiting on one health bar, counting the bar's next attacks. If one hit goes past several, only the last one runs.",
 				"A timeout card can't have one, since its boss can't be shot."
 			],
-			"see": "on_time_left, This.hp, set_hp"
+			"see": "on_phase, on_time_left, This.hp, set_hp"
+		}
+	],
+	"on_phase": [
+		{
+			"sig": "on_phase(int hp) { }  or  on_phase(50%) { }",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Starts the next phase of a `FinalCard` when its HP falls to this amount. The health bar shows it, by a notch or another color (`bar_style`)."
+				],
+				[
+					"text",
+					"When the HP gets there, everything the card was doing stops, the bullets and lasers go, and so do the enemies it summoned. The boss can't be hurt for one second, then the block runs."
+				]
+			],
+			"params": [
+				[
+					"hp",
+					"The HP to reach, or a percentage of the card's `hp`."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"class Finale : FinalCard {\n    name = 'Final Sign \"Finale\"';\n    hp = 6000;\n\n    void main() {\n        on_phase(50%) {\n            every 20f { Rice.fire_ring(24, random_angle(), speed=3px); }\n        }\n        every 40f { Orb.fire_ring(16, random_angle(), speed=2px); }\n    }\n}"
+				]
+			],
+			"notes": [
+				"Write it first in `main`, as `on_hp`. The block sees fields, not the variables around it.",
+				"The HP stops there: however strong a hit is, no phase can be skipped.",
+				"A card has 5 phases at most, its `main` included.",
+				"No items drop, and it's still the same card, with the same bonus.",
+				"What the attack did with zones, walls, effects on the player and the game's speed ends too."
+			],
+			"see": "FinalCard, on_hp, bar_style (setting)"
 		}
 	],
 	"on_time_left": [
@@ -1425,7 +1462,7 @@
 			"notes": [
 				"Write it first in `main`, as `on_hp`. The block sees fields, not the variables around it.",
 				"Up to 4 can be waiting at once.",
-				"It's for attacks with a time: not for a Last Word, an enemy or a stage."
+				"It's for attacks with a time: not for a Last Word, a final card, an enemy or a stage."
 			],
 			"see": "on_hp, time_left"
 		}
@@ -2020,7 +2057,7 @@
 			"intro": [
 				[
 					"text",
-					"An attack that all the bosses of a `BossTeam` do together. It goes after the type of the attack, which can be any of them: `NonSpell`, `SpellCard`, `TimeoutCard` or `LastWord`. It has one `main`, one name, one timer, one bonus and one health bar. Shooting any of the bosses lowers that bar, and they all go down with it, whatever `next_attack` says."
+					"An attack that all the bosses of a `BossTeam` do together. It goes after the type of the attack, which can be any of them: `NonSpell`, `SpellCard`, `TimeoutCard`, `LastWord` or `FinalCard`. It has one `main`, one name, one timer, one bonus and one health bar. Shooting any of the bosses lowers that bar, and they all go down with it, whatever `next_attack` says."
 				],
 				[
 					"text",
@@ -2039,7 +2076,7 @@
 				"It has no `position`: each boss goes to its own. How it moves (`gravity`, `bounces`...) is for each of them.",
 				"A boss with a `TeamCard` can't be fought without its team."
 			],
-			"see": "BossTeam, This.bosses, bars, SpellCard, NonSpell, TimeoutCard, LastWord"
+			"see": "BossTeam, This.bosses, bars, SpellCard, NonSpell, TimeoutCard, LastWord, FinalCard"
 		}
 	],
 	"NonSpell": [
@@ -2089,7 +2126,7 @@
 			"notes": [
 				"In it, `This` is the boss, and `This.hp` the card's own HP."
 			],
-			"see": "TimeoutCard, LastWord, NonSpell, on_hp"
+			"see": "TimeoutCard, LastWord, FinalCard, NonSpell, on_hp"
 		}
 	],
 	"TimeoutCard": [
@@ -2137,7 +2174,37 @@
 			"notes": [
 				"It has no `time`, so `time_left` and `on_time_left` mean nothing in it."
 			],
-			"see": "SpellCard"
+			"see": "SpellCard, FinalCard"
+		}
+	],
+	"FinalCard": [
+		{
+			"sig": "class Name : FinalCard { }",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"A spell card in several phases, and with no time limit. Each `on_phase` is a notch on its health bar: when the HP gets there, the bullets are cleared and another pattern starts, without the card ending. Only its HP changes the phase, and only its HP ends it."
+				],
+				[
+					"text",
+					"It's captured, for a fixed bonus, by shooting the boss down without being hit and without bombing in any of its phases. A hit costs a life and the bonus, as in a `SpellCard`, and the card goes on."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class ThreeSeasons : FinalCard {\n    name = \"Three Seasons\";\n    hp = 6000;\n\n    void main() {\n        on_phase(66%) { This.leaves(); }\n        on_phase(33%) { This.snow(); }\n        every 30f { Orb.fire_ring(16, random_angle(), speed=2px); }\n    }\n\n    void leaves() { every 20f { Rice.fire_ring(20, random_angle(), speed=2.5px); } }\n    void snow() { every 6f { Orb.fire(random_angle(), speed=2px); } }\n}"
+				]
+			],
+			"notes": [
+				"It needs a health bar to itself: `bars = [[Opening], [ThreeSeasons]];`",
+				"It has no `time`, so `time_left` and `on_time_left` mean nothing in it.",
+				"Its items drop once, at its end."
+			],
+			"see": "on_phase, SpellCard, LastWord"
 		}
 	],
 	"Stage": [
@@ -13126,7 +13193,7 @@
 			"intro": [
 				[
 					"text",
-					"How a health bar shows the attacks that share it. `COLORS`: each has its color, pink for a non-spell, then red and purple for the cards. `NOTCHES`: the bar is red, with a blue notch where each attack to come starts."
+					"How a health bar shows the attacks that share it. `COLORS`: each has its color, pink for a non-spell, then red, purple, blue, teal and green for the cards. `NOTCHES`: the bar is red, with a blue notch where each attack to come starts. The phases of a `FinalCard` are shown the same way."
 				],
 				[
 					"text",

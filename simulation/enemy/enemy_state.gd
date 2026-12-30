@@ -37,6 +37,7 @@ static var NO_CURVE := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])   # a thread w
 const CURVE_SIZE := 8   # BEZ: x0 y0 x1 y1 x2 y2 x3 y3. CRV: see Shape
 enum Shape { SCRIPT, ADDRESS, START, END, P0, P1, P2, P3 }   # what CRV keeps
 const CURVE_THREAD := GameBoard.MAX_ENEMIES * MAX_THREADS     # a spare thread, to compute the points of a CRV
+const NO_PHASE := -0x7FFFFFFF    # next_phase_hp(): nothing stops the HP
 const MAX_THRESHOLDS := 6     # ETH per HP bar, quiet ones included (a non-spell + 2 cards needs 2)
 const CHILD_PARAMS := 4
 const THREAD_PARAMS := 4
@@ -131,9 +132,15 @@ var mortal: PackedByteArray        # 1 if it dies when its HP reaches 0 (spawned
 var dying: PackedByteArray         # 1 while its death code (EDT) runs
 var death_label: PackedInt32Array  # EDT address, -1 = none
 # HP thresholds (ETH), highest first
+enum Threshold {
+	ATTACK,   # the next attack starts there
+	QUIET,    # no drops, its slaves stay, not a part of the bar (on_hp)
+	PHASE,    # the same attack changes: the HP stops there, no drops, its slaves go (on_phase)
+	HELD,     # a phase that isn't started yet (EPS): the HP stays there
+}
 var threshold_hp: PackedInt32Array     # when HP falls to this...
 var threshold_label: PackedInt32Array  # ...this code runs alone (-1 = none)
-var threshold_quiet: PackedByteArray   # 1: no drops, its slaves stay, not a part of the bar (on_hp)
+var threshold_quiet: PackedByteArray   # a Threshold
 # Code run when something happens to the player (EPL), PLAYER_EVENTS per enemy
 var player_label: PackedInt32Array # its address, -1 = none
 var player_task: PackedInt32Array  # the thread it ran on last (task_number): not started again while it's running

@@ -30,12 +30,12 @@ func read_bars(cls: String) -> Array:
 		for a in (item.items if item.get("n") == "list" else [item]):
 			var name: String = a.get("path", "")
 			if a.get("n") != "name" or not compiler.classes.has(name) or not compiler.classes[name].kind in StgLibrary.ATTACKS:
-				compiler.err(a.get("line", given.line), "bars needs attacks (classes that extend NonSpell, SpellCard, TimeoutCard or LastWord)%s" % StgCompiler.did_you_mean(name, compiler.classes.keys()))
+				compiler.err(a.get("line", given.line), "bars needs attacks (classes that extend NonSpell, SpellCard, TimeoutCard, LastWord or FinalCard)%s" % StgCompiler.did_you_mean(name, compiler.classes.keys()))
 				continue
 			bar.append(name)
-		var shared := bar.filter(is_team_card)
-		if not shared.is_empty() and bar.size() > 1:
-			compiler.err(item.get("line", given.line), "%s needs a health bar to itself: [%s]" % [shared[0], shared[0]])
+		var alone := bar.filter(func(a): return is_team_card(a) or compiler.classes[a].kind == "FinalCard")
+		if not alone.is_empty() and bar.size() > 1:
+			compiler.err(item.get("line", given.line), "%s needs a health bar to itself: [%s]" % [alone[0], alone[0]])
 		if bar.size() > StgLibrary.MAX_BAR_ATTACKS:
 			compiler.err(item.line, "a bar holds %d attacks at most" % StgLibrary.MAX_BAR_ATTACKS)
 		elif not bar.is_empty():
@@ -139,12 +139,14 @@ func write_card(cls: String) -> void:
 		var name := compiler.text_setting(cls, "name")
 		if name == "":
 			compiler.err(line, "%s needs a name: name = 'Sign \"Name\"';" % cls)
-		compiler.emit("CRD %s %s" % ["0" if kind == "LastWord" else compiler.setting_value(cls, "time").x, name], line)
+		compiler.emit("CRD %s %s" % ["0" if kind in StgLibrary.UNTIMED else compiler.setting_value(cls, "time").x, name], line)
 		if kind == "TimeoutCard":
 			compiler.emit("CTY TIMEOUT", line)
 		elif kind == "LastWord":
 			compiler.emit("CTY LAST_WORD", line)
-		if kind != "LastWord":   # its time waits for its main
+		elif kind == "FinalCard":
+			compiler.emit("CTY FINAL", line)
+		if not kind in StgLibrary.UNTIMED:   # its time waits for its main
 			compiler.emit("TMR %s %d" % [compiler.setting_value(cls, "time").x, StgLibrary.ATTACK_INTRO], line)
 		var goal := compiler.text_setting(cls, "goal")
 		if goal != "":
@@ -259,7 +261,7 @@ func team_boss(name: String, line: int) -> Dictionary:
 
 # Starts the thread that ends the attack when its time is over
 func write_clock(line: int) -> void:
-	if compiler.unit.has("bottom") and compiler.unit.get("has_clock", compiler.classes[compiler.unit.cls].kind != "LastWord"):
+	if compiler.unit.has("bottom") and compiler.unit.get("has_clock", not compiler.classes[compiler.unit.cls].kind in StgLibrary.UNTIMED):
 		compiler.uses_clock = true
 		compiler.emit("TGO __clock %s" % compiler.unit.bottom, line)
 
@@ -324,6 +326,13 @@ func write_attack_end(u: Dictionary, is_last := false) -> void:
 		compiler.emit("ETD %d\nJMP %s ($INTEAM)" % [int(is_last), in_team], line)
 	if compiler.classes[u.cls].kind == "NonSpell":
 		compiler.emit("XCL -1 NORMAL", line)
+	write_effects_end(line)
+	if in_team != "":
+		compiler.emit(in_team + ":", line)
+	compiler.write_engine_call(u, "on_end", line)
+
+# What an attack did to the field and to the player ends
+func write_effects_end(line: int) -> void:
 	if compiler.uses_areas:
 		compiler.emit("XAR", line)
 	if compiler.uses_walls:
@@ -332,6 +341,10 @@ func write_attack_end(u: Dictionary, is_last := false) -> void:
 		compiler.emit("PCL", line)
 	if compiler.uses_slow_motion:
 		compiler.emit("SLO 0", line)
-	if in_team != "":
-		compiler.emit(in_team + ":", line)
-	compiler.write_engine_call(u, "on_end", line)
+
+# Between two phases of a FinalCard: the field is cleared, then a rest during
+# which nothing hurts the boss
+func write_phase_start(line: int) -> void:
+	compiler.emit("XCL -1 NORMAL", line)
+	write_effects_end(line)
+	compiler.emit("PAU %d\nEPS" % StgLibrary.PHASE_REST, line)
