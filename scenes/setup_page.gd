@@ -37,6 +37,7 @@ var shot_type := 0
 var characters := {}             # id -> Character, the ones already read
 var sections := PackedStringArray()   # where it can start: "" = its beginning, then its sections
 var section := 0                 # which of them
+var has_difficulty := true       # false: the stage is the same on all of them (Stage.has_difficulty)
 var full_power := true           # from a section: what came before would have given it
 var scores := Scores.new()
 var version := ""                # the stage's files, for the scores
@@ -59,6 +60,7 @@ func open(p_stage: String) -> void:
 	ECLScripts.clear()   # the stage may have changed
 	version = Scores.load_version(stage)
 	sections = list_sections(stage)
+	has_difficulty = not ECLScripts.has_option(ECLParser.load_ecl(stage), "NO_DIFFICULTY")
 	scores = Scores.load_file()
 	section = 0
 	full_power = true
@@ -77,13 +79,19 @@ static func list_sections(path: String) -> PackedStringArray:
 
 # Shows the rows that make sense now, on one of them
 func show_rows(on: Row) -> void:
-	rows = [Row.LEVEL, Row.CHARACTER, Row.SHOT_TYPE]
+	rows = [Row.CHARACTER, Row.SHOT_TYPE]
+	if has_difficulty:
+		rows.push_front(Row.LEVEL)
 	if sections.size() > 1:
 		rows.append(Row.SECTION)
 	if section > 0:
 		rows.append(Row.POWER)
 	rows.append(Row.START)
 	list.show_rows(rows.size(), row_text, rows.find(on))
+
+# The difficulty to play, the usual one when the stage has none: one best score
+func played_level() -> int:
+	return level if has_difficulty else USUAL_LEVEL
 
 # The choices of the last time, the usual ones where the file makes no sense
 func recall() -> void:
@@ -150,7 +158,7 @@ func start() -> void:
 	if current_character().error != "":
 		return
 	remember()
-	started.emit({ "level": level, "character": ids[character], "shot_type": shot_type,
+	started.emit({ "level": played_level(), "character": ids[character], "shot_type": shot_type,
 			"start_section": sections[section], "full_power": section > 0 and full_power })
 
 # A row, as the list shows it
@@ -168,9 +176,9 @@ func score_lines() -> Array:
 	if section > 0:
 		return ["Practice: the score isn't kept", ""]
 	var id := ids[character]
-	var best := scores.best_score(stage, level, id, shot_type)
+	var best := scores.best_score(stage, played_level(), id, shot_type)
 	var line := "Best  " + (GameScreen.with_commas(best) if best > 0 else "none yet")
-	if best > 0 and scores.is_older(stage, level, id, shot_type, version):
+	if best > 0 and scores.is_older(stage, played_level(), id, shot_type, version):
 		line += "  (older version)"
 	var cards := scores.stage_cards(stage)
 	return [line, "Cards captured  %d of the %d seen" % cards if cards[1] > 0 else ""]

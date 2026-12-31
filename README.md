@@ -85,6 +85,13 @@ that are only there to look good), the keys, and the buttons of a gamepad (it wo
 without setting anything: the stick or the d-pad, A to shoot, B to bomb, RB to
 focus, Start to pause). They're kept in `settings.json`, in the game's user folder.
 
+### Continue
+
+After a game over, "Continue" goes on from where you were, with new lives and
+bombs and full power, 3 times at most in a game (`MAX_CONTINUES` in
+`simulation/player.gd`). The score starts again from 0: the best score is the one
+you had before the first continue.
+
 ### Scores
 
 The page of a stage shows the best score for each difficulty, character and shot
@@ -126,7 +133,8 @@ every function, value and setting. The 21 example cards in `ecl/cards/`
 are short, go from easy to hard, and show a few features each.
 In `ecl/stages/`, `wooden_bridge.ir5f`, `misty_lake.ir5f` and `great_hall.ir5f`
 are small stages to start from: waves, a midboss, a boss, each with its own
-background.
+background. `night_storm.ir5f` is an Extra stage: longer, much harder, and the same
+on every difficulty.
 
 Scripts compile to a bytecode, ECL, documented in `ecl/ecl_reference.html`.
 You never need to write it, but it's what the engine runs.

@@ -1,0 +1,798 @@
+// Night storm: an Extra stage. Seven to ten minutes, and the same on every
+// difficulty: its numbers have no easy | normal | hard | lunatic values.
+//    It opens with streams: dense, fast bullets all aimed at the player. Move a
+//    little at a time, always the same way, and turn back between two lines.
+//    Then thicker waves, a midboss with a card, and a boss with six.
+//    Shows: a stage without difficulties (has_difficulty) that starts at full
+//    power (full_power), streaming, bullets left by defeated enemies, wind that pushes the
+//    player (Player.push), bullets that can be shot down (hp), a trail, curved
+//    lasers, a field in the dark (Screen.darken), on_draw, the rain and its wind,
+//    a TimeoutCard and a FinalCard at the end of a fight.
+//    Start in the middle with start_section = "waves", "midboss", "squall" or "boss".
+
+class Needle : Bullet { shape = Shape.KUNAI; color = Color.RED; spawn_time = Speed.FAST; }
+class Rice : Bullet { shape = Shape.RICE; color = Color.CYAN; spawn_time = Speed.FAST; }
+class Arrow : Bullet { shape = Shape.ARROWHEAD; color = Color.BLUE; spawn_time = Speed.FAST; }
+class Orb : Bullet { shape = Shape.ORB; color = Color.PURPLE; spawn_time = Speed.FAST; }
+class Cloud : Bullet { shape = Shape.BIG_ORB; color = Color.BLUE; spawn_time = Speed.NORMAL; }
+class Bolt : Bullet { shape = Shape.LASER; color = Color.YELLOW; }
+
+// Lightning that looks for its way. It flies like a curved laser
+class Zigzag : Bolt {
+	void main() {
+		turn(28deg, wait=7f);
+		repeat 8 {
+			turn(-56deg, wait=14f);
+			turn(56deg, wait=14f);
+		}
+	}
+}
+
+// A cloud that leaves drops behind it. They fall after a moment
+class Drop : Bullet {
+	shape = Shape.SMALL_ORB;
+	color = Color.CYAN;
+	spawn_time = Speed.FAST;
+
+	void main() {
+		wait(40f);
+		set_angle(Direction.DOWN);
+		accelerate(0.04px, 50f);
+	}
+}
+
+class RainCloud : Cloud { trail = Drop; trail_every = 14f; }
+
+// ---------------------------------------------------------------------------
+// Fairies
+// ---------------------------------------------------------------------------
+
+// Crosses the top of the field, and never stops firing at the player.
+// `side` is where it goes: 1 is right
+class Streamer : Enemy {
+	look = Look.FAIRY_RED;
+	hp = 18;
+	power_items = 1;
+	point_items = 1;
+	int side = 1;
+
+	void main() {
+		move(This.side == 1 ? Direction.RIGHT : Direction.LEFT, speed=2.6px);
+		wait(12f);
+		repeat 26 {
+			play_sound(Sound.ATTACK_BRIGHT);
+			Needle.fire(angle_to_player, speed=5px);
+			wait(4f);
+		}
+	}
+}
+
+// Stays, and fires three streams' worth by itself
+class Gunner : Enemy {
+	look = Look.FAIRY_BIG;
+	hp = 420;
+	power_items = 6;
+	point_items = 8;
+
+	void main() {
+		move_to((This.x, 70px), 40f, Easing.OUT, wait=true);
+		repeat 5 {
+			repeat 16 {
+				play_sound(Sound.ATTACK_BRIGHT);
+				Needle.fire_layers(1, 2, angle_to_player, slowest=4.6px, fastest=5.4px);
+				wait(4f);
+			}
+			wait(26f);                       // the time to turn back
+		}
+		move(Direction.UP, speed=2.5px);
+	}
+
+	void on_death() {
+		play_sound(Sound.TWINKLE);
+		clear_bullets(fade=Speed.NORMAL);
+	}
+}
+
+// Dives, throws a fan on its way, and leaves a last bullet when it's shot
+class Diver : Enemy {
+	look = Look.FAIRY_BLUE;
+	hp = 16;
+	power_items = 1;
+	point_items = 1;
+	Angle bend = 0deg;
+
+	void main() {
+		move(Direction.DOWN, speed=3px);
+		wait(28f);
+		play_sound(Sound.ATTACK_MID);
+		Rice.fire_fan(5, angle_to_player, spread=50deg, speed=3.4px);
+		curve(This.bend, 70f);
+	}
+
+	void on_death() {
+		if (distance_to_player > 110px) { Needle.fire(angle_to_player, speed=3.6px, color=Color.WHITE); }
+	}
+}
+
+// Stops and turns a double spiral
+class Spinner : Enemy {
+	look = Look.FAIRY_GREEN;
+	hp = 200;
+	power_items = 4;
+	point_items = 4;
+
+	void main() {
+		move_to((This.x, 90px), 40f, Easing.OUT, wait=true);
+		Angle turn = random_angle();
+		repeat 44 {
+			play_sound(Sound.TWINKLE_SHORT);
+			Rice.fire_ring(4, turn, speed=3px, color=Color.GREEN);
+			Rice.fire_ring(4, -turn, speed=2.4px, color=Color.TEAL);
+			turn += 13deg;
+			wait(6f);
+		}
+		move(Direction.UP, speed=2px);
+	}
+}
+
+// Rings one after the other, faster and faster
+class Ringer : Enemy {
+	look = Look.FAIRY_PINK;
+	hp = 110;
+	power_items = 2;
+	point_items = 3;
+
+	void main() {
+		move_to((This.x, 80px), 36f, Easing.OUT, wait=true);
+		for (int i = 0; i < 5; i++) {
+			play_sound(Sound.ATTACK_MID);
+			Orb.fire_ring(20, angle_to_player + 9deg, speed=2.2px + 0.35px * i, color=Color.PINK);
+			wait(26f);
+		}
+		move(Direction.UP, speed=2.5px);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The midboss
+// ---------------------------------------------------------------------------
+
+class MidbossAttack : NonSpell {
+	hp = 1500;
+	time = 24s;
+
+	void main() {
+		int way = 1;
+		forever {
+			Angle turn = angle_to_player;
+			repeat 14 {
+				play_sound(Sound.ATTACK_MID);
+				Arrow.fire_ring(9, turn, speed=3.4px);
+				Arrow.fire_ring(9, turn, speed=2.6px, color=Color.CYAN);
+				turn += way * 5deg;
+				wait(5f);
+			}
+			way = -way;
+			move_randomly(90px, 20px, 34f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+}
+
+// Rain that falls at a slant. The wind swings from one side to the other, and
+// the fans come through it
+class ColdRain : SpellCard {
+	name = "Cold Rain";
+	hp = 2800;
+	time = 45s;
+	position = (Field.center.x, 90px);
+
+	void main() {
+		start(This.throw_fans());
+		Angle wind = 0deg;
+		Angle swing = 0.4deg;
+		int count = 0;
+		every 2f {
+			Rice.fire(Direction.DOWN + wind, speed=random(3px, 4.4px), at=(random(0px, Field.width), -8px));
+			wind += swing;
+			if (wind > 22deg || wind < -22deg) { swing = -swing; }
+			count++;
+			if (count % 6 == 0) { play_sound(Sound.TWINKLE_SHORT); }
+		}
+	}
+
+	void throw_fans() {
+		wait(50f);
+		every 52f {
+			play_sound(Sound.ATTACK_DARK);
+			Orb.fire_fan(7, angle_to_player, spread=84deg, speed=3px);
+			Orb.fire_fan(7, angle_to_player, spread=84deg, speed=2.4px);
+		}
+	}
+}
+
+class Midboss : Boss {
+	name = "Midboss";
+	position = (Field.center.x, 90px);
+	bars = [[MidbossAttack, ColdRain]];
+}
+
+// ---------------------------------------------------------------------------
+// The boss: attacks between the cards
+// ---------------------------------------------------------------------------
+
+class NonSpell1 : NonSpell {
+	hp = 1900;
+	time = 32s;
+
+	void main() {
+		int count = 0;
+		every 30f {
+			play_sound(Sound.ATTACK_MID);
+			for (int i = 0; i < 3; i++) {
+				Arrow.fire_ring(20, angle_to_player + (count % 2) * 8deg + i * 3deg, speed=2.6px + 0.5px * i);
+			}
+			count++;
+			if (count % 4 == 0) {
+				play_sound(Sound.ATTACK_DARK);
+				RainCloud.fire_fan(3, angle_to_player, spread=90deg, speed=2.6px);
+				move_randomly(90px, 20px, 28f, Easing.IN_OUT_SINE);
+			}
+		}
+	}
+}
+
+class NonSpell2 : NonSpell {
+	hp = 2000;
+	time = 32s;
+
+	void main() {
+		start(This.stream());
+		Angle turn = 0deg;
+		every 6f {
+			play_sound(Sound.TWINKLE_SHORT);
+			mirrored { Rice.fire_ring(4, turn, speed=2.7px); }
+			turn += 8deg;
+		}
+	}
+
+	void stream() {
+		forever {
+			wait(50f);
+			repeat 14 {
+				play_sound(Sound.ATTACK_BRIGHT);
+				Needle.fire(angle_to_player, speed=5px);
+				wait(4f);
+			}
+		}
+	}
+}
+
+class NonSpell3 : NonSpell {
+	hp = 2100;
+	time = 34s;
+
+	void main() {
+		int way = 1;
+		forever {
+			for (int i = 0; i < 12; i++) {
+				play_sound(Sound.ATTACK_BRIGHT);
+				Needle.fire_layers(3, 4, angle_to_player + way * (i * 11deg - 60deg), slowest=2.4px, fastest=4.8px, color=Color.PURPLE);
+				wait(4f);
+			}
+			play_sound(Sound.LASER_SHORT);
+			for (Angle a in circle(9, angle_to_player + 20deg)) { Zigzag.fire_curved_laser(a, speed=3px, length=26f, curve=0deg, width=8px, color=Color.PURPLE); }
+			way = -way;
+			move_randomly(100px, 20px, 26f, Easing.IN_OUT_SINE, wait=true);
+		}
+	}
+}
+
+class NonSpell4 : NonSpell {
+	hp = 2200;
+	time = 34s;
+
+	void main() {
+		Angle turn = 0deg;
+		int count = 0;
+		every 4f {
+			play_sound(Sound.ATTACK_MID);
+			Arrow.fire_ring(5, turn, speed=3.4px, color=Color.ORANGE);
+			turn += count / 45 % 2 == 0 ? 9deg : -7deg;
+			count++;
+			if (count % 18 == 0) { Orb.fire_ring(24, angle_to_player + 7deg, speed=2.5px, color=Color.RED); }
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The boss: her cards
+// ---------------------------------------------------------------------------
+
+// Hangs in the air for a moment, then drops
+class Ember : Bullet {
+	shape = Shape.DART;
+	color = Color.YELLOW;
+	spawn_time = Speed.FAST;
+
+	void main() {
+		wait(24f);
+		set_angle(Direction.DOWN);
+		accelerate(0.05px, 50f);
+	}
+}
+
+// Three bolts around the player, never on them. The air burns where they went,
+// and the embers fall
+class ForkedLightning : SpellCard {
+	name = "Forked Lightning";
+	hp = 3400;
+	time = 55s;
+	position = (Field.center.x, 80px);
+
+	void main() {
+		int count = 0;
+		every 58f {
+			start(This.strike(angle_to_player - 58deg));
+			start(This.strike(angle_to_player + 58deg));
+			start(This.strike(angle_to_player + random(-14deg, 14deg)));
+			wait(20f);
+			play_sound(Sound.ATTACK_MID);
+			Arrow.fire_ring(26, random_angle(), speed=2.8px);
+			count++;
+			if (count % 3 == 0) { move_randomly(100px, 16px, 24f, Easing.IN_OUT_SINE); }
+		}
+	}
+
+	void strike(Angle angle) {
+		Point from = This;
+		show_warning_line(angle, 40f, length=520px, width=16px, at=from);
+		wait(40f);
+		play_sound(Sound.LASER_SHORT);
+		Screen.shake(2px, 8f);
+		Bolt.fire_beam(angle, length=520px, width=14px, warning=0f, duration=10f, grow_time=2f, at=from);
+		for (int i = 1; i < 11; i++) {
+			Ember.fire(random_angle(), speed=0.5px, at=from + offset(angle, i * 38px));
+		}
+	}
+}
+
+// Fired straight, then the wind takes them, and the player with them. The rain
+// shows where it blows. It turns again and again
+class GustLeft : Rice { gravity = 0.028px; gravity_angle = 180deg; }
+class GustRight : Rice { gravity = 0.028px; gravity_angle = 0deg; color = Color.TEAL; }
+
+class Crosswind : SpellCard {
+	name = "Crosswind";
+	hp = 3400;
+	time = 55s;
+	position = (Field.center.x, 90px);
+
+	void main() {
+		int way = 1;
+		forever {
+			play_sound(Sound.ENERGY);
+			This.stage.start(blow(way * 5px));
+			wait(24f);
+			Player.push(way > 0 ? Direction.RIGHT : Direction.LEFT, speed=0.9px);
+			repeat 9 {
+				play_sound(Sound.ATTACK_MID);
+				if (way > 0) { GustRight.fire_ring(20, random_angle(), speed=2.6px); }
+				else { GustLeft.fire_ring(20, random_angle(), speed=2.6px); }
+				wait(13f);
+			}
+			play_sound(Sound.ATTACK_DARK);
+			Cloud.fire_fan(5, angle_to_player, spread=70deg, speed=3px, color=Color.WHITE);
+			way = -way;
+		}
+	}
+
+	void on_end() { This.stage.start(blow(0px)); }
+}
+
+// Falls, and breaks on the ground. It can be shot down before
+class Hail : Bullet {
+	shape = Shape.BIG_ORB;
+	color = Color.CYAN;
+	gravity = 0.05px;
+	hp = 14;
+	bounces = 1;
+	walls = Wall.BOTTOM;
+
+	void on_bounce() {
+		play_sound(Sound.TWINKLE_SHORT);
+		Chip.fire_fan(5, Direction.UP, spread=120deg, speed=2px);
+		This.disappear();
+	}
+}
+
+class Chip : Bullet { shape = Shape.CRYSTAL; color = Color.WHITE; spawn_time = Speed.FAST; }
+
+class Hailstones : SpellCard {
+	name = "Hailstones";
+	hp = 3600;
+	time = 55s;
+	position = (Field.center.x, 90px);
+
+	void main() {
+		start(This.throw_needles());
+		every 9f {
+			play_sound(Sound.ATTACK_DARK);
+			Hail.fire(Direction.DOWN + random(-12deg, 12deg), speed=random(1px, 2px), at=(random(10px, Field.width - 10px), -14px));
+		}
+	}
+
+	void throw_needles() {
+		wait(60f);
+		every 70f {
+			Angle aim = angle_to_player;
+			for (int i = 0; i < 5; i++) {
+				play_sound(Sound.ATTACK_BRIGHT);
+				Needle.fire_fan(5, aim, spread=80deg, speed=3px + 0.4px * i, color=Color.BLUE);
+				wait(3f);
+			}
+		}
+	}
+}
+
+// Everything turns around an empty circle, and the circle moves. Stay in it,
+// and dodge what the boss throws into it. Its edge is drawn
+class EyeOfTheStorm : SpellCard {
+	name = "Eye of the Storm";
+	hp = 3800;
+	time = 60s;
+	position = (Field.center.x, 70px);
+	Length eye_x = Field.center.x;
+	Length eye_y = 300px;
+
+	void main() {
+		show_warning(70f, radius=72px, at=(This.eye_x, This.eye_y));
+		play_sound(Sound.CAUTION);
+		start(This.throw_at_eye());
+		Angle turn = 0deg;
+		Angle drift = 0deg;
+		every 3f {
+			play_sound(Sound.TWINKLE_SHORT);
+			This.eye_x = Field.center.x + sin(drift, 90px);
+			This.eye_y = 300px + sin(drift * 2, 24px);
+			for (Angle a in circle(5, turn)) {
+				Arrow.fire(a + 180deg + 20deg, speed=3px, at=(This.eye_x, This.eye_y) + offset(a, 250px));
+			}
+			turn += 11deg;
+			drift += 0.6deg;
+		}
+	}
+
+	void throw_at_eye() {
+		wait(100f);
+		every 44f {
+			play_sound(Sound.ATTACK_BRIGHT);
+			Needle.fire_fan(3, angle_to_player, spread=36deg, speed=3.4px);
+			Needle.fire_fan(2, angle_to_player, spread=18deg, speed=2.8px);
+		}
+	}
+
+	void on_draw() { draw_circle((This.eye_x, This.eye_y), 80px, width=1px, color=Color.CYAN, opacity=0.4x); }
+}
+
+// The boss can't be shot, and it's dark: each bolt lights the field a little.
+// They walk after the player, three at a time and quicker and quicker, and a
+// stream like the first ones pushes them along
+class Hunted : TimeoutCard {
+	name = "Hunted by Lightning";
+	time = 40s;
+	position = (Field.center.x, 70px);
+
+	void main() {
+		Screen.darken(150px, over=1s);
+		wait(1s);
+		Frames pause = 46f;
+		forever {
+			start(This.stream(pause * 3));
+			repeat 3 {
+				start(This.strike(Player.x));
+				wait(pause);
+			}
+			wait(50f);                       // the time to turn back
+			if (pause > 28f) { pause -= 2f; }
+		}
+	}
+
+	void strike(Length x) {
+		show_warning_line(Direction.DOWN, 36f, width=20px, at=(x, -10px));
+		wait(36f);
+		play_sound(Sound.LASER_SHORT);
+		Bolt.fire_beam(Direction.DOWN, length=470px, width=18px, warning=0f, duration=12f, grow_time=2f, at=(x, -10px));
+		start(This.light_up());
+		Length first = random(0px, 90px);
+		for (int i = 0; i < 5; i++) {
+			Point from = (x, first + i * 92px);
+			Ember.fire(0deg, speed=1px, at=from);
+			Ember.fire(180deg, speed=1px, at=from);
+		}
+	}
+
+	// Slowly enough to be easy on the eyes
+	void light_up() {
+		Screen.darken(200px, over=8f);
+		wait(8f);
+		Screen.darken(150px, over=14f);
+	}
+
+	void on_end() { Screen.darken(0px, over=30f); }
+
+	void stream(Frames time) {
+		repeat time / 5f {
+			play_sound(Sound.ATTACK_BRIGHT);
+			Needle.fire(angle_to_player, speed=4.6px);
+			wait(5f);
+		}
+	}
+}
+
+// The whole fight again: rain, wind, lightning, then all the light at once
+class LastStorm : FinalCard {
+	name = "The Last Storm";
+	hp = 8000;
+	position = (Field.center.x, 110px);
+
+	void main() {
+		on_phase(75%) { This.wind(); }
+		on_phase(50%) { This.lightning(); }
+		on_phase(25%) { This.light(); }
+		This.rain();
+	}
+
+	void rain() {
+		start(This.fall());
+		Angle turn = 0deg;
+		every 7f {
+			play_sound(Sound.ATTACK_MID);
+			mirrored { Arrow.fire_ring(5, turn, speed=2.8px); }
+			turn += 9deg;
+		}
+	}
+
+	void fall() {
+		every 6f { Rice.fire(Direction.DOWN + random(-6deg, 6deg), speed=random(3px, 4px), at=(random(0px, Field.width), -8px)); }
+	}
+
+	void wind() {
+		play_sound(Sound.HORN);
+		int count = 0;
+		every 16f {
+			play_sound(Sound.ATTACK_MID);
+			Angle turn = random_angle();
+			GustLeft.fire_ring(14, turn, speed=2.8px);
+			GustRight.fire_ring(14, turn, speed=2.8px);
+			count++;
+			if (count % 5 == 0) { Needle.fire_layers(1, 5, angle_to_player, slowest=3px, fastest=5px); }
+		}
+	}
+
+	void lightning() {
+		play_sound(Sound.HORN);
+		start(This.strike_around());
+		every 24f {
+			play_sound(Sound.ATTACK_DARK);
+			Orb.fire_ring(26, random_angle(), speed=2.6px);
+		}
+	}
+
+	void strike_around() {
+		forever {
+			Length x = Player.x;
+			for (int i = -1; i <= 1; i++) {
+				show_warning_line(Direction.DOWN, 40f, width=18px, at=(x + i * 84px, -10px));
+			}
+			wait(40f);
+			play_sound(Sound.LASER_SHORT);
+			Screen.shake(2px, 8f);
+			for (int i = -1; i <= 1; i++) {
+				Bolt.fire_beam(Direction.DOWN, length=470px, width=16px, warning=0f, duration=12f, grow_time=2f, at=(x + i * 84px, -10px));
+			}
+			for (Angle a in circle(6, angle_to_player + 30deg)) { Zigzag.fire_curved_laser(a, speed=3.4px, length=26f, curve=0deg, width=8px); }
+			wait(44f);
+		}
+	}
+
+	void light() {
+		play_sound(Sound.CAUTION);
+		Screen.shake(4px, 30f);
+		Angle turn = angle_to_player + 30deg;
+		int count = 0;
+		every 5f {
+			play_sound(Sound.ATTACK_MID);
+			Arrow.fire_ring(6, turn, speed=3.8px, color=Color.YELLOW);
+			Arrow.fire_ring(6, -turn, speed=3px, color=Color.WHITE);
+			turn += count / 36 % 2 == 0 ? 7deg : -5deg;
+			count++;
+			if (count % 14 == 0) {
+				play_sound(Sound.ATTACK_DARK);
+				Cloud.fire_ring(18, angle_to_player + 10deg, speed=2.6px, color=Color.ORANGE);
+			}
+		}
+	}
+}
+
+class StormBoss : Boss {
+	name = "Extra Boss";
+	position = (Field.center.x, 90px);
+	bars = [[NonSpell1, ForkedLightning], [NonSpell2, Crosswind], [NonSpell3, Hailstones], [NonSpell4, EyeOfTheStorm], [Hunted], [LastStorm]];
+
+	void on_defeat() { play_sound(Sound.DEFEATED); }
+}
+
+// ---------------------------------------------------------------------------
+// The stage
+// ---------------------------------------------------------------------------
+
+class NightStorm : Stage {
+	label = "Extra Stage";
+	title = "Night Storm";
+	subtitle = "Between the towers, under the rain";
+	has_difficulty = false;
+	full_power = true;
+	StageEffect rain = null;
+
+	// The road and its lanterns, between skyscrapers too tall to see the top of
+	void build_street() {
+		Background.hide_side(Side.ALL);
+		Background.add_floor(Surface.STREET, y=-180px, width=300px, texture_size=300px);
+		This.build_side(-1);
+		This.build_side(1);
+		This.add_bridges(620px, 1290px, 900px);
+		This.add_bridges(900px, 1720px, 1500px);
+	}
+
+	// side: -1 for the left, 1 for the right
+	void build_side(int side) {
+		Background.add_floor(Surface.PAVEMENT, y=-180px, x=side * 450px, width=600px, texture_size=300px);
+		Decoration near = Background.add_box_row(Surface.BRICK_WALL, at=(side * 350px, 1120px), spacing=215px,
+				width=220px, height=2600px, depth=205px, distance=1px,
+				min_width=130px, min_height=700px, min_depth=130px, texture_size=200px);
+		near.set_tint(130, 125, 175);
+		Decoration behind = Background.add_box_row(Surface.BRICK_WALL, at=(side * 640px, 1770px), spacing=330px,
+				width=320px, height=3900px, depth=320px, distance=1px,
+				min_width=240px, min_height=1400px, min_depth=220px, texture_size=200px);
+		behind.set_tint(90, 95, 140);
+		Background.add_object_row(Prop.LANTERN, at=(side * 175px, -90px), spacing=322px, size=0.55x, distance=60px);
+	}
+
+	// Bridges from one side of the street to the other
+	void add_bridges(Length y, Length spacing, Length distance) {
+		Decoration bridges = Background.add_box_row(Surface.BRICK_WALL, at=(0px, y), spacing=spacing,
+				width=500px, height=60px, depth=90px, distance=distance, texture_size=200px);
+		bridges.set_tint(110, 110, 150);
+	}
+
+	// Swerves left, then as much right: the moon ends up back in the middle
+	void swerve() {
+		wait(2s);
+		Background.set_bend((-50px, 0px), over=150f, ease=Easing.IN_OUT_SINE);
+		wait(5s);
+		Background.set_bend((50px, 0px), over=5s, ease=Easing.IN_OUT_SINE);
+		wait(450f);
+		Background.set_bend((0px, 0px), over=150f, ease=Easing.IN_OUT_SINE);
+	}
+
+	void main() {
+		// Through the streets, with the city and the moon at the end
+		Background.turn_camera(-5deg);
+		Background.set_sky(Image.CITY_NIGHT, width=34deg, bottom=-16deg);
+		Background.set_sky_speed(-210deg);      // for 3 frames: the moon goes to the end of the street
+		Background.set_brightness(0.6x);
+		Background.set_fog(near=200px, far=2800px);
+		Background.set_fog_color(20, 26, 52);
+		Background.set_fog_opacity(0.5x);
+		Background.set_screen_fog(0.1x);
+		Background.set_sky_fog(4deg);
+		This.build_street();
+		Background.set_speed(26px, over=2s);
+		This.rain = Background.add_effect(Effect.RAIN, amount=0.8x, y=-180px);
+		wait(3f);
+		Background.set_sky_speed(0deg);
+		show_title(time=3s);
+
+		This.open_with_streams();
+
+		section("waves");
+		This.dive(5, 1.1deg);
+		spawn_row(Ringer, 2, from=(100px, -20px), to=(284px, -20px));
+		wait(3s);
+		This.dive(5, -1.1deg);
+		spawn_row(Spinner, 2, from=(90px, -20px), to=(294px, -20px));
+		wait(4s);
+		repeat 3 {
+			spawn_row(Diver, 8, from=(40px, -16px), to=(344px, -16px), every=6f);
+			spawn(Ringer, at=(random(100px, 284px), -20px));
+			wait(100f);
+		}
+		This.wait_for_wave(6s);
+
+		section("midboss");
+		spawn(Midboss);
+		This.wait_for_boss();
+
+		// The wind rises: everything at the same time
+		section("squall");
+		This.rain.set_amount(1.3x, over=3s);
+		Background.set_speed(36px, over=2s);
+		start(This.swerve());
+		repeat 2 {
+			This.dive(6, 1.1deg);
+			spawn(Spinner, at=(Field.center.x, -20px));
+			wait(90f);
+			This.dive(6, -1.1deg);
+			spawn_row(Ringer, 3, from=(80px, -20px), to=(304px, -20px), every=16f);
+			wait(4s);
+		}
+		spawn_row(Gunner, 2, from=(110px, -24px), to=(274px, -24px));
+		wait(3s);
+		start(This.cross(1, 8));
+		wait(3s);
+		start(This.cross(-1, 8));
+		wait(3s);
+		This.wait_for_wave(8s);
+
+		section("boss");
+		clear_bullets(fade=Speed.NORMAL);
+		Background.set_speed(30px, over=3s);
+		wait(1s);
+		spawn(StormBoss);
+		This.wait_for_boss();
+		This.rain.remove(over=3s);
+		wait(3s);
+	}
+
+	// The rain slants with the wind
+	void blow(Length speed) { This.rain.set_wind((speed, 0px), over=24f); }
+
+	// Only aimed bullets, about 35 seconds: a line from one side, a line from
+	// the other, with less and less time to turn back,
+	// then a gunner with one more line
+	void open_with_streams() {
+		wait(1s);
+		for (int i = 0; i < 6; i++) {
+			This.cross(i % 2 == 0 ? 1 : -1, 9);
+			wait(136f - i * 4f);             // the last ones pass, then the next line fires
+		}
+		wait(1s);
+		spawn(Gunner, at=(Field.center.x, -24px));
+		wait(5s);
+		This.cross(1, 9);
+		This.wait_for_wave(6s);
+	}
+
+	// A line of streamers, one behind the other
+	void cross(int side, int amount) {
+		for (int i = 0; i < amount; i++) {
+			spawn(Streamer(side=side), at=(Field.center.x - side * 204px, 40px + i % 3 * 18px));
+			wait(10f);
+		}
+	}
+
+	// Two columns that dive and turn away
+	void dive(int amount, Angle bend) {
+		repeat amount {
+			spawn(Diver(bend=bend), at=(70px, -16px));
+			spawn(Diver(bend=-bend), at=(314px, -16px));
+			wait(12f);
+		}
+	}
+
+	// Until nobody is left, or this long at most
+	void wait_for_wave(Frames longest) {
+		Frames waited = 0f;
+		while (enemy_count > 0 && waited < longest) {
+			wait(10f);
+			waited += 10f;
+		}
+		wait(1s);
+	}
+
+	void wait_for_boss() {
+		wait(2f);
+		wait_until(!This.boss.is_alive);
+		wait(2s);
+	}
+}

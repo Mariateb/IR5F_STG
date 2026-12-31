@@ -269,6 +269,8 @@ func look_at_bomb(at: Vector2) -> void:
 		return
 	for k in range(0, shots.explosions.size(), 3):
 		explosion(Vector2(shots.explosions[k], shots.explosions[k + 1]) / float(GameBoard.UNIT), shots.explosions[k + 2] / float(GameBoard.UNIT))
+	for k in range(0, shots.bursts.size(), 3):
+		shot_bursts(Vector2(shots.bursts[k], shots.bursts[k + 1]) / float(GameBoard.UNIT), shots.bursts[k + 2] / float(GameBoard.UNIT))
 	for k in range(0, shots.bullet_hits.size(), 3):
 		bullet_hit(Vector2(shots.bullet_hits[k], shots.bullet_hits[k + 1]) / float(GameBoard.UNIT), shots.bullet_hits[k + 2] == 1)
 	# The bomb's shots: trails, and a burst for each one still out when it ends
@@ -317,6 +319,11 @@ func explosion(at: Vector2, radius: float) -> void:
 	for n in EXPLOSION_SPARKS:
 		add_spark(at, randf_range(0.03, 0.1) * radius, 28, [EXPLOSION_COLOR, Color.WHITE, color][n % 3], 3.0)
 	add_twinkle(at, radius * 0.5, 20, Color.WHITE)
+
+# An ordinary shot that explodes: small, there are many
+func shot_bursts(at: Vector2, radius: float) -> void:
+	add_ring(at, radius * 0.3, radius, 12, EXPLOSION_COLOR, 2.5)
+	add_spark(at, randf_range(0.5, 1.5), 12, Color.WHITE, 2.0)
 
 # A bomb shot bursting
 func burst(at: Vector2, color: Color) -> void:

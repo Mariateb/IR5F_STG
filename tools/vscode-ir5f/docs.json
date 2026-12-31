@@ -4510,7 +4510,7 @@
 			"intro": [
 				[
 					"text",
-					"Changes what the enemy looks like, and the size of its hitbox."
+					"Changes what the enemy looks like, and its hitbox if `radius` is given."
 				]
 			],
 			"params": [
@@ -6699,7 +6699,83 @@
 				]
 			],
 			"notes": [],
-			"see": "Background.set_fog_color, Background.set_haze"
+			"see": "Background.set_fog_color, Background.set_fog_opacity, Background.set_screen_fog, Background.set_haze"
+		}
+	],
+	"Background.set_fog_opacity": [
+		{
+			"sig": "Background.set_fog_opacity(Scale amount, Frames over = 0f, Easing ease = Easing.LINEAR)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"How much the fog hides at its end."
+				]
+			],
+			"params": [
+				[
+					"Scale amount",
+					"1x hides everything, as at first. 0x is no fog at all."
+				],
+				[
+					"Frames over = 0f",
+					"How long the change takes."
+				],
+				[
+					"Easing ease = Easing.LINEAR",
+					"How the change speeds up and slows down."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Background.set_sky(Image.CITY_NIGHT, bottom=-20deg);\nBackground.set_fog(near=300px, far=4000px);\nBackground.set_fog_opacity(0.4x);        // the whole street can be seen, a little pale far away"
+				]
+			],
+			"notes": [
+				"With less than 1x, what's at the end of the fog fades into the sky: put it far away with `Background.set_fog`.",
+				"The fog in front of the sky, at the horizon, gets thinner too."
+			],
+			"see": "Background.set_fog, Background.set_screen_fog, Background.set_sky"
+		}
+	],
+	"Background.set_screen_fog": [
+		{
+			"sig": "Background.set_screen_fog(Scale amount, Frames over = 0f, Easing ease = Easing.LINEAR)",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Puts fog over the whole background, as much near as far, in the color of `Background.set_fog_color`."
+				]
+			],
+			"params": [
+				[
+					"Scale amount",
+					"0x is none, 0.2x is a thin veil, and 1x hides the background."
+				],
+				[
+					"Frames over = 0f",
+					"How long the change takes."
+				],
+				[
+					"Easing ease = Easing.LINEAR",
+					"How the change speeds up and slows down."
+				]
+			],
+			"more": [
+				[
+					"code",
+					"Background.set_fog_color(40, 50, 80);\nBackground.set_screen_fog(0.15x, over=2s);"
+				]
+			],
+			"notes": [
+				"Bullets, enemies and the player are never in it.",
+				"It's the same everywhere: for clouds that drift, see `Background.set_haze`."
+			],
+			"see": "Background.set_fog, Background.set_fog_color, Background.set_haze"
 		}
 	],
 	"Background.set_fog_color": [
@@ -7046,7 +7122,7 @@
 	],
 	"Background.add_box": [
 		{
-			"sig": "Background.add_box(Surface surface, Point at, Length width, Length height, Length depth = 0px, Length distance = 0px, Scale glow = 0x) -> Decoration",
+			"sig": "Background.add_box(Surface surface, Point at, Length width, Length height, Length depth = 0px, Length distance = 0px, Scale glow = 0x, Length texture_size = 0px) -> Decoration",
 			"in": "",
 			"for": "",
 			"intro": [
@@ -7083,6 +7159,10 @@
 				[
 					"Scale glow = 0x",
 					"Makes its bright parts shine. 1x is full, 2x at most."
+				],
+				[
+					"Length texture_size = 0px",
+					"How wide the image is; it's then repeated, from the bottom up. 0px: it covers the height once."
 				]
 			],
 			"more": [
@@ -7097,7 +7177,7 @@
 	],
 	"Background.add_box_row": [
 		{
-			"sig": "Background.add_box_row(Surface surface, Point at, Length spacing, Length width, Length height, Length depth = 0px, Scale glow = 0x, Length distance = 0px) -> Decoration",
+			"sig": "Background.add_box_row(Surface surface, Point at, Length spacing, [Length width], [Length height], Length depth = 0px, Scale glow = 0x, Length distance = 0px, Length min_width = 0px, Length min_height = 0px, Length min_depth = 0px, Length texture_size = 0px) -> Decoration",
 			"in": "",
 			"for": "",
 			"intro": [
@@ -7138,12 +7218,28 @@
 				[
 					"Length distance = 0px",
 					"How far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera."
+				],
+				[
+					"Length min_width = 0px",
+					"With one, each box gets its own width at random, from this to `width`. 0px: they're all the same."
+				],
+				[
+					"Length min_height = 0px",
+					"The same for the height. The boxes all stand as low, only their tops change."
+				],
+				[
+					"Length min_depth = 0px",
+					"The same for the depth."
+				],
+				[
+					"Length texture_size = 0px",
+					"How wide the image is; it's then repeated, from the bottom up. 0px: it covers the height once."
 				]
 			],
 			"more": [
 				[
 					"code",
-					"Background.add_box_row(Surface.BEAM_CEILING, at=(0px, 180px), spacing=200px, width=500px, height=20px, depth=30px);"
+					"Background.add_box_row(Surface.BRICK_WALL, at=(300px, 0px), spacing=220px, width=200px, height=500px, depth=200px,\n        min_width=120px, min_height=250px, min_depth=120px);        // buildings, each with its own size\nBackground.add_box_row(Surface.BEAM_CEILING, at=(0px, 180px), spacing=200px, width=500px, height=20px, depth=30px);"
 				]
 			],
 			"notes": [],
@@ -14840,7 +14936,7 @@
 			"intro": [
 				[
 					"text",
-					"What the enemy looks like, one of `Look`. It also gives the size of its hitbox, unless `radius` does."
+					"What the enemy looks like, one of `Look`. If it's not given, a boss is `FAIRY_BIG`, any other enemy `FAIRY_BLUE`."
 				]
 			],
 			"params": [],
@@ -15021,7 +15117,7 @@
 			"intro": [
 				[
 					"text",
-					"The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's the look's. 0px can't be hit at all."
+					"The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's 16px, whatever the look. 0px can't be hit at all."
 				]
 			],
 			"params": [],
@@ -15191,6 +15287,51 @@
 			"more": [],
 			"notes": [],
 			"see": "show_title, title (setting)"
+		}
+	],
+	"=has_difficulty": [
+		{
+			"sig": "bool has_difficulty = true",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Whether the stage changes with the difficulty. `false` is for an Extra stage: the menu doesn't ask for the difficulty, and keeps one best score."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"class NightStorm : Stage {\n    has_difficulty = false;\n    full_power = true;\n    void main() { wait(5s); }\n}"
+				]
+			],
+			"notes": [
+				"`difficulty` is `Difficulty.NORMAL` in a stage started from the menu without one.",
+				"It has to be `true` or `false`: it's read before the stage starts."
+			],
+			"see": "difficulty, full_power (setting)"
+		}
+	],
+	"=full_power": [
+		{
+			"sig": "bool full_power = false",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Whether the player starts the stage at full power. It's `false` if it's not given: they start with their character's own."
+				]
+			],
+			"params": [],
+			"more": [],
+			"notes": [
+				"Only for the stage the game starts with: `go_to` keeps the power the player has.",
+				"It has to be `true` or `false`: it's read before the stage starts."
+			],
+			"see": "Player.power, has_difficulty (setting)"
 		}
 	],
 	"=solid_size": [
@@ -15522,7 +15663,7 @@
 			"intro": [
 				[
 					"text",
-					"For the shots of a bomb: the shot doesn't hurt what it touches, but explodes, and hurts every enemy this close."
+					"The shot doesn't hurt what it touches, but explodes, and hurts every enemy this close. A bomb's shots also clear the bullets there, and the ones left when the bomb is over explode then."
 				]
 			],
 			"params": [],
@@ -15551,6 +15692,31 @@
 			"more": [],
 			"notes": [],
 			"see": "explosion_radius (setting)"
+		}
+	],
+	"=beam_time": [
+		{
+			"sig": "Frames beam_time = 0f",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"Makes the shot a beam, for this long: it stays on the player or the option it's fired from, and goes to the edge of the field, or to the first wall. It hurts everything in it, once every `pierce_interval` (every frame, if it's not given)."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"beam_time = 2s;\npierce_interval = 4f;"
+				]
+			],
+			"notes": [
+				"Its sprite's middle is stretched along the beam. Its `speed` does nothing (write 0px), nor do homing, bounces and the other ways to move.",
+				"A shot type's beams stop when the shot button is released. A bomb's go through walls, and with `clear_radius` they clear the bullets all along them."
+			],
+			"see": "pierce_interval (setting), clear_radius (setting)"
 		}
 	],
 	"=duration": [
@@ -15595,6 +15761,28 @@
 			],
 			"notes": [],
 			"see": "protect_player (in a bomb)"
+		}
+	],
+	"=player_speed": [
+		{
+			"sig": "Scale player_speed = 1x",
+			"in": "",
+			"for": "",
+			"intro": [
+				[
+					"text",
+					"The player's speed while the bomb lasts: `0.5x` is half as fast. As usual, if it's not given."
+				]
+			],
+			"params": [],
+			"more": [
+				[
+					"code",
+					"player_speed = 0.3x;"
+				]
+			],
+			"notes": [],
+			"see": "duration (setting)"
 		}
 	],
 	"=start": [

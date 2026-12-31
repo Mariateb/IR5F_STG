@@ -28,7 +28,10 @@ func test_menus(_cards: PackedStringArray) -> void:
 	check_errors("the cards")
 	await end_stage()
 	await end_replay()
+	await use_continues()
+	check_errors("the continues")
 	await practise()
+	await play_extra()
 	check_errors("practice")
 	await reach_sections()
 	check_errors("the end screen")
@@ -727,6 +730,70 @@ func end_replay() -> void:
 	expect("a game over in a replay", [player.end_screen.title, player.is_over(), player.game.frame > frame], ["GAME OVER", false, true])
 	runner.current_scene.free()
 
+# Loses the last life, in a card
+func lose(player: StagePlayer) -> void:
+	var game := player.game
+	game.player.lives = 0
+	game.player.invincible = 0
+	game.bullets.spawn(Vector2i(game.player.x_pos, game.player.y_pos), 0, 0, BulletManager.DEFAULT_CFG, 0)
+	await wait_steps(30 + StagePlayer.END_WAIT)
+
+func use_continues() -> void:
+	forget_scores()
+	write_script(SOLO)
+	StagePlayer.chosen_replay = ""
+	StagePlayer.chosen_stage = SCRIPT
+	StagePlayer.chosen_start = {}
+	var player: StagePlayer = await open(PLAYER)
+	await wait_steps(130)
+	player.game.player.score = 5000
+	for n in PlayerState.MAX_CONTINUES:
+		await lose(player)
+		var frame := player.game.frame
+		await wait_steps(5)
+		expect("continue %d" % n, [rows_of(player)[0], player.row_text(0)[1], player.game.frame], ["Continue", "%d left" % (PlayerState.MAX_CONTINUES - n), frame])
+		await tap("p1_shoot")
+		await wait_steps(3)
+		var p := player.game.player
+		expect("back in the game", [player.end_screen.visible, player.end_screen.list.visible, player.has_ended(), p.continues, p.lives, p.bombs, p.power, p.score < 9000 if n > 0 else p.score == 0],   # the items of the last death give points at full power
+				[false, false, false, n + 1, p.character.start_lives, p.character.start_bombs, PlayerState.MAX_POWER, true])
+		expect("the card goes on", [player.record.is_closed, player.record.cards.size(), player.game.frame > frame], [false, 0, true])
+	var scores := Scores.load_file()
+	expect("the best is from before", scores.best_score(SCRIPT, 1, "reimu", 0), 5000)
+	player.game.player.score = 9000   # doesn't count anymore
+	await lose(player)
+	expect("no more", [rows_of(player)[0], player.end_screen.about, player.end_screen.lines()[-1]], ["Retry", "", ["Continues", str(PlayerState.MAX_CONTINUES)]])
+	runner.current_scene.free()
+	scores = Scores.load_file()
+	expect("the best and the card", [scores.best_score(SCRIPT, 1, "reimu", 0), scores.stage_cards(SCRIPT)], [5000, [0, 1]])
+	expect("the card once", scores.data.stages[ScriptFolder.built_in(SCRIPT)].values(), [[0.0, 1.0]])
+	forget_scores()
+	Scores.path = "user://tests_scores.json"
+	replay_continue()
+
+# The buttons of a game with a continue give the same game again, slow motion or not
+func replay_continue() -> void:
+	for slow in [false, true]:
+		var ends := []
+		for run in 2:
+			var game := GameState.new(7)
+			if slow:
+				var owner := game.enemies.spawn(Vector2i(20 * GameBoard.UNIT, 20 * GameBoard.UNIT), 100, 0, 0, 0, true)
+				game.speed.change(128, 0, false, owner, game.enemies.generation[owner], 0)
+			game.player.lives = 0
+			for f in 300:
+				if f == 10:
+					game.bullets.spawn(Vector2i(game.player.x_pos, game.player.y_pos), 0, 0, BulletManager.DEFAULT_CFG, 0)
+				if f == 5 and game.player.can_continue():
+					fail("menus: a continue without a game over")
+				game.step(PlayerState.IN_CONTINUE if f in [5, 100, 150] else 0)
+			ends.append(game.state_hash())
+			expect("one continue", [game.player.continues, game.player.is_playing(), game.speed.is_normal()], [1, true, not slow])
+		expect("the same game", ends[0], ends[1])
+	var replay := Replay.new()
+	replay.read_buttons("%dx3" % PlayerState.IN_CONTINUE, 3)
+	expect("a replay takes it", replay.error, "")
+
 # ---------------------------------------------------------------------------
 # Practice
 # ---------------------------------------------------------------------------
@@ -744,6 +811,40 @@ func open_page(path: String) -> SetupPage:
 
 func names_of(page: SetupPage) -> Array:
 	return range(page.rows.size()).map(func(k): return page.row_text(k)[0])
+
+const EXTRA := """class Level : Stage { has_difficulty = false; full_power = true;
+	void main() { section("one"); wait(1000f); } }"""
+
+# A stage without difficulties, that starts at full power
+func play_extra() -> void:
+	write_script(EXTRA)
+	SavedFile.write(SETTINGS, {})
+	var page := open_page(SCRIPT)
+	expect("no difficulty", [page.has_difficulty, names_of(page)], [false, ["Character", "Shot type", "Start from", "Start"]])
+	page.level = 3   # chosen for another stage: remembered, not played
+	var starts := []
+	page.started.connect(func(start): starts.append(start))
+	page.start()
+	expect("the usual one is played", [starts[0].level, starts[0].full_power, int(SavedFile.read(SETTINGS).level)], [SetupPage.USUAL_LEVEL, false, 3])
+	page.open(STAGE)
+	expect("another stage has them", [page.has_difficulty, page.level, names_of(page)[0]], [true, 3, "Difficulty"])
+	page.free()
+	StagePlayer.chosen_replay = ""
+	StagePlayer.chosen_stage = SCRIPT
+	StagePlayer.chosen_start = starts[0]
+	var player: StagePlayer = await open(PLAYER)
+	expect("full power, and it counts", [player.failed, player.game.player.power, player.is_counted()], [false, PlayerState.MAX_POWER, true])
+	var again := Replay.new()
+	again.script_path = player.replay.script_path
+	again.character = player.replay.character
+	again.power = player.replay.power
+	var game := again.make_game()
+	expect("its replay too", [again.start_script(game), game.player.power], [true, PlayerState.MAX_POWER])
+	write_script("class Level : Stage { full_power = Player.lives > 1; void main() { wait(9f); } }")
+	var compiler := StgCompiler.new()
+	compiler.quiet = true
+	compiler.compile("options", FileAccess.get_file_as_string(SCRIPT))
+	expect("not known before it starts", "\n".join(compiler.errors).contains("true or false"), true)
 
 func practise() -> void:
 	write_script(SHORT)

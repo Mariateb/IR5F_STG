@@ -17,6 +17,8 @@ var bombs := 0
 var graze := 0
 var cards := []            # the cards seen, in order: [name, was it captured]
 var is_closed := false
+var cut := []              # the ones of cards that close() ended: [card slot, its place in cards]
+var continues := 0
 var is_stage := true       # false: a card on its own, the stage behind it doesn't end anything
 var going := {}            # card slot (one per boss) -> the name of its card
 
@@ -42,9 +44,24 @@ func follow(game: GameState) -> void:
 
 # The game ends here
 func close() -> void:
+	if is_closed:
+		return
+	cut.clear()
 	for card in going.keys():
+		cut.append([card, cards.size()])
 		end_card(card, false)
 	is_closed = true
+
+# The player continues after a game over. A card that's still there goes on: it's
+# only counted once
+func resume(game: GameState) -> void:
+	is_closed = false
+	continues = game.player.continues
+	cut.reverse()
+	for entry in cut:
+		if game.player.spell_seen[entry[0]] and game.enemies.spell_name[entry[0]] == cards[entry[1]][0]:
+			cards.remove_at(entry[1])
+	cut.clear()
 
 # The player leaves in the middle. The card going on counts if it was already lost
 func leave(game: GameState) -> void:

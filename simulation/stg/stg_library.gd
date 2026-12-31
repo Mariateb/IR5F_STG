@@ -62,8 +62,12 @@ const UNIT_HINTS := {
 const MOVEMENT := "Length acceleration=0, Frames acceleration_time=0, Length max_speed=0, Angle turn=0, Frames turn_time=0, " \
 	+ "Length gravity=0, Angle gravity_angle=1024, int bounces=0, int wraps=0, Wall walls=ALL, bool hits_walls=0"
 const ENEMY_SETTINGS := "Look look=0, Length radius=-1, Portrait portrait=-1, HealthBar health_bar=0, int hp=10, Point solid_size=0 0, int power_items=1, int point_items=1, int life_pieces=0, " + MOVEMENT
-const BOSS_SETTINGS := "text name=, Look look=0, Length radius=-1, Portrait portrait=-1, HealthBar health_bar=1, BarStyle bar_style=0, Point solid_size=0 0, Point position=$CX 28160, " + MOVEMENT
+const BOSS_SETTINGS := "text name=, Look look=2, Length radius=-1, Portrait portrait=-1, HealthBar health_bar=1, BarStyle bar_style=0, Point solid_size=0 0, Point position=$CX 28160, " + MOVEMENT
 const ATTACK_SETTINGS := "Point position=, int power_items=6, int point_items=10, int life_pieces=0, " + MOVEMENT
+# The bool settings of a Stage that are read before it starts, and the ECL of
+# each once it isn't its default (OPT, ECLScripts.has_option)
+const STAGE_OPTIONS := { "has_difficulty": ["0", "NO_DIFFICULTY"], "full_power": ["1", "FULL_POWER"] }
+
 const CLASSES := {
 	"Enemy": ENEMY_SETTINGS,
 	"Entity": "Look look=-1, Length radius=4096, HealthBar health_bar=0, Point solid_size=0 0, int hp=0, int power_items=0, int point_items=0, int life_pieces=0, " + MOVEMENT,
@@ -76,14 +80,14 @@ const CLASSES := {
 	"TimeoutCard": "text name=, text goal=, Frames time=1800, " + ATTACK_SETTINGS,
 	"LastWord": "text name=, text goal=, int hp=2000, " + ATTACK_SETTINGS,
 	"FinalCard": "text name=, text goal=, int hp=2000, " + ATTACK_SETTINGS,
-	"Stage": "text label=, text title=, text subtitle=",   # what show_title() shows
+	"Stage": "text label=, text title=, text subtitle=, bool has_difficulty=1, bool full_power=0",   # what show_title() shows, then how it starts (STAGE_OPTIONS)
 	"Pattern": "",   # its fields are its settings
 	"Dialogue": "bool is_interactive=1, Frames line_time=0, Point offset=0 0",   # a pattern whose say() waits for the shoot key, or its time
 	"Curve": "Angle start=0, Angle end=4096",   # what t goes from and to. Its fields are settings too
 	"Bullet": BULLET_SETTINGS,
 	"PlayerShot": SHOT_SETTINGS,
 	"ShotType": "text name=",   # and bomb = a Bomb class
-	"Bomb": "text name=, Frames duration=150, Frames invincibility=210",
+	"Bomb": "text name=, Frames duration=150, Frames invincibility=210, Scale player_speed=256",
 }
 # Names that changed: old -> new
 const RENAMED := { "curve_path": "curve", "follow": "move_along" }
@@ -429,6 +433,8 @@ const FUNCTIONS := {
 	"Background.add_plane": ["Surface surface, Point at, Angle angle=0, Length width=0, Length texture_size=81920, Scale opacity=256, Scale glow=0", "GPL {surface} {at} {angle} {width} {texture_size} {opacity} {glow}"],
 	"Background.set_fog": ["Length near, Length far, Frames over=0, Easing ease=LINEAR", "GFG {near} {far} {over} {ease}"],
 	"Background.set_fog_color": ["int red, int green, int blue, Frames over=0", "GFC {red} {green} {blue} {over}"],
+	"Background.set_fog_opacity": ["Scale amount, Frames over=0, Easing ease=LINEAR", "GFO {amount} {over} {ease}"],
+	"Background.set_screen_fog": ["Scale amount, Frames over=0, Easing ease=LINEAR", "GFS {amount} {over} {ease}"],
 	"Background.set_brightness": ["Scale level, Frames over=0", "GLT {level} {over}"],
 	"Background.set_sky": ["Image image, Frames over=0, Angle width=683, Angle bottom=0", "GSK {image} {over} {width} {bottom}"],
 	"Background.set_sky_color": ["int red, int green, int blue, Frames over=0", "GKC {red} {green} {blue} {over}"],
@@ -437,8 +443,8 @@ const FUNCTIONS := {
 	"Background.hide_sky": ["Frames over=0", "GKX {over}"],
 	"Background.add_object": ["Prop object, Point at, Scale size=256, Length distance=0, Scale glow=0", "GOB {object} {at} {size} {distance} {glow}"],
 	"Background.add_object_row": ["Prop object, Point at, Length spacing, Scale size=256, Scale glow=0, Length distance=0", "GOR {object} {at} {spacing} {size} {glow} {distance}"],
-	"Background.add_box": ["Surface surface, Point at, Length width, Length height, Length depth=0, Length distance=0, Scale glow=0", "GBX {surface} {at} {width} {height} {depth} {distance} {glow}"],
-	"Background.add_box_row": ["Surface surface, Point at, Length spacing, Length width, Length height, Length depth=0, Scale glow=0, Length distance=0", "GBR {surface} {at} {spacing} {width} {height} {depth} {glow} {distance}"],
+	"Background.add_box": ["Surface surface, Point at, Length width, Length height, Length depth=0, Length distance=0, Scale glow=0, Length texture_size=0", "GBX {surface} {at} {width} {height} {depth} {distance} {glow}\n?texture_size GBS 0 0 0 {texture_size}"],
+	"Background.add_box_row": ["Surface surface, Point at, Length spacing, Length width, Length height, Length depth=0, Scale glow=0, Length distance=0, Length min_width=0, Length min_height=0, Length min_depth=0, Length texture_size=0", "GBR {surface} {at} {spacing} {width} {height} {depth} {glow} {distance}\nGBS {min_width} {min_height} {min_depth} {texture_size}"],
 	"Background.scatter": ["Prop object, int amount, Length width, Length y=-51200, Length x=0, Length gap=0, Scale min_size=256, Scale max_size=256, Length distance=0, Scale glow=0", "GSR {object} {x} {y} {amount} {width} {gap} {min_size} {max_size} {distance} {glow}"],
 	"Background.add_effect": ["Effect effect, Scale amount=256, Length y=-51200, Length height=0, Frames over=0", "GEF {effect} {amount} {y} {height} {over}"],
 	"Background.clear_objects": ["int now=0", "GOX {now}"],
@@ -715,7 +721,7 @@ const SHOT_SETTINGS := "Sprite sprite, int damage=1, Length hitbox=0, Scale size
 	+ "Frames homing_delay=-1, int homing_ease=6, Angle homing_turn=64, Angle homing_growth=16, Frames homing_ramp_time=6, " \
 	+ "Length acceleration=0, Frames acceleration_time=0, Length max_speed=0, Angle turn=0, Frames turn_time=0, " \
 	+ "Length gravity=0, Angle gravity_angle=1024, int bounces=0, int wraps=0, Wall walls=ALL, Frames pierce_interval=0, " \
-	+ "Length clear_radius=0, Length explosion_radius=0, Length explosion_distance=2048"
+	+ "Length clear_radius=0, Length explosion_radius=0, Length explosion_distance=2048, Frames beam_time=0"
 
 # As STYLE_KEPT: written as soon as one shot of the script sets one of them
 const SHOT_TOOLS := [
@@ -728,8 +734,9 @@ const SHOT_TOOLS := [
 	[["pierce_interval"], "PRC {pierce_interval}"],
 	[["clear_radius"], "SCL {clear_radius}"],
 	[["explosion_radius"], "EXP {explosion_radius} {explosion_distance}"],
+	[["beam_time"], "BEM {beam_time}"],
 ]
-const BOMB_SETTINGS := ["clear_radius", "explosion_radius"]   # shots of bombs only
+const BOMB_SETTINGS := ["clear_radius"]   # shots of bombs only
 
 # ---------------------------------------------------------------------------
 

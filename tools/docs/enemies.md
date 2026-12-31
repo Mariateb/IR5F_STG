@@ -641,7 +641,7 @@ See: summon, spawn_ring, summon_row
 # enemies
 
 ## set_look
-Changes what the enemy looks like, and the size of its hitbox.
+Changes what the enemy looks like, and its hitbox if `radius` is given.
 
 - look: its new look, one of `Look`.
 - radius: the radius of its hitbox. 0px can't be hit. If it's not given, it doesn't change.

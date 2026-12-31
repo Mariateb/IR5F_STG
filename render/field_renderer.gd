@@ -75,6 +75,7 @@ const ITEMS_SHEET := preload("res://assets/items/items.png")   # regions: Items
 # Character); these are only the looks shared by every character
 const SHOT_ALPHA := 0.7          # shots are see-through, so bullets stay readable
 const BOMB_SHOT_ALPHA := 0.9     # the bomb's shots (its look), less see-through
+const BEAM_OPENS := 6.0           # frames a beam takes to open, and to close
 const OPTION_SPIN := 0.1         # radians per frame
 # Its trail (RenderSettings.player_trail)
 const TRAIL_FRAMES := 9          # how far back it goes, an image every TRAIL_STEP
@@ -203,7 +204,6 @@ func _init(p_enemies: EnemyManager, p_bullets: BulletManager, p_player: PlayerSt
 	ring_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # a laser too
 	enemy_layer = Node2D.new()
 	enemy_layer.draw.connect(draw_in_between.bind(draw_enemy_sprites))
-	enemy_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	item_layer = Node2D.new()
 	item_layer.draw.connect(draw_in_between.bind(draw_items))
 	hitbox_layer = Node2D.new()
@@ -296,7 +296,7 @@ func apply_settings() -> void:
 	top_layer.material = LaserRenderer.body_material()
 	ring_layer.material = LaserRenderer.body_material()
 	var aa := RenderSettings.shared.antialias
-	for layer in [shot_layer, item_layer, player_layer]:
+	for layer in [shot_layer, enemy_layer, item_layer, player_layer]:
 		layer.material = SpriteShaders.material(SpriteShaders.SPRITE) if aa else null
 		layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if aa else CanvasItem.TEXTURE_FILTER_NEAREST
 
@@ -428,8 +428,21 @@ func draw_shots() -> void:
 		var turn := deg_to_rad(spin * shots.age[i]) if spin != 0.0 else shots.flight_angle(i) * TAU / GameBoard.ANGLE_UNIT + PI / 2
 		shot_layer.draw_set_transform(pos, turn)
 		var drawn := region.size * (shots.size[i] / 256.0)   # SSZ
-		shot_layer.draw_texture_rect_region(sprite_sheets[shots.sprite[i]], Rect2(-drawn / 2, drawn), region, bomb_tint if shots.from_bomb[i] else tint)
+		var color := bomb_tint if shots.from_bomb[i] else tint
+		if shots.beam[i] > 0:
+			draw_beam(sprite_sheets[shots.sprite[i]], region, drawn, shots.reach[i] / float(GameBoard.UNIT),
+					minf(minf(shots.age[i], shots.beam[i]) / BEAM_OPENS, 1.0), color)
+			continue
+		shot_layer.draw_texture_rect_region(sprite_sheets[shots.sprite[i]], Rect2(-drawn / 2, drawn), region, color)
 	shot_layer.draw_set_transform(Vector2.ZERO)
+
+# A beam going up from 0 0: the sprite's bottom half, then its middle row
+# stretched as far as the beam goes. open: how wide it is now, 0 to 1
+func draw_beam(sheet: Texture2D, region: Rect2, drawn: Vector2, reach: float, open: float, color: Color) -> void:
+	var width := drawn.x * open
+	var half := region.size.y / 2.0
+	shot_layer.draw_texture_rect_region(sheet, Rect2(-width / 2, 0, width, drawn.y / 2), Rect2(region.position + Vector2(0, half), Vector2(region.size.x, half)), color)
+	shot_layer.draw_texture_rect_region(sheet, Rect2(-width / 2, -reach, width, reach), Rect2(region.position + Vector2(0, half - 0.5), Vector2(region.size.x, 1)), color)
 
 # Draws the items
 func draw_items() -> void:

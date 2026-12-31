@@ -250,11 +250,14 @@ func build_actions() -> void:
 	actions[O.GEX] = op_scenery
 	actions[O.GFG] = op_scenery
 	actions[O.GFC] = op_scenery
+	actions[O.GFO] = op_scenery
+	actions[O.GFS] = op_scenery
 	actions[O.GLT] = op_scenery
 	actions[O.GOB] = op_scenery
 	actions[O.GOR] = op_scenery
 	actions[O.GBX] = op_scenery
 	actions[O.GBR] = op_scenery
+	actions[O.GBS] = op_scenery
 	actions[O.GOX] = op_scenery
 	actions[O.GIM] = op_scenery
 	actions[O.GSC] = op_scenery
@@ -1628,6 +1631,10 @@ func run_scenery(enemy: int, opcode: int, mask: int) -> void:
 			scenery.set_param(P.FOG_R, clampi(a[0], 0, 255), a[3])
 			scenery.set_param(P.FOG_G, clampi(a[1], 0, 255), a[3])
 			scenery.set_param(P.FOG_B, clampi(a[2], 0, 255), a[3])
+		ECLInstructions.Opcodes.GFO:
+			scenery.set_param(P.FOG_OPACITY, clampi(a[0], 0, SceneryState.FULL), a[1], a[2])
+		ECLInstructions.Opcodes.GFS:
+			scenery.set_param(P.FOG_SCREEN, clampi(a[0], 0, SceneryState.FULL), a[1], a[2])
 		ECLInstructions.Opcodes.GLT:
 			scenery.set_param(P.LIGHT, maxi(a[0], 0), a[1])
 		ECLInstructions.Opcodes.GOB:
@@ -1638,6 +1645,11 @@ func run_scenery(enemy: int, opcode: int, mask: int) -> void:
 			scenery.add_box(a[0], a[1], a[2], Vector3i(a[3], a[4], a[5]), a[6], a[7])
 		ECLInstructions.Opcodes.GBR:
 			scenery.add_box_row(a[0], a[1], a[2], a[3], Vector3i(a[4], a[5], a[6]), a[7], a[8])
+		ECLInstructions.Opcodes.GBS:
+			var smallest := Vector3i(maxi(a[0], 0), maxi(a[1], 0), maxi(a[2], 0))
+			if smallest != Vector3i.ZERO:
+				scenery.objects.vary_boxes(smallest, next_random())
+			scenery.objects.set_image_size(a[3])
 		ECLInstructions.Opcodes.GSR:
 			scenery.add_scatter(a[0], a[1], a[2], a[3], a[4], a[5], Vector2i(a[6], a[7]), a[8], a[9], next_random())
 		ECLInstructions.Opcodes.GDS:

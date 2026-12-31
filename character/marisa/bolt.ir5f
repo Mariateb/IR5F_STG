@@ -1,0 +1,6 @@
+// Marisa's straight shot, shared by her shot types
+
+class Bolt : PlayerShot {
+	sprite = Sprite.BOLT;
+	damage = 2;
+}

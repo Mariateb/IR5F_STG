@@ -11,7 +11,7 @@ extends "res://tests/test_group.gd"
 #                                    said is the one that hangs
 
 const CodeCheck := preload("res://tests/code_check.gd")
-const FOLDERS := ["res://ecl/cards", "res://ecl/stages", "res://tests/stages", "res://tests/stg", "res://tests/cards", "res://character/reimu"]
+const FOLDERS := ["res://ecl/cards", "res://ecl/stages", "res://tests/stages", "res://tests/stg", "res://tests/cards", "res://character/reimu", "res://character/marisa"]
 const SEEDS := 300             # without --seeds
 const PLAYED := 60             # frames
 
@@ -123,7 +123,7 @@ func test_damaged(_cards: PackedStringArray) -> void:
 	var paths := PackedStringArray()
 	for folder in FOLDERS:
 		for f in DirAccess.get_files_at(folder):
-			if ECLParser.is_script_file(f) and f != "needle.ir5f":   # (only used by the others)
+			if ECLParser.is_script_file(f) and not f in ["needle.ir5f", "bolt.ir5f"]:   # (only used by the others)
 				paths.append(folder.path_join(f))
 	OS.add_logger(listener)
 	for path in paths:   # as they're written, they all play
@@ -244,13 +244,12 @@ func find_lost_task(enemies: EnemyManager, starts: Array) -> String:
 func try_player_script(path: String, text: String) -> String:
 	var compiler := StgCompiler.new()
 	var names := { "NEEDLE": 0, "AMULET": 1 }
-	for sprite in Character.load_id("reimu").sprite_names:
-		names[sprite] = Character.load_id("reimu").sprite_names[sprite]
+	var character := Character.load_id("marisa" if "/marisa/" in path else "reimu")
+	names.merge(character.sprite_names, true)
 	listener.ours.clear()
 	var compiled := compiler.compile_player(path, text, names.keys())
 	if compiled.is_empty():
 		return check_messages(path, text)
-	var character := Character.load_id("reimu")
 	for kind in [PlayerScript.Kind.SHOT, PlayerScript.Kind.BOMB]:
 		var ecl: String = compiled.shot if kind == PlayerScript.Kind.SHOT else compiled.bomb
 		if ecl == "":

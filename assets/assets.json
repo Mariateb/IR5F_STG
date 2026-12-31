@@ -2,12 +2,21 @@
 	"_help": "Your own sounds, music, enemy looks, portraits and background art: see 'Your own art, sounds and music' in ecl/stg_reference.html",
 	"sounds": {},
 	"music": {},
-	"looks": {},
+	"looks": {
+		"FAIRY_BLUE": { "image": "enemies/fairy_blue.png", "scale": 1, "bobs": true },
+		"FAIRY_RED": { "image": "enemies/fairy_red.png", "scale": 1, "bobs": true },
+		"FAIRY_GREEN": { "image": "enemies/fairy_green.png", "scale": 1, "bobs": true },
+		"FAIRY_PINK": { "image": "enemies/fairy_pink.png", "scale": 1, "bobs": true },
+		"FAIRY_BIG": { "image": "enemies/fairy_big.png", "scale": 1, "bobs": true }
+	},
 	"portraits": {
 		"PLACEHOLDER_RED": { "color": "#c8505a" },
 		"PLACEHOLDER_BLUE": { "color": "#5a78c8" }
 	},
-	"surfaces": {},
+	"surfaces": {
+		"STREET": "scenery/surfaces/street.png",
+		"PAVEMENT": "scenery/surfaces/pavement.png"
+	},
 	"images": {},
 	"props": {},
 	"backdrops": {}

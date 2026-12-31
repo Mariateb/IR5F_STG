@@ -16,6 +16,7 @@ class_name ECLParser
 const Opcodes := ECLInstructions.Opcodes
 
 # Instructions with a text: the whole rest of the line, or what follows |
+const STAGE_OPTIONS := ["NO_DIFFICULTY", "FULL_POWER"]   # OPT (ECLScripts.has_option)
 const REST_IS_TEXT := ["ENA", "CGO", "SEC"]
 const TEXT_AFTER_BAR := ["DSY", "DCH", "TMP", "RST", "DRT", "PNL", "STT"]
 
@@ -268,6 +269,7 @@ static func compile_file(path: String, text: String, source: ScriptLines = null)
 
 	var code_array: PackedInt32Array
 	var sections := PackedStringArray()   # the names of its SEC
+	var options := PackedStringArray()    # its OPT
 	var labels: Dictionary = {}
 	# Labels used before they're defined, filled at the end
 	var holes: Array = []
@@ -300,6 +302,15 @@ static func compile_file(path: String, text: String, source: ScriptLines = null)
 
 		source.add(code_array.size(), line_count)
 		var words := ECLExpr.split_words(line)
+
+		# OPT option: what is read of a stage before it starts
+		if words[0] == "OPT":
+			if words.size() == 2 and words[1] in STAGE_OPTIONS:
+				options.append(words[1])
+			else:
+				push_error(where + "OPT needs one of %s" % ", ".join(STAGE_OPTIONS))
+				had_errors = true
+			continue
 
 		# USE name file: load another script, for ESP / EBS
 		if words[0] == "USE":
@@ -535,6 +546,7 @@ static func compile_file(path: String, text: String, source: ScriptLines = null)
 	ECLScripts.script_labels.append(labels)
 	ECLScripts.script_paths.append(ScriptFolder.built_in(path))
 	ECLScripts.script_sections.append(sections)
+	ECLScripts.script_options.append(options)
 	ECLScripts.script_lines.append(source)
 	ECLScripts.script_locals.append(clampi(ECLExpr.locals_used, maxi(EnemyManager.EVENT_VARS, EnemyManager.THREAD_PARAMS), EnemyManager.LOCAL_VARS))
 	return ECLScripts.scripts.size() - 1

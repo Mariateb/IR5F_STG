@@ -66,7 +66,7 @@ void fragment() {
 """
 
 # The background with every effect, in this order: wobble, blur and glow,
-# colors, haze, border shadow
+# colors, fog, haze, border shadow
 const COMBINE_SHADER := """
 shader_type canvas_item;
 uniform sampler2D blurred : filter_linear, repeat_disable;
@@ -86,6 +86,8 @@ uniform vec2 area;           // px drawn, margins included
 uniform float margin;        // px
 uniform float wobble;        // px
 uniform float wobble_phase;  // radians
+uniform float screen_fog;    // 0-1
+uniform vec3 fog_color;
 uniform float haze;          // 0-1
 uniform int ripple_count;
 uniform vec3 ripples[4];     // x, y (px drawn, margins included), strength 0-1
@@ -151,6 +153,7 @@ void fragment() {
 	float luma = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(vec3(luma), c, saturation);
 	c = (c - 0.5) * contrast + 0.5;
+	c = mix(c, fog_color, screen_fog);
 	if (haze > 0.0) {
 		float n = clouds((px + haze_drift) / 140.0);
 		c = mix(c, haze_color, clamp(haze * smoothstep(0.15, 0.85, n) * 0.9, 0.0, 1.0));
@@ -188,6 +191,7 @@ var wide_v_rect: ColorRect
 var display: Sprite2D
 var combine: ShaderMaterial
 var render_scale := 1.0
+var given := []                # what the combine shader was last made from
 var ripples := PackedVector3Array()   # x, y (px on the field), strength 0-1
 var ripple_time := 0
 
@@ -299,14 +303,20 @@ func update(state: SceneryState, object_glow: float) -> void:
 	var vignette := v[P.FX_VIGNETTE] / 256.0
 	var wobble := v[P.FX_WOBBLE] / float(GameBoard.UNIT)
 	var haze := v[P.FX_HAZE] / 256.0
+	var screen_fog := v[P.FOG_SCREEN] / 256.0
 	var blurring := blur > 0.0 or glow > 0.0 or object_glow > 0.0
 	var mode := SubViewport.UPDATE_ALWAYS if blurring else SubViewport.UPDATE_DISABLED
 	for vp in [down, blur_h, blur_v, wide_h, wide_v]:
 		vp.render_target_update_mode = mode
-	var plain := not blurring and saturation == 1.0 and contrast == 1.0 and vignette == 0.0 and wobble == 0.0 and haze == 0.0 and ripples.is_empty()
+	var plain := not blurring and saturation == 1.0 and contrast == 1.0 and vignette == 0.0 and wobble == 0.0 and haze == 0.0 and screen_fog == 0.0 and ripples.is_empty()
 	display.material = null if plain else combine
 	if plain:
 		return
+	# Nothing changed since the last frame: nothing to send again
+	var settings := [v.slice(P.FX_BLUR, P.FX_GLOW_RADIUS + 1), object_glow, screen_fog, v[P.FOG_R], v[P.FOG_G], v[P.FOG_B], state.wobble_phase if wobble > 0.0 else 0, state.haze_drift if haze > 0.0 else 0, render_scale, ripples]
+	if settings == given and ripples.is_empty():
+		return
+	given = settings
 	combine.set_shader_parameter("use_blurred", blurring)
 	var count := mini(ripples.size(), MAX_RIPPLES)
 	combine.set_shader_parameter("ripple_count", count)
@@ -327,6 +337,8 @@ func update(state: SceneryState, object_glow: float) -> void:
 	combine.set_shader_parameter("contrast", contrast)
 	combine.set_shader_parameter("wobble", wobble)
 	combine.set_shader_parameter("wobble_phase", state.wobble_phase * TAU / GameBoard.ANGLE_UNIT)
+	combine.set_shader_parameter("screen_fog", screen_fog)
+	combine.set_shader_parameter("fog_color", Color8(v[P.FOG_R], v[P.FOG_G], v[P.FOG_B]))
 	combine.set_shader_parameter("haze", haze)
 	var drift := state.haze_drift / float(GameBoard.UNIT)
 	combine.set_shader_parameter("haze_drift", Vector2(drift, drift * 0.35))

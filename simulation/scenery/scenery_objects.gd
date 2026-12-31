@@ -11,7 +11,7 @@ class_name SceneryObjects
 # How they look: SceneryRenderer. Integers only, like SceneryState.
 #
 # Where a scatter puts its objects isn't kept: place_in_scatter works it out
-# from its seed, always the same way.
+# from its seed, always the same way. The sizes of a row of boxes (box_in_row) too.
 # ---------------------------------------------------------------------------
 
 const MAX_OBJECTS := 64      # single objects and boxes at once
@@ -52,6 +52,11 @@ var prop := PackedInt32Array()           # its Prop, or a box's Surface
 var box_w := PackedInt32Array()          # a box's size
 var box_h := PackedInt32Array()          # 0: an object, not a box
 var box_d := PackedInt32Array()          # 0: a flat rectangle
+var size_seed := PackedInt32Array()      # rows of boxes of different sizes; 0: all the same
+var min_box_w := PackedInt32Array()      # ...the smallest ones; box_w, box_h and box_d are the biggest
+var min_box_h := PackedInt32Array()
+var min_box_d := PackedInt32Array()
+var image_size := PackedInt32Array()     # boxes: how wide one repeat of the image is; 0: it covers the height once
 var z := PackedInt64Array()              # where it is along the corridor; the first one of a row
 var last_z := PackedInt64Array()         # rows: none past this
 var spacing := PackedInt32Array()        # rows and scatters
@@ -64,7 +69,7 @@ var last_number := 0                     # of the last one added, $DECORATION
 
 # Makes the slots, all free
 func _init() -> void:
-	for a in [is_used, generation, is_leaving, prop, box_w, box_h, box_d, z, last_z, spacing, scatter_seed, area, gap, min_size, max_size]:
+	for a in [is_used, generation, is_leaving, prop, box_w, box_h, box_d, size_seed, min_box_w, min_box_h, min_box_d, image_size, z, last_z, spacing, scatter_seed, area, gap, min_size, max_size]:
 		a.resize(SLOTS)
 	make_values(SLOTS, Param.COUNT)
 
@@ -99,6 +104,22 @@ func add_row(what: int, x: int, y: int, every: int, size: int, at_z: int, box: V
 		fill(slot, what, x, y, size, at_z, box, glow)
 		spacing[slot] = every
 
+# Sets how wide the image is on the last box or row of boxes added
+func set_image_size(wide: int) -> void:
+	var i := find_object(last_number)
+	if i != -1:
+		image_size[i] = maxi(wide, 0)
+
+# Gives the boxes of the last row added different sizes. smallest: 0 = no change that way
+func vary_boxes(smallest: Vector3i, seed_value: int) -> void:
+	var i := find_object(last_number)
+	if i == -1:
+		return
+	size_seed[i] = (seed_value & 0x7FFFFFFF) | 1   # never 0
+	min_box_w[i] = clampi(smallest.x, 1, box_w[i]) if smallest.x > 0 else box_w[i]
+	min_box_h[i] = clampi(smallest.y, 1, box_h[i]) if smallest.y > 0 else box_h[i]
+	min_box_d[i] = clampi(smallest.z, 0, box_d[i]) if smallest.z > 0 else box_d[i]
+
 # GSR: scatters objects over the ground. sizes: the smallest and the biggest
 func add_scatter(what: int, x: int, y: int, every: int, wide: int, middle_gap: int, sizes: Vector2i, at_z: int, glow: int, seed_value: int) -> void:
 	var slot := find_free_row()
@@ -130,7 +151,7 @@ func fill(i: int, what: int, x: int, y: int, size: int, at_z: int, box: Vector3i
 	box_d[i] = box.z
 	z[i] = at_z
 	last_z[i] = ENDLESS
-	for a in [spacing, scatter_seed, area, gap, min_size, max_size]:
+	for a in [size_seed, min_box_w, min_box_h, min_box_d, image_size, spacing, scatter_seed, area, gap, min_size, max_size]:
 		a[i] = 0
 	reset_values(i, DEFAULTS)
 	var given := { Param.X: x, Param.Y: y, Param.SIZE: size, Param.GLOW: glow }
@@ -189,6 +210,20 @@ func limit(p: int, amount: int) -> int:
 # How long it is along the corridor
 func depth(i: int) -> int:
 	return box_d[i] * value[i * stride + Param.SIZE] / FULL
+
+# Size of a box; of the biggest one of a row
+func box(i: int) -> Vector3i:
+	return Vector3i(box_w[i], box_h[i], box_d[i])
+
+# Size of the n-th box of a row
+func box_in_row(i: int, n: int) -> Vector3i:
+	var s := size_seed[i]
+	if s == 0:
+		return box(i)
+	return Vector3i(
+			min_box_w[i] + pick(s, n, 0) % (box_w[i] - min_box_w[i] + 1),
+			min_box_h[i] + pick(s, n, 1) % (box_h[i] - min_box_h[i] + 1),
+			min_box_d[i] + pick(s, n, 2) % (box_d[i] - min_box_d[i] + 1))
 
 @warning_ignore("integer_division")
 # The n-th object of a scatter: x and z from the scatter's own, and its size

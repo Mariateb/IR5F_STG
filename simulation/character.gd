@@ -37,7 +37,7 @@ var shot_types := PackedStringArray()   # the names of all the file's shot types
 var error := ""               # why its file can't be used at all, "" = it can
 
 # --- Movement and hitbox (units) ---
-var normal_speed := px(4.5)       # per frame
+var normal_speed := px(4.25)      # per frame
 var focused_speed := px(2.0)      # per frame, focus held
 var hitbox_radius := px(2.3)      # the player's hitbox
 var graze_radius := px(16.0)      # bullets this close (plus their own radius) graze
@@ -49,6 +49,7 @@ var deathbomb_frames := 8         # after a hit: a bomb in this window saves you
 # From the Bomb class of the shot type
 var bomb_frames := 150            # how long a bomb lasts (its script runs meanwhile)
 var bomb_invincible := 210        # invincibility from a bomb (outlasts it a little)
+var bomb_speed := 256             # the player's speed during it, 256 = as usual
 var bomb_script: PlayerScript     # what the bomb does
 # Used when there's no bomb script, or it has mistakes: clears everything and
 # hurts every enemy (bosses less), every frame
@@ -260,6 +261,7 @@ func use_script(compiled: Dictionary) -> void:
 		bomb_script = bomb
 		bomb_frames = clampi(compiled.duration, 1, 3600)
 		bomb_invincible = clampi(compiled.invincibility, 0, 3600)
+		bomb_speed = clampi(compiled.player_speed, 0, 1024)
 
 # Reads the stat sections present in data (the file, or a shot type)
 func read_sections(data: Dictionary) -> void:

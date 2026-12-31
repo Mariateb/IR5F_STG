@@ -27,6 +27,7 @@
 #         $32 angle, $33 speed, $34 value, $35 color, $36 length (lasers)
 # COMMENTS: # anywhere on a line
 # USE NAME "file"   load another script (path relative to this file), for ESP / EBS
+# OPT OPTION        read before a stage starts: NO_DIFFICULTY (the menu doesn't ask for one) or FULL_POWER (the player starts at full power)
 # SOUNDS (SFX): ATTACK_DARK ATTACK_MID ATTACK_BRIGHT LASER_LONG LASER_SHORT CHARGE
 #   TWINKLE TWINKLE_SWEEP TWINKLE_SHORT SPELL_CARD DEFEATED DEAD ONE_UP
 #   BONUS BONUS_2 CAUTION HORN ENERGY GRAZE ITEM PLAYER_SHOT DAMAGE
@@ -339,6 +340,8 @@ GBE X Y [FRAMES] [EASE]          # (backGround BEnd) bends the corridor: how far
 GTX SIDE SURFACE [FRAMES] [SIZE] # (backGround TeXture) a side's look, crossfading over FRAMES. SIDE: FLOOR CEILING LEFT_WALL RIGHT_WALL WALLS ALL_SIDES. SIZE: how wide one repeat of the image is (0: as wide as the side)
 GFG NEAR FAR [FRAMES] [EASE]     # (backGround FoG) fog: starts NEAR away, full at FAR (default px(350) px(1500))
 GFC RED GREEN BLUE [FRAMES]      # (backGround Fog Color) fog color, also the color past the fog (0-255 each)
+GFO AMOUNT [FRAMES] [EASE]       # (backGround Fog Opacity) how much the fog hides at its end: 256 everything (default), 0 no fog. Less than 256: what stops there fades into the sky
+GFS AMOUNT [FRAMES] [EASE]       # (backGround Fog Screen) fog over the whole background, near and far alike, in the fog's color: 0 none (default), 256 nothing else is seen
 GLT LEVEL [FRAMES]               # (backGround LighT) brightness of the background: 256 normal, 0 black, above 256 brighter
 
 # ----- G: BACKGROUND - PLANES (along the corridor, anywhere) -----
@@ -359,6 +362,7 @@ GOB OBJECT X Y [SIZE] [DISTANCE] [GLOW] # (backGround OBject) one object centere
 GOR OBJECT X Y SPACING [SIZE] [GLOW] [DISTANCE] # (backGround Object Row) a row of objects at X Y, one every SPACING along the corridor, until GOX or GDE. The first one is DISTANCE ahead (0: at the end of the fog)
 GBX SURFACE X Y WIDTH HEIGHT [DEPTH] [DISTANCE] [GLOW] # (backGround BoX) a box centered on X Y, every face covered with a SURFACE; DEPTH (along the corridor) 0: a flat rectangle. DISTANCE ahead (0: at the end of the fog)
 GBR SURFACE X Y SPACING WIDTH HEIGHT [DEPTH] [GLOW] [DISTANCE] # (backGround Box Row) a row of boxes at X Y, one every SPACING along the corridor, until GOX or GDE. DISTANCE as in GOR
+GBS [MIN_WIDTH] [MIN_HEIGHT] [MIN_DEPTH] [SIZE] # (backGround Box Sizes) the sizes of the box or row of boxes just added. With a MIN, each box of the row gets its own size at random, from it to the full one (0: no change that way); they all stand as low. SIZE: how wide one repeat of the image is, from the bottom up (0: it covers the height once)
 GSR OBJECT X Y AMOUNT WIDTH [GAP] [MIN_SIZE] [MAX_SIZE] [DISTANCE] [GLOW] # (backGround ScatteR) scatters objects at random, about AMOUNT of them in sight (up to 200), until GOX or GDE. They stand on Y, over a WIDTH around X, with nothing in the middle GAP. DISTANCE as in GOR
 GDS OBJECT SETTING FRAMES EASE A [B] [C] # (backGround Decoration Setting) changes a setting: OBJECT_POSITION X Y, OBJECT_SIZE (256: its first size for a box or a scatter), OBJECT_ANGLE (tilt, + clockwise), OBJECT_FACING (turned around itself, + to the right), OBJECT_OPACITY (0-256), OBJECT_TINT RED GREEN BLUE (0-255, 255 255 255 = none), OBJECT_GLOW, OBJECT_SPEED (goes along the corridor on its own, per frame: + away from the camera). OBJECT: $DECORATION kept in a variable, after GOB GOR GBX GBR or GSR. Nothing happens if it's gone
 GDE OBJECT                       # (backGround Decoration End) stops one row or scatter: the objects already there pass by

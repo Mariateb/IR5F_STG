@@ -3,7 +3,7 @@
 	"title": "Shrine Maiden of Paradise",
 
 	"movement": {
-		"speed": 4.5,
+		"speed": 4.25,
 		"focused_speed": 2.0,
 		"hitbox_radius": 2.3,
 		"graze_radius": 16

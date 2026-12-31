@@ -1,0 +1,70 @@
+// Marisa: Magic Missile
+// Bolts, and missiles from her options: they leave slowly, speed up, and
+// burst on what they reach, hurting everyone near. They spread out, or go
+// straight up when she's focused. No homing.
+// Her bomb: Stardust Reverie.
+
+use "bolt.ir5f";
+
+class Missile : PlayerShot {
+	sprite = Sprite.MISSILE;
+	damage = 5;
+	acceleration = 0.3px;
+	explosion_distance = 22px;
+	explosion_radius = 28px;
+}
+
+// Goes through everything, and wipes out the bullets it passes over
+class DustStar : PlayerShot {
+	sprite = Sprite.STAR;
+	size = 3.2x;
+	hitbox = 20px;
+	damage = 4;
+	pierce_interval = 2f;
+	clear_radius = 64px;
+}
+
+// Eight big stars drift away from her, each with two smaller ones behind it.
+// They're slow: what's far from her isn't safe from bullets, or hurt, for a while.
+class StardustReverie : Bomb {
+	duration = 250f;
+	invincibility = 5s;
+
+	void main() {
+		play_sound(Sound.SPELL_CARD);
+		play_sound(Sound.TWINKLE_SWEEP);
+		Angle direction = Direction.RIGHT;
+		repeat 8 {
+			DustStar.fire(direction, speed=2px);
+			DustStar.fire(direction, speed=1.8px, size=2.2x, damage=1);
+			DustStar.fire(direction, speed=1.6px, size=1x, damage=1);
+			direction += 45deg;
+		}
+	}
+}
+
+class MagicMissile : ShotType {
+	name = "Magic Missile";
+	bomb = StardustReverie;
+
+	void main() {
+		// The missiles open like a fan; focused, they all go straight up
+		Angle gap = Player.is_focused ? 0deg : 8deg;
+		Angle direction = Direction.UP - gap * (Player.option_count - 1) / 2;
+		for (Option option in Player.options) {
+			Missile.fire(direction, speed=3px, at=option);
+			direction += gap;
+		}
+		repeat 3 {
+			if (Player.option_count >= 3) {
+				Bolt.fire(Direction.UP - 4deg, speed=12px);
+				Bolt.fire(Direction.UP, speed=12px);
+				Bolt.fire(Direction.UP + 4deg, speed=12px);
+			} else {
+				Bolt.fire(Direction.UP, speed=12px, at=Player + (-6px, -8px));
+				Bolt.fire(Direction.UP, speed=12px, at=Player + (6px, -8px));
+			}
+			wait(4f);
+		}
+	}
+}

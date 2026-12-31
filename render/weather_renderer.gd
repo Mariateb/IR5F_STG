@@ -83,7 +83,7 @@ void fragment() {
 	float a = smoothstep(0.36 + 0.22 * level, 0.72 + 0.15 * level, n) * opacity * (1.0 - 0.6 * level);
 	a *= smoothstep(60.0, 220.0, away) * (1.0 - smoothstep(fog_far * 0.8, fog_far * 1.7, away));
 	vec3 behind = has_sky ? sky_at(normalize(seen - CAMERA_POSITION_WORLD), fog_color) : fog_color;
-	ALBEDO = mix(pow(tint * (0.82 + 0.25 * level), vec3(2.2)) * light, behind * min(light, 1.0), fog * 0.75);   // 3D colors are linear here
+	ALBEDO = mix(pow(tint * (0.82 + 0.25 * level), vec3(2.2)) * light, mix(fog_color, behind, fog_opacity) * min(light, 1.0), fog * fog_opacity * 0.75);   // 3D colors are linear here
 	ALPHA = min(a, 1.0);
 }
 """
@@ -317,7 +317,7 @@ func show_mist(i: int, fog_color: Color, light: float) -> void:
 	m.set_shader_parameter("drift", drift_of(i, MIST_REPEAT) / MIST_REPEAT)
 	m.set_shader_parameter("repeat_size", MIST_REPEAT)
 	m.set_shader_parameter("sway", MIST_SWAY / MIST_REPEAT)
-	scene.give_light(m, fog_color, light)
+	scene.give_light(m)
 
 func show_small(i: int, light: float) -> void:
 	var weather := scene.state.weather
@@ -335,6 +335,14 @@ func show_small(i: int, light: float) -> void:
 	var middle := Vector2(scene.camera.position.x, scene.camera.position.z) + Vector2(ahead.x, ahead.z) * (BOX / 2.0 - BEHIND)
 	var wind := Vector2(scene.px(weather.value[i * P.COUNT + P.WIND_X]), scene.px(weather.value[i * P.COUNT + P.WIND_Y]))
 	give_common(m, i)
+	m.set_shader_parameter("drift", drift_of(i, BOX))
+	m.set_shader_parameter("fall", weather.fallen[i] / float(SceneryWeather.FALL_TURN))
+	var fog_near := scene.px(scene.state.value[SceneryState.Param.FOG_NEAR])
+	var fog_far := scene.px(scene.state.value[SceneryState.Param.FOG_FAR])
+	var way := Vector3(wind.x, -scene.px(SceneryWeather.KINDS[kind].fall), wind.y)
+	var pixel := 2.0 * tan(deg_to_rad(scene.camera.fov) / 2.0) / scene.viewport.size.y
+	if not scene.is_new(m, [kind, scene.bend(), amount, middle, way, pixel, light, fog_near, fog_far]):
+		return
 	m.set_shader_parameter("kind", kind)
 	m.set_shader_parameter("bend", scene.bend())
 	m.set_shader_parameter("amount", amount)
@@ -342,10 +350,8 @@ func show_small(i: int, light: float) -> void:
 	m.set_shader_parameter("size", look.size)
 	m.set_shader_parameter("box", BOX)
 	m.set_shader_parameter("middle", middle)
-	m.set_shader_parameter("drift", drift_of(i, BOX))
-	m.set_shader_parameter("fall", weather.fallen[i] / float(SceneryWeather.FALL_TURN))
-	m.set_shader_parameter("way", Vector3(wind.x, -scene.px(SceneryWeather.KINDS[kind].fall), wind.y))
-	m.set_shader_parameter("pixel", 2.0 * tan(deg_to_rad(scene.camera.fov) / 2.0) / scene.viewport.size.y)
+	m.set_shader_parameter("way", way)
+	m.set_shader_parameter("pixel", pixel)
 	m.set_shader_parameter("light", light)
-	m.set_shader_parameter("fog_near", scene.px(scene.state.value[SceneryState.Param.FOG_NEAR]))
-	m.set_shader_parameter("fog_far", scene.px(scene.state.value[SceneryState.Param.FOG_FAR]))
+	m.set_shader_parameter("fog_near", fog_near)
+	m.set_shader_parameter("fog_far", fog_far)

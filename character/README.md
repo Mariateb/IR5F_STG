@@ -92,13 +92,18 @@ class HomingAmulet : ShotType {
   fires faster than holding.
 - What a bomb looks like is its shots: big (`size`), going through enemies
   (`pierce_interval`), clearing the bullets around them (`clear_radius`),
-  exploding (`explosion_radius`). They vanish when the bomb is over.
+  exploding (`explosion_radius`), or a beam (`beam_time`). They vanish when
+  the bomb is over. `player_speed` slows the player down meanwhile.
+- A shot with a `beam_time` is a laser that stays on the option it's fired
+  from, as long as the button is held.
 - Two shot types can share classes: put them in a file of their own and
   `use "needle.ir5f";`.
 - No random numbers: a player's shots are the same every time.
 
-Reimu's two shot types show everything: `reimu/homing_amulet.ir5f` (Fantasy
-Seal) and `reimu/spread_talisman.ir5f` (Barrier Circle).
+The four shot types show everything: `reimu/homing_amulet.ir5f` (Fantasy
+Seal), `reimu/spread_talisman.ir5f` (Barrier Circle),
+`marisa/magic_missile.ir5f` (Stardust Reverie) and
+`marisa/illusion_laser.ir5f` (Master Spark).
 
 The rules every character shares (max lives, bombs, power, respawn,
 extends) are at the top of `simulation/player.gd`.

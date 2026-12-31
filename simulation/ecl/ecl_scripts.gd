@@ -27,6 +27,8 @@ static var script_locals := PackedInt32Array()
 static var script_lines: Array[ScriptLines]
 # The sections each script names (SEC), indexed the same
 static var script_sections: Array[PackedStringArray]
+# What each script says of its stage before it starts (OPT), indexed the same
+static var script_options: Array[PackedStringArray]
 # Files already loaded (full path -> script ID), and files being loaded (to catch USE loops)
 static var loaded_paths: Dictionary = {}
 static var loading_paths: Dictionary = {}
@@ -50,11 +52,16 @@ static func clear() -> void:
 	script_paths.clear()
 	script_locals.clear()
 	script_sections.clear()
+	script_options.clear()
 	script_lines.clear()
 	ScriptReport.clear()
 	read_files.clear()
 	loaded_paths.clear()
 	loading_paths.clear()
+
+# Test for an option of a loaded script (OPT): "NO_DIFFICULTY", "FULL_POWER"
+static func has_option(id: int, option: String) -> bool:
+	return id >= 0 and option in script_options[id]
 
 # Notes a file that was just read. The line endings don't count: git changes them
 static func note_file(path: String, text: String) -> void:

@@ -3166,8 +3166,8 @@ move_along(Bezier(This, (This.x, <span class="nu">50px</span>), (<span class="nu
 <h3 id="enemy"><span class="num">4.1</span>The Enemy class</h3>
 <table>
 <tr><th>Setting</th><th>Type</th><th></th></tr>
-<tr><td><code>look</code></td><td><var>Look</var></td><td>What the enemy looks like, one of <code>Look</code>. It also gives the size of its hitbox, unless <code>radius</code> does.</td></tr>
-<tr><td><code>radius</code></td><td><var>Length</var></td><td>The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's the look's. 0px can't be hit at all.</td></tr>
+<tr><td><code>look</code></td><td><var>Look</var></td><td>What the enemy looks like, one of <code>Look</code>. If it's not given, a boss is <code>FAIRY_BIG</code>, any other enemy <code>FAIRY_BLUE</code>.</td></tr>
+<tr><td><code>radius</code></td><td><var>Length</var></td><td>The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's 16px, whatever the look. 0px can't be hit at all.</td></tr>
 <tr><td><code>portrait</code></td><td><var>Portrait</var></td><td>The portrait of this enemy or boss in a dialogue, one of <code>Portrait</code>.</td></tr>
 <tr><td><code>health_bar</code></td><td><var>HealthBar</var></td><td>Where the health bar of this enemy, boss or entity is, one of <code>HealthBar</code>. Without it, a boss has <code>TOP</code>, and an enemy or an entity <code>HIDDEN</code>. An entity has no HP unless you give it some, and without HP there's no bar. A boss shows no bar during a <code>TimeoutCard</code>: there's nothing to shoot down.</td></tr>
 <tr><td><code>hp</code></td><td><var>int</var></td><td>How much damage it takes before it's beaten. A card's is its own, even when it shares a health bar. At full power a player does a few hundred damage a second: 2000 to 3000 is a usual card.</td></tr>
@@ -3195,7 +3195,7 @@ move_along(Bezier(This, (This.x, <span class="nu">50px</span>), (<span class="nu
 <tr class="dcl-where"><td>Defined in <span>Enemies</span></td></tr>
 <tr><td><pre><span class="kw">void</span> set_look(<span class="ty">Look</span> look, <span class="ty">Length</span> radius);</pre></td></tr>
 </table>
-<p>Changes what the enemy looks like, and the size of its hitbox.</p>
+<p>Changes what the enemy looks like, and its hitbox if <code>radius</code> is given.</p>
 <h5>Parameters</h5>
 <table class="par">
 <tr><td class="par-name">look</td><td class="par-dash">-</td><td>Its new look, one of <code>Look</code>.</td></tr>
@@ -4149,8 +4149,8 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 
 <table>
 <tr><th>Setting</th><th>Type</th><th></th></tr>
-<tr><td><code>look</code></td><td><var>Look</var></td><td>What the enemy looks like, one of <code>Look</code>. It also gives the size of its hitbox, unless <code>radius</code> does.</td></tr>
-<tr><td><code>radius</code></td><td><var>Length</var></td><td>The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's the look's. 0px can't be hit at all.</td></tr>
+<tr><td><code>look</code></td><td><var>Look</var></td><td>What the enemy looks like, one of <code>Look</code>. If it's not given, a boss is <code>FAIRY_BIG</code>, any other enemy <code>FAIRY_BLUE</code>.</td></tr>
+<tr><td><code>radius</code></td><td><var>Length</var></td><td>The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's 16px, whatever the look. 0px can't be hit at all.</td></tr>
 <tr><td><code>health_bar</code></td><td><var>HealthBar</var></td><td>Where the health bar of this enemy, boss or entity is, one of <code>HealthBar</code>. Without it, a boss has <code>TOP</code>, and an enemy or an entity <code>HIDDEN</code>. An entity has no HP unless you give it some, and without HP there's no bar. A boss shows no bar during a <code>TimeoutCard</code>: there's nothing to shoot down.</td></tr>
 <tr><td><code>solid_size</code></td><td><var>Point</var></td><td>The width and height of an entity or an enemy the player can't walk through, around its middle. Without it, it isn't solid. It isn't what the entity itself bumps into: that's <code>hits_walls</code>.</td></tr>
 <tr><td><code>hp</code></td><td><var>int</var></td><td>How much damage it takes before it's beaten. A card's is its own, even when it shares a health bar. At full power a player does a few hundred damage a second: 2000 to 3000 is a usual card.</td></tr>
@@ -4551,7 +4551,7 @@ spawn(Fairy(turn=<span class="nu">0.5deg</span>, hp=<span class="nu">40</span>),
 <table class="see">
 <tr><td><code>on_draw</code></td><td>Draws on the field, every frame, with <code>draw_line</code>, <code>draw_circle</code>, <code>draw_box</code>, <code>draw_sprite</code> and <code>draw_text</code>.</td></tr>
 <tr><td><a href="#Look"><code>Look</code></a></td><td>What enemies look like, with yours from <code>assets/assets.json</code>, which can be animated.</td></tr>
-<tr><td><a href="#set_look"><code>set_look</code></a></td><td>Changes what the enemy looks like, and the size of its hitbox.</td></tr>
+<tr><td><a href="#set_look"><code>set_look</code></a></td><td>Changes what the enemy looks like, and its hitbox if <code>radius</code> is given.</td></tr>
 </table>
 </div>
 <div class="entry" id="draw_text">
@@ -4730,8 +4730,8 @@ end_attack();</pre>
 <table>
 <tr><th>Setting</th><th>Type</th><th></th></tr>
 <tr><td><code>name</code></td><td><var>text</var></td><td>The name shown on the screen. For a card, it's usually written <code>Sign "Name"</code>. Between single quotes, the double ones need no <code>\</code>: <code>name = 'Petal Sign "Spiral Garden"';</code>.</td></tr>
-<tr><td><code>look</code></td><td><var>Look</var></td><td>What the enemy looks like, one of <code>Look</code>. It also gives the size of its hitbox, unless <code>radius</code> does.</td></tr>
-<tr><td><code>radius</code></td><td><var>Length</var></td><td>The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's the look's. 0px can't be hit at all.</td></tr>
+<tr><td><code>look</code></td><td><var>Look</var></td><td>What the enemy looks like, one of <code>Look</code>. If it's not given, a boss is <code>FAIRY_BIG</code>, any other enemy <code>FAIRY_BLUE</code>.</td></tr>
+<tr><td><code>radius</code></td><td><var>Length</var></td><td>The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's 16px, whatever the look. 0px can't be hit at all.</td></tr>
 <tr><td><code>portrait</code></td><td><var>Portrait</var></td><td>The portrait of this enemy or boss in a dialogue, one of <code>Portrait</code>.</td></tr>
 <tr><td><code>health_bar</code></td><td><var>HealthBar</var></td><td>Where the health bar of this enemy, boss or entity is, one of <code>HealthBar</code>. Without it, a boss has <code>TOP</code>, and an enemy or an entity <code>HIDDEN</code>. An entity has no HP unless you give it some, and without HP there's no bar. A boss shows no bar during a <code>TimeoutCard</code>: there's nothing to shoot down.</td></tr>
 <tr><td><code>bar_style</code></td><td><var>BarStyle</var></td><td>How the health bar of a boss shows where its next attacks start, when several share it. One of <code>BarStyle</code>. Without it, it's <code>COLORS</code>.</td></tr>
@@ -5385,6 +5385,71 @@ Background.add_plane(<span class="ty">Surface</span>.STONE_FLOOR, <span class="k
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#Background.set_fog_color"><code>Background.set_fog_color</code></a></td><td>The color of the fog, which is also what's seen at the end of the corridor.</td></tr>
+<tr><td><a href="#Background.set_fog_opacity"><code>Background.set_fog_opacity</code></a></td><td>How much the fog hides at its end.</td></tr>
+<tr><td><a href="#Background.set_screen_fog"><code>Background.set_screen_fog</code></a></td><td>Puts fog over the whole background, as much near as far, in the color of <code>Background.set_fog_color</code>.</td></tr>
+<tr><td><a href="#Background.set_haze"><code>Background.set_haze</code></a></td><td>Clouds of fog that drift over the background.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.set_fog_opacity">
+<h4 class="entry-title">Background.set_fog_opacity</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Background.set_fog_opacity(
+    <span class="ty">Scale</span> amount,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>How much the fog hides at its end.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">amount</td><td class="par-dash">-</td><td>1x hides everything, as at first. 0x is no fog at all.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long the change takes.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>With less than 1x, what's at the end of the fog fades into the sky: put it far away with <code>Background.set_fog</code>.</p>
+<p>The fog in front of the sky, at the horizon, gets thinner too.</p>
+<h5>Example</h5>
+<pre class="example">Background.set_sky(<span class="ty">Image</span>.CITY_NIGHT, bottom=-<span class="nu">20deg</span>);
+Background.set_fog(near=<span class="nu">300px</span>, far=<span class="nu">4000px</span>);
+Background.set_fog_opacity(<span class="nu">0.4x</span>);        <span class="co">// the whole street can be seen, a little pale far away</span></pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_fog"><code>Background.set_fog</code></a></td><td>The fog at the end of the corridor, which hides where it stops.</td></tr>
+<tr><td><a href="#Background.set_screen_fog"><code>Background.set_screen_fog</code></a></td><td>Puts fog over the whole background, as much near as far, in the color of <code>Background.set_fog_color</code>.</td></tr>
+<tr><td><a href="#Background.set_sky"><code>Background.set_sky</code></a></td><td>Puts an image in the sky, behind everything.</td></tr>
+</table>
+</div>
+<div class="entry" id="Background.set_screen_fog">
+<h4 class="entry-title">Background.set_screen_fog</h4>
+<table class="dcl">
+<tr class="dcl-where"><td>Defined in <span>Background</span></td></tr>
+<tr><td><pre><span class="kw">void</span> Background.set_screen_fog(
+    <span class="ty">Scale</span> amount,
+    <span class="ty">Frames</span> over = <span class="nu">0f</span>,
+    <span class="ty">Easing</span> ease = <span class="ty">Easing</span>.LINEAR );</pre></td></tr>
+</table>
+<p>Puts fog over the whole background, as much near as far, in the color of <code>Background.set_fog_color</code>.</p>
+<h5>Parameters</h5>
+<table class="par">
+<tr><td class="par-name">amount</td><td class="par-dash">-</td><td>0x is none, 0.2x is a thin veil, and 1x hides the background.</td></tr>
+<tr><td class="par-name">over</td><td class="par-dash">-</td><td>How long the change takes.</td></tr>
+<tr><td class="par-name">ease</td><td class="par-dash">-</td><td>How the change speeds up and slows down.</td></tr>
+</table>
+<h5>Return value</h5>
+<p>(none)</p>
+<h5>Notes</h5>
+<p>Bullets, enemies and the player are never in it.</p>
+<p>It's the same everywhere: for clouds that drift, see <code>Background.set_haze</code>.</p>
+<h5>Example</h5>
+<pre class="example">Background.set_fog_color(<span class="nu">40</span>, <span class="nu">50</span>, <span class="nu">80</span>);
+Background.set_screen_fog(<span class="nu">0.15x</span>, over=<span class="nu">2s</span>);</pre>
+<h5>See also</h5>
+<table class="see">
+<tr><td><a href="#Background.set_fog"><code>Background.set_fog</code></a></td><td>The fog at the end of the corridor, which hides where it stops.</td></tr>
+<tr><td><a href="#Background.set_fog_color"><code>Background.set_fog_color</code></a></td><td>The color of the fog, which is also what's seen at the end of the corridor.</td></tr>
 <tr><td><a href="#Background.set_haze"><code>Background.set_haze</code></a></td><td>Clouds of fog that drift over the background.</td></tr>
 </table>
 </div>
@@ -5661,7 +5726,8 @@ Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">
     <span class="ty">Length</span> height,
     <span class="ty">Length</span> depth = <span class="nu">0px</span>,
     <span class="ty">Length</span> distance = <span class="nu">0px</span>,
-    <span class="ty">Scale</span> glow = <span class="nu">0x</span> );</pre></td></tr>
+    <span class="ty">Scale</span> glow = <span class="nu">0x</span>,
+    <span class="ty">Length</span> texture_size = <span class="nu">0px</span> );</pre></td></tr>
 </table>
 <p>Puts a 3D box in the corridor, every face covered with a surface: a wall, a step, a beam.</p>
 <h5>Parameters</h5>
@@ -5673,6 +5739,7 @@ Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">
 <tr><td class="par-name">depth</td><td class="par-dash">-</td><td>Its size along the corridor. 0px is a flat rectangle, only seen from the front.</td></tr>
 <tr><td class="par-name">distance</td><td class="par-dash">-</td><td>How far ahead. 0px is at the end of the fog.</td></tr>
 <tr><td class="par-name">glow</td><td class="par-dash">-</td><td>Makes its bright parts shine. 1x is full, 2x at most.</td></tr>
+<tr><td class="par-name">texture_size</td><td class="par-dash">-</td><td>How wide the image is; it's then repeated, from the bottom up. 0px: it covers the height once.</td></tr>
 </table>
 <h5>Return value</h5>
 <p>A value of type <code>Decoration</code>.</p>
@@ -5692,11 +5759,15 @@ Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">
     <span class="ty">Surface</span> surface,
     <span class="ty">Point</span> <span class="kw">at</span>,
     <span class="ty">Length</span> spacing,
-    <span class="ty">Length</span> width,
-    <span class="ty">Length</span> height,
+    [<span class="ty">Length</span> width],
+    [<span class="ty">Length</span> height],
     <span class="ty">Length</span> depth = <span class="nu">0px</span>,
     <span class="ty">Scale</span> glow = <span class="nu">0x</span>,
-    <span class="ty">Length</span> distance = <span class="nu">0px</span> );</pre></td></tr>
+    <span class="ty">Length</span> distance = <span class="nu">0px</span>,
+    <span class="ty">Length</span> min_width = <span class="nu">0px</span>,
+    <span class="ty">Length</span> min_height = <span class="nu">0px</span>,
+    <span class="ty">Length</span> min_depth = <span class="nu">0px</span>,
+    <span class="ty">Length</span> texture_size = <span class="nu">0px</span> );</pre></td></tr>
 </table>
 <p>Puts 3D boxes in the corridor again and again, evenly spaced, as it goes by.</p>
 <h5>Parameters</h5>
@@ -5709,11 +5780,17 @@ Background.add_object_row(<span class="ty">Prop</span>.PILLAR, <span class="kw">
 <tr><td class="par-name">depth</td><td class="par-dash">-</td><td>Their size along the corridor. 0px is a flat rectangle.</td></tr>
 <tr><td class="par-name">glow</td><td class="par-dash">-</td><td>Makes their bright parts shine. 1x is full, 2x at most.</td></tr>
 <tr><td class="par-name">distance</td><td class="par-dash">-</td><td>How far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera.</td></tr>
+<tr><td class="par-name">min_width</td><td class="par-dash">-</td><td>With one, each box gets its own width at random, from this to <code>width</code>. 0px: they're all the same.</td></tr>
+<tr><td class="par-name">min_height</td><td class="par-dash">-</td><td>The same for the height. The boxes all stand as low, only their tops change.</td></tr>
+<tr><td class="par-name">min_depth</td><td class="par-dash">-</td><td>The same for the depth.</td></tr>
+<tr><td class="par-name">texture_size</td><td class="par-dash">-</td><td>How wide the image is; it's then repeated, from the bottom up. 0px: it covers the height once.</td></tr>
 </table>
 <h5>Return value</h5>
 <p>A value of type <code>Decoration</code>.</p>
 <h5>Example</h5>
-<pre class="example">Background.add_box_row(<span class="ty">Surface</span>.BEAM_CEILING, <span class="kw">at</span>=(<span class="nu">0px</span>, <span class="nu">180px</span>), spacing=<span class="nu">200px</span>, width=<span class="nu">500px</span>, height=<span class="nu">20px</span>, depth=<span class="nu">30px</span>);</pre>
+<pre class="example">Background.add_box_row(<span class="ty">Surface</span>.BRICK_WALL, <span class="kw">at</span>=(<span class="nu">300px</span>, <span class="nu">0px</span>), spacing=<span class="nu">220px</span>, width=<span class="nu">200px</span>, height=<span class="nu">500px</span>, depth=<span class="nu">200px</span>,
+        min_width=<span class="nu">120px</span>, min_height=<span class="nu">250px</span>, min_depth=<span class="nu">120px</span>);        <span class="co">// buildings, each with its own size</span>
+Background.add_box_row(<span class="ty">Surface</span>.BEAM_CEILING, <span class="kw">at</span>=(<span class="nu">0px</span>, <span class="nu">180px</span>), spacing=<span class="nu">200px</span>, width=<span class="nu">500px</span>, height=<span class="nu">20px</span>, depth=<span class="nu">30px</span>);</pre>
 <h5>See also</h5>
 <table class="see">
 <tr><td><a href="#Background.add_box"><code>Background.add_box</code></a></td><td>Puts a 3D box in the corridor, every face covered with a surface: a wall, a step, a beam.</td></tr>
@@ -7520,8 +7597,9 @@ Needle.fire(<span class="ty">Direction</span>.UP, speed=<span class="nu">20px</s
 <tr><td><code>walls</code></td><td><var>Wall</var></td><td>The sides of the field that <code>bounces</code> and <code>wraps</code> are about, one of <code>Wall</code>. All of them if it's not given.</td></tr>
 <tr><td><code>pierce_interval</code></td><td><var>Frames</var></td><td>The shot goes through enemies instead of disappearing, and hits at most once every this long. 0, if it's not given: it's gone on its first hit.</td></tr>
 <tr><td><code>clear_radius</code></td><td><var>Length</var></td><td>For the shots of a bomb: they clear the enemies' bullets this close as they fly.</td></tr>
-<tr><td><code>explosion_radius</code></td><td><var>Length</var></td><td>For the shots of a bomb: the shot doesn't hurt what it touches, but explodes, and hurts every enemy this close.</td></tr>
+<tr><td><code>explosion_radius</code></td><td><var>Length</var></td><td>The shot doesn't hurt what it touches, but explodes, and hurts every enemy this close. A bomb's shots also clear the bullets there, and the ones left when the bomb is over explode then.</td></tr>
 <tr><td><code>explosion_distance</code></td><td><var>Length</var></td><td>How close to the center of an enemy the shot explodes.</td></tr>
+<tr><td><code>beam_time</code></td><td><var>Frames</var></td><td>Makes the shot a beam, for this long: it stays on the player or the option it's fired from, and goes to the edge of the field, or to the first wall. It hurts everything in it, once every <code>pierce_interval</code> (every frame, if it's not given). Its sprite's middle is stretched along the beam. Its <code>speed</code> does nothing (write 0px), nor do homing, bounces and the other ways to move. A shot type's beams stop when the shot button is released. A bomb's go through walls, and with <code>clear_radius</code> they clear the bullets all along them.</td></tr>
 </table>
 
 <h3 id="bomb"><span class="num">8.3</span>Bombs</h3>
@@ -7557,6 +7635,7 @@ Needle.fire(<span class="ty">Direction</span>.UP, speed=<span class="nu">20px</s
 <tr><td><code>name</code></td><td><var>text</var></td><td>The bomb's name. It's for you: nothing shows it on the screen yet.</td></tr>
 <tr><td><code>duration</code></td><td><var>Frames</var></td><td>How long the bomb lasts. Then its shots vanish, and its <code>on_end</code> runs.</td></tr>
 <tr><td><code>invincibility</code></td><td><var>Frames</var></td><td>How long the player can't be hit, from the start of the bomb. Usually a little more than its <code>duration</code>.</td></tr>
+<tr><td><code>player_speed</code></td><td><var>Scale</var></td><td>The player's speed while the bomb lasts: <code>0.5x</code> is half as fast. As usual, if it's not given.</td></tr>
 </table>
 <p><code>main</code> runs once. When <code>duration</code> is over the bomb's shots vanish (those that explode do it then), and <code>on_end</code> runs. What a bomb looks like is its shots. A bomb has fields, and these functions:</p>
 <div class="entry" id="bombs_play_sound">
@@ -8919,7 +8998,7 @@ Rice.fire(angle_to(Field.center), speed=<span class="nu">2px</span>);</pre>
 <tr id="Sound"><td><code>Sound.</code></td><td>The sounds, with yours from <code>assets/assets.json</code>. <code>ATTACK_DARK</code>, <code>ATTACK_MID</code> and <code>ATTACK_BRIGHT</code> are for volleys, <code>CHARGE</code> for what comes before a big one, and <code>CAUTION</code> for a warning.</td><td><code>ATTACK_DARK</code> <code>ATTACK_MID</code> <code>ATTACK_BRIGHT</code> <code>LASER_LONG</code> <code>LASER_SHORT</code> <code>CHARGE</code> <code>TWINKLE</code> <code>TWINKLE_SWEEP</code> <code>TWINKLE_SHORT</code> <code>SPELL_CARD</code> <code>DEFEATED</code> <code>DEAD</code> <code>ONE_UP</code> <code>BONUS</code> <code>BONUS_2</code> <code>CAUTION</code> <code>HORN</code> <code>ENERGY</code> <code>GRAZE</code> <code>ITEM</code> <code>PLAYER_SHOT</code> <code>DAMAGE</code> <code>POWER_UP</code> <code>TIME_STOP</code></td></tr>
 <tr id="Music"><td><code>Music.</code></td><td>Your music, from <code>assets/assets.json</code>. The engine comes with none: the reference says how to add yours.</td><td></td></tr>
 <tr id="Side"><td><code>Side.</code></td><td>The sides of the corridor in the background. <code>WALLS</code> is left and right.</td><td><code>FLOOR</code> <code>CEILING</code> <code>LEFT</code> <code>RIGHT</code> <code>WALLS</code> <code>ALL</code></td></tr>
-<tr id="Surface"><td><code>Surface.</code></td><td>What the sides of the corridor and the boxes can be covered with, with yours from <code>assets/assets.json</code>.</td><td><code>STONE_FLOOR</code> <code>WOOD_FLOOR</code> <code>BRICK_WALL</code> <code>SHOJI_WALL</code> <code>BEAM_CEILING</code> <code>STARS</code> <code>WATER</code></td></tr>
+<tr id="Surface"><td><code>Surface.</code></td><td>What the sides of the corridor and the boxes can be covered with, with yours from <code>assets/assets.json</code>.</td><td><code>STONE_FLOOR</code> <code>WOOD_FLOOR</code> <code>BRICK_WALL</code> <code>SHOJI_WALL</code> <code>BEAM_CEILING</code> <code>STARS</code> <code>WATER</code> <code>STREET</code> <code>PAVEMENT</code></td></tr>
 <tr id="Prop"><td><code>Prop.</code></td><td>The objects that can be put in the corridor, with yours from <code>assets/assets.json</code>. A pillar is a solid box, the others are flat.</td><td><code>PILLAR</code> <code>LANTERN</code> <code>ICE_SHARD</code> <code>CLOUD</code></td></tr>
 <tr id="Effect"><td><code>Effect.</code></td><td>What <code>Background.add_effect</code> can put in the background: <code>MIST</code>, <code>RAIN</code>, <code>SNOW</code>, <code>PETALS</code> and <code>FIREFLIES</code>.</td><td><code>MIST</code> <code>RAIN</code> <code>SNOW</code> <code>PETALS</code> <code>FIREFLIES</code></td></tr>
 <tr id="Image"><td><code>Image.</code></td><td>Still backgrounds, with yours from <code>assets/assets.json</code>.</td><td><code>CITY_NIGHT</code> <code>DAWN_PEAKS</code></td></tr>
@@ -8927,7 +9006,7 @@ Rice.fire(angle_to(Field.center), speed=<span class="nu">2px</span>);</pre>
 <tr id="Direction"><td><code>Direction.</code></td><td>Four angles with a name: <code>RIGHT</code> is 0deg, <code>DOWN</code> 90deg, <code>LEFT</code> 180deg, <code>UP</code> 270deg.</td><td><code>RIGHT</code> <code>DOWN</code> <code>LEFT</code> <code>UP</code></td></tr>
 <tr id="Difficulty"><td><code>Difficulty.</code></td><td>The four difficulties, to compare with <code>difficulty</code>.</td><td><code>EASY</code> <code>NORMAL</code> <code>HARD</code> <code>LUNATIC</code></td></tr>
 <tr id="Around"><td><code>Around.</code></td><td>What a bullet with <code>orbit_spin</code> circles around. <code>FIRING_POINT</code>: where it was fired. <code>ENEMY</code>: the enemy, following it. <code>BULLET</code>: the bullet that burst, in an <code>on_burst</code>.</td><td><code>FIRING_POINT</code> <code>ENEMY</code> <code>BULLET</code></td></tr>
-<tr id="Look"><td><code>Look.</code></td><td>What enemies look like, with yours from <code>assets/assets.json</code>, which can be animated. <code>INVISIBLE</code> isn't drawn.</td><td><code>INVISIBLE</code> <code>FAIRY_BLUE</code> <code>FAIRY_RED</code> <code>FAIRY_BIG</code></td></tr>
+<tr id="Look"><td><code>Look.</code></td><td>What enemies look like, with yours from <code>assets/assets.json</code>, which can be animated. <code>INVISIBLE</code> isn't drawn.</td><td><code>INVISIBLE</code> <code>FAIRY_BLUE</code> <code>FAIRY_RED</code> <code>FAIRY_BIG</code> <code>FAIRY_GREEN</code> <code>FAIRY_PINK</code></td></tr>
 <tr id="Portrait"><td><code>Portrait.</code></td><td>The portraits of dialogues, all from <code>assets/assets.json</code>: each has an image per face.</td><td><code>PLACEHOLDER_RED</code> <code>PLACEHOLDER_BLUE</code></td></tr>
 <tr id="Face"><td><code>Face.</code></td><td>The faces of the portraits. Any other name in capitals given to a portrait in <code>assets/assets.json</code> is one too. A portrait without that face shows its <code>NORMAL</code> one.</td><td><code>NORMAL</code> <code>HAPPY</code> <code>ANGRY</code> <code>SAD</code> <code>SURPRISED</code> <code>WORRIED</code> <code>CONFIDENT</code></td></tr>
 <tr id="Layer"><td><code>Layer.</code></td><td>The parts of the picture, for the effects of <code>Screen</code>. <code>EVERYTHING</code> is all of them together.</td><td><code>BACKGROUND</code> <code>LASERS</code> <code>SHOTS</code> <code>ENEMIES</code> <code>PLAYER</code> <code>BULLETS</code> <code>EVERYTHING</code></td></tr>

@@ -305,9 +305,22 @@ func compile(path: String, text: String, play := "") -> bool:
 		check_groups()
 		check_messages()
 		check_sections()
+		write_stage_options(first)
 		for number in texts:
 			emit("TXT %d | \"%s\"" % [number, texts[number]], 0)
 	return finish()
+
+# What the menu and the start of the game read of a stage (OPT)
+func write_stage_options(cls: String) -> void:
+	if not classes.has(cls) or classes[cls].kind != "Stage":
+		return
+	for name in StgLibrary.STAGE_OPTIONS:
+		var value := setting_value(cls, name)
+		var option: Array = StgLibrary.STAGE_OPTIONS[name]
+		if not value.c:
+			err(get_setting(cls, name).line, "%s is read before the stage starts: true or false" % name)
+		elif value.x == option[0]:
+			emit("OPT " + option[1], 0)
 
 # Compiles again, now that every class fired into a Group is known: what was
 # written before the first shot into it left it out
@@ -425,7 +438,7 @@ func compile_player(path: String, text: String, p_sprites := []) -> Dictionary:
 		if shot == "":
 			err(1, "a character's shot needs a class that extends ShotType")
 		else:
-			result = { "name": text_setting(shot, "name", shot), "shot": "", "bomb": "", "duration": 0, "invincibility": 0 }
+			result = { "name": text_setting(shot, "name", shot), "shot": "", "bomb": "", "duration": 0, "invincibility": 0, "player_speed": 256 }
 			player_writer.write_player_script(shot)
 			result.shot = ecl_text()
 			result.shot_lines = source_lines()
@@ -440,7 +453,7 @@ func compile_player(path: String, text: String, p_sprites := []) -> Dictionary:
 				player_writer.write_player_script(bomb)
 				result.bomb = ecl_text()
 				result.bomb_lines = source_lines()
-				for name in ["duration", "invincibility"]:
+				for name in ["duration", "invincibility", "player_speed"]:
 					var v := setting_value(bomb, name)
 					if not v.x.is_valid_int():
 						err(classes[bomb].line, "%s can't depend on anything" % name)
@@ -1471,7 +1484,7 @@ func write_entry(label: String, cls: String, given: Array, first: bool) -> void:
 		if kind == "Entity" and not values.has("look"):
 			values["look"] = "-1"   # nothing is drawn, unless it's solid
 		if values.has("look") or values.has("radius"):
-			emit("ELK %s %s" % [values.get("look", "0"), values.get("radius", "-1")], line)
+			emit("ELK %s %s" % [values.get("look", setting_value(cls, "look").x), values.get("radius", "-1")], line)
 		if values.has("portrait"):
 			emit("EPO " + values.portrait, line)
 		if values.has("health_bar") or values.has("bar_style"):

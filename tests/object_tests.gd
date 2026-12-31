@@ -10,6 +10,7 @@ func test_objects(_cards: PackedStringArray) -> void:
 	group = "objects"
 	check_life()
 	check_rows()
+	check_box_sizes()
 	check_scatter()
 	check_settings()
 	check_object_script()
@@ -17,6 +18,10 @@ func test_objects(_cards: PackedStringArray) -> void:
 	check_object_mistakes()
 	check_sky()
 	check_sky_script()
+	check_fog_script()
+	check_box_script()
+	check_drawn_row()
+	check_settings_sent()
 	check_objects_drawn()
 	check_sky_drawn()
 
@@ -89,6 +94,36 @@ func check_rows() -> void:
 	var end := objects.last_z[64]
 	state.step()
 	expect("a stopped row that moves: its end too", [objects.z[64] - first_z, objects.last_z[64] - end], [256, 256])
+
+# A row of boxes of different sizes: always the same ones, from the smallest to the biggest
+func check_box_sizes() -> void:
+	var state := scenery()
+	var objects := state.objects
+	var biggest := Vector3i(200, 600, 100)
+	state.add_box_row(ECLNames.Surfaces.WOOD_FLOOR, 0, 0, 256, biggest)
+	expect("boxes all the same", [objects.box_in_row(64, 0), objects.box_in_row(64, 9)], [biggest, biggest])
+	state.add_box_row(ECLNames.Surfaces.WOOD_FLOOR, 0, 0, 256, biggest)
+	objects.vary_boxes(Vector3i(50, 300, 0), 7)
+	state.add_box_row(ECLNames.Surfaces.WOOD_FLOOR, 0, 0, 256, biggest)
+	objects.vary_boxes(Vector3i(50, 300, 0), 7)
+	state.add_box_row(ECLNames.Surfaces.WOOD_FLOOR, 0, 0, 256, biggest)
+	objects.vary_boxes(Vector3i(999, 999, 999), 8)   # smallest over the biggest
+	var widths := {}
+	var heights := {}
+	for n in 300:
+		var box := objects.box_in_row(65, n)
+		widths[box.x] = true
+		heights[box.y] = true
+		if box.z != 100 or box != objects.box_in_row(66, n) or objects.box_in_row(67, n) != biggest:
+			fail("objects: the size of box %d: %s" % [n, box])
+	expect("from the smallest to the biggest", [widths.keys().min() >= 50, widths.keys().max() <= 200, widths.size() > 80, heights.keys().min() >= 300, heights.keys().max() <= 600, heights.size() > 150], [true, true, true, true, true, true])
+	state.add_box_row(ECLNames.Surfaces.WOOD_FLOOR, 0, 0, 256, biggest)
+	objects.set_image_size(160)
+	expect("the size of its image", [objects.image_size[67], objects.image_size[68]], [0, 160])
+	state.objects.clear(true, 0)
+	for k in 5:
+		state.add_box_row(ECLNames.Surfaces.WOOD_FLOOR, 0, 0, 256, biggest)
+	expect("slots used again", [objects.box_in_row(65, 3), objects.image_size[68]], [biggest, 0])
 
 # The places of a scatter: always the same, inside its area, out of its gap
 func check_scatter() -> void:
@@ -265,6 +300,116 @@ func check_sky() -> void:
 	expect("still there", state.has_sky(), true)
 	state.step()
 	expect("no more", [state.has_sky(), state.sky_from, state.sky_to], [false, SceneryState.NONE, SceneryState.NONE])
+
+func check_fog_script() -> void:
+	var game := stage_of("""void main() {
+		Background.set_fog_opacity(0.5x);
+		Background.set_screen_fog(5x, over=10f);
+		wait(20f);
+		Background.set_fog_opacity(0x, over=10f);
+	}""")
+	expect("fog at first", [SceneryState.defaults()[V.FOG_OPACITY], SceneryState.defaults()[V.FOG_SCREEN]], [256, 0])
+	for k in 15:
+		game.step(0)
+	expect("its opacity, and over the screen", [game.scenery.value[V.FOG_OPACITY], game.scenery.value[V.FOG_SCREEN]], [128, 256])
+	for k in 20:
+		game.step(0)
+	expect("no more fog", game.scenery.value[V.FOG_OPACITY], 0)
+
+# What's sent to the graphics card is only what changed: a renderer that saw a
+# whole stage has the same settings as a new one
+func check_settings_sent() -> void:
+	var game: GameState = load("res://tests/scenario.gd").create_stage("res://ecl/stages/night_storm.ir5f")
+	var old := SceneryRenderer.new(game.scenery)
+	var compared := 0
+	for f in 900:
+		if f == 300:
+			game.scenery.set_param(V.LIGHT, 100, 200)
+			game.scenery.set_param(V.FOG_FAR, 900 * 256, 100)
+			game.scenery.set_bend(-50 * 256, 9 * 256, 90, 0)
+			game.scenery.set_sky(ECLNames.Images.DAWN_PEAKS, 90, 0, 0)
+		elif f == 450:
+			game.scenery.set_effect(ECLNames.Effects.BLUR, 512, 60, 0)
+			game.scenery.set_effect(ECLNames.Effects.HAZE, 90, 60, 0)
+			game.scenery.planes.set_surface("test", SceneryPlanes.SIDES, ECLNames.Surfaces.WATER, 0, 60)
+		elif f == 600:
+			game.scenery.hide_sky(30)
+			game.scenery.set_effect(ECLNames.Effects.BLUR, 0, 10, 0)
+			game.scenery.set_effect(ECLNames.Effects.HAZE, 0, 10, 0)
+			game.scenery.set_param(V.FOG_OPACITY, 256, 30)
+		elif f >= 680 and f % 45 == 5 and (f - 680) / 45 < 4:   # one at a time
+			var alone: Array = [[V.FOG_FAR, 2000 * 256], [V.LIGHT, 200], [V.FOG_R, 99], [V.FOG_NEAR, 90 * 256]][(f - 680) / 45]
+			game.scenery.set_param(alone[0], alone[1])
+		game.step(0)
+		old.refresh()
+		if f % 45 != 7:
+			continue
+		var new := SceneryRenderer.new(game.scenery)
+		new.refresh()
+		var pairs := [[old.effects.combine, new.effects.combine]]
+		if new.sky.visible:
+			pairs.append([old.sky_material, new.sky_material])
+		for k in new.planes.size():
+			if new.planes[k].visible:
+				pairs.append([old.planes[k].material_override, new.planes[k].material_override])
+		for key in new.solid_materials:
+			pairs.append([old.solid_materials[key], new.solid_materials[key]])
+		for key in new.weather.nodes:
+			pairs.append([old.weather.nodes[key].material_override, new.weather.nodes[key].material_override])
+		for slot in new.rows:
+			if old.rows[slot].made != new.rows[slot].made or old.rows[slot].node.position != new.rows[slot].node.position:
+				fail("objects: frame %d: row %d isn't where a new renderer puts it" % [f, slot])
+		for pair in pairs:
+			for uniform in pair[1].shader.get_shader_uniform_list():
+				var wanted: Variant = pair[1].get_shader_parameter(uniform.name)
+				if uniform.name == "haze_drift" and pair[1].get_shader_parameter("haze") == 0.0 or uniform.name == "wobble_phase" and pair[1].get_shader_parameter("wobble") == 0.0:
+					continue   # nothing uses them
+				var is_image := wanted is ViewportTexture   # each has its own
+				if wanted != null and not is_image and pair[0].get_shader_parameter(uniform.name) != wanted:
+					fail("objects: frame %d: %s is %s, not %s" % [f, uniform.name, pair[0].get_shader_parameter(uniform.name), wanted])
+				compared += 1
+		new.free()
+	old.free()
+	expect("settings compared", compared > 3000, true)
+
+# A row of boxes is drawn as one, moved along, and made again only when a box comes or goes
+func check_drawn_row() -> void:
+	var state := scenery()
+	state.set_param(V.SPEED, 25 * 256)
+	state.add_box_row(ECLNames.Surfaces.WOOD_FLOOR, 0, 0, 100 * 256, Vector3i(256, 256, 256), 0, 100 * 256)
+	var drawn := SceneryRenderer.new(state)
+	drawn.refresh()
+	var row: SceneryRenderer.Row = drawn.rows[64]
+	expect("boxes drawn as one", [drawn.solids_shown, row.node.multimesh.visible_instance_count, row.node.position.z, row.node.visible],
+			[0, state.value[V.FOG_FAR] / (100 * 256), -100.0, true])
+	var made := row.made
+	for k in 2:
+		state.step()
+	drawn.refresh()
+	expect("moved along", row.node.position.z, -50.0)
+	for k in 16:
+		state.step()
+	drawn.refresh()
+	expect("the first one is gone", [row.made != made, row.made[1], row.node.position.z], [true, 1, -100.0 * 2 + 25 * 18])
+	state.objects.change(state.objects.object_number(64), ECLNames.ObjectSettings.OBJECT_OPACITY, [128, 0, 0], 0, 0)
+	drawn.refresh()
+	expect("see-through: one by one", [row.node.visible, drawn.solids_shown > 10], [false, true])
+	state.clear_objects(true)
+	drawn.refresh()
+	expect("no more of them", [row.node.visible, drawn.solids_shown], [false, 0])
+	drawn.free()
+
+func check_box_script() -> void:
+	var game := stage_of("""void main() {
+		Background.add_box(Surface.WOOD_FLOOR, at=(0px, 0px), width=10px, height=20px, texture_size=7px);
+		Background.add_box_row(Surface.WOOD_FLOOR, at=(0px, 0px), spacing=80px, width=10px, height=20px, depth=30px, min_height=5px, texture_size=9px);
+		Background.add_box_row(Surface.WOOD_FLOOR, at=(0px, 0px), spacing=80px, width=10px, height=20px);
+		wait(20f);
+	}""")
+	game.step(0)
+	var o := game.scenery.objects
+	expect("the sizes of boxes", [o.image_size[0], o.image_size[64], o.min_box_w[64], o.min_box_h[64], o.min_box_d[64], o.size_seed[64] > 0, o.size_seed[65], o.image_size[65]],
+			[7 * 256, 9 * 256, 10 * 256, 5 * 256, 30 * 256, true, 0, 0])
 
 func check_sky_script() -> void:
 	var game := stage_of("""void main() {

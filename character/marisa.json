@@ -1,0 +1,55 @@
+{
+	"name": "Marisa Kirisame",
+	"title": "Ordinary Magician",
+
+	"movement": {
+		"speed": 5.5,
+		"focused_speed": 3.0,
+		"hitbox_radius": 2.6,
+		"graze_radius": 16
+	},
+
+	"lives": {
+		"start_lives": 2,
+		"start_bombs": 3,
+		"deathbomb_frames": 8
+	},
+
+	"options": {
+		"ease": 4,
+		"unfocused": [
+			[[0, -28]],
+			[[-18, -20], [18, -20]],
+			[[-26, -10], [0, -30], [26, -10]],
+			[[-30, -6], [-12, -26], [12, -26], [30, -6]]
+		],
+		"focused": [
+			[[0, -26]],
+			[[-6, -26], [6, -26]],
+			[[-10, -22], [0, -28], [10, -22]],
+			[[-14, -20], [-5, -28], [5, -28], [14, -20]]
+		]
+	},
+
+	"art": {
+		"shot_sheet": "res://assets/player/marisa/shot.png",
+		"body_sheet": "res://assets/player/marisa/player.png",
+		"body_frame": [32, 48],
+		"body_frames": 4,
+		"body_frame_time": 8,
+		"portrait": "PLACEHOLDER_BLUE",
+		"option_region": [0, 0, 16, 16],
+		"sprites": [
+			{ "region": [21, 0, 6, 16], "radius": 4, "name": "BOLT" },
+			{ "region": [112, 24, 16, 16], "sheet": "res://assets/lasers/laser_16.png", "radius": 6, "name": "LASER" },
+			{ "region": [19, 16, 10, 16], "radius": 7, "name": "MISSILE" },
+			{ "region": [128, 288, 32, 32], "sheet": "res://assets/bullets/bullet_32.png", "spin": 6, "radius": 13, "name": "STAR" },
+			{ "region": [256, 96, 64, 64], "sheet": "res://assets/lasers/laser_64.png", "radius": 18, "name": "SPARK" }
+		]
+	},
+
+	"shot_types": [
+		"marisa/magic_missile.ir5f",
+		"marisa/illusion_laser.ir5f"
+	]
+}

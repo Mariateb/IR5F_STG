@@ -441,3 +441,84 @@ func test_bomb(_cards: PackedStringArray) -> void:
 			fail("bomb: boss %s: %d explosions from frame %d, %d damage, top speed %d, hurt only by explosions: %s" % [boss_there, exploded, first, lost, fastest, ok])
 		else:
 			print("  ok %s: 8 explosions from frame %d, %d damage, top speed %.1f px" % ["a boss" if boss_there else "nobody", first, lost, fastest / float(GameBoard.UNIT)])
+	test_beams()
+
+# Marisa's beams, bursts and slow bomb
+func test_beams() -> void:
+	var px := GameBoard.UNIT
+	var shoot := PlayerState.IN_SHOT
+	var game := GameState.new(1, PlayerState.new(Character.load_id("marisa", 1)))
+	var p := game.player
+	var s := game.shots
+	var e := game.enemies
+	p.never_hit = true
+	p.power = 100
+	for f in 10:
+		game.step(shoot)
+	var beams := range(PlayerShots.MAX_SHOTS).filter(func(i): return s.is_used[i] and s.beam[i] > 0)
+	check_beam("one beam for one option", beams.size(), 1)
+	if beams.size() != 1:
+		return
+	# It follows the option
+	for f in 20:
+		game.step(shoot | PlayerState.IN_LEFT)
+	check_beam("it follows", Vector2i(s.x_pos[beams[0]], s.y_pos[beams[0]]), p.option_position(0))
+	# Every enemy in it, and not the one beside it
+	var ids := []
+	for at in [Vector2i(0, -300), Vector2i(0, -200), Vector2i(90, -200)]:
+		var id: int = e.spawn(Vector2i(p.x_pos + at.x * px, p.y_pos + at.y * px), 100000, 0, 10 * px, 0, true)
+		e.mortal[id] = 1
+		ids.append(id)
+	s.is_used.fill(0)
+	s.restart_script(PlayerShots.SHOT_THREAD)
+	s.script_wait[PlayerShots.SHOT_THREAD] = 0
+	for f in 9:
+		game.step(shoot)
+	check_beam("hits everyone in front, 3 times in 9 frames", ids.map(func(id): return 100000 - e.hp[id]), [9, 9, 0])
+	# A wall stops it (the box is above the first enemy, below the second)
+	check_beam("no wall", e.terrain.beam_reach(100 * px, 400 * px, Math.UP, 640 * px, e), 640 * px)
+	e.terrain.is_used[0] = 1
+	e.terrain.stops_shots[0] = 1
+	for k in 4:
+		e.terrain[["x1", "y1", "x2", "y2"][k]][0] = [50, 200, 150, 220][k] * px
+	check_beam("a wall", e.terrain.beam_reach(100 * px, 400 * px, Math.UP, 640 * px, e), 180 * px)
+	check_beam("a wall beside it", e.terrain.beam_reach(200 * px, 400 * px, Math.UP, 640 * px, e), 640 * px)
+	e.terrain.is_used[0] = 0
+	# Gone with the button
+	game.step(0)
+	check_beam("the button is released", range(PlayerShots.MAX_SHOTS).filter(func(i): return s.is_used[i] and s.beam[i] > 0), [])
+	# Master Spark: slower, clears what's in front, not what's behind
+	p.x_pos = 192 * px
+	p.y_pos = 300 * px
+	game.step(PlayerState.IN_BOMB)
+	var b := e.bullet_manager
+	var front: int = b.spawn(Vector2i(192 * px, 100 * px), 0, 0)
+	var behind: int = b.spawn(Vector2i(192 * px, 420 * px), 0, 0)
+	var x := p.x_pos
+	game.step(PlayerState.IN_RIGHT)
+	check_beam("slower", p.x_pos - x, p.normal_speed * 77 / 256)
+	check_beam("the bullets", [b.is_used[front], b.is_used[behind]], [0, 1])
+	for f in 310:
+		game.step(0)
+	x = p.x_pos
+	game.step(PlayerState.IN_RIGHT)
+	check_beam("as usual after it", [p.x_pos - x, s.from_bomb.count(1)], [p.normal_speed, 0])
+	# Missiles burst, and leave the bullets alone
+	game = GameState.new(1, PlayerState.new(Character.load_id("marisa", 0)))
+	game.player.never_hit = true
+	game.player.power = 100
+	e = game.enemies
+	var target: int = e.spawn(Vector2i(game.player.x_pos, 100 * px), 100000, 0, 10 * px, 0, true)
+	e.mortal[target] = 1
+	var kept: int = e.bullet_manager.spawn(Vector2i(game.player.x_pos, 112 * px), 0, 0)
+	var bursts := 0
+	for f in 90:
+		game.step(shoot)
+		bursts += game.shots.bursts.size()
+	check_beam("missiles burst", [bursts > 0, game.shots.explosions.size(), e.bullet_manager.is_used[kept]], [true, 0, 1])
+
+func check_beam(what: String, got: Variant, wanted: Variant) -> void:
+	if got == wanted:
+		print("  ok beams: " + what)
+	else:
+		fail("beams: %s: %s, not %s" % [what, got, wanted])

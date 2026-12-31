@@ -642,7 +642,42 @@ The fog at the end of the corridor, which hides where it stops.
 Background.set_fog(near=200px, far=900px, over=2s);
 ```
 
-See: Background.set_fog_color, Background.set_haze
+See: Background.set_fog_color, Background.set_fog_opacity, Background.set_screen_fog, Background.set_haze
+
+## Background.set_fog_opacity
+How much the fog hides at its end.
+
+- amount: 1x hides everything, as at first. 0x is no fog at all.
+- over: how long the change takes.
+- ease: how the change speeds up and slows down.
+
+```
+Background.set_sky(Image.CITY_NIGHT, bottom=-20deg);
+Background.set_fog(near=300px, far=4000px);
+Background.set_fog_opacity(0.4x);        // the whole street can be seen, a little pale far away
+```
+
+> With less than 1x, what's at the end of the fog fades into the sky: put it far away with `Background.set_fog`.
+> The fog in front of the sky, at the horizon, gets thinner too.
+
+See: Background.set_fog, Background.set_screen_fog, Background.set_sky
+
+## Background.set_screen_fog
+Puts fog over the whole background, as much near as far, in the color of `Background.set_fog_color`.
+
+- amount: 0x is none, 0.2x is a thin veil, and 1x hides the background.
+- over: how long the change takes.
+- ease: how the change speeds up and slows down.
+
+```
+Background.set_fog_color(40, 50, 80);
+Background.set_screen_fog(0.15x, over=2s);
+```
+
+> Bullets, enemies and the player are never in it.
+> It's the same everywhere: for clouds that drift, see `Background.set_haze`.
+
+See: Background.set_fog, Background.set_fog_color, Background.set_haze
 
 ## Background.set_fog_color
 The color of the fog, which is also what's seen at the end of the corridor.
@@ -795,6 +830,7 @@ Puts a 3D box in the corridor, every face covered with a surface: a wall, a step
 - depth: its size along the corridor. 0px is a flat rectangle, only seen from the front.
 - distance: how far ahead. 0px is at the end of the fog.
 - glow: makes its bright parts shine. 1x is full, 2x at most.
+- texture_size: how wide the image is; it's then repeated, from the bottom up. 0px: it covers the height once.
 
 ```
 Background.add_box(Surface.BRICK_WALL, at=(0px, -100px), width=200px, height=60px, depth=80px);
@@ -813,8 +849,14 @@ Puts 3D boxes in the corridor again and again, evenly spaced, as it goes by.
 - depth: their size along the corridor. 0px is a flat rectangle.
 - glow: makes their bright parts shine. 1x is full, 2x at most.
 - distance: how far ahead the first one is. 0px is at the end of the fog; 1px starts right in front of the camera.
+- min_width: with one, each box gets its own width at random, from this to `width`. 0px: they're all the same.
+- min_height: the same for the height. The boxes all stand as low, only their tops change.
+- min_depth: the same for the depth.
+- texture_size: how wide the image is; it's then repeated, from the bottom up. 0px: it covers the height once.
 
 ```
+Background.add_box_row(Surface.BRICK_WALL, at=(300px, 0px), spacing=220px, width=200px, height=500px, depth=200px,
+		min_width=120px, min_height=250px, min_depth=120px);        // buildings, each with its own size
 Background.add_box_row(Surface.BEAM_CEILING, at=(0px, 180px), spacing=200px, width=500px, height=20px, depth=30px);
 ```
 

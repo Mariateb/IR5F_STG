@@ -14,6 +14,8 @@ class_name StagePlayer
 # moved an action there).
 # The end (game over, stage clear, the end of a replay, or it couldn't be
 # loaded): EndScreen, with what the player did (RunRecord) and the same list.
+# After a game over, Continue goes on from there (PlayerRules.use_continue): the
+# game waits while the list is open, and its score doesn't count anymore.
 # Scores keeps the best score and the cards, if the stage is played as usual.
 # With a replay chosen in the menu (chosen_replay), it's played instead, a
 # stage or a card: focus held = faster. It stops if the game isn't the one that
@@ -27,7 +29,7 @@ const PAUSED_Y := 120.0     # px, the word
 const PAUSE_ROW_Y := 190.0  # px, the first row under it
 const NOTE_Y := 300.0      # px, what a replay has to say
 const PAUSE_NOTE_Y := 330.0   # the same, under the pause menu's list
-const END_NOTE_Y := 350.0  # the same, under the end screen's list
+const END_NOTE_Y := 378.0  # the same, under the end screen's list
 const END_WAIT := 60       # frames before the end screen's list: whoever is still shooting doesn't choose
 const CHANGES := 8          # how many of what has changed are shown
 const NEW_BEST := "NEW BEST"
@@ -37,8 +39,8 @@ const FAST := 4            # frames of a replay in one, focus held
 const KEPT_AFTER := 180    # frames still recorded once it's over
 const CHOICES_Y := 250.0   # px from the field's top, ASKING_CHOICES
 
-enum Row { RESUME, RESTART, SAVE, OPTIONS, QUIT }   # of the pause menu and the end screen
-const ROW_NAMES := { Row.RESUME: "Resume", Row.RESTART: "Restart", Row.SAVE: "Save replay", Row.OPTIONS: "Options", Row.QUIT: "Quit to menu" }
+enum Row { RESUME, CONTINUE, RESTART, SAVE, OPTIONS, QUIT }   # of the pause menu and the end screen
+const ROW_NAMES := { Row.RESUME: "Resume", Row.CONTINUE: "Continue", Row.RESTART: "Restart", Row.SAVE: "Save replay", Row.OPTIONS: "Options", Row.QUIT: "Quit to menu" }
 const WATCH_AGAIN := "Watch again"         # Restart, for a replay
 const RETRY := "Retry"                     # Restart, at the end
 
@@ -73,6 +75,9 @@ var record := RunRecord.new()
 var version := ""           # the stage's files, for the scores
 var best_before := 0        # the best score when it started
 var is_kept := false        # the scores were written
+var is_best_kept := false   # the best score was, when the game stopped on a game over
+var will_continue := false  # Continue was chosen: the next frame does it
+var continues := 0          # the ones the game has used, as far as this scene has seen
 var ignored := 0            # buttons (IN_*) that chose something in a menu: not for the game until they're released
 var music_player: MusicPlayer
 var choices: Label         # what the keys do while it asks
@@ -237,6 +242,8 @@ func do_row(row: Row, button := 0) -> void:
 		Row.RESUME:
 			ignored |= button
 			toggle_pause()
+		Row.CONTINUE:
+			will_continue = can_continue()
 		Row.RESTART:
 			get_tree().reload_current_scene()
 		Row.SAVE:
@@ -256,12 +263,35 @@ func is_practice() -> bool:
 func is_counted() -> bool:
 	return not is_watching and not failed and not is_practice() and replay.power == -1
 
+# Test for a game over the player can come back from
+func can_continue() -> bool:
+	return not is_watching and not failed and not finished and game.player.can_continue()
+
+# Writes the best score, once: with a continue it starts again from 0
+func keep_best() -> void:
+	if is_best_kept or is_kept or not is_counted():
+		return
+	is_best_kept = true
+	var played := RunRecord.new()
+	played.score = record.score
+	Scores.add_stage(replay, played, version, true)
+
+# After a continue: back to the game
+func leave_end() -> void:
+	continues = game.player.continues
+	over_frames = 0
+	end_screen.visible = false
+	end_screen.list.visible = false
+	ignored = PlayerInput.read(prefix) & (PlayerState.IN_SHOT | PlayerState.IN_BOMB) if not is_watching else 0
+	show_line(note, "", NOTE_Y)
+	record.resume(game)
+
 # Writes the scores, once
 func keep_scores() -> void:
 	if is_kept or not is_counted():
 		return
 	is_kept = true
-	var is_whole := has_ended()   # not one that's left before its end
+	var is_whole := has_ended() and not is_best_kept   # not one that's left before its end
 	record.leave(game)
 	Scores.add_stage(replay, record, version, is_whole)
 
@@ -277,6 +307,8 @@ func show_rows(list: MenuList) -> void:
 	rows = [Row.RESTART]
 	if paused:
 		rows.push_front(Row.RESUME)
+	elif can_continue():
+		rows.push_front(Row.CONTINUE)
 	if can_save():
 		rows.append(Row.SAVE)
 	if paused:
@@ -288,6 +320,8 @@ func show_rows(list: MenuList) -> void:
 func row_text(k: int) -> Array:
 	if rows[k] == Row.RESTART and (is_watching or not paused):
 		return [WATCH_AGAIN if is_watching else RETRY, ""]
+	if rows[k] == Row.CONTINUE:
+		return [ROW_NAMES[Row.CONTINUE], "%d left" % (PlayerState.MAX_CONTINUES - game.player.continues)]
 	return [ROW_NAMES[rows[k]], ""]
 
 # What's held, for the game. Nothing once the end screen's list is there
@@ -331,7 +365,12 @@ func _physics_process(_delta: float) -> void:
 	if is_watching:
 		watch_frames(FAST if PlayerInput.read(prefix) & PlayerState.IN_FOCUS else 1)
 	else:
-		var input := read_input()
+		if end_screen.list.visible and can_continue() and not will_continue:   # it waits for a choice
+			keep_best()
+			screen.refresh()
+			return
+		var input := PlayerState.IN_CONTINUE if will_continue else read_input()
+		will_continue = false
 		play_frame(input)
 		if not failed:
 			finished = finished or game.enemies.stage_finished()
@@ -346,6 +385,8 @@ func _physics_process(_delta: float) -> void:
 # Simulates one frame
 func play_frame(input: int) -> void:
 	game.step(input)
+	if game.player.continues > continues:
+		leave_end()
 	sfx.play(game.enemies.sounds, game.enemies.sound_settings)
 	music_player.follow(game.enemies)
 	if over_frames < KEPT_AFTER:
@@ -385,9 +426,9 @@ func show_end() -> void:
 		else:
 			end_screen.open("REPLAY OVER", MenuList.TEXT, record, about)
 	if over_frames <= KEPT_AFTER:   # the score still goes up
-		if is_counted() and record.score > best_before:
+		if is_counted() and continues == 0 and record.score > best_before:
 			end_screen.about = NEW_BEST
 		end_screen.queue_redraw()
-	if over_frames >= END_WAIT and not end_screen.list.visible:
+	if over_frames >= END_WAIT and is_over() and not end_screen.list.visible:
 		end_screen.list.visible = true
 		show_rows(end_screen.list)

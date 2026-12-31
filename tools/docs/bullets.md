@@ -1414,7 +1414,7 @@ trail_speed = 0.5px;
 See: setting.trail_angle
 
 ## look
-What the enemy looks like, one of `Look`. It also gives the size of its hitbox, unless `radius` does.
+What the enemy looks like, one of `Look`. If it's not given, a boss is `FAIRY_BIG`, any other enemy `FAIRY_BLUE`.
 
 ```
 look = Look.FAIRY_RED;
@@ -1509,7 +1509,7 @@ offset = (0px, 24px);
 See: Dialogue, say
 
 ## radius
-The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's the look's. 0px can't be hit at all.
+The radius of the enemy's hitbox, for the player's shots and for touching the player. If it's not given, it's 16px, whatever the look. 0px can't be hit at all.
 
 ```
 radius = 20px;
@@ -1585,6 +1585,30 @@ See: show_title, setting.label, setting.subtitle
 The small line under a stage's title. It can be left out.
 
 See: show_title, setting.title
+
+## has_difficulty
+Whether the stage changes with the difficulty. `false` is for an Extra stage: the menu doesn't ask for the difficulty, and keeps one best score.
+
+```
+class NightStorm : Stage {
+	has_difficulty = false;
+	full_power = true;
+	void main() { wait(5s); }
+}
+```
+
+> `difficulty` is `Difficulty.NORMAL` in a stage started from the menu without one.
+> It has to be `true` or `false`: it's read before the stage starts.
+
+See: difficulty, setting.full_power
+
+## full_power
+Whether the player starts the stage at full power. It's `false` if it's not given: they start with their character's own.
+
+> Only for the stage the game starts with: `go_to` keeps the power the player has.
+> It has to be `true` or `false`: it's read before the stage starts.
+
+See: Player.power, setting.has_difficulty
 
 ## solid_size
 The width and height of an entity or an enemy the player can't walk through, around its middle. Without it, it isn't solid.
@@ -1698,7 +1722,7 @@ clear_radius = 36px;
 See: bomb.clear_bullets
 
 ## explosion_radius
-For the shots of a bomb: the shot doesn't hurt what it touches, but explodes, and hurts every enemy this close.
+The shot doesn't hurt what it touches, but explodes, and hurts every enemy this close. A bomb's shots also clear the bullets there, and the ones left when the bomb is over explode then.
 
 ```
 explosion_radius = 72px;
@@ -1711,6 +1735,19 @@ See: setting.explosion_distance
 How close to the center of an enemy the shot explodes.
 
 See: setting.explosion_radius
+
+## beam_time
+Makes the shot a beam, for this long: it stays on the player or the option it's fired from, and goes to the edge of the field, or to the first wall. It hurts everything in it, once every `pierce_interval` (every frame, if it's not given).
+
+```
+beam_time = 2s;
+pierce_interval = 4f;
+```
+
+> Its sprite's middle is stretched along the beam. Its `speed` does nothing (write 0px), nor do homing, bounces and the other ways to move.
+> A shot type's beams stop when the shot button is released. A bomb's go through walls, and with `clear_radius` they clear the bullets all along them.
+
+See: setting.pierce_interval, setting.clear_radius
 
 ## duration
 How long the bomb lasts. Then its shots vanish, and its `on_end` runs.
@@ -1729,6 +1766,15 @@ invincibility = 4s;
 ```
 
 See: bomb.protect_player
+
+## player_speed
+The player's speed while the bomb lasts: `0.5x` is half as fast. As usual, if it's not given.
+
+```
+player_speed = 0.3x;
+```
+
+See: setting.duration
 
 ## PlayerShot.hitbox
 The radius of the part of the shot that hits enemies. 0, if it's not given, is the sprite's own, from the character's JSON file.

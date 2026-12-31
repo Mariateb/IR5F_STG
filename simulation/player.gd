@@ -25,6 +25,7 @@ const IN_SHOT := 16
 const IN_FOCUS := 32
 const IN_CHARGE := 64
 const IN_BOMB := 128
+const IN_CONTINUE := 256   # chosen on the game over screen: it isn't a button, but a replay records it like one
 
 # --- Rules shared by every character (tune here) ------------------------------
 const MAX_LIVES := 8
@@ -38,6 +39,8 @@ const RESPAWN_DELAY := 42           # frames between dying and coming back (0.7 
 const SPAWN_X := 192 * GameBoard.UNIT       # where the player starts and respawns
 const SPAWN_Y := 400 * GameBoard.UNIT
 const EXTENDS := [10000000, 25000000, 50000000, 100000000]   # score for each extra life
+
+const MAX_CONTINUES := 3            # after a game over, in one game
 
 # HIT = can still bomb, DEAD = can't bomb and is gone
 enum State { ALIVE, HIT, GAME_OVER, DEAD }
@@ -73,6 +76,7 @@ var life_pieces := 0       # toward the next life (LIFE_PIECES)
 var bombs := 0
 var power := 0
 var deaths := 0
+var continues := 0          # used so far, MAX_CONTINUES at most
 var bombs_used := 0
 var infinite_lives := false   # practice: dying never costs a life (still counted in deaths)
 var never_hit := false        # (FOR TESTING) invincible: nothing hits, so no death clears (profiling)
@@ -228,10 +232,11 @@ func push_and_pull() -> void:
 			x_pos += by.x
 			y_pos += by.y
 
-# Units per frame, with the focus and the speed the scripts give
+# Units per frame, with the focus, the speed the scripts give and the bomb's
 @warning_ignore("integer_division")
 func speed_now() -> int:
-	return (focused_speed if is_focus else normal_speed) * speed_share / 256
+	var speed := (focused_speed if is_focus else normal_speed) * speed_share / 256
+	return speed * character.bomb_speed / 256 if bomb_timer > 0 else speed
 
 # The direction the keys ask for: -1, 0 or 1
 func input_x() -> int:
@@ -304,6 +309,10 @@ func held(bit: int) -> bool:
 # False once it's game over
 func is_playing() -> bool:
 	return state != State.GAME_OVER
+
+# Test for a game over the player can come back from
+func can_continue() -> bool:
+	return state == State.GAME_OVER and continues < MAX_CONTINUES
 
 # Test for invincibility
 func is_vulnerable() -> bool:

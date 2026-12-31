@@ -27,7 +27,7 @@ class_name PlayerScript
 #
 # Bomb script: starts when the bomb is used and runs until its end or the
 # end of the bomb (Character.bomb_frames), whichever comes first. It
-# has the shot tools plus CLR, DMG, INV, COL, SFX, SCL and EXP (bomb
+# has the shot tools plus CLR, DMG, INV, COL, SFX and SCL (bomb
 # scripts only). What a bomb looks like is its shots: big ones (SSZ) that go through
 # enemies (PRC) and wipe out bullets as they fly (SCL). Shots fired by the
 # bomb script vanish when the bomb ends. What follows the label __on_end (if
@@ -75,7 +75,8 @@ const INSTRUCTIONS := [
 	["TRN TURN [FRAMES]", "the next shots turn by TURN every frame, for FRAMES (0 = as long as they fly); homing shots only while they don't chase an enemy. TRN 0 = off"],
 	["GRV STRENGTH [ANGLE]", "the next shots fall: a constant pull toward ANGLE (default DOWN), like BGR for bullets. GRV 0 = off", { 1: 1024 }],
 	["WLL WALLS BOUNCES WRAPS", "the next shots bounce off the edges of the field BOUNCES times, or come back on the other side WRAPS times. WALLS: which edges, LEFT 1 + RIGHT 2 + TOP 4 + BOTTOM 8 (ALL_WALLS). WLL 0 0 0 = off"],
-	["EXP RADIUS [NEAR]", "bomb: the next shots don't hit what they touch: they explode NEAR the center of an enemy (default px(8)), or when the bomb ends. The explosion does the shot's DAMAGE to every enemy within RADIUS, and clears the bullets there. EXP 0 = off", { 1: 2048 }],
+	["EXP RADIUS [NEAR]", "the next shots don't hit what they touch: they explode NEAR the center of an enemy (default px(8)), or when the bomb ends. The explosion does the shot's DAMAGE to every enemy within RADIUS; a bomb's also clears the bullets there. EXP 0 = off", { 1: 2048 }],
+	["BEM FRAMES", "the next shots are beams: for FRAMES, they stay on the player or the option they come from and reach the edge of the field, hitting everything in them every PRC frames (each frame if it's 0). SPEED, ACC, HOM, TRN, GRV, WLL and EXP do nothing to them. The shot type's are gone when the button is released. BEM 0 = off"],
 ]
 # What each name stands for (its capitals spell it, as ECLInstructions.MEANINGS)
 const MEANINGS := {
@@ -84,14 +85,14 @@ const MEANINGS := {
 	"DMG": "DaMaGe", "INV": "INVincible", "COL": "COLlect items", "SFX": "Sound FX",
 	"SSZ": "Shot SiZe", "PRC": "PieRCe", "SCL": "Shots CLear",
 	"ACC": "ACCelerate", "EXP": "EXPlode",
-	"TRN": "TuRN", "GRV": "GRaVity", "WLL": "WaLLs",
+	"TRN": "TuRN", "GRV": "GRaVity", "WLL": "WaLLs", "BEM": "BEaM",
 }
 
 # Where the end of a bomb starts (its on_end)
 const END_LABEL := "__on_end"
 
 # Instructions only bomb scripts may use
-const BOMB_ONLY := ["CLR", "DMG", "INV", "COL", "SFX", "SCL", "EXP"]
+const BOMB_ONLY := ["CLR", "DMG", "INV", "COL", "SFX", "SCL"]
 
 # What a script is for
 enum Kind { SHOT, BOMB }
@@ -101,7 +102,7 @@ enum Kind { SHOT, BOMB }
 # orbits its target.
 
 # Opcodes: SET (assignments) then INSTRUCTIONS' order
-enum Op { SET, SHT, SHO, HOM, PAU, JMP, REP, END, CLR, DMG, INV, COL, SFX, SSZ, PRC, SCL, ACC, EXP, TRN, GRV, WLL }
+enum Op { SET, SHT, SHO, HOM, PAU, JMP, REP, END, CLR, DMG, INV, COL, SFX, SSZ, PRC, SCL, ACC, EXP, TRN, GRV, WLL, BEM }
 
 # Variables, by slot
 const LOCAL_VARS := 32

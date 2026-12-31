@@ -30,7 +30,7 @@ const MAX_FRAMES := 60 * 60 * 60 * 3   # 3 hours: it ends there
 const MAX_BYTES := 1 << 22    # of a file
 const MAX_NAME := 200         # letters of a path or a date
 const BUTTONS := PlayerState.IN_UP | PlayerState.IN_DOWN | PlayerState.IN_LEFT | PlayerState.IN_RIGHT \
-		| PlayerState.IN_SHOT | PlayerState.IN_FOCUS | PlayerState.IN_BOMB | PlayerState.IN_CHARGE
+		| PlayerState.IN_SHOT | PlayerState.IN_FOCUS | PlayerState.IN_BOMB | PlayerState.IN_CHARGE | PlayerState.IN_CONTINUE
 const MAX_HASH := 0xFFFFFFFF
 
 # The boss a card is played on
@@ -88,7 +88,11 @@ func make_game() -> GameState:
 # Starts the stage or the card, false if it can't
 func start_script(game: GameState) -> bool:
 	if not is_card:
-		return game.enemies.start_stage(script_path) and (section == "" or game.skip_to(section))
+		if not game.enemies.start_stage(script_path):
+			return false
+		if power < 0 and ECLScripts.has_option(ECLParser.load_ecl(script_path), "FULL_POWER"):
+			game.player.power = PlayerState.MAX_POWER
+		return section == "" or game.skip_to(section)
 	if show_stage != "":
 		game.enemies.start_stage(show_stage)
 	var id := ECLParser.load_ecl(script_path)

@@ -15,6 +15,7 @@ class_name PlayerShots
 
 const MAX_SHOTS := 512
 const MARGIN := 32 * GameBoard.UNIT   # removed this far outside the field
+const BEAM_LENGTH := 640 * GameBoard.UNIT   # out of the field from anywhere in it
 const BULLET_REACH := 6 * GameBoard.UNIT   # a bullet with HP is this much bigger for the shots than for the player
 # Grid to find the bullets near a shot: cells, and how far it goes around the field
 const CELL := 32 * GameBoard.UNIT
@@ -54,10 +55,15 @@ var bounces: PackedInt32Array     # how many more times
 var wraps: PackedInt32Array
 var blast: PackedInt32Array       # radius of its explosion, 0 = an ordinary shot (EXP)
 var blast_near: PackedInt32Array  # explodes this close to an enemy's center
+var beam: PackedInt32Array        # a beam: frames left, 0 = not one (BEM)
+var holder: PackedInt32Array      # a beam stays on this option, -1 = the player
+var held_x: PackedInt32Array      # ...this far from it
+var held_y: PackedInt32Array
+var reach: PackedInt32Array       # how long the beam is now
 var from_bomb: PackedByteArray    # fired by the bomb script: gone when the bomb ends
 const PER_SHOT := ["is_used", "sprite", "x_pos", "y_pos", "angle", "speed", "damage", "radius", "age",
 		"home_delay", "home_ease", "home_turn", "home_growth", "home_ramp", "size", "pierce", "hit_wait", "clears", "accel", "top_speed",
-		"accel_frames", "turn", "turn_frames", "gravity_x", "gravity_y", "fall_x", "fall_y", "walls", "bounces", "wraps", "blast", "blast_near", "from_bomb"]
+		"accel_frames", "turn", "turn_frames", "gravity_x", "gravity_y", "fall_x", "fall_y", "walls", "bounces", "wraps", "blast", "blast_near", "beam", "holder", "held_x", "held_y", "reach", "from_bomb"]
 
 # --- The script threads (index: SHOT_THREAD, BOMB_THREAD) ---
 const SHOT_THREAD := 0
@@ -75,15 +81,17 @@ var script_loop_left := PackedInt32Array()         # and repetitions left (0 = f
 var script_loop_depth := PackedInt32Array([0, 0])
 var script_homing := PackedInt32Array()            # HOMING_SIZE per thread: HOM for the thread's next shots
 # SSZ size, PRC frames, SCL radius, ACC accel and max speed, EXP radius and near,
-# ACC frames, TRN turn and frames, GRV strength and angle, WLL walls, bounces and wraps
-const LOOK_SIZE := 15
-const LOOK_DEFAULT := [256, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1024, 0, 0, 0]
+# ACC frames, TRN turn and frames, GRV strength and angle, WLL walls, bounces and wraps, BEM frames
+const LOOK_SIZE := 16
+const LOOK_DEFAULT := [256, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1024, 0, 0, 0, 0]
 var script_look := PackedInt32Array()              # LOOK_SIZE per thread: for the thread's next shots
 
 var fired := 0   # shots fired this frame (for the sound; per-frame output, NOT_STATE)
-# Explosions of this frame: x, y, radius each (PlayerRules clears the bullets
+# Explosions of a bomb's shots this frame: x, y, radius each (PlayerRules clears the bullets
 # there, the effects draw them; per-frame output, NOT_STATE)
 var explosions := PackedInt32Array()
+# The same for the shot type's: they clear nothing (per-frame output, NOT_STATE)
+var bursts := PackedInt32Array()
 # Bullets hit this frame: x, y, 1 if it was shot down (PlayerRules scores them,
 # the effects show them; per-frame output, NOT_STATE)
 var bullet_hits := PackedInt32Array()
@@ -141,6 +149,8 @@ func spawn(c: Character, t: int, p_sprite: int, x: int, y: int, p_angle: int, p_
 	walls[slot] = script_look[look + 12]
 	bounces[slot] = maxi(script_look[look + 13], 0)
 	wraps[slot] = maxi(script_look[look + 14], 0) if bounces[slot] == 0 else 0
+	beam[slot] = maxi(script_look[look + 15], 0)
+	reach[slot] = 0
 	from_bomb[slot] = int(t == BOMB_THREAD)
 	age[slot] = 0
 	var h := t * HOMING_SIZE
@@ -151,6 +161,21 @@ func spawn(c: Character, t: int, p_sprite: int, x: int, y: int, p_angle: int, p_
 	home_ramp[slot] = maxi(script_homing[h + 4], 1)
 	fired += 1
 	return slot
+
+# Keeps the shot just fired on the player or on option k, if it's a beam
+func hold(slot: int, k: int, x: int, y: int) -> void:
+	if slot != -1 and beam[slot] > 0:
+		holder[slot] = k
+		held_x[slot] = x
+		held_y[slot] = y
+
+# Removes the shot type's beams (the button was released)
+func stop_beams() -> void:
+	var i := is_used.find(1)
+	while i != -1:
+		if beam[i] > 0 and from_bomb[i] == 0:
+			is_used[i] = 0
+		i = is_used.find(1, i + 1)
 
 # ---------------------------------------------------------------------------
 # The scripts
@@ -166,6 +191,7 @@ func run_shot(p: PlayerState, rules: PlayerRules, shooting: bool) -> int:
 	if not shooting:
 		if script_running[t]:
 			restart_script(t)
+			stop_beams()
 		return 0
 	script_running[t] = 1
 	if script_wait[t] == 0:
@@ -273,14 +299,18 @@ func execute(p: PlayerState, rules: PlayerRules, t: int, s: PlayerScript, loopin
 				script_vars[base + code[pc + 1]] = s.arg(pc, 1, vars)
 				vars = script_vars.slice(base, base + PlayerScript.VAR_COUNT)
 			PlayerScript.Op.SHT:
-				spawn(c, t, s.arg(pc, 0, vars), p.x_pos + s.arg(pc, 1, vars), p.y_pos + s.arg(pc, 2, vars),
-						s.arg(pc, 3, vars), s.arg(pc, 4, vars), s.arg(pc, 5, vars), s.arg(pc, 6, vars))
+				var x := s.arg(pc, 1, vars)
+				var y := s.arg(pc, 2, vars)
+				hold(spawn(c, t, s.arg(pc, 0, vars), p.x_pos + x, p.y_pos + y,
+						s.arg(pc, 3, vars), s.arg(pc, 4, vars), s.arg(pc, 5, vars), s.arg(pc, 6, vars)), -1, x, y)
 			PlayerScript.Op.SHO:
 				var k := s.arg(pc, 0, vars)
 				if k >= 0 and k < p.option_count():
 					var at := p.option_position(k)
-					spawn(c, t, s.arg(pc, 1, vars), at.x + s.arg(pc, 2, vars), at.y + s.arg(pc, 3, vars),
-							s.arg(pc, 4, vars), s.arg(pc, 5, vars), s.arg(pc, 6, vars), s.arg(pc, 7, vars))
+					var x := s.arg(pc, 2, vars)
+					var y := s.arg(pc, 3, vars)
+					hold(spawn(c, t, s.arg(pc, 1, vars), at.x + x, at.y + y,
+							s.arg(pc, 4, vars), s.arg(pc, 5, vars), s.arg(pc, 6, vars), s.arg(pc, 7, vars)), k, x, y)
 			PlayerScript.Op.HOM:
 				for i in HOMING_SIZE:
 					script_homing[t * HOMING_SIZE + i] = s.arg(pc, i, vars)
@@ -362,6 +392,8 @@ func execute(p: PlayerState, rules: PlayerRules, t: int, s: PlayerScript, loopin
 			PlayerScript.Op.WLL:
 				for k in 3:
 					script_look[t * LOOK_SIZE + 12 + k] = s.arg(pc, k, vars)
+			PlayerScript.Op.BEM:
+				script_look[t * LOOK_SIZE + 15] = s.arg(pc, 0, vars)
 			PlayerScript.Op.EXP:
 				script_look[t * LOOK_SIZE + 5] = s.arg(pc, 0, vars)
 				script_look[t * LOOK_SIZE + 6] = s.arg(pc, 1, vars)
@@ -379,8 +411,9 @@ func execute(p: PlayerState, rules: PlayerRules, t: int, s: PlayerScript, loopin
 # every shot checking all MAX_ENEMIES slots), and free shot slots are skipped
 # with find() (native) instead of a GDScript loop over the whole pool.
 @warning_ignore("integer_division")
-func step(enemies: EnemyManager) -> int:
+func step(enemies: EnemyManager, p: PlayerState) -> int:
 	explosions.clear()
+	bursts.clear()
 	bullet_hits.clear()
 	var targets := list_targets(enemies)
 	var bullets := enemies.bullet_manager
@@ -393,6 +426,10 @@ func step(enemies: EnemyManager) -> int:
 	var i := is_used.find(1)
 	while i != -1:
 		age[i] += 1
+		if beam[i] > 0:
+			dealt += step_beam(i, enemies, targets, p)
+			i = is_used.find(1, i + 1)
+			continue
 		var chasing := false
 		if home_delay[i] >= 0 and age[i] > home_delay[i] and not targets.is_empty():
 			chasing = home(i, enemies, targets, ex, ey)
@@ -476,6 +513,54 @@ func step(enemies: EnemyManager) -> int:
 			from_bomb[i] = 0
 		i = is_used.find(1, i + 1)
 	return dealt
+
+# Keeps beam i on what holds it, and hits everything in it. Returns the
+# damage dealt
+@warning_ignore("integer_division")
+func step_beam(i: int, enemies: EnemyManager, targets: PackedInt32Array, p: PlayerState) -> int:
+	if holder[i] >= p.option_count() or not p.is_playing():
+		is_used[i] = 0   # its option is gone
+		from_bomb[i] = 0
+		return 0
+	var from := p.option_position(holder[i]) if holder[i] >= 0 else Vector2i(p.x_pos, p.y_pos)
+	x_pos[i] = from.x + held_x[i]
+	y_pos[i] = from.y + held_y[i]
+	reach[i] = BEAM_LENGTH
+	if from_bomb[i] == 0 and enemies.terrain.has_solid(enemies):
+		reach[i] = enemies.terrain.beam_reach(x_pos[i], y_pos[i], angle[i], BEAM_LENGTH, enemies)
+	var dealt := 0
+	if hit_wait[i] > 0:
+		hit_wait[i] -= 1
+	else:
+		for e in targets:
+			if is_in_beam(i, enemies.x_pos[e], enemies.y_pos[e], enemies.radius[e]):
+				enemies.damage(e, damage[i])
+				dealt += damage[i]
+		var bullets := enemies.bullet_manager
+		for b in bullets.list_shootable():
+			if bullets.is_used[b] == 1 and is_in_beam(i, bullets.x_pos[b], bullets.y_pos[b], bullet_size(bullets, b)):
+				var at_x := bullets.x_pos[b]
+				var at_y := bullets.y_pos[b]
+				bullet_hits.append_array([at_x, at_y, int(bullets.damage_bullet(b, damage[i]))])
+				dealt += damage[i]
+		if dealt > 0:
+			hit_wait[i] = maxi(pierce[i], 1) - 1
+	beam[i] -= 1
+	if beam[i] == 0:
+		is_used[i] = 0
+		from_bomb[i] = 0
+	return dealt
+
+# True if a circle touches beam i
+@warning_ignore("integer_division")
+func is_in_beam(i: int, x: int, y: int, size_of: int) -> bool:
+	var dx := x - x_pos[i]
+	var dy := y - y_pos[i]
+	var c := Math.icos(angle[i])
+	var s := Math.isin(angle[i])
+	var along := (dx * c + dy * s) / GameBoard.TRIG_SCALE
+	var aside := absi(dx * s - dy * c) / GameBoard.TRIG_SCALE
+	return along >= -size_of and along <= reach[i] + size_of and aside <= size_of + radius[i]
 
 # Bounces a shot that goes out of the field by an edge it bounces on
 @warning_ignore("integer_division")
@@ -622,7 +707,7 @@ func explode(i: int, enemies: EnemyManager, targets: PackedInt32Array) -> int:
 		if ddx * ddx + ddy * ddy <= reach * reach:
 			enemies.damage(e, damage[i])
 			dealt += damage[i]
-	explosions.append_array([x_pos[i], y_pos[i], blast[i]])
+	(explosions if from_bomb[i] else bursts).append_array([x_pos[i], y_pos[i], blast[i]])
 	is_used[i] = 0
 	from_bomb[i] = 0
 	return dealt

@@ -37,7 +37,7 @@ class_name GameState
 # Script variables that are NOT game state, in any part: settings, caches,
 # per-frame output. A new variable of a part is game state unless named here
 # (it then changes every state hash: re-record the golden files)
-const NOT_STATE := ["use_core", "deferred", "group_members", "sounds", "sound_settings", "prints", "drawings", "kills", "cards_ended", "spawn_effects_used", "actions", "cur_code", "shape_samples", "fired", "fired_from", "cleared", "explosions", "bullet_hits", "is_between"]
+const NOT_STATE := ["use_core", "deferred", "group_members", "sounds", "sound_settings", "prints", "drawings", "kills", "cards_ended", "spawn_effects_used", "actions", "cur_code", "shape_samples", "fired", "fired_from", "cleared", "explosions", "bursts", "bullet_hits", "is_between"]
 
 # Left out of the hash as long as they're all 0, so a game without them has the
 # hash it always had
@@ -71,6 +71,9 @@ func _init(p_seed: int = 1, p_player: PlayerState = null) -> void:
 
 # Simulates one frame of the game
 func step(input: int) -> void:
+	if input & PlayerState.IN_CONTINUE:
+		rules.use_continue()
+		input &= ~PlayerState.IN_CONTINUE
 	if not speed.is_normal():
 		if enemies.is_used[speed.owner] == 0 or enemies.generation[speed.owner] != speed.owner_gen:
 			speed.reset()

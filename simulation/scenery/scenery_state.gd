@@ -51,8 +51,10 @@ enum Param {
 	SKY_FOG,               # how high the fog goes in the sky, an angle
 	SKY_SPEED,             # angle units the sky turns in a second
 	BEND_X, BEND_Y,        # how far right and up the corridor has gone BEND_AT ahead (GBE)
+	FOG_OPACITY,           # how much the fog hides at its end: 256 = everything (GFO)
+	FOG_SCREEN,            # fog over the whole background, as much everywhere: 0-256 (GFS)
 }
-const PARAMS := 50
+const PARAMS := 52
 const BEND_AT := 1000                    # px: a bend grows with the square of the distance ahead
 const MAX_BEND := 1000 * GameBoard.UNIT  # px(1000), either way
 const MAX_WOBBLE := 12 * 256   # px: less than the background's margin, so its edges never show
@@ -88,6 +90,7 @@ static func defaults() -> PackedInt32Array:
 	d[Param.FOG_R] = 40
 	d[Param.FOG_G] = 16
 	d[Param.FOG_B] = 48
+	d[Param.FOG_OPACITY] = FULL
 	d[Param.LIGHT] = FULL
 	d[Param.FX_GLOW_LEVEL] = 160
 	d[Param.FX_GLOW_SIZE] = 10 * GameBoard.UNIT

@@ -86,6 +86,7 @@ footer { margin-top:4em; border-top:1px solid var(--line); padding-top:1em; colo
 <h3 id="script-basics"><span class="num">2.1</span> Script structure</h3>
 <pre><code># A comment: from # to the end of the line
 USE fairy "fairies.txt"     # another script, for ESP / EBS (path relative to this file)
+OPT FULL_POWER              # read before a stage starts: this, or NO_DIFFICULTY (the menu doesn't ask for one)
 
 CRD 3600 Sign "Name of the Card"   # code at the top runs first
 MOV px(192) px(120) 60 IN_OUT_SINE
@@ -1420,6 +1421,20 @@ BSQ LOOK 0 KNIFE RED # and turn into a red knife</code></pre>
 <p>Also the color of everything past the fog.</p>
 </div>
 </div>
+<div class="op" id="op-GFO">
+<p class="sig"><code><span class="name">GFO</span> <var>AMOUNT</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GFO">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>F</b>og <b>O</b>pacity &mdash; How much the fog hides at its end: 256 everything (default), 0 no fog.</p>
+<p>With less than 256, what stops at the end of the fog fades into the sky.</p>
+</div>
+</div>
+<div class="op" id="op-GFS">
+<p class="sig"><code><span class="name">GFS</span> <var>AMOUNT</var> <span class="opt">[<var>FRAMES</var>]</span> <span class="opt">[<var>EASE</var>]</span></code><a class="anchor" href="#op-GFS">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>F</b>og <b>S</b>creen &mdash; Fog over the whole background, near and far alike: 0 none (default), 256 nothing else is seen.</p>
+<p>In the color of <code>GFC</code>. The bullets, enemies and player are never in it.</p>
+</div>
+</div>
 <div class="op" id="op-GLT">
 <p class="sig"><code><span class="name">GLT</span> <var>LEVEL</var> <span class="opt">[<var>FRAMES</var>]</span></code><a class="anchor" href="#op-GLT">&para;</a></p>
 <div class="body">
@@ -1455,7 +1470,14 @@ BSQ LOOK 0 KNIFE RED # and turn into a red knife</code></pre>
 <p class="sig"><code><span class="name">GBR</span> <var>SURFACE</var> <var>X</var> <var>Y</var> <var>SPACING</var> <var>WIDTH</var> <var>HEIGHT</var> <span class="opt">[<var>DEPTH</var>]</span> <span class="opt">[<var>GLOW</var>]</span> <span class="opt">[<var>DISTANCE</var>]</span></code><a class="anchor" href="#op-GBR">&para;</a></p>
 <div class="body">
 <p class="meaning">back<b>G</b>round <b>B</b>ox <b>R</b>ow &mdash; A row of boxes at X Y, one every SPACING along the corridor, until GOX. The first one is DISTANCE ahead (0: at the end of the fog).</p>
-<p>The limit of 16 is shared with <code>GOR</code> and <code>GSR</code>.</p>
+<p>Boxes of different sizes: see <code>GBS</code>. The limit of 16 is shared with <code>GOR</code> and <code>GSR</code>.</p>
+</div>
+</div>
+<div class="op" id="op-GBS">
+<p class="sig"><code><span class="name">GBS</span> <span class="opt">[<var>MIN_WIDTH</var>]</span> <span class="opt">[<var>MIN_HEIGHT</var>]</span> <span class="opt">[<var>MIN_DEPTH</var>]</span> <span class="opt">[<var>SIZE</var>]</span></code><a class="anchor" href="#op-GBS">&para;</a></p>
+<div class="body">
+<p class="meaning">back<b>G</b>round <b>B</b>ox <b>S</b>izes &mdash; The sizes of the box or row of boxes just added (<code>GBX</code>, <code>GBR</code>).</p>
+<p>With a <code>MIN</code>, each box of the row gets its own size at random, from it to the full one (0: no change that way); they all stand as low. <code>SIZE</code>: how wide one repeat of the image is, from the bottom up (0: it covers the height once).</p>
 </div>
 </div>
 <div class="op" id="op-GSR">
@@ -1883,6 +1905,8 @@ SPC 30 px(2) ACROSS 0 2              # one every 2 frames, each square to the cu
 <tr><td><a href="#op-GCA"><code>GCA</code></a></td><td>back<b>G</b>round <b>CA</b>mera angles</td><td>Background: Camera and travel</td></tr>
 <tr><td><a href="#op-GCP"><code>GCP</code></a></td><td>back<b>G</b>round <b>C</b>amera <b>P</b>osition</td><td>Background: Camera and travel</td></tr>
 <tr><td><a href="#op-GFC"><code>GFC</code></a></td><td>back<b>G</b>round <b>F</b>og <b>C</b>olor</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GFO"><code>GFO</code></a></td><td>back<b>G</b>round <b>F</b>og <b>O</b>pacity</td><td>Background: Corridor</td></tr>
+<tr><td><a href="#op-GFS"><code>GFS</code></a></td><td>back<b>G</b>round <b>F</b>og <b>S</b>creen</td><td>Background: Corridor</td></tr>
 <tr><td><a href="#op-GFG"><code>GFG</code></a></td><td>back<b>G</b>round <b>F</b>o<b>G</b></td><td>Background: Corridor</td></tr>
 <tr><td><a href="#op-GFV"><code>GFV</code></a></td><td>back<b>G</b>round <b>F</b>ield of <b>V</b>iew</td><td>Background: Camera and travel</td></tr>
 <tr><td><a href="#op-GFX"><code>GFX</code></a></td><td>back<b>G</b>round <b>FX</b></td><td>Background: Effects</td></tr>
@@ -1895,6 +1919,7 @@ SPC 30 px(2) ACROSS 0 2              # one every 2 frames, each square to the cu
 <tr><td><a href="#op-GLT"><code>GLT</code></a></td><td>back<b>G</b>round <b>L</b>igh<b>T</b></td><td>Background: Corridor</td></tr>
 <tr><td><a href="#op-GBX"><code>GBX</code></a></td><td>back<b>G</b>round <b>B</b>o<b>X</b></td><td>Background: Objects</td></tr>
 <tr><td><a href="#op-GBR"><code>GBR</code></a></td><td>back<b>G</b>round <b>B</b>ox <b>R</b>ow</td><td>Background: Objects</td></tr>
+<tr><td><a href="#op-GBS"><code>GBS</code></a></td><td>back<b>G</b>round <b>B</b>ox <b>S</b>izes</td><td>Background: Objects</td></tr>
 <tr><td><a href="#op-GOB"><code>GOB</code></a></td><td>back<b>G</b>round <b>OB</b>ject</td><td>Background: Objects</td></tr>
 <tr><td><a href="#op-GOR"><code>GOR</code></a></td><td>back<b>G</b>round <b>O</b>bject <b>R</b>ow</td><td>Background: Objects</td></tr>
 <tr><td><a href="#op-GOX"><code>GOX</code></a></td><td>back<b>G</b>round <b>O</b>bjects e<b>X</b>it</td><td>Background: Objects</td></tr>

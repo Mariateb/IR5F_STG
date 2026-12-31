@@ -18,6 +18,8 @@ const DROP_POINTS := 1
 const BOSS_DROP_POWER := 6
 const BOSS_DROP_POINTS := 10
 
+const BOSS_LOOK := 2   # Look.FAIRY_BIG: a boss that isn't given a look
+
 # Spawns one enemy
 func spawn(p_pos: Vector2i, p_hp: int, p_angle: int, p_radius: int, p_speed: int, p_is_boss: bool = false) -> int:
 	var slot := is_used.find(0)
@@ -43,7 +45,7 @@ func spawn(p_pos: Vector2i, p_hp: int, p_angle: int, p_radius: int, p_speed: int
 	bar_cards[slot] = 0
 	health_bar[slot] = ECLNames.HealthBars.BAR_TOP if p_is_boss else ECLNames.HealthBars.BAR_HIDDEN
 	bar_style[slot] = ECLNames.BarStyles.BAR_COLORS
-	sprite[slot] = 0
+	sprite[slot] = BOSS_LOOK if p_is_boss else 0
 	portrait[slot] = -1
 	kinds[slot] = 0
 	class_number[slot] = 0

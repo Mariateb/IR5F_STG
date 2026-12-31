@@ -568,10 +568,37 @@ func find_inside(pool: Object, enemies: EnemyManager) -> PackedInt32Array:
 		i = used.find(1, i + 1)
 	return inside
 
-# After they moved: the shots and the bullets against what's solid
+# How far a beam from x y goes before something that stops shots: reach at most
+@warning_ignore("integer_division")
+func beam_reach(x: int, y: int, angle: int, reach: int, enemies: EnemyManager) -> int:
+	var way := Vector2i(Math.icos(angle), Math.isin(angle))
+	var end := Vector2i(x + way.x * reach / GameBoard.TRIG_SCALE, y + way.y * reach / GameBoard.TRIG_SCALE)
+	var found := solid_near(mini(x, end.x), mini(y, end.y), maxi(x, end.x), maxi(y, end.y), enemies)
+	for k in range(0, found.size(), SOLID_SIZE):
+		if found[k + 6] == 0:
+			continue
+		# Where it enters and leaves the box, on each axis
+		var enters := 0
+		var leaves := reach
+		for axis in 2:
+			var low: int = found[k + axis] - [x, y][axis]
+			var high: int = found[k + 2 + axis] - [x, y][axis]
+			if way[axis] == 0:
+				if low > 0 or high < 0:
+					leaves = -1
+				continue
+			var a: int = low * GameBoard.TRIG_SCALE / way[axis]
+			var b: int = high * GameBoard.TRIG_SCALE / way[axis]
+			enters = maxi(enters, mini(a, b))
+			leaves = mini(leaves, maxi(a, b))
+		if enters <= leaves:
+			reach = enters
+	return reach
+
+# After they moved: the shots and the bullets against what's solid (beams: beam_reach)
 func stop_shots(shots: PlayerShots, enemies: EnemyManager) -> void:
 	for i in find_inside(shots, enemies):
-		if shots.from_bomb[i] == 1:
+		if shots.from_bomb[i] == 1 or shots.beam[i] > 0:
 			continue
 		var found := solid_near(shots.x_pos[i], shots.y_pos[i], shots.x_pos[i], shots.y_pos[i], enemies)
 		for k in range(0, found.size(), SOLID_SIZE):

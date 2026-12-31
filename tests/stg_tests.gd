@@ -1755,7 +1755,7 @@ func test_shot_moves() -> void:
 			shots.script_look[k] = c[1].get(k, PlayerShots.LOOK_DEFAULT[k])
 		var i := shots.spawn(game.player.character, 0, 0, 100 * px, 100 * px, c[2], c[3], 1, 0)
 		for f in c[4]:
-			shots.step(enemies)
+			shots.step(enemies, game.player)
 		var goal: Vector2i = c[5] * px
 		if c[0] == "one wrap":
 			goal.x = -10 * px + GameBoard.FIELD_WIDTH + 2 * mini(shots.radius[i], PlayerShots.MARGIN)
@@ -1816,7 +1816,7 @@ func test_same_movement() -> void:
 	var s := shots.spawn(world.player.character, 0, 0, 100 * px, 100 * px, from, 2 * px, 1, 0)
 	var shot_path := [Vector2i(100 * px, 100 * px)]
 	for f in FRAMES:
-		shots.step(e)
+		shots.step(e, world.player)
 		shot_path.append(Vector2i(shots.x_pos[s], shots.y_pos[s]))
 	paths["a shot"] = shot_path
 

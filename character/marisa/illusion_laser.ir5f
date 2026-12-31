@@ -1,0 +1,62 @@
+// Marisa: Illusion Laser
+// Bolts, and a thin laser from each of her options, on for a second and off
+// for a second: it follows them, and goes through every enemy in front of it.
+// No homing. Her bomb: Master Spark.
+
+use "bolt.ir5f";
+
+class IllusionBeam : PlayerShot {
+	sprite = Sprite.LASER;
+	size = 0.5x;
+	damage = 3;
+	beam_time = 1s;               // half of the time main takes
+	pierce_interval = 4f;         // hurts every 4 frames
+}
+
+class SparkBeam : PlayerShot {
+	sprite = Sprite.SPARK;
+	size = 2x;
+	hitbox = 28px;
+	damage = 2;
+	beam_time = 5s;
+	pierce_interval = 4f;
+	clear_radius = 56px;
+}
+
+// Four huge beams side by side, opening like a fan: nothing in front of her is
+// left. She can hardly move meanwhile, and what's behind her isn't touched.
+class MasterSpark : Bomb {
+	duration = 5s;
+	invincibility = 6s;
+	player_speed = 0.3x;
+
+	void main() {
+		play_sound(Sound.SPELL_CARD);
+		play_sound(Sound.LASER_LONG);
+		Angle direction = Direction.UP - 18deg;
+		repeat 4 {
+			SparkBeam.fire(direction, speed=0px, at=Player + (0px, -16px));
+			direction += 12deg;
+		}
+	}
+}
+
+class IllusionLaser : ShotType {
+	name = "Illusion Laser";
+	bomb = MasterSpark;
+
+	void main() {
+		for (Option option in Player.options) {
+			IllusionBeam.fire(Direction.UP, speed=0px, at=option);
+		}
+		repeat 30 {                   // 2 seconds
+			Bolt.fire(Direction.UP, speed=12px, at=Player + (-6px, -8px));
+			Bolt.fire(Direction.UP, speed=12px, at=Player + (6px, -8px));
+			if (Player.option_count >= 3) {
+				Bolt.fire(Direction.UP - 5deg, speed=12px, damage=1);
+				Bolt.fire(Direction.UP + 5deg, speed=12px, damage=1);
+			}
+			wait(4f);
+		}
+	}
+}

@@ -109,6 +109,7 @@ func clear_output() -> void:
 	cards_ended.clear()
 	shots.fired = 0
 	shots.explosions.clear()
+	shots.bursts.clear()
 	shots.bullet_hits.clear()
 
 # After the enemies and bullets: hits, grazes, items, bonuses
@@ -124,7 +125,7 @@ func after() -> void:
 		after_stopped()
 		return
 	if p.is_playing():
-		var dealt := shots.step(enemies)
+		var dealt := shots.step(enemies, p)
 		if enemies.terrain.has_solid(enemies):
 			enemies.terrain.stop_shots(shots, enemies)
 		clear_around_shots()
@@ -137,7 +138,7 @@ func after() -> void:
 		clear_explosions()
 		check_hits()
 	else:
-		shots.step(enemies)
+		shots.step(enemies, p)
 	drop_items()
 	items.step(p, p.y_pos < p.rule[ECLNames.Rules.COLLECT_LINE] or p.bomb_timer > 0 or p.collect_timer > 0, take_item)
 	if p.collect_timer > 0:
@@ -155,6 +156,7 @@ func after() -> void:
 # of the player's moves or counts down
 func after_stopped() -> void:
 	shots.explosions.clear()
+	shots.bursts.clear()
 	shots.bullet_hits.clear()
 	if player.state == PlayerState.State.ALIVE:
 		check_hits()
@@ -198,6 +200,7 @@ func clear_around(radius: int) -> void:
 	clear_circles(PackedInt32Array([p.x_pos]), PackedInt32Array([p.y_pos]), PackedInt32Array([radius]))
 
 # SCL: the shots that clear bullets around them (bomb shots), every frame
+@warning_ignore("integer_division")
 func clear_around_shots() -> void:
 	var xs := PackedInt32Array()
 	var ys := PackedInt32Array()
@@ -205,9 +208,11 @@ func clear_around_shots() -> void:
 	var i := shots.is_used.find(1)
 	while i != -1:
 		if shots.clears[i] > 0:
-			xs.append(shots.x_pos[i])
-			ys.append(shots.y_pos[i])
-			rs.append(shots.clears[i])
+			# A beam: circles all along it
+			for along in range(0, shots.reach[i] + 1, shots.clears[i]):
+				xs.append(shots.x_pos[i] + Math.icos(shots.angle[i]) * along / GameBoard.TRIG_SCALE)
+				ys.append(shots.y_pos[i] + Math.isin(shots.angle[i]) * along / GameBoard.TRIG_SCALE)
+				rs.append(shots.clears[i])
 		i = shots.is_used.find(1, i + 1)
 	if not xs.is_empty():
 		clear_circles(xs, ys, rs)
@@ -444,6 +449,23 @@ func die() -> void:
 	# Gone for a moment before coming back (check_hits counts it down)
 	p.state = PlayerState.State.DEAD
 	p.state_timer = PlayerState.RESPAWN_DELAY
+
+# Goes on after a game over, where it was: new lives and bombs, full power, and
+# the score starts again from 0
+func use_continue() -> void:
+	var p := player
+	if not p.can_continue():
+		return
+	p.continues += 1
+	p.lives = p.character.start_lives
+	p.bombs = p.character.start_bombs
+	p.power = PlayerState.MAX_POWER
+	p.score = 0
+	p.next_extend = 0
+	p.spell_failed.fill(1)
+	bullets.group_cancel(-1, DESPAWN_FRAMES)
+	lasers.group_clear(-1)
+	respawn()
 
 # Comes back after dying
 func respawn() -> void:

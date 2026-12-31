@@ -38,13 +38,16 @@ func open(p_title: String, p_color: Color, p_record: RunRecord, p_about := "") -
 func lines() -> Array:
 	if record == null:
 		return []
-	return [
+	var shown := [
 		["Score", GameScreen.with_commas(record.score)],
 		["Cards captured", "%d / %d" % [record.count_captured(), record.cards.size()]],
 		["Lives lost", str(record.lives_lost)],
 		["Bombs used", str(record.bombs)],
 		["Graze", GameScreen.with_commas(record.graze)],
 	]
+	if record.continues > 0:
+		shown.append(["Continues", str(record.continues)])
+	return shown
 
 func _draw() -> void:
 	var width := float(ScreenLayout.FIELD_SIZE.x)
