@@ -11,6 +11,7 @@
 //   laser_group_step    = LaserManager.group_step (version 4)
 //   laser_mesh          = LaserRenderer.build_gd (version 5)
 //   apply_areas         = BulletSimulation.apply_areas_gd (version 7)
+//   shots_step          = PlayerShots.step_gd (version 15)
 
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
@@ -94,6 +95,12 @@ public:
 			const PackedFloat32Array &rot_cos, const PackedFloat32Array &rot_sin,
 			const PackedFloat32Array &cell_u, const PackedFloat32Array &cell_v,
 			const PackedFloat32Array &cell_box, const PackedInt32Array &constants);
+
+	// The player's shots: one frame. targets: the enemies they can hit. Returns
+	// what PlayerShots.step has to do then: (kind, slot, amount) for each thing
+	static PackedInt32Array shots_step(Variant shots, const Variant &enemies, const PackedInt32Array &targets,
+			int64_t chased_role, int64_t margin,
+			const PackedInt32Array &sin_table, const PackedInt32Array &atan_table, const PackedInt32Array &constants);
 
 	// Lasers: one frame (LaserSimulation.step), and XSQ on group g (LaserManager.group_step)
 	static void laser_step(Variant lasers, const Variant &enemies, const Variant &player,

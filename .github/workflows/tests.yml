@@ -6,7 +6,7 @@ env:
   GODOT: "4.8"
   GODOT_CPP: "4.5"
   # The groups that compare BulletCore with GDScript
-  CORE_GROUPS: core,random,lasers,heavy,draw,player
+  CORE_GROUPS: core,random,lasers,shots,heavy,draw,player
 
 jobs:
   # BulletCore for Linux, for the test suite: it isn't in the repository

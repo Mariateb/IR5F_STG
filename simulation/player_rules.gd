@@ -66,6 +66,10 @@ func _init(p_player: PlayerState, p_shots: PlayerShots, p_items: Items, p_enemie
 	lasers = p_enemies.lasers
 	graze_mark.resize(GameBoard.MAX_BULLETS)
 
+# How much of graze_mark a save has to keep (GameState.save_object)
+func count_used() -> int:
+	return bullets.count_used()
+
 # ---------------------------------------------------------------------------
 # Before the enemies: bomb, shots
 # ---------------------------------------------------------------------------

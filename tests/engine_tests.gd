@@ -117,6 +117,73 @@ func test_heavy(_cards: PackedStringArray) -> void:
 					break
 			print("  ok %s from frame %d: %d bullets, %d lasers" % [card.get_file(), from, a.bullets.is_used.count(1), a.lasers.is_used.count(1)])
 
+# C++ and GDScript give the same player's shots: random ones with everything a
+# shot can do, on random enemies, whole state every frame
+const SHOT_GAMES := 12
+const SHOT_FRAMES := 150
+
+func test_shots(_cards: PackedStringArray) -> void:
+	if not BulletManager.HAS_CORE or BulletManager.CORE_VERSION < BulletManager.CORE_SHOTS:
+		print("  skipped: BulletCore has no shots")
+		return
+	var seen := {}
+	for n in SHOT_GAMES:
+		var random := RandomNumberGenerator.new()
+		random.seed = n + 1
+		var games: Array[GameState] = [Scenario.new(1), Scenario.new(1)]
+		games[1].bullets.use_core = false
+		for f in SHOT_FRAMES:
+			if f % 10 == 0:
+				var enemy := [random.randi_range(-20, 400) * 256, random.randi_range(-20, 300) * 256, random.randi_range(1, 400), random.randi_range(1, 40) * 256]
+				var role := random.randi_range(0, 1)
+				for game in games:
+					var e := game.enemies.spawn(Vector2i(enemy[0], enemy[1]), enemy[2], 0, enemy[3], 0, false)
+					if e != -1:
+						game.enemies.role[e] = role
+			for k in 3:
+				var shot := random_shot(random)
+				for game in games:
+					var slot := game.shots.is_used.find(0)
+					game.shots.is_used[slot] = 1
+					for name: String in shot:
+						game.shots.get(name)[slot] = shot[name]
+			var dealt := []
+			for game in games:
+				game.player.option_x[0] = f * 256
+				dealt.append(game.shots.step(game.enemies, game.player))
+				game.enemies.step()
+			var a := games[0]
+			var b := games[1]
+			for name in ["hits", "bursts", "explosions", "beams"]:
+				var happened: bool = dealt[0] > 0 if name == "hits" else a.shots.beam.count(0) < PlayerShots.MAX_SHOTS if name == "beams" else not a.shots.get(name).is_empty()
+				seen[name] = seen.get(name, 0) + int(happened)
+			if dealt[0] != dealt[1] or a.shots.bursts != b.shots.bursts or a.shots.explosions != b.shots.explosions or a.state_hash() != b.state_hash():
+				fail("shots: game %d: C++ and GDScript differ at frame %d" % [n, f])
+				return
+	for name in ["hits", "bursts", "explosions", "beams"]:
+		if seen[name] < 20:
+			fail("shots: only %d frames with %s: the test doesn't check them" % [seen[name], name])
+	print("  ok ", seen)
+
+# The settings of a shot, any of them (PlayerShots.PER_SHOT)
+func random_shot(random: RandomNumberGenerator) -> Dictionary:
+	var some := func(chance: float, least: int, most: int, otherwise := 0) -> int:
+		return random.randi_range(least, most) if random.randf() < chance else otherwise
+	return {
+		"x_pos": random.randi_range(-10, 394) * 256 + 7, "y_pos": random.randi_range(-10, 458) * 256 + 3,
+		"angle": random.randi_range(0, GameBoard.ANGLE_MASK), "speed": random.randi_range(0, 14 * 256),
+		"damage": random.randi_range(1, 9), "radius": random.randi_range(1, 20 * 256), "age": 0, "size": 256,
+		"home_delay": some.call(0.5, 0, 20, -1), "home_ease": random.randi_range(1, 8), "home_turn": random.randi_range(0, 90),
+		"home_growth": random.randi_range(0, 20), "home_ramp": random.randi_range(1, 9),
+		"pierce": some.call(0.3, 1, 9), "hit_wait": 0, "clears": 0,
+		"accel": some.call(0.4, -90, 90), "top_speed": some.call(0.5, 256, 4000), "accel_frames": some.call(0.5, 1, 50, -1),
+		"turn": some.call(0.3, -80, 80), "turn_frames": some.call(0.5, 1, 50, -1),
+		"gravity_x": some.call(0.3, -900, 900), "gravity_y": some.call(0.3, -900, 900), "fall_x": 0, "fall_y": 0,
+		"walls": random.randi_range(0, 15), "bounces": some.call(0.4, 1, 4), "wraps": some.call(0.4, 1, 4),
+		"blast": some.call(0.25, 256, 60 * 256), "blast_near": random.randi_range(0, 2000),
+		"beam": some.call(0.05, 1, 30), "holder": -1, "held_x": 0, "held_y": 0, "reach": 0, "from_bomb": random.randi_range(0, 1),
+	}
+
 # lasers: BulletCore's lasers (laser_step, laser_group_step, the shared
 # group_clear / group_freeze) against the GDScript ones, whole state every
 # frame, on a test card that uses every laser kind, step and X instruction on
@@ -285,8 +352,18 @@ func test_rollback(cards: PackedStringArray) -> void:
 					break
 			if not ok:
 				break
+		check_unused_slots(game)
 		if ok:
 			print("  ok ", c)
+
+# A save leaves out the bullet slots never used: they must be full of 0
+func check_unused_slots(game: GameState) -> void:
+	var used := game.bullets.count_used()
+	for part: Object in [game.bullets, game.rules]:
+		for name in GameState.saved_names(part)[GameState.Kind.PER_BULLET]:
+			var above: Variant = part.get(name).slice(used)
+			if above.count(0) != above.size():
+				fail("rollback: %s isn't 0 above slot %d, the highest used: it wouldn't be saved" % [name, used])
 
 # A test game for the player tests
 func player_game(card: String, use_core: bool) -> GameState:

@@ -339,6 +339,15 @@ var spawn_effects_used := false     # some bullet was fired with BSP (not state:
 # Packed arrays that are not one value per bullet (allocate() skips them)
 const NOT_PER_BULLET := ["paths", "step_lists", "values", "events", "event_values", "deferred"]
 
+var slots_used := 0   # the slots from here on never had a bullet (count_used)
+
+# How many slots of the pool have had a bullet: a bullet takes the first free
+# one, so the others are all at the end, and full of 0 (GameState.save_object)
+func count_used() -> int:
+	while slots_used < GameBoard.MAX_BULLETS and generation[slots_used] != 0:
+		slots_used += 1
+	return slots_used
+
 # Makes the bullet pool: every per-bullet array (any PackedByteArray or
 # PackedInt32Array variable not in NOT_PER_BULLET) gets MAX_BULLETS slots.
 # A new per-bullet array only needs its `var` line above.

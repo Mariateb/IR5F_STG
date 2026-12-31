@@ -26,6 +26,7 @@ extends SceneTree
 #              frame by frame
 #   random     the same on scenes drawn at random (tests/random_tests.gd):
 #              --seeds 5000 for more of them, --first-seed 1234 to start there
+#   shots      the same for the player's shots: random ones, with everything they can do
 #   heavy      the same with the pools full, on the cards made to be too much
 #   draw       BulletCore and GDScript fill the same MultiMesh buffers
 #   rollback   saving the game, playing on, restoring and replaying gives the
@@ -77,7 +78,7 @@ extends SceneTree
 
 # The tests, in order -> the file they're in (tests/..._tests.gd)
 const TESTS := {
-	"compile": "engine", "golden": "engine", "core": "engine", "random": "random", "lasers": "engine", "heavy": "engine", "draw": "engine", "rollback": "engine",
+	"compile": "engine", "golden": "engine", "core": "engine", "random": "random", "lasers": "engine", "shots": "engine", "heavy": "engine", "draw": "engine", "rollback": "engine",
 	"limits": "engine", "player": "engine", "hitbox": "play", "boss": "play", "stages": "engine", "stg": "stg", "frames": "stg", "errors": "stg", "damaged": "damage", "absurd": "damage", "docs": "docs",
 	"time_stop": "play", "card_types": "play", "bomb": "play", "regressions": "regression", "long": "long", "two_games": "pair", "replays": "replay", "replay_files": "replay", "menus": "menu", "scores": "menu", "look": "look", "slow_motion": "speed", "ghosts": "ghost", "planes": "plane", "objects": "object", "weather": "weather", "title": "title", "bends": "bend",
 }

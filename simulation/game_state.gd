@@ -28,16 +28,17 @@ class_name GameState
 # numbers of the scripts, which depend on the order they were loaded in. The
 # hash doesn't.
 #
-# A snapshot is a real copy of every array: about 6 MB with the default pools
-# (most of it the bullet pool, so MAX_BULLETS sets the cost). It can't rely on
-# Godot's copy on write: compound assignments like `age[i] += 1` write
-# straight into a packed array even when a snapshot shares it.
+# Saving has to be cheap: rollback does it every frame, and again for each frame
+# it plays again. So the names of the variables are sorted by kind once
+# (saved_names), and the arrays of the bullets are only saved up to the highest
+# slot used so far. Every array is duplicated: compound assignments like
+# `age[i] += 1` write straight into a packed array that isn't.
 # ---------------------------------------------------------------------------
 
 # Script variables that are NOT game state, in any part: settings, caches,
 # per-frame output. A new variable of a part is game state unless named here
 # (it then changes every state hash: re-record the golden files)
-const NOT_STATE := ["use_core", "deferred", "group_members", "sounds", "sound_settings", "prints", "drawings", "kills", "cards_ended", "spawn_effects_used", "actions", "cur_code", "shape_samples", "fired", "fired_from", "cleared", "explosions", "bursts", "bullet_hits", "is_between"]
+const NOT_STATE := ["use_core", "deferred", "group_members", "sounds", "sound_settings", "prints", "drawings", "kills", "cards_ended", "spawn_effects_used", "actions", "cur_code", "shape_samples", "fired", "fired_from", "cleared", "explosions", "bursts", "bullet_hits", "is_between", "slots_used"]
 
 # Left out of the hash as long as they're all 0, so a game without them has the
 # hash it always had
@@ -204,17 +205,65 @@ func state_hash() -> int:
 		values.append(object_values(part))
 	return hash(values)
 
-# Saves an object's state variables as a Dictionary
-static func save_object(object: Object) -> Dictionary:
-	var saved := {}
-	for name in state_names(object):
-		saved[name] = copy(object.get(name))
+# How a variable is copied
+enum Kind { PLAIN, PACKED, PER_BULLET, OTHER }
+
+# Saves an object's state variables: their values, in the order of saved_names
+static func save_object(object: Object) -> Array:
+	var names := saved_names(object)
+	var saved := []
+	for name in names[Kind.PLAIN]:
+		saved.append(object.get(name))
+	for name in names[Kind.PACKED]:
+		saved.append(object.get(name).duplicate())
+	if not names[Kind.PER_BULLET].is_empty():
+		var used: int = object.count_used()
+		for name in names[Kind.PER_BULLET]:
+			saved.append(object.get(name).slice(0, used))
+	for name in names[Kind.OTHER]:
+		saved.append(copy(object.get(name)))
 	return saved
 
-# Loads a saved Dictionary back into an object
-static func load_object(object: Object, saved: Dictionary) -> void:
-	for name in saved:
-		object.set(name, copy(saved[name]))
+# Loads what save_object gave back into an object of the same class
+static func load_object(object: Object, saved: Array) -> void:
+	var names := saved_names(object)
+	var k := 0
+	for name in names[Kind.PLAIN]:
+		object.set(name, saved[k])
+		k += 1
+	for name in names[Kind.PACKED]:
+		object.set(name, saved[k].duplicate())
+		k += 1
+	for name in names[Kind.PER_BULLET]:
+		var array: Variant = saved[k].duplicate()
+		array.resize(GameBoard.MAX_BULLETS)   # the slots above were never used: 0
+		object.set(name, array)
+		k += 1
+	for name in names[Kind.OTHER]:
+		object.set(name, copy(saved[k]))
+		k += 1
+
+static var known_kinds := {}   # script -> what saved_names sorted
+
+# Names of an object's state variables, sorted by how they're copied (Kind)
+static func saved_names(object: Object) -> Array[Array]:
+	var script: Script = object.get_script()
+	if known_kinds.has(script):
+		return known_kinds[script]
+	var types := {}   # as declared: a Variant can hold anything, so it's OTHER
+	for p in object.get_property_list():
+		types[p.name] = p.type
+	var names: Array[Array] = [[], [], [], []]
+	for name in state_names(object):
+		var kind := Kind.PLAIN
+		if types[name] >= TYPE_PACKED_BYTE_ARRAY:
+			var is_per_bullet: bool = object.has_method("count_used") and object.get(name).size() == GameBoard.MAX_BULLETS
+			kind = Kind.PER_BULLET if is_per_bullet else Kind.PACKED
+		elif types[name] in [TYPE_NIL, TYPE_ARRAY, TYPE_DICTIONARY]:
+			kind = Kind.OTHER
+		names[kind].append(StringName(name))
+	known_kinds[script] = names
+	return names
 
 # Deep copy
 static func copy(value: Variant) -> Variant:

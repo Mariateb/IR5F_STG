@@ -51,6 +51,8 @@ const CORE_LASER_MOVES := 8
 const CORE_TOUCHES := 12
 # Version 13: the sheet of each bullet type (BulletCatalog.CELL): the project's own types
 # Version 14: ghosts (Ghosts)
+# Version 15: the player's shots (PlayerShots.step)
+const CORE_SHOTS := 15
 const CORE_OLDEST := 14   # the oldest one the game uses
 
 # The version of the BulletCore that's there, 0 = none

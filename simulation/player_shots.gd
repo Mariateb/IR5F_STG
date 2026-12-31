@@ -406,18 +406,48 @@ func execute(p: PlayerState, rules: PlayerRules, t: int, s: PlayerScript, loopin
 # Moving and hitting
 # ---------------------------------------------------------------------------
 
+# What BulletCore.shots_step finds, in the order step_gd would do it (the same
+# in bullet_core.cpp): (kind, slot, amount) for each
+enum Found { HIT, BEAM, BURST, EXPLOSION }
+
 # Moves every shot and hits enemies. Returns the damage dealt this frame.
-# Speed: the enemies that can be shot are listed once per frame (instead of
-# every shot checking all MAX_ENEMIES slots), and free shot slots are skipped
-# with find() (native) instead of a GDScript loop over the whole pool.
-@warning_ignore("integer_division")
+# BulletCore moves them and finds what they touch; the damage is done here. Not
+# with bullets that can be shot down around: each hit changes the next ones
 func step(enemies: EnemyManager, p: PlayerState) -> int:
 	explosions.clear()
 	bursts.clear()
 	bullet_hits.clear()
-	var targets := list_targets(enemies)
 	var bullets := enemies.bullet_manager
 	var grid := make_bullet_grid(bullets)
+	if is_used.find(1) == -1:
+		return 0
+	var targets := list_targets(enemies)
+	if not bullets.use_core or BulletManager.CORE_VERSION < BulletManager.CORE_SHOTS or not grid.is_empty():
+		return step_gd(enemies, p, targets, grid)
+	var found: PackedInt32Array = ClassDB.class_call_static(&"BulletCore", &"shots_step", self, enemies, targets,
+			EnemyState.Role.ENEMY, MARGIN, Math.sin_table, Math.atan_table, BulletManager.CORE_CONSTANTS)
+	var dealt := 0
+	for k in range(0, found.size(), 3):
+		var slot := found[k + 1]
+		match found[k]:
+			Found.HIT:
+				enemies.damage(slot, found[k + 2])
+				dealt += found[k + 2]
+			Found.BEAM:
+				dealt += step_beam(slot, enemies, targets, p)
+			Found.BURST:
+				bursts.append_array([x_pos[slot], y_pos[slot], blast[slot]])
+			Found.EXPLOSION:
+				explosions.append_array([x_pos[slot], y_pos[slot], blast[slot]])
+	return dealt
+
+# (GDSCRIPT TWIN) of BulletCore.shots_step, and what it finds done at once.
+# Speed: the enemies that can be shot are listed once per frame (instead of
+# every shot checking all MAX_ENEMIES slots), and free shot slots are skipped
+# with find() (native) instead of a GDScript loop over the whole pool.
+@warning_ignore("integer_division")
+func step_gd(enemies: EnemyManager, p: PlayerState, targets: PackedInt32Array, grid: Dictionary) -> int:
+	var bullets := enemies.bullet_manager
 	var ex := enemies.x_pos
 	var ey := enemies.y_pos
 	var er := enemies.radius

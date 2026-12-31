@@ -56,6 +56,9 @@ enum ConstantIndex {
 	C_EDGES   // the last ones: BulletCatalog.EDGE, HITBOX, then CELL, one of each per bullet type
 };
 
+// PlayerShots.Found: what shots_step gives back
+enum ShotEvent { SHOT_HIT, SHOT_BEAM, SHOT_BURST, SHOT_EXPLOSION };
+
 // BulletState.EVENT_SIZE
 static const int EVENT_SIZE = 12;
 
@@ -75,7 +78,7 @@ static inline bool has_all_constants(const PackedInt32Array &constants) {
 }
 
 // Version of this build
-static const int64_t CORE_VERSION = 14;
+static const int64_t CORE_VERSION = 15;
 
 // Spawn effect drawing (same as BulletRenderer.SPAWN_SCALE): a bullet starts
 // this many times its size and shrinks to normal while fading in
@@ -2804,6 +2807,226 @@ Array BulletCore::laser_mesh(const Variant &lasers, const PackedFloat32Array &pa
 	return result;
 }
 
+// ---------------------------------------------------------------------------
+// The player's shots
+// ---------------------------------------------------------------------------
+
+// Shot i turns toward the nearest target in the field (PlayerShots.home). False: none
+struct Homing {
+	const int32_t *delay, *ease, *turn, *growth, *ramp;
+	std::vector<int32_t> prey;   // the targets that can be chased
+	bool turn_shot(const Sim &sim, i64 i, i64 x, i64 y, i64 age, const int32_t *ex, const int32_t *ey, int32_t &angle) const {
+		const int32_t *K = sim.K;
+		i64 best = -1, best_d2 = 0;
+		for (int32_t e : prey) {
+			const i64 dx = (ex[e] - x) / K[C_UNIT], dy = (ey[e] - y) / K[C_UNIT];
+			const i64 d2 = dx * dx + dy * dy;
+			if (best == -1 || d2 < best_d2) {
+				best = e;
+				best_d2 = d2;
+			}
+		}
+		if (best == -1) {
+			return false;
+		}
+		const i64 half = K[C_ANGLE_UNIT] / 2;
+		const i64 diff = ((sim.iatan2(ex[best] - x, ey[best] - y) - angle + half) & K[C_ANGLE_MASK]) - half;
+		const i64 flying = age - delay[i];
+		const i64 cap = turn[i] + flying * growth[i];
+		const i64 by = diff / imax(ease[i] - flying / ramp[i], 1);
+		// clampi(by, -cap, cap): the lower limit first, like Godot's
+		angle = (int32_t)((angle + iclamp(by, -cap, cap)) & K[C_ANGLE_MASK]);
+		return true;
+	}
+};
+
+// Moves the shots and finds what they touch. What has to be done about it is
+// for PlayerShots.step, in this order: (kind, slot, amount) for each
+PackedInt32Array BulletCore::shots_step(Variant shots, const Variant &enemies, const PackedInt32Array &targets,
+		int64_t chased_role, int64_t margin,
+		const PackedInt32Array &sin_table, const PackedInt32Array &atan_table, const PackedInt32Array &constants) {
+	PackedInt32Array found;
+	ERR_FAIL_COND_V_MSG(shots.get_type() != Variant::OBJECT || enemies.get_type() != Variant::OBJECT, found, "BulletCore.shots_step: shots or enemies is null");
+	ERR_FAIL_COND_V_MSG(!has_all_constants(constants), found, "BulletCore: CORE_CONSTANTS has the wrong size (old bullet_manager.gd?)");
+	Sim sim;
+	sim.K = constants.ptr();
+	sim.sin_t = sin_table.ptr();
+	sim.atan_t = atan_table.ptr();
+	const int32_t *K = sim.K;
+
+	// Read-only: through const arrays, which are never copied
+	const PackedInt32Array a_ex = vget(enemies, "x_pos"), a_ey = vget(enemies, "y_pos"), a_er = vget(enemies, "radius");
+	const PackedByteArray a_role = vget(enemies, "role");
+	const int32_t *ex = a_ex.ptr(), *ey = a_ey.ptr(), *er = a_er.ptr();
+	const PackedInt32Array a_radius = vget(shots, "radius"), a_damage = vget(shots, "damage"), a_pierce = vget(shots, "pierce");
+	const PackedInt32Array a_accel = vget(shots, "accel"), a_top = vget(shots, "top_speed"), a_turn = vget(shots, "turn");
+	const PackedInt32Array a_gx = vget(shots, "gravity_x"), a_gy = vget(shots, "gravity_y"), a_walls = vget(shots, "walls");
+	const PackedInt32Array a_blast = vget(shots, "blast"), a_near = vget(shots, "blast_near"), a_beam = vget(shots, "beam");
+	const PackedInt32Array a_delay = vget(shots, "home_delay"), a_ease = vget(shots, "home_ease"), a_hturn = vget(shots, "home_turn");
+	const PackedInt32Array a_growth = vget(shots, "home_growth"), a_ramp = vget(shots, "home_ramp");
+	const int32_t *radius = a_radius.ptr(), *damage = a_damage.ptr(), *pierce = a_pierce.ptr();
+	const int32_t *accel = a_accel.ptr(), *top_speed = a_top.ptr(), *turn = a_turn.ptr();
+	const int32_t *gravity_x = a_gx.ptr(), *gravity_y = a_gy.ptr(), *walls = a_walls.ptr();
+	const int32_t *blast = a_blast.ptr(), *blast_near = a_near.ptr(), *beam = a_beam.ptr(), *home_delay = a_delay.ptr();
+
+	Taken<PackedByteArray> t_used(shots, "is_used"), t_bomb(shots, "from_bomb");
+	Taken<PackedInt32Array> t_x(shots, "x_pos"), t_y(shots, "y_pos"), t_angle(shots, "angle"), t_speed(shots, "speed"), t_age(shots, "age");
+	Taken<PackedInt32Array> t_accel_frames(shots, "accel_frames"), t_turn_frames(shots, "turn_frames");
+	Taken<PackedInt32Array> t_fall_x(shots, "fall_x"), t_fall_y(shots, "fall_y"), t_wait(shots, "hit_wait");
+	Taken<PackedInt32Array> t_bounces(shots, "bounces"), t_wraps(shots, "wraps");
+	uint8_t *used = t_used.array.ptrw(), *from_bomb = t_bomb.array.ptrw();
+	int32_t *x_pos = t_x.array.ptrw(), *y_pos = t_y.array.ptrw(), *angle = t_angle.array.ptrw(), *speed = t_speed.array.ptrw(), *age = t_age.array.ptrw();
+	int32_t *accel_frames = t_accel_frames.array.ptrw(), *turn_frames = t_turn_frames.array.ptrw();
+	int32_t *fall_x = t_fall_x.array.ptrw(), *fall_y = t_fall_y.array.ptrw(), *hit_wait = t_wait.array.ptrw();
+	int32_t *bounces = t_bounces.array.ptrw(), *wraps = t_wraps.array.ptrw();
+	const i64 n = t_used.array.size();
+
+	const int32_t *target = targets.ptr();
+	const i64 target_count = targets.size();
+	const i64 width = K[C_FIELD_WIDTH], height = K[C_FIELD_HEIGHT];
+	Homing homing = { a_delay.ptr(), a_ease.ptr(), a_hturn.ptr(), a_growth.ptr(), a_ramp.ptr(), {} };
+	for (i64 k = 0; k < target_count; k++) {
+		const i64 e = target[k];
+		if (a_role[e] == chased_role && ex[e] >= 0 && ex[e] <= width && ey[e] >= 0 && ey[e] <= height) {
+			homing.prey.push_back((int32_t)e);
+		}
+	}
+	std::vector<int32_t> events;
+	auto add = [&](i64 kind, i64 slot, i64 amount) {
+		events.push_back((int32_t)kind);
+		events.push_back((int32_t)slot);
+		events.push_back((int32_t)amount);
+	};
+
+	for (i64 i = 0; i < n; i++) {
+		if (used[i] != 1) {
+			continue;
+		}
+		age[i] += 1;
+		if (beam[i] > 0) {
+			add(SHOT_BEAM, i, 0);   // PlayerShots.step_beam
+			continue;
+		}
+		bool chasing = false;
+		if (home_delay[i] >= 0 && age[i] > home_delay[i] && target_count > 0) {
+			chasing = homing.turn_shot(sim, i, x_pos[i], y_pos[i], age[i], ex, ey, angle[i]);
+		}
+		if (turn[i] != 0 && turn_frames[i] != 0 && !chasing) {
+			angle[i] = (int32_t)(((i64)angle[i] + turn[i]) & K[C_ANGLE_MASK]);
+			if (turn_frames[i] > 0) {
+				turn_frames[i] -= 1;
+			}
+		}
+		if (accel[i] != 0 && accel_frames[i] != 0) {
+			if (accel_frames[i] > 0) {
+				accel_frames[i] -= 1;
+			}
+			if (chasing || home_delay[i] < 0) {
+				speed[i] = (int32_t)imax((i64)speed[i] + accel[i], 0);
+				if (top_speed[i] > 0 && speed[i] > top_speed[i]) {
+					speed[i] = top_speed[i];
+				}
+			} else if (age[i] > home_delay[i]) {
+				speed[i] = (int32_t)imax((i64)speed[i] - std::abs((i64)accel[i]), 0);   // nothing to chase: stops and waits there
+			}
+		}
+		const i64 v = speed[i];
+		const i64 from_x = x_pos[i], from_y = y_pos[i];
+		x_pos[i] = (int32_t)(from_x + sim.icos(angle[i]) * v / K[C_TRIG_SCALE]);
+		y_pos[i] = (int32_t)(from_y + sim.isin(angle[i]) * v / K[C_TRIG_SCALE]);
+		if (gravity_x[i] != 0 || gravity_y[i] != 0) {
+			fall_x[i] = (int32_t)((i64)fall_x[i] + gravity_x[i]);
+			fall_y[i] = (int32_t)((i64)fall_y[i] + gravity_y[i]);
+			x_pos[i] = (int32_t)((i64)x_pos[i] + fall_x[i] / K[C_GRAVITY_SHIFT]);
+			y_pos[i] = (int32_t)((i64)y_pos[i] + fall_y[i] / K[C_GRAVITY_SHIFT]);
+		}
+		if (bounces[i] > 0) {   // PlayerShots.bounce
+			const i64 by_x = x_pos[i] - from_x, by_y = y_pos[i] - from_y;
+			bool hit = false;
+			const bool left = (walls[i] & K[C_WALL_LEFT]) && x_pos[i] < 0 && by_x < 0;
+			const bool top = (walls[i] & K[C_WALL_TOP]) && y_pos[i] < 0 && by_y < 0;
+			if (left || ((walls[i] & K[C_WALL_RIGHT]) && x_pos[i] > width && by_x > 0)) {
+				x_pos[i] = (int32_t)((left ? 0 : 2 * width) - x_pos[i]);
+				angle[i] = (int32_t)((K[C_ANGLE_UNIT] / 2 - (i64)angle[i]) & K[C_ANGLE_MASK]);
+				fall_x[i] = -fall_x[i];
+				hit = true;
+			}
+			if (top || ((walls[i] & K[C_WALL_BOTTOM]) && y_pos[i] > height && by_y > 0)) {
+				y_pos[i] = (int32_t)((top ? 0 : 2 * height) - y_pos[i]);
+				angle[i] = (int32_t)(-(i64)angle[i] & K[C_ANGLE_MASK]);
+				fall_y[i] = -fall_y[i];
+				hit = true;
+			}
+			bounces[i] -= hit;
+		} else if (wraps[i] > 0) {   // PlayerShots.wrap_around
+			const i64 r = std::min((i64)radius[i], (i64)margin);
+			const int32_t was_x = x_pos[i], was_y = y_pos[i];
+			if ((walls[i] & K[C_WALL_LEFT]) && x_pos[i] < -r) {
+				x_pos[i] = (int32_t)(x_pos[i] + width + 2 * r);
+			} else if ((walls[i] & K[C_WALL_RIGHT]) && x_pos[i] > width + r) {
+				x_pos[i] = (int32_t)(x_pos[i] - (width + 2 * r));
+			}
+			if ((walls[i] & K[C_WALL_TOP]) && y_pos[i] < -r) {
+				y_pos[i] = (int32_t)(y_pos[i] + height + 2 * r);
+			} else if ((walls[i] & K[C_WALL_BOTTOM]) && y_pos[i] > height + r) {
+				y_pos[i] = (int32_t)(y_pos[i] - (height + 2 * r));
+			}
+			wraps[i] -= was_x != x_pos[i] || was_y != y_pos[i];
+		}
+		// Test for a target whose center is at most this far, its radius included or not
+		auto is_near = [&](i64 e, i64 reach) {
+			const i64 dx = (i64)ex[e] - x_pos[i], dy = (i64)ey[e] - y_pos[i];
+			return dx * dx + dy * dy <= reach * reach;
+		};
+		if (blast[i] > 0) {
+			// Explodes at an enemy's center (a fast one can't jump over it)
+			const i64 reach = imax(blast_near[i], v);
+			bool explodes = false;
+			for (i64 k = 0; k < target_count && !explodes; k++) {
+				explodes = is_near(target[k], reach);
+			}
+			if (explodes) {   // PlayerShots.explode
+				for (i64 k = 0; k < target_count; k++) {
+					if (is_near(target[k], (i64)er[target[k]] + blast[i])) {
+						add(SHOT_HIT, target[k], damage[i]);
+					}
+				}
+				add(from_bomb[i] ? SHOT_EXPLOSION : SHOT_BURST, i, 0);
+				used[i] = 0;
+				from_bomb[i] = 0;
+				continue;
+			}
+		} else if (hit_wait[i] > 0) {
+			hit_wait[i] -= 1;
+		} else {
+			// The first enemy (lowest slot) touching it
+			i64 touched = -1;
+			for (i64 k = 0; k < target_count && touched == -1; k++) {
+				if (is_near(target[k], (i64)er[target[k]] + radius[i])) {
+					touched = target[k];
+				}
+			}
+			if (touched != -1) {
+				add(SHOT_HIT, touched, damage[i]);
+				if (pierce[i] > 0) {
+					hit_wait[i] = pierce[i] - 1;   // goes on, hits again later
+				} else {
+					used[i] = 0;
+					from_bomb[i] = 0;
+					continue;
+				}
+			}
+		}
+		if (x_pos[i] < -margin || x_pos[i] > width + margin || y_pos[i] < -margin || y_pos[i] > height + margin) {
+			used[i] = 0;
+			from_bomb[i] = 0;
+		}
+	}
+	found.resize(events.size());
+	std::copy(events.begin(), events.end(), found.ptrw());
+	return found;
+}
+
 // Version of this build
 int64_t BulletCore::version() {
 	return CORE_VERSION;
@@ -2827,6 +3050,9 @@ void BulletCore::_bind_methods() {
 	ClassDB::bind_static_method("BulletCore",
 			D_METHOD("fill_multimesh", "renderer", "bullets", "rot_cos", "rot_sin", "cell_u", "cell_v", "cell_box", "constants"),
 			&BulletCore::fill_multimesh);
+	ClassDB::bind_static_method("BulletCore",
+			D_METHOD("shots_step", "shots", "enemies", "targets", "chased_role", "margin", "sin_table", "atan_table", "constants"),
+			&BulletCore::shots_step);
 	ClassDB::bind_static_method("BulletCore", D_METHOD("apply_areas", "bullets", "rows", "constants"), &BulletCore::apply_areas);
 	ClassDB::bind_static_method("BulletCore", D_METHOD("find_touches", "bullets", "constants"), &BulletCore::find_touches);
 	ClassDB::bind_static_method("BulletCore", D_METHOD("count_bullets", "bullets", "x", "y", "radius", "constants"), &BulletCore::count_bullets);

@@ -246,6 +246,10 @@ heavy scenes, and what takes the time.
 godot --headless -s tests/benchmark.gd
 ```
 
+`tests/two_fields.tscn` (open it, F6) plays two games side by side, with and
+without going back in time every frame as rollback netplay does, and shows the
+fps of each.
+
 GitHub does all of this on each push (`.github/workflows/tests.yml`), and builds
 the Windows `.dll`: it's in the run's artifacts.
 
@@ -267,7 +271,8 @@ compiler (the `.so` isn't in the repository).
 
 The engine checks `BulletCore.version()`: with a DLL older than version 14, or
 none, everything runs in the GDScript twins, slower but with the same results.
-The `core`, `heavy` and `draw` tests check that both give the same results.
+With version 14, only the player's shots do.
+The `core`, `shots`, `heavy` and `draw` tests check that both give the same results.
 
 ## Exporting a game
 
